@@ -68,6 +68,9 @@ class VOYAGE_API UVoyageLocatorWidget : public UVoyageBaseUserWidget
 
 public:
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Map")
+    TSubclassOf<class UVoyageLocatorIndicatorWidget> LocatorWigetClass;
+
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Map")
     TArray<EVoyageLocatorType> TypeExcludeFilters;
 
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Map")

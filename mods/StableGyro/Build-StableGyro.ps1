@@ -140,6 +140,7 @@ $packages = @(
     '/Game/Mods/StableGyro/UI/M_StableGyroMinimapComposite',
     '/Game/Mods/StableGyro/UI/DA_StableGyroMap',
     '/Game/Mods/StableGyro/UI/WBP_StableGyroMapScreen',
+    '/Game/Mods/StableGyro/UI/WBP_StableGyroLocator',
     '/Game/Mods/StableGyro/UI/WBP_StableGyroMinimapDisplay',
     '/Game/Game/Input/Vehicle/IMC_GyroCopter_Keyboard',
     '/Game/Mods/StableGyro/StableGyroMooringPlatePositiveY/StaticMeshes/StableGyroMooringPlatePositiveY'
@@ -149,6 +150,7 @@ $taggedPackages = @(
     '/Game/Mods/StableGyro/UI/WBP_StableGyroCompassDisplay',
     '/Game/Mods/StableGyro/UI/DA_StableGyroMap',
     '/Game/Mods/StableGyro/UI/WBP_StableGyroMapScreen',
+    '/Game/Mods/StableGyro/UI/WBP_StableGyroLocator',
     '/Game/Mods/StableGyro/UI/WBP_StableGyroMinimapDisplay'
 )
 $cook = Invoke-VoyageModCook -ModRoot $modRoot -ProjectFile $project -EngineRoot $EngineRoot `
