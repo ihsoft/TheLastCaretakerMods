@@ -28,13 +28,13 @@ Creation requires exactly one inlet **for that control**. With zero or multiple
 candidates, no socket is created; later discovery events can reconsider the
 control. Separate building supplies are not joined.
 
-## Inlet reserve and direction
+## Inlet reserve, socket direction and bandwidth
 
 `ModActor` reads `Paks/LogicMods/ElectrifiedBuildings.ini` relative to the game
 Content directory in `InitializeSettings`, before initial discovery on BeginPlay.
 Reloading the save creates a fresh settings snapshot; there is no file polling.
 The imported flat INI parser owns parsing and typed validation. Missing or invalid
-values use `BatteryCapacityWh=0` and `BidirectionalSockets=false`.
+values use `BatteryCapacityWh=0`, `BidirectionalSockets=false` and `AddedSocketBandwidthKW=30`.
 
 With `BatteryCapacityWh=0`, the native inlet capacity and energy expiry are
 untouched. A positive value sets each resolved inlet's capacity in Wh through its
@@ -53,8 +53,10 @@ and `Port.DefaultDirection` become `ST_Any`, automatic initialization is disable
 and the current direction is initialized through `SetSocketDirectionType`.
 `BroadcastConnectionsChanged` notifies the native network. Configuration is
 recorded once per inlet/socket; later discovery does not reset a player's mode.
-The added sockets use native unlimited input/output bandwidth (`-1/-1`), while
-cable bandwidth, peer policies and available energy still constrain transfer.
+Before finishing spawn, `AttachOutlet` converts a positive `AddedSocketBandwidthKW`
+to watts and sets both `Port.Bandwidth.Input` and `Port.Bandwidth.Output` on the
+added socket. Zero keeps its authored unlimited values (`-1/-1`). Cable bandwidth,
+peer policies and available energy still constrain transfer.
 
 Original capacity and socket settings are recorded for conditional EndPlay
 restoration on valid objects whose settings still match the mod's values.

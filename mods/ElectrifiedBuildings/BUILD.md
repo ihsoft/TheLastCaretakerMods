@@ -32,10 +32,10 @@ The producer cooks and validates the shared code once, then uses the standard
 archive and manifest tools for both variants. It returns `variants` (each with
 `variant`, `archivePath`, `releaseManifestPath`) and `validationSummaryPath`.
 
-| Download title | Canonical INI | Capacity (Wh) | Bidirectional |
-| --- | --- | --- | --- |
-| ElectrifiedBuildings — Standard | `Assets/ElectrifiedBuildings.ini` | 0 | false |
-| ElectrifiedBuildings — Expanded | `Assets/Expanded/ElectrifiedBuildings.ini` | 200 | true |
+| Download title | Canonical INI | Capacity (Wh) | Bidirectional | Added socket limit (kW) |
+| --- | --- | --- | --- | --- |
+| ElectrifiedBuildings — Standard | `Assets/ElectrifiedBuildings.ini` | 0 | false | 30 |
+| ElectrifiedBuildings — Expanded | `Assets/Expanded/ElectrifiedBuildings.ini` | 200 | true | 0 (unlimited) |
 
 Outputs live in separate `Standard/` and `Expanded/` run directories. Each ZIP
 keeps the canonical `ElectrifiedBuildings-V<N>.zip` leaf name and has its own

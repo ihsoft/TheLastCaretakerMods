@@ -91,9 +91,9 @@ USTRUCT(BlueprintType)
 struct VOYAGE_API FModuleSocketBandwidth
 {
     GENERATED_BODY()
-    UPROPERTY() float Input = 0.f;
-    UPROPERTY() float Output = 0.f;
-    UPROPERTY() float ItemBandwidthInKg = 0.f;
+    UPROPERTY(BlueprintReadWrite, Category=ElectrifiedBuildings) float Input = 0.f;
+    UPROPERTY(BlueprintReadWrite, Category=ElectrifiedBuildings) float Output = 0.f;
+    UPROPERTY(BlueprintReadWrite, Category=ElectrifiedBuildings) float ItemBandwidthInKg = 0.f;
 };
 
 USTRUCT()
@@ -111,7 +111,7 @@ struct VOYAGE_API FModuleSocketIOData
     // override in unversioned data.
     UPROPERTY(BlueprintReadWrite, Category="ElectrifiedBuildings") EModuleSocketType Type = EModuleSocketType::ST_Max;
     UPROPERTY(Category="ModuleSocketIOData", BlueprintReadOnly) EModuleResourceType ResourceType = EModuleResourceType::Unknown;
-    UPROPERTY(BlueprintReadOnly, Category="ElectrifiedBuildings") FModuleSocketBandwidth Bandwidth;
+    UPROPERTY(BlueprintReadWrite, Category="ElectrifiedBuildings") FModuleSocketBandwidth Bandwidth;
     UPROPERTY() bool bIgnoreCableBandwidth = false;
     UPROPERTY(Category="ElectrifiedBuildings", BlueprintReadWrite) EModuleSocketType DefaultDirection = EModuleSocketType::ST_Any;
     UPROPERTY() bool bBalanceResourceLevels = false;

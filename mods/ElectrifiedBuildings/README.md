@@ -5,11 +5,13 @@ Requires DML. See [BUILD.md](BUILD.md) for authoring, validation and installatio
 
 Choose one download:
 
-- **Standard — Original power rules.** Additional power outlets, with the original building inlet behavior and no added battery.
-- **Expanded — Flexible power connections.** A 200 Wh reserve and bidirectional building sockets.
+- **Standard — Original power rules.** Draw up to 30 kW from each added outlet. The building keeps its original power inlet and has no added battery.
+- **Expanded — Flexible power connections.** Supply or draw power through bidirectional sockets with a 200 Wh building reserve. The added sockets have no power limit of their own.
 
 Install only one variant. Both contain the same mod; their INI defaults differ.
 Settings live in `Voyage/Content/Paks/LogicMods/ElectrifiedBuildings.ini`.
+Set `AddedSocketBandwidthKW` to the power limit in kW for each added socket.
+It applies in either supported direction. Set it to `0` to remove the limit.
 Reload your save after editing them. Installing either package replaces that INI.
 
 From the repository root:
