@@ -10,12 +10,13 @@ socket's physical placement.
 | --- | --- | --- |
 | Local light switch | `BP_Module_LightSwitch` | Location volumes containing the switch |
 | Lift/transporter call button | `BP_PlatformControls` | Location volumes containing the button |
+| Tall lever cabinet | Exact `BP_Module_GenericLever` with the stock cabinet mesh and local transform | Location volumes containing the cabinet |
 | Warehouse door lever | `BP_Module_Generic_Switch` attached to an actor whose exact class is `BP_WarehouseDoor` | Location volumes containing the door |
 
 Other generic switches and door variants are outside this discovery contract.
 Classes are loaded from the game's packages; discovery uses no POI or instance list.
-Placement is defined per control mesh by the `EnsureControlOutlet` calls in
-`RefreshBuildingSockets`.
+Exact control classes are required. Wall panels and tall cabinets also require the stock body mesh and local transform. Lift controls require the stock panel mesh.
+`ResolveControlPlacement` supplies fixed actor-relative placement for each family. The tall cabinet socket sits on the right side when facing the lever, with the lightning symbol upright.
 
 `IndexLoadedInlets` indexes positive values from enabled `RequirementsFills`
 blocks on loaded `BP_Module_RoomOutlet` modules. `ResolveInletCandidates` matches
