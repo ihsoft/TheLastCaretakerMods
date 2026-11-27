@@ -13,6 +13,13 @@ map keyed by fruit socket identity. Each `VoyageSeedFruitGrowInfo` contains an
 actor soft reference, `GrowTimer` and a fruit-info reference. `GetFruitActors`
 reads this map; it does not enumerate all actors attached to the tree.
 
+A single orchard socket can have a valid entry in the save and still be
+blocked after loading. In an observed case the saved pear remained attached,
+while the live tree registered a different, smaller pear. The saved pear's
+mesh was the sole blocking component. Compare the live actor references for
+the socket, the attachment and the overlap: counting entries alone misses
+this case.
+
 The stock update loop requires a valid fruit-info reference, resolved actor and
 attachment parent equal to the tree. It advances growth/scale and enables pickup
 at the ripe threshold. Fruit interaction requires `IsRipe` or an unattached

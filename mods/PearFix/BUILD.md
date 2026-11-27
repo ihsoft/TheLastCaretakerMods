@@ -59,6 +59,11 @@ collection and resumed tree growth independently. Confirm the short notice count
 repaired fruits, including multiple fruits on one tree, and healthy or repeated
 checks remain silent. Preserve unrelated slot records and removal markers.
 
+For an occupied-slot regression, load a tree with two directly attached pears
+and one registered occupant. Check that the space warning clears and exactly
+one full-size pear can be picked. To test persistence separately, save before
+picking, reload and check that the second actor stays gone.
+
 Editor fixtures can isolate registration guards, duplicate events, late
 attachment, notification acceptance and teardown. They do not establish actual
 streaming order or mesh readiness in the game. Documentation-only changes need

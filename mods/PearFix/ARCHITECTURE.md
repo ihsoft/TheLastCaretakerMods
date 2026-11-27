@@ -1,8 +1,8 @@
 # PearFix architecture
 
-PearFix restores missing accounting for existing full-size pears, allowing the
-stock tree to resume growth and make its fruit collectible. It is an additive
-DML actor at `/Game/Mods/PearFix/ModActor`; it does not override stock packages.
+PearFix restores fruit registration on orchard trees and resolves two attached
+pears competing for one fruit slot. It ships an additive DML actor at
+`/Game/Mods/PearFix/ModActor`.
 
 ## Repair scope
 
@@ -13,22 +13,27 @@ Stock collision exclusion and ripening use the tree's `Fruits` map, not every
 attached actor. An unregistered attached pear can therefore block growth while
 remaining outside the update loop that would make it collectible.
 
-`RepairTreeOnLoad` examines the tree's attached actors. Before reconstructing
-an entry, `RestoreFruitRegistration` requires the expected orchard and fruit item,
-a valid fruit directly attached to this tree, `Scale.X >= 1`, and absence from its
-registered fruit actors. Exactly one valid, tree-owned fruit socket must match
-within 25 cm, and its named map key must be free. This distance is a mod matching
-policy, not a stock identity guarantee. Missing, ambiguous, immature, detached,
-wrong-item and occupied-slot cases remain untouched.
+`RepairTreeOnLoad` examines directly attached, valid fruit actors. For an
+unregistered pear of the expected item, `RestoreFruitRegistration` requires
+one matching tree-owned socket with a valid component, socket name and fruit key.
 
-The repair writes `VoyageSeedFruitGrowInfo` with the existing actor soft reference,
-the stock fruit-info reference and `GrowTimer = 1`, the mature lower bound. After
-reading back the registration, it removes only that slot's entries from
-`RemovedFruits`, including duplicates. Other removal markers remain intact.
-The existing actor, attachment and transform are preserved. Stock updates own
-ripeness, pickup permission and the recalculated growth/space state; the mod
-does not spawn replacement fruit or force those flags. Rechecking an already
-registered pear makes no change. The repair does not change resource handling.
+- **Free slot.** The pear must be full-size (`Scale.X >= 1`) and within 25 cm
+  of the socket. The mod registers the existing actor and preserves its
+  transform. Stock updates handle ripeness and pickup.
+- **Occupied slot.** A nearby socket can match by the same distance check.
+  When the tree exposes just one socket and its key is occupied, that key
+  also identifies the slot if the attached pear has shifted. Replacement
+  requires exactly one entry in `Fruits`. Its actor reference must resolve to
+  a different fruit of the same item directly attached to this tree.
+  `ReplaceDuplicatePear` writes the unregistered pear into that slot and
+  reads back the actor identity. Only after it matches does the mod set the
+  survivor's world scale to one, set `IsRipe` and destroy the former occupant.
+  The survivor keeps its attachment and becomes immediately collectible.
+
+Both repairs write the existing actor reference, stock fruit-info reference
+and `GrowTimer = 1` into `VoyageSeedFruitGrowInfo`. They clear the repaired
+key from `RemovedFruits`, preserving other keys. Stock updates recalculate
+space and growth. A later pass skips the registered survivor.
 
 ## Automatic lifecycle
 
@@ -85,8 +90,8 @@ stock-path Blueprint stubs provide compile-time dependencies. Neither enters
 the release container. The builder prepares dependencies from the game and
 enforces the pin in `game-build.json`; only ModActor is packaged.
 
-Gameplay acceptance covers automatic repair after save loading and streamed
-arrival, restored collection/growth and the counted notification. It does not
-establish the original cause of every missing map entry or promise to resolve
-unrelated environmental growth obstructions. Recheck the map/struct identities,
-socket matching and lifecycle when a game update changes these contracts.
+The free-slot repair was validated after save loading and streamed arrival.
+The occupied-slot repair was confirmed in game after loading the Lazarus save
+where the tree's own unregistered pear blocked growth. Persistence across a
+subsequent save and reload is a separate check. Recheck the map and struct
+identities, socket matching and lifecycle when a game update changes them.
