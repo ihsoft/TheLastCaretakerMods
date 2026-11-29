@@ -2,6 +2,8 @@
   "kind": "Voyage reflection mappings",
   "game": "The Last Caretaker",
   "internalProjectName": "Voyage",
+  "gameVersion": "0.11.0.655503",
+  "gameVersionBasis": "Voyage crash context Build field: Early Access - 0.11.0.655503",
   "steamAppId": "1783560",
   "steamBuildId": "26971318",
   "executableName": "VoyageSteam-Win64-Shipping.exe",
@@ -10,7 +12,7 @@
   "generator": "ihsoft/jmap Voyage UE 5.8 compatibility fork",
   "generationWorkflow": "tools/New-VoyageMappings.ps1 live main menu capture, jmap --all",
   "observedObjectCount": 87562,
-  "mappingFile": "Voyage-26971318.usmap",
+  "mappingFile": "Voyage-0.11.0.655503.usmap",
   "mappingLength": 2549617,
   "generatedAtUtc": "2026-11-29T07:13:45.1120596Z",
   "validation": {

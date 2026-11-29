@@ -38,7 +38,13 @@
 - Every tracked `.usmap` must live in its own Steam-build/engine-version
   directory and have a sibling manifest containing the Steam build ID,
   exact engine/parser version, structural validation evidence, and revalidation
-  condition. Never overwrite an older mapping for a new game
+  condition. Name new registry files `Voyage-<gameVersion>.usmap` using the
+  player-facing Voyage version (for example, `Voyage-0.10.0.653173.usmap`).
+  Record the version and its source in the manifest as `gameVersion` and
+  `gameVersionBasis`, and set `mappingFile` to the exact filename. The Steam
+  build ID identifies the registry directory and lets the mapping resolver
+  select the entry for the installed game.
+  Never overwrite an older mapping for a new game
   build. Keep a selected candidate and the evidence required to review it as a
   durable artifact; raw dumper output and logs are temporary unless retained
   explicitly for an unresolved investigation.
