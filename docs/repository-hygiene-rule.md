@@ -1,5 +1,18 @@
 # Repository hygiene
 
+## Script implementation
+
+Write new repository and mod scripts in Python 3. Existing PowerShell entry
+points keep their documented interfaces. When Python needs one of them, use
+the [shared launcher](../tools/powershell-execution.md).
+
+Keep argument handling in the CLI and put the operation in named functions.
+Use classes where data and behavior belong together, and modules where logic
+has a distinct responsibility or multiple callers. Reuse suitable libraries
+and repository helpers. A small operation can stay in one file.
+
+## Repository work
+
 - Create a commit only after the user explicitly authorizes that commit. A
   request to edit, research, build, validate, install, prepare a release, or
   continue work does not imply commit permission. Earlier permission applies

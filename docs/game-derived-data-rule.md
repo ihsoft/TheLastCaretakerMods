@@ -38,7 +38,9 @@
 - Every tracked `.usmap` must live in its own Steam-build/engine-version
   directory and have a sibling manifest containing the Steam build ID,
   exact engine/parser version, structural validation evidence, and revalidation
-  condition. Name new registry files `Voyage-<gameVersion>.usmap` using the
+  condition. Add reviewed candidates through
+  [register_voyage_mappings.py](../tools/mappings.md#register_voyage_mappingspy).
+  It names new registry files `Voyage-<gameVersion>.usmap` using the
   player-facing Voyage version (for example, `Voyage-0.10.0.653173.usmap`).
   Record the version and its source in the manifest as `gameVersion` and
   `gameVersionBasis`, and set `mappingFile` to the exact filename. The Steam
@@ -115,10 +117,8 @@
   or speculative convenience work when it offers only a small improvement
   without a repeated failure, material risk reduction, or clear user need;
   work performed merely to keep improving the pipeline is itself a failure mode.
-- Public build, release, extraction, and packaging scripts must support Windows
-  PowerShell 5.1 unless their documented interface explicitly says otherwise.
-  Parse and smoke-test the public `-File` entry point with `powershell.exe`;
-  follow the implementation conventions in `tools/toolchain-maintenance.md`.
+- Smoke-test public scripts through their documented entry point. For existing
+  Windows PowerShell scripts, use the [shared launcher](../tools/powershell-execution.md).
 - Never launch an Unreal Engine build producer, `Build.bat`, UnrealBuildTool, or
   an `UnrealEditor-Cmd.exe` build/generate/cook step in the restricted sandbox,
   not even as a first probe. Request outside-sandbox execution for the initial

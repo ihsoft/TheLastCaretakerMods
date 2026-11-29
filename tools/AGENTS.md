@@ -11,6 +11,8 @@ guides.
   result or validate a toolchain change.
 - [Git coordination](repository-git-coordination.md): required path for any Git
   mutation performed while maintaining tools.
+- [Script implementation](../docs/repository-hygiene-rule.md#script-implementation):
+  language and code structure when adding a tool.
 
 When a tool source directory has its own `AGENTS.md`, use it as the local index.
 README files are short folder labels and are not agent guidance. Open source

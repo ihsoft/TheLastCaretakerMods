@@ -70,6 +70,7 @@ failure handling.
 | Verify a material-library GLB | `glb/verify_material_library.py` | [GLB tools](glb-tools.md) |
 | Resolve reviewed mappings | `Get-VoyageMappings.ps1` | [Mappings](mappings.md) |
 | Generate mappings for a new game build | `New-VoyageMappings.ps1` | [Mappings](mappings.md) |
+| Add reviewed mappings to the registry | `register_voyage_mappings.py` | [Mappings](mappings.md) |
 | Validate a mapping candidate | `Test-VoyageMappings.ps1` | [Mappings](mappings.md) |
 | Diagnose mapping address discovery | `Find-VoyageUObjectArray.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
 | Build a primary-asset registry | `New-VoyageAssetRegistry.ps1` | [Asset registry](asset-registry.md) |

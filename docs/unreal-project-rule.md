@@ -100,9 +100,11 @@ stock stand-ins and test-only assets.
 Use one public entry point per operation. These names and common fields define
 the migration target, not an additional tool API already supplied by the
 skeleton generator. `BUILD.md` records the interface actually available.
-The [test scope rule](testing-rule.md) determines useful retained coverage;
-the `Test-<Mod>.ps1` convention does not require adding a suite where none is
-justified.
+The table shows the established PowerShell spellings. For new entry points,
+use the same operations and result contracts in
+[Python](repository-hygiene-rule.md#script-implementation), with names such as
+`build_<mod>.py` and options such as `--output-root`. Add a test entry point
+when the [test scope rule](testing-rule.md) justifies retained coverage.
 
 | Entry point | Contract |
 | --- | --- |
@@ -122,7 +124,8 @@ workstation path into the shared setup.
 
 Engine-consuming public commands enter the shared Unreal queue for their whole
 operation; callers do not choose a shell or add another queue wrapper. Document
-their invocation through the [shared PowerShell launcher](../tools/powershell-execution.md).
+Python commands with their direct invocation and PowerShell commands with the
+[shared launcher](../tools/powershell-execution.md).
 
 Return one compact structured success result, with detailed diagnostics in the
 run directory. Missing or failed required reports fail the command rather than

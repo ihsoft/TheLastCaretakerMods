@@ -45,7 +45,7 @@ stay in `Tmp/` while needed for diagnosis.
 
 If the dumper fails after loading a save, return to the main menu and retry
 once before investigating its implementation. Retain the failure log while
-diagnosing it. Promote only output that passes the normal mapping checks.
+diagnosing it.
 
 If the standalone mapping producer itself fails, use the
 [toolchain-maintenance guide](toolchain-maintenance.md#mapping-dumper-fallback)
@@ -55,3 +55,17 @@ For a standalone check of an old saved input, use
 `Get-VoyageBuildFingerprint.ps1` and compare its Steam build ID to the input's
 recorded build. Do not add this call before a producer or resolver that already
 identifies the game during its run.
+
+## `register_voyage_mappings.py`
+
+To add a reviewed candidate, pass its generation directory, the confirmed
+player-facing version and the evidence that identifies that version for this build.
+
+```powershell
+python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory --game-version $gameVersion --game-version-basis $versionSource
+```
+
+The tool derives the directory from the candidate's Steam build ID and engine
+version, names the file `Voyage-<gameVersion>.usmap`, and writes the same name
+to `mappingFile`. It validates the copy before publishing the directory and
+refuses to replace an existing entry.

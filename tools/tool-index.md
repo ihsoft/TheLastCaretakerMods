@@ -21,7 +21,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
 | Build a native primary-asset registry | [Asset registry](asset-registry.md) |
-| Resolve or generate game mappings | [Mappings](mappings.md) |
+| Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |
 | Inspect the shipping executable | [Executable inspection](executable-inspection.md) |

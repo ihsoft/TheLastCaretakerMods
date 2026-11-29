@@ -45,8 +45,8 @@ do not load every document just because it is indexed here.
   duplicating shared-tool checks in mods.
 - [Error handling](docs/error-handling-rule.md): defined outcomes and recovery
   from failures in mods and tools.
-- [Repository hygiene](docs/repository-hygiene-rule.md): Git coordination,
-  source conventions, and cleanup boundaries.
+- [Repository hygiene](docs/repository-hygiene-rule.md): language and structure
+  for new scripts, Git coordination, source conventions, and cleanup boundaries.
 - [Hash usage](docs/hash-usage-rule.md): the closed set of justified digest
   uses and the default prohibition on hash-based provenance and preflights.
 - [Agent work measurement](docs/agent-work-measurement-rule.md): optional
