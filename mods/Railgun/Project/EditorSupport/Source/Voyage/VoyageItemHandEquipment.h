@@ -19,6 +19,6 @@ class VOYAGE_API UVoyageItemHandEquipment : public UVoyageItemBaseEquipment
 {
     GENERATED_BODY()
 public:
-    UPROPERTY() EVoyageHolsterSlotType DesiredSlot =
+    UPROPERTY(EditAnywhere, Category="Equipment") EVoyageHolsterSlotType DesiredSlot =
         EVoyageHolsterSlotType::Any;
 };

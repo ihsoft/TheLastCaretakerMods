@@ -55,16 +55,17 @@ refreshes both on device changes; one stock hint widget renders the complete
 provided-action list. Native input lifetime and camera processing follow [Voyage
 input integration](../../docs/voyage-input-integration-knowledge.md).
 
-The station's holster uses `HolsterSlots=[Overlay]` and a mod-owned
-hand-equipment item with `DesiredSlot=Overlay` and a nonempty primary-asset
-identity. The native holster creates the ADS equipment actor without character
-animation or hand sockets. Scope control uses
-`HasInterpState`/`SetInterpState(ADS)`; native interpolation supplies the amount
-consumed by `CalculateCameraMovementValue`. On possession loss, reset ADS before
-removing the overlay. Removal does not prove immediate actor destruction. The
-supporting [native equipment
-contract](../../docs/voyage-input-integration-knowledge.md#native-equipment-state-for-ads)
-owns the slot and attachment details.
+The station holster has one hidden bar slot at index 0. Both the holster slot
+and the station's hand-equipment item use `Primary`. On entry, the operator
+adds one sight item if the slot is empty and selects slot 0. On subsequent
+occupied-station updates, the operator reads the active slot actor and marks
+the sight ready when it resolves to `BP_RailgunADSServiceEquipment`.
+An ADS click toggles `SetInterpState(ADS)` only while that same actor is active.
+The camera follows `HasInterpState(ADS)`. Native interpolation
+supplies the amount consumed by `CalculateCameraMovementValue`. On exit, the
+operator resets ADS and removes the sight item from its own slot. See the
+[native equipment contract](../../docs/voyage-input-integration-knowledge.md#native-equipment-state-for-ads)
+for the camera and attachment requirements.
 
 Processed look X is added to yaw and Y is subtracted from direct rotator pitch
 before clamping in both eye and scope modes. This coordinate conversion does not

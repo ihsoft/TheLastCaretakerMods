@@ -30,4 +30,7 @@ class VOYAGE_API UVoyageBaseBarComponent
     GENERATED_BODY()
 public:
     UPROPERTY() TArray<FBarSlotConfig> Slots;
+
+    UFUNCTION(BlueprintCallable, Category="Voyage Mirror")
+    bool SetActiveSlot(int32 Index, bool bForceSet) { return false; }
 };

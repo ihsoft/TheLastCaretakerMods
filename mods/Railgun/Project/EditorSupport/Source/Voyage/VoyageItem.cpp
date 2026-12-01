@@ -4,7 +4,7 @@ UVoyageItem::UVoyageItem()
 {
     // Editor serialization sentinel, not a runtime/gameplay default. The owned
     // gun explicitly clears this map, so its empty override survives cook.
-    properties.Add(TEXT("__RailgunEditorSerializationSentinel"), nullptr);
+    Properties.Add(TEXT("__RailgunEditorSerializationSentinel"), nullptr);
 }
 
 void UVoyageItem::Serialize(FArchive& Ar)

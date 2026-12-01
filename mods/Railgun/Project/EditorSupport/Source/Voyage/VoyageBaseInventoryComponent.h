@@ -56,6 +56,10 @@ public:
     UFUNCTION(BlueprintPure, Category="RailgunInventory")
     int32 GetLastOccupiedSlot() const { return -1; }
 
+    UFUNCTION(BlueprintCallable, Category="RailgunInventory")
+    int32 AddToSlot(UVoyageItem* NewItem, int32 SlotIndex,
+        const FVoyageItemData& InItemData, bool bNotifyChanged) { return 0; }
+
     UFUNCTION(BlueprintPure, Category="RailgunInventory")
     bool GetSlot(int32 SlotIndex, FVoyageItemSerialize& OutItemData) const
     {

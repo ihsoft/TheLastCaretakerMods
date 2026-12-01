@@ -133,7 +133,7 @@ public:
     UPROPERTY(EditAnywhere, Category="Voyage") float RepairElectricityCost = 0.0f;
     UPROPERTY(EditAnywhere, Category="Voyage") bool bIsDestructible = false;
     UPROPERTY(EditAnywhere, Category="Voyage") FVoyageDestructibleObjectProperties DestructibleObjectProperties;
-    UPROPERTY(EditAnywhere, Category="Voyage") TMap<FName, TObjectPtr<UObject>> properties;
+    UPROPERTY(EditAnywhere, Category="Voyage") TMap<FName, TObjectPtr<UObject>> Properties;
 };
 
 UCLASS(BlueprintType)

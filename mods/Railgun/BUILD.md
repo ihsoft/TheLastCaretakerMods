@@ -243,7 +243,10 @@ python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.
 ```
 
 Follow the shared [BPT workflow](../../tools/blueprint-workspace.md) for
-Export/edit/Apply/Preview. For native DataAssets, use the
+Export/edit/Apply/Preview. For a whole-mod Blueprint preview, pass the
+[Railgun Blueprint assets](ARCHITECTURE.md) together in the Export selection,
+including the HUD, projectile, effects and INI parser. Run Preview on that
+workspace to get a single review page. For native DataAssets, use the
 [property authoring workflow](#primary-dataasset-authoring).
 Launch interactive Unreal through the [queue](../../tools/unreal-coordination.md).
 Accept reviewed changes back into matching paths under `Project/` using the

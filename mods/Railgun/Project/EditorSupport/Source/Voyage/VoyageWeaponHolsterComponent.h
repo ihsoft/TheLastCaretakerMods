@@ -1,8 +1,8 @@
 #pragma once
-// Component/call mirror. Steam25956314 / UE5.8.
+// Station holster configuration and active equipment lookup. Steam26971318 / UE5.8.
 // Only authored slot configuration and proved Blueprint APIs are exposed.
 #include "VoyageBaseBarComponent.h"
-#include "VoyageItemHandEquipment.h"
+#include "VoyageEquipmentActor.h"
 #include "VoyageWeaponHolsterTypes.h"
 #include "VoyageWeaponHolsterComponent.generated.h"
 
@@ -14,15 +14,6 @@ struct VOYAGE_API FVoyageHolsterSlotConfig
     EVoyageHolsterSlotType Type = EVoyageHolsterSlotType::Any;
 };
 
-USTRUCT(BlueprintType)
-struct VOYAGE_API FVoyageHolsterSlotOverride
-{
-    GENERATED_BODY()
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VoyageHolsterSlotOverride") int32 Priority = 0;
-    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VoyageHolsterSlotOverride")
-    TWeakObjectPtr<UVoyageItemBaseEquipment> Item;
-};
-
 UCLASS(meta=(BlueprintSpawnableComponent))
 class VOYAGE_API UVoyageWeaponHolsterComponent : public UVoyageBaseBarComponent
 {
@@ -32,16 +23,6 @@ public:
     TArray<FVoyageHolsterSlotConfig> HolsterSlots;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VoyageWeaponHolsterComponent") FName SkeletonSocketTag;
     UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="VoyageWeaponHolsterComponent") FName EquipmentComponentTag;
-
-    UFUNCTION(BlueprintCallable, Category="Voyage Mirror")
-    bool AddOverlayState(const FName& InKey,
-        const FVoyageHolsterSlotOverride& InOverride, bool bForceAdd)
-    {
-        return false;
-    }
-
-    UFUNCTION(BlueprintCallable, Category="Voyage Mirror")
-    bool RemoveOverlayState(const FName& InKey) { return false; }
 
     UFUNCTION(BlueprintPure, Category="Voyage Mirror")
     AVoyageEquipmentActor* GetActiveSlotActor(bool bDucked) const
