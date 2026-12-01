@@ -2,6 +2,10 @@
 
 ## Next
 
+## V3
+
+- Support for Update 7 (v0.11.0.655540)
+
 ## V2
 
 - Add lid names and icons to medium and small containers.

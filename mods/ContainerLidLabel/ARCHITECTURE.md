@@ -100,9 +100,6 @@ This loader does not poll or add a container-processing queue.
 
 ## Editor dependencies and provenance
 
-The editor stand-ins were authored from stock contracts for Steam build 25982825
-(Update 6 beta, Voyage.exe 5.8.2.0) using UE 5.8.2. The current accepted build pin
-is maintained separately in [game-build.json](game-build.json).
 Native mirrors derive from reviewed mappings, stock Blueprint bytecode and
 native registration; the Blueprint stand-ins are authored through BPT.
 
