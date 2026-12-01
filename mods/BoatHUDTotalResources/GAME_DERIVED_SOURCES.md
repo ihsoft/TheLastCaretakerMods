@@ -1,9 +1,5 @@
 # Game-derived source contracts
 
-The current source-build pin is in `game-build.json`. The published V1 targets
-Update 5.5 (`Voyage.exe` version `5.8.1.0`); the generating editor is Unreal
-`5.8.2`.
-
 Reconstructed editor-only identities:
 
 - `/Script/Voyage.VoyageBaseUserWidget : /Script/UMG.UserWidget`
@@ -26,12 +22,7 @@ justification, and uppercase transformation.
 
 The observed IoStore format uses TOC `ReplaceIoChunkHashWithIoHash` and
 container header `SoftPackageReferencesOffset`, matching retoc's `UE5_7`
-profile. That compatibility profile remains explicit in the scripts because
-the installed retoc does not yet name `UE5_8`. The stock HUD's relocation
-contract requires exactly two source-path occurrences in `.uasset` and none
-in `.uexp`. The UE 5.8.2 editor cooks for the UE 5.8.1 game. The release
-contains four packages and displays grid-wide Diesel and Electricity totals
-after a save load; Petrol is excluded.
+profile. The builder uses this profile for extraction and packaging.
 
 UE 5.8.2 enables ZenStore for a direct cook commandlet through its effective
 packaging defaults. The mod build passes `-SkipZenStore` explicitly because

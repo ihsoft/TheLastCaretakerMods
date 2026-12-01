@@ -1,5 +1,4 @@
-# HAND-WRITTEN BUILD TOOL with game-derived contracts revalidated for Steam
-# build 25056839.
+# Build the Boat HUD override from the stock HUD for the selected game build.
 
 param(
     [string]$EngineRoot = 'K:\Epic Games\UE_5.8',
@@ -20,7 +19,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 
-$expectedGameEngineVersion = '5.8.1'
+$gameEngineVersion = (Get-Item -LiteralPath (Join-Path $GameRoot 'Voyage.exe')).VersionInfo.FileVersionRaw.ToString(3)
 $expectedEditorEngineVersion = '5.8.2'
 $retocCompatibilityVersion = 'UE5_7'
 $cookStorage = 'LooseCookedPackageWriter'
@@ -446,7 +445,7 @@ $buildManifest = [ordered]@{
     )
     styleSource = 'Corresponding stock TextBlock at PreConstruct'
     styleProperties = @('Font', 'ColorAndOpacity', 'TextTransformPolicy')
-    engineVersion = $expectedGameEngineVersion
+    engineVersion = $gameEngineVersion
     editorEngineVersion = $editorEngineVersion
     retocCompatibilityVersion = $retocCompatibilityVersion
     legacyImportPackageNameLayout = 'SerializedForFilteredCookedPackages'
