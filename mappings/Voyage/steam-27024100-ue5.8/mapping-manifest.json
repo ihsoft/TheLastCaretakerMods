@@ -1,16 +1,18 @@
 ﻿{
   "kind": "Voyage reflection mappings",
   "gameVersion": "0.11.0.655540",
-  "gameVersionBasis": "Observed in the running game main menu for Steam build 27024100: Early Access - 0.11.0.655540.",
+  "gameVersionBasis": "VoyageSteam-Win64-Shipping.exe Early Access formatter arguments for Steam build 27024100.",
   "steamBuildId": "27024100",
   "engineVersion": "5.8",
   "uassetApiEngineVersion": "VER_UE5_8",
   "generator": "ihsoft/jmap Voyage UE 5.8 compatibility fork",
-  "generatedAtUtc": "2026-12-01T05:56:22.2040774Z",
+  "generatedAtUtc": "2026-12-01T06:44:55.6911017Z",
   "mappingFile": "Voyage-0.11.0.655540.usmap",
-  "mappingLength": 2622517,
+  "mappingLength": 2549870,
   "validation": {
-    "mappingGate": "Test-VoyageMappings.ps1"
+    "mappingGate": "Test-VoyageMappings.ps1",
+    "capture": "Clean main menu with deployed mod containers, mod plugin descriptors and native mod loader inactive.",
+    "stockMooringCable": "BP_ModuleCable_Mooring_C inherits BP_ModuleCable_Base_C. Stock cable JSON roundtrip passed with zero raw exports."
   },
   "revalidateWhen": "Steam build ID changes"
 }
