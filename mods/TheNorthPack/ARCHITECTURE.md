@@ -1,0 +1,19 @@
+# Temperature indicators
+
+## Character HUD
+
+DML loads `/Game/Mods/TheNorthPack/ModActor`. The manager reads the survival temperature for the local character or vehicle driver. It obtains the initial reading from the controller's survival component and receives subsequent readings through temperature notifications. It schedules the HUD update for the next tick so the stock battery widget has finished its own update before the mod writes the label in °C.
+
+The manager keeps the numeric label visible inside any of four stock Location areas — `NorthBastion`, `ArchSnowBiome` (Transfer Gate), `AlpineSurveySnowbiome` and `OutpostASnowBiome`. Outside those areas the stock temperature threshold controls visibility. Locator arrival, departure and changes of possession refresh the context. At startup a 0.5 s retry stops once the reading and widget are ready, or after 30 s. The manager has no frame tick and releases its delegates and timers on EndPlay.
+
+## FLO TH-5 front panel
+
+The manager subscribes to `OnActorRestored` before taking a single snapshot of loaded small heaters. Both paths call `EnsureHeaterPanel`, which checks for an existing panel before attaching one to the heater's `RootMesh`. This covers heaters already placed in the save and heaters restored after DML starts.
+
+Each panel owns one 0.5 s timer for both readings. Without a local camera, or beyond 10 m from it, the callback returns before sampling either value. Within range, the left label rounds `GetHeatFraction() × 100` to show stored heat. The right label rounds `GetFeltTemperatureAt` at the heater mesh's world position. A heater and a nearby character can therefore show different temperatures.
+
+A changed label requests a manual redraw. The text widget has no Tick or animations, and the widget component has automatic ticking disabled. The panel clears its timer on EndPlay.
+
+## Editor-input provenance
+
+The three shipped Blueprints (`ModActor`, `PanelComponent` and `Readout`) are mod-owned. The editor-only [Voyage declarations](Project/EditorSupport/Source/Voyage/RuntimeContracts.h) mirror the native classes, properties, delegate signatures and functions used by those graphs. The [small heater stand-in](Project/Content/Blueprints/Modules/Utility/Heating/BP_Module_Heater_Small.uasset) supplies the stock class identity used by the initial snapshot and attachment filter. At runtime Voyage supplies that heater class and the native implementations.
