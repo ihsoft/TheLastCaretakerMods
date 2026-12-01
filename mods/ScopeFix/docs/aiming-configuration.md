@@ -36,11 +36,7 @@ Current headers and all other export bytes are preserved. X's exact physical
 axis in the native aiming implementation has not been verified; it should not
 be described simply as world-space height.
 
-## Build and compatibility boundary
-
-V1 remains available for Update 5.5 (`Voyage.exe` version `5.8.1.0`); V2 is
-the separately published file for Update 6 beta (`5.8.2.0`). The exact accepted
-Steam build pin is in `game-build.json`, not in this compatibility description.
+## Build checks
 
 The builder extracts fresh stock assets, checks their camera vectors, changes
 only the two intended X values, and verifies the resulting package structure.
