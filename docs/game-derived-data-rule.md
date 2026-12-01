@@ -54,8 +54,20 @@
   `tools/Get-VoyageMappings.ps1`; it reads the installed Steam build ID, selects
   the matching reviewed entry from `mappings/Voyage/`, validates it, and returns
   the path. Run `New-VoyageMappings.ps1` only after that resolver reports that
-  no reviewed mapping matches a genuinely new Steam build ID, and ask the user to
-  start the game before generation.
+  no reviewed mapping matches a genuinely new Steam build ID, or to correct a
+  demonstrated defect in the entry for the installed build.
+- Capture registry mappings from a verified stock session. Before launching
+  Voyage, check the actual installation for active mod containers (including
+  loose triplets in `Content/Paks`, `LogicMods`, and `~mods`), mod plugin
+  descriptors and native mod loaders. A mod manager's disabled list alone
+  does not establish this. If the game is already running, establish that it
+  was launched with those files inactive. Otherwise coordinate a clean
+  restart with the user before capture. Temporarily isolated files must be
+  recorded and restored after the capture session exits. Load only the main
+  menu. The dumper sees live reflected classes: a mod can replace a stock
+  Blueprint's superclass and properties while the USMAP structural check
+  still passes. A clean session is needed for generation. Ordinary mapping
+  resolution and mod builds can use the reviewed file with mods installed.
 - Except for the reviewed mapping registry and maintained project inputs above,
   commit the method, not the snapshot.
   Reusable game identification, extraction, inspection, patching, and disassembly

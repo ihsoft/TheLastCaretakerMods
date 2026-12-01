@@ -207,6 +207,30 @@ function Invoke-JmapDumper {
     }
 }
 
+function Get-DeployedModFiles([string]$Root) {
+    $project = Join-Path $Root 'Voyage'
+    $paks = (Get-Item -LiteralPath (Join-Path $project 'Content\Paks')).FullName
+    Get-ChildItem -LiteralPath $paks -File -Recurse -Force | Where-Object {
+        $_.Extension -in '.pak', '.ucas', '.utoc' -and
+            ($_.DirectoryName -ne $paks -or
+             $_.Name -notmatch '^(global|pakchunk\d+(optional)?-Windows)(\.pak|\.utoc|(?:_s\d+)?\.ucas)$')
+    }
+    $mods = Join-Path $project 'Mods'
+    if (Test-Path -LiteralPath $mods -PathType Container) {
+        Get-ChildItem -LiteralPath $mods -Filter '*.uplugin' -File -Recurse -Force
+    }
+    $bin = Join-Path $project 'Binaries\Win64'
+    foreach ($proxy in 'version.dll', 'dwmapi.dll', 'xinput1_3.dll', 'dinput8.dll', 'UE4SS.dll', 'ue4ss\UE4SS.dll') {
+        $path = Join-Path $bin $proxy
+        if (Test-Path -LiteralPath $path -PathType Leaf) { Get-Item -LiteralPath $path -Force }
+    }
+}
+
+$deployedMods = @(Get-DeployedModFiles $GameRoot)
+if ($deployedMods.Count) {
+    $paths = $deployedMods.FullName -join [Environment]::NewLine
+    throw "Cannot capture stock mappings with deployed mod files. Arrange a clean restart. Detected files:`n$paths"
+}
 $gameProcess = Get-RequiredVoyageProcess
 $fingerprintText = (& $fingerprintScript -GameRoot $GameRoot) -join [Environment]::NewLine
 $fingerprint = $fingerprintText | ConvertFrom-Json

@@ -17,12 +17,13 @@ walk mapping directories nor inspect generation scripts on this successful
 path.
 
 If no reviewed entry matches, the resolver exits non-zero and explicitly says
-not to regenerate automatically. Confirm that the Steam build ID is genuinely
-new, ask the user to start Voyage, and only then use the generator below.
+not to regenerate automatically. Confirm the Steam build ID, check the
+installation for active mods, then arrange a clean launch with the user.
 
 ## `New-VoyageMappings.ps1`
 
-This is the exceptional refresh path after a confirmed game update:
+Use this workflow after a confirmed game update or when repairing a demonstrated
+mapping defect on the same build:
 
 ```powershell
 .\tools\New-VoyageMappings.ps1
@@ -33,7 +34,15 @@ The sandbox does not expose the running Voyage process to this tool: an
 in-sandbox attempt reports that Voyage is not running even when it is open.
 Check the process from the same outside-sandbox context used for generation.
 
-Start Voyage first; exactly one running shipping process is a precondition.
+Follow the [stock-session check](../docs/game-derived-data-rule.md) before
+starting Voyage. Inspect files at their deployed locations, including manually
+installed packages, and reach the main menu with mods inactive. An already
+running session of unknown provenance requires a clean restart. At capture time
+the generator checks the Paks tree, mod descriptors under `Voyage/Mods` and
+known native loader filenames in `Voyage/Binaries/Win64`. It reports detected
+paths and stops before attaching to Voyage. The operator still verifies how
+the current process was launched and checks any other installed loader.
+Exactly one running shipping process is a precondition.
 The script never starts or stops the game. It returns a new candidate below
 `Tmp/mappings/` only after validation. If it reports a missing or invalid
 canonical dumper, run `Publish-JmapBinary.ps1` and retry; do not rebuild the
