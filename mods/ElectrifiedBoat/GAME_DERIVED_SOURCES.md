@@ -55,14 +55,7 @@ only if the build or game test fails.
 - The mod records each successful external registration and removes it at
   actor EndPlay only when the current owner is still the recorded module.
 
-## Compatibility boundary
-
-The current build's reflected owners, property and function types, callable
-pins, Blueprint bindings, TestBoat attachment identities and stock
-surface-pairing bytecode match the generator's contracts. The native lifecycle
-and external-transfer behavior was inspected on an earlier build and has not
-been re-derived for this one. Save restoration and cleanup/removal remain
-outside the established compatibility scope. Shared contracts are documented in:
+## Shared contracts
 
 - [Actor attachment and save restoration](../../docs/vehicle-and-hud-modding-patterns-knowledge.md#actor-attachment-and-save-restoration)
 - [External socket registration](../../docs/boat-resource-socket-architecture-knowledge.md#external-socket-registration)

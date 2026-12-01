@@ -20,7 +20,6 @@ $repoRoot = (Resolve-Path -LiteralPath (Join-Path $modRoot '..\..')).Path
 $package = (Resolve-Path -LiteralPath $PackageRoot).Path
 $utoc = Join-Path $package ($containerName + '.utoc')
 $manifestPath = Join-Path $package 'build-manifest.json'
-$autoloadPath = Join-Path $package ($containerName + '.autoload')
 $expectedListPath = Join-Path $package 'expected-packages.txt'
 $levelInstanceMirrorPath = Join-Path $modRoot 'Source\Voyage\VoyageLevelInstanceComponent.h'
 $generatorSourcePath = Join-Path $modRoot 'Source\ElectrifiedBoatGenerator\GenerateElectrifiedBoatCommandlet.cpp'
@@ -65,7 +64,6 @@ foreach ($required in @(
     (Join-Path $package ($containerName + '.ucas')),
     $utoc,
     $manifestPath,
-    $autoloadPath,
     $expectedListPath
 )) {
     if (-not (Test-Path -LiteralPath $required -PathType Leaf)) {
@@ -99,10 +97,6 @@ if (@($manifest.ownedPackages).Count -ne 1 -or
     throw 'Build manifest does not describe the exact one-package, no-diagnostic, no-Tick runtime.'
 }
 
-$expectedAutoload = 'entryClass: ' + $entryClass + [Environment]::NewLine
-if ([IO.File]::ReadAllText($autoloadPath) -cne $expectedAutoload) {
-    throw 'The .autoload sidecar does not name the exact ModActor entry class.'
-}
 $expectedPackages = @(Get-Content -LiteralPath $expectedListPath)
 if ($expectedPackages.Count -ne 1 -or
     [string]$expectedPackages[0] -cne $expectedPackage) {

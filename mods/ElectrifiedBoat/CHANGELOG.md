@@ -2,4 +2,6 @@
 
 ## Next
 
-<!-- Add concise player-facing changes for the next numbered release. -->
+## V3
+
+- Support for Update 7 (v0.11.0.655540)

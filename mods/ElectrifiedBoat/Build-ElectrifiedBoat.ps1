@@ -262,12 +262,6 @@ $expectedListPath = Join-Path $package 'expected-packages.txt'
     $expectedPackage + [Environment]::NewLine,
     (New-Object Text.UTF8Encoding($false)))
 
-$autoloadPath = Join-Path $package ($containerName + '.autoload')
-[IO.File]::WriteAllText(
-    $autoloadPath,
-    ('entryClass: ' + $entryClass + [Environment]::NewLine),
-    (New-Object Text.UTF8Encoding($false)))
-
 $containerFiles = @(
     (Join-Path $package ($containerName + '.pak')),
     (Join-Path $package ($containerName + '.ucas')),
