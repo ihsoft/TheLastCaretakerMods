@@ -2,16 +2,7 @@
 
 This file records source contracts whose correctness depends on a specific
 The Last Caretaker build, whether extracted automatically or reconstructed by
-hand. The current candidate pin is in `game-build.json`.
-
-## Build-bound game identity
-
-The pin in `game-build.json` binds the exact sources and build inputs; it is
-not a runtime compatibility allowlist. A later Steam build may still run the
-existing package. The published Nexus version lives in `version.txt`;
-source and release compatibility are in `VERSION.json`. Exact package identity
-belongs to the release manifest. Use this source inventory to locate contracts
-affected by a game update.
+hand. Use this inventory to locate contracts affected by a game update.
 
 ## Game asset contracts
 

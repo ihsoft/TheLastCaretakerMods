@@ -24,7 +24,7 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-$expectedGameEngineVersion = '5.8.1'
+$gameEngineVersion = (Get-Item -LiteralPath (Join-Path $GameRoot 'Voyage.exe')).VersionInfo.FileVersionRaw.ToString(3)
 $expectedEditorEngineVersion = '5.8.2'
 $sourceRetocEngineVersion = 'UE5_8'
 $targetRetocEngineVersion = 'UE5_7'
@@ -374,7 +374,7 @@ $manifest = [ordered]@{
     createdAtUtc = [DateTime]::UtcNow.ToString('o')
     dirtySource = ($sourceStatus.Count -gt 0)
     sourceStatus = $sourceStatus
-    gameEngineVersion = $expectedGameEngineVersion
+    gameEngineVersion = $gameEngineVersion
     editorEngineVersion = $actualEngineVersion
     sourceRetocEngineVersion = $sourceRetocEngineVersion
     targetRetocEngineVersion = $targetRetocEngineVersion

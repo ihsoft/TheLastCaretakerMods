@@ -104,8 +104,8 @@ $candidateResult = Get-ModAssetJson `
 $stockResult = Get-GameAssetJson `
     -Query 'Voyage/Content/Blueprints/Vehicles/BP_Forklift_Possesable.uasset'
 
-$candidateExports = @(Get-Content -LiteralPath $candidateResult.jsonPath -Raw | ConvertFrom-Json)
-$stockExports = @(Get-Content -LiteralPath $stockResult.jsonPath -Raw | ConvertFrom-Json)
+$candidateExports = Get-Content -LiteralPath $candidateResult.jsonPath -Raw | ConvertFrom-Json
+$stockExports = Get-Content -LiteralPath $stockResult.jsonPath -Raw | ConvertFrom-Json
 $candidateClasses = @($candidateExports | Where-Object { [string]$_.Type -ceq 'BlueprintGeneratedClass' })
 $stockClasses = @($stockExports | Where-Object { [string]$_.Type -ceq 'BlueprintGeneratedClass' })
 if ($candidateClasses.Count -ne 1 -or $stockClasses.Count -ne 1) {

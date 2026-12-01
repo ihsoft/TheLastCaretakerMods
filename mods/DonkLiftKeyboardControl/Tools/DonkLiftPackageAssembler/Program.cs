@@ -60,6 +60,8 @@ internal static class Program
             (long Offset, long Size)[] originalPayloadRanges = stock.Exports.Select(export => (export.SerialOffset, export.SerialSize)).ToArray();
 
             int stockClassIndex = FindUniqueClass(stock);
+            string[] originalPropertyNames = ((ClassExport)stock.Exports[stockClassIndex]).LoadedProperties
+                .Select(property => property.Name.ToString()).ToArray();
             string[] stockRawExports = stock.Exports.Where(export => export is RawExport).Select(export => export.ObjectName.ToString()).ToArray();
 
             var assembler = new FunctionAssembler(stock, donor, stockClassIndex, donorClassIndex, donorFunctions.Values);
@@ -92,7 +94,8 @@ internal static class Program
                 "An original export identity changed in memory.");
             Require(stock.GetNameMapIndexList().Take(originalNames.Length).Select(value => value.Value).SequenceEqual(originalNames),
                 "An original name-map entry changed or moved.");
-            Require(stockClass.LoadedProperties.Length == 54, "Stock class own-property count changed.");
+            Require(stockClass.LoadedProperties.Select(property => property.Name.ToString()).SequenceEqual(originalPropertyNames),
+                "Stock class own properties changed during assembly.");
             Require(!stock.GetNameMapIndexList().Any(name => name.Value.Contains("UberGraph", StringComparison.OrdinalIgnoreCase)), "Merged name map contains an UberGraph symbol.");
             Require(!stock.Imports.Select((_, index) => ImportPath(stock, index)).Any(path => path.Contains("/Game/Mods/DonkLiftKeyboard/BP_Forklift_Original", StringComparison.Ordinal)),
                 "Merged package retains a relocated-parent import.");
@@ -102,7 +105,7 @@ internal static class Program
             var reopened = new UAsset(outputPath, EngineVersion.VER_UE5_8, new Usmap(mappingsPath));
             reopened.SetSerializationEngineVersion(EngineVersion.VER_UE5_8);
             Require(reopened.VerifyBinaryEquality(), "Merged package does not losslessly reopen/write.");
-            ValidateReopened(reopened, originalExportCount, originalImportCount, originalNames, originalExports, stockRawExports);
+            ValidateReopened(reopened, originalExportCount, originalImportCount, originalNames, originalExports, stockRawExports, originalPropertyNames);
             RequireOriginalPayloadEquality(stock, stockPath, originalPayloadRanges, reopened, outputPath, stockClassIndex, originalExportCount);
 
             var report = new
@@ -142,7 +145,7 @@ internal static class Program
         }
     }
 
-    private static void ValidateReopened(UAsset asset, int originalExportCount, int originalImportCount, string[] originalNames, string[] originalExports, string[] originalRawExports)
+    private static void ValidateReopened(UAsset asset, int originalExportCount, int originalImportCount, string[] originalNames, string[] originalExports, string[] originalRawExports, string[] originalPropertyNames)
     {
         Require(asset.Exports.Count == originalExportCount + FunctionNames.Length, "Reopened export count mismatch.");
         Require(asset.Imports.Count >= originalImportCount, "Reopened import table lost stock entries.");
@@ -154,7 +157,8 @@ internal static class Program
             "Reopened package retains a relocated-parent import.");
         int classIndex = FindUniqueClass(asset);
         var classExport = (ClassExport)asset.Exports[classIndex];
-        Require(classExport.LoadedProperties.Length == 54, "Reopened stock class own-property count changed.");
+        Require(classExport.LoadedProperties.Select(property => property.Name.ToString()).SequenceEqual(originalPropertyNames),
+            "Reopened class own properties differ from stock.");
         foreach (string name in FunctionNames)
         {
             int functionIndex = FindUniqueFunction(asset, name);
