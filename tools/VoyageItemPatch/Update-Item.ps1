@@ -22,7 +22,7 @@ $editor=Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe'
 $recipeObject=Get-Content -LiteralPath $Recipe -Raw | ConvertFrom-Json
 if($recipeObject.asset -cnotmatch '^/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+$') { throw 'Invalid recipe package.' }
 $mapping=& (Join-Path $repository 'tools/Get-VoyageMappings.ps1') -GameRoot $GameRoot
-if($mapping.steamBuildId -cne '25982825' -or $mapping.engineVersion -notlike '5.8*') { throw 'Item profile supports reviewed Steam 25982825 / UE 5.8 only; review the profile for this game build.' }
+if($mapping.steamBuildId -notin '25982825','26971318','27024100' -or $mapping.engineVersion -notlike '5.8*') { throw 'No reviewed VoyageItem profile for this game build.' }
 $extraction=& (Join-Path $repository 'tools/Extract-VoyagePackage.ps1') -GameRoot $GameRoot -Source Game -Filter ('Voyage/Content/'+$recipeObject.asset.Substring(6)+'.uasset') -OutputRoot (Join-Path $output 'original')
 $manifest=Get-Content -LiteralPath $extraction.manifestPath -Raw | ConvertFrom-Json
 if($manifest.source -cne 'Game' -or $manifest.steamBuildId -cne $mapping.steamBuildId -or @($manifest.assets).Count -ne 1) { throw 'Expected one current-game source asset.' }

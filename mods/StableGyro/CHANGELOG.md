@@ -2,6 +2,10 @@
 
 ## Next
 
+## V8
+
+- Support for Update 7 (v0.11.0.655540)
+
 ## V7
 
 - Added a compass to the Gyro.

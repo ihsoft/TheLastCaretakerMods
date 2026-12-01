@@ -33,6 +33,8 @@ namespace ItemPatchNames
     inline constexpr const TCHAR* Tables=TEXT("tables");
     inline constexpr const TCHAR* Reopen=TEXT("Reopen");
     inline constexpr const TCHAR* CraftingLocationGenerator=TEXT("CraftingLocationGenerator");
+    inline constexpr const TCHAR* CraftingLocationValidator=TEXT("CraftingLocationValidator");
+    inline constexpr const TCHAR* ValidatorName=TEXT("validatorName");
     inline constexpr const TCHAR* Empty=TEXT("");
     inline constexpr const TCHAR* Variables=TEXT("variables");
     inline constexpr const TCHAR* UberGraphFrame=TEXT("UberGraphFrame");

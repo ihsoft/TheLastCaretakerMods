@@ -6,8 +6,10 @@ mappings, native support preparation, replacement, fresh editor reopen, cook
 and complete semantic comparison. Run it once; do not manually extract the item,
 copy native headers into the project or build a project target first.
 
-The tool reconstructs VoyageItem with its owned default crafting-generator
-subobject, reviewed on Steam 25982825 / UE 5.8. Recipes allow zero changes or
+The tool reconstructs VoyageItem and its owned default crafting generator.
+Steam build 25982825 uses two exports. On builds 26971318 and 27024100 the gyro item also
+owns a native `VoyageCraftingLocationValidator`. The importer restores its
+item reference, ownership and placement settings. Recipes allow zero changes or
 one `DroppedActor` soft-class replacement,
 guarded by the exact expected original reference. Other fields, shapes and game
 builds fail rather than falling back to an older asset or partial serialization.
@@ -52,13 +54,14 @@ and the comparison evidence. A failed command is not a usable update result.
 
 The project declares its provider through
 [EditorSupport.json](unreal-editor-support.md#prepare-declared-project-dependencies).
-It must load `Voyage` and `VoyageItemPatchEditor`. The tool owns
-`VoyageItemPatch/Profile/` and `VoyageItemPatch/Source/VoyageItemPatchEditor/`.
+It must load `Voyage` and `VoyageItemPatchEditor`. Use the tool's
+`VoyageItemPatch/Profile/` for 25982825 or `VoyageItemPatch/Profile-26971318/`
+for 26971318 and 27024100. Both profiles use `VoyageItemPatch/Source/VoyageItemPatchEditor/`.
 The profile headers must compile inside the single `Voyage` module to preserve
 their `/Script/Voyage` identities. Mod-specific native stubs remain with the mod;
 compose these source trees into one provider instead of defining two competing
 Voyage modules. The owner supplies the plugin descriptor, Voyage module build
-rules and registration. In the project declaration, add the tool's `Profile/`
+rules and registration. In the project declaration, add the matching profile
 as an overlay at `Source/Voyage`, and its `Source/VoyageItemPatchEditor/` at
 `Source/VoyageItemPatchEditor`. Overlay source paths are relative to the owner's
 plugin descriptor. Declare Voyage as Runtime and VoyageItemPatchEditor as Editor;
@@ -77,7 +80,7 @@ ones are created as explicitly marked editor placeholders. They do not become
 runtime replacements merely because they exist in the project. The release
 producer selects the actual shipped packages.
 
-The tool compares both serialized exports, all represented values, object
+The tool compares every serialized export, all represented values, object
 references, localization and the unversioned/version contract after cook. Only
 the recipe's replacement may differ from the current original. A changed
 expected reference or unsupported shape fails before asset replacement.

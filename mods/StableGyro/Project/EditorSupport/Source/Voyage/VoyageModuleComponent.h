@@ -6,10 +6,16 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
+#include "VoyageItemResourceType.h"
 #include "VoyageModuleComponent.generated.h"
 
 UCLASS(BlueprintType)
 class VOYAGE_API UVoyageModuleComponent : public UActorComponent
 {
     GENERATED_BODY()
+
+public:
+    // Stock getter, Steam 25982825, verified native thunk 0x14532e790.
+    UFUNCTION(BlueprintPure, Category="Resources")
+    double GetResourceAmount(EModuleResourceType Type) const { return 0.0; }
 };

@@ -28,16 +28,23 @@ for patch in recipe['patches']:
     for key in ('expect','value'):
         require(isinstance(patch[key],str) and re.fullmatch(r'/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+\.[A-Za-z0-9_]+_C',patch[key]), 'Invalid soft class path')
 asset=json.loads(Path(args.source).read_text(encoding='utf-8-sig'))
-require(len(asset['Exports'])==2, 'Profile requires exactly two fully parsed exports')
-require([e['ObjectName'] for e in asset['Exports']]==['BP_CraftingLocationGenerator_Default_C_0',name], 'Unsupported export shape/order')
+exports = asset['Exports']
+require(len(exports) in (2, 3), 'Unsupported number of item exports')
+has_validator = len(exports) == 3
+expected_names = ['BP_CraftingLocationGenerator_Default_C_0']
+if has_validator:
+    expected_names.append('VoyageCraftingLocationValidator_0')
+require([e['ObjectName'] for e in exports] == expected_names + [name], 'Unsupported export shape/order')
 require(all('Data' in e for e in asset['Exports']), 'Unparsed export')
 def class_path(index):
     require(index<0, 'Unsupported local export class')
     entry=asset['Imports'][-index-1]
     return (class_path(entry['OuterIndex'])+'.' if entry['OuterIndex'] else '')+entry['ObjectName']
-require(class_path(asset['Exports'][1]['ClassIndex'])=='/Script/Voyage.VoyageItem', 'Unsupported root class')
+require(class_path(exports[-1]['ClassIndex'])=='/Script/Voyage.VoyageItem', 'Unsupported root class')
 require(class_path(asset['Exports'][0]['ClassIndex'])=='/Game/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.BP_CraftingLocationGenerator_Default_C', 'Unsupported inner class')
-require(asset['Exports'][0]['OuterIndex']==2 and asset['Exports'][1]['OuterIndex']==0, 'Unsupported object ownership')
+if has_validator:
+    require(class_path(exports[1]['ClassIndex']) == '/Script/Voyage.VoyageCraftingLocationValidator', 'Unsupported validator class')
+require(all(e['OuterIndex'] == len(exports) for e in exports[:-1]) and exports[-1]['OuterIndex'] == 0, 'Unsupported object ownership')
 
 if args.mode=="prepare":
     variables=json.loads(Path(args.schema).read_text(encoding="utf-8-sig"))
@@ -49,7 +56,7 @@ if args.mode=="prepare":
         if index == 0: return 'None'
         if index > 0:
             e=asset['Exports'][index-1]
-            return package + '.' + asset['Exports'][1]['ObjectName'] + ((':' + e['ObjectName']) if index == 1 else '')
+            return package + '.' + name + ((':' + e['ObjectName']) if e['OuterIndex'] else '')
         imp=asset['Imports'][-index-1]
         return ref(imp['OuterIndex']) + '.' + imp['ObjectName'] if imp['OuterIndex'] else imp['ObjectName']
     def quote(s): return json.dumps(s, ensure_ascii=False)
@@ -68,8 +75,9 @@ if args.mode=="prepare":
             path=v['AssetPath']; name=path['PackageName']
             return 'None' if name=='None' else quote(name+'.'+path['AssetName']+(':'+v['SubPathString'] if v['SubPathString'] else ''))
         if t=='VectorPropertyData': return '('+','.join(k+'='+str(v[k]) for k in ('X','Y','Z'))+')'
+        if t=='RotatorPropertyData': return '('+','.join(k+'='+str(v[k]) for k in ('Pitch','Yaw','Roll'))+')'
         if t=='StructPropertyData':
-            if p['StructType']=='Vector': return value(v[0])
+            if p['StructType'] in ('Vector','Rotator'): return value(v[0])
             return '('+','.join(x['Name']+'='+value(x) for x in v)+')'
         if t=='ArrayPropertyData': return '('+','.join(value(x) for x in v)+')'
         if t=='MapPropertyData':
@@ -97,9 +105,11 @@ if args.mode=="prepare":
         if imp['ClassName'] in ('Texture2D','VoyageItemCategoryAsset','VoyageItemMaterial','VoyageItemPart'):
             spec['dependencies'].append({'path':ref(-i-1),'class':imp['ClassName']})
 
+    if has_validator:
+        spec['validatorName'] = exports[1]['ObjectName']
     for patch in recipe['patches']:
-        require(spec['properties'][1].get(patch['property'])==quote(patch['expect']), 'Unexpected original '+patch['property'])
-        spec['properties'][1][patch['property']]=quote(patch['value'])
+        require(spec['properties'][-1].get(patch['property'])==quote(patch['expect']), 'Unexpected original '+patch['property'])
+        spec['properties'][-1][patch['property']]=quote(patch['value'])
     def collect_tables(obj):
         if isinstance(obj,dict):
             if obj.get('HistoryType')=='StringTableEntry':

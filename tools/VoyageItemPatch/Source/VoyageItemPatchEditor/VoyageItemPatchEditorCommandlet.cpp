@@ -104,6 +104,14 @@ int32 UVoyageItemPatchEditorCommandlet::Main(const FString& Params)
     FString BlueprintPath=Spec->GetStringField(ItemPatchNames::Blueprint);
     FString Name=FPackageName::GetShortName(Package);
     const auto& Properties=Spec->GetArrayField(ItemPatchNames::Properties);
+    FString ValidatorName;
+    const bool HasValidator = Spec->TryGetStringField(ItemPatchNames::ValidatorName, ValidatorName);
+    auto* ValidatorProperty = FindFProperty<FObjectPropertyBase>(UVoyageItem::StaticClass(), ItemPatchNames::CraftingLocationValidator);
+    if (HasValidator != (ValidatorProperty != nullptr))
+    {
+        UE_LOG(LogTemp, Error, TEXT("The project VoyageItem mirror does not match the stock placement validator layout"));
+        return 2;
+    }
     if(FParse::Param(*Params,ItemPatchNames::Preflight))
     {
         if(UBlueprint* Existing=LoadObject<UBlueprint>(nullptr,*BlueprintPath,nullptr,LOAD_NoWarn))
@@ -131,12 +139,14 @@ int32 UVoyageItemPatchEditorCommandlet::Main(const FString& Params)
         return 0;
     }
     UObject* Item=nullptr; UObject* Generator=nullptr; UBlueprint* BP=nullptr;
+    UObject* Validator = nullptr;
     if(FParse::Param(*Params,ItemPatchNames::Reopen))
     {
         BP=LoadObject<UBlueprint>(nullptr,*BlueprintPath); check(BP);
         Item=LoadObject<UObject>(nullptr,*(Package+ItemPatchNames::ObjectSeparator+Name)); check(Item);
         auto* Prop=FindFProperty<FObjectPropertyBase>(Item->GetClass(),ItemPatchNames::CraftingLocationGenerator); check(Prop);
         Generator=Prop->GetObjectPropertyValue_InContainer(Item); check(Generator);
+        if (HasValidator) Validator = ValidatorProperty->GetObjectPropertyValue_InContainer(Item);
     }
     else
     {
@@ -194,16 +204,26 @@ int32 UVoyageItemPatchEditorCommandlet::Main(const FString& Params)
         Save(BP);
         Item=NewAsset(UVoyageItem::StaticClass(),Package+ItemPatchNames::ObjectSeparator+Name);
         Generator=NewObject<UObject>(Item,BP->GeneratedClass,*Spec->GetStringField(ItemPatchNames::InnerName),RF_Public|RF_Transactional);
+        if (HasValidator)
+        {
+            Validator = NewObject<UObject>(Item, ValidatorProperty->PropertyClass, *ValidatorName, RF_NoFlags);
+            Import(Validator, Properties[1]->AsObject());
+        }
         Import(Generator,Properties[0]->AsObject());
-        Import(Item,Properties[1]->AsObject());
+        Import(Item,Properties.Last()->AsObject());
         const auto& Texts=Spec->GetArrayField(ItemPatchNames::TextProperties);
-        ImportTexts(Generator,Texts[0]->AsObject()); ImportTexts(Item,Texts[1]->AsObject());
+        ImportTexts(Generator,Texts[0]->AsObject()); ImportTexts(Item,Texts.Last()->AsObject());
         Save(Item);
     }
     check(Generator->GetOuter()==Item);
     auto Report=MakeShared<FJsonObject>();
     Report->SetObjectField(ItemPatchNames::Generator,Read(Generator,Properties[0]->AsObject()));
-    Report->SetObjectField(ItemPatchNames::Item,Read(Item,Properties[1]->AsObject()));
+    if (HasValidator)
+    {
+        if (!Validator || Validator->GetOuter() != Item || Validator->GetName() != ValidatorName) return 2;
+        Report->SetObjectField(ItemPatchNames::CraftingLocationValidator, Read(Validator, Properties[1]->AsObject()));
+    }
+    Report->SetObjectField(ItemPatchNames::Item,Read(Item,Properties.Last()->AsObject()));
     TArray<TSharedPtr<FJsonValue>> Fields;
     for(TFieldIterator<FProperty> It(BP->GeneratedClass);It;++It) Fields.Add(MakeShared<FJsonValueString>(It->GetName()));
     Report->SetArrayField(ItemPatchNames::GeneratorSchema,Fields);

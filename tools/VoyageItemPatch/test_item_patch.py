@@ -78,6 +78,26 @@ class RecipeTests(unittest.TestCase):
         self.recipe['patches'] = []
         self.assertEqual(self.run_tool('compare', self.source).returncode, 0)
 
+    def test_item_with_owned_placement_validator(self):
+        generator, item = self.source['Exports']
+        self.source['Imports'].append({'ObjectName': 'VoyageCraftingLocationValidator', 'OuterIndex': -1, 'ClassName': 'Class'})
+        validator = {'ObjectName': 'VoyageCraftingLocationValidator_0', 'ClassIndex': -5, 'OuterIndex': 3,
+                     'TemplateIndex': 0, 'ObjectFlags': '', 'Extras': '', 'Data': [prop('AllowWithWater', 'BoolPropertyData', False)]}
+        generator['OuterIndex'] = 3
+        self.source['Exports'] = [generator, validator, item]
+        item['Data'].append(prop('CraftingLocationValidator', 'ObjectPropertyData', 2))
+        result = self.run_tool('prepare')
+        self.assertEqual(result.returncode, 0, result.stderr)
+        spec = json.loads((self.root/'result.json').read_text())
+        self.assertEqual(spec['validatorName'], validator['ObjectName'])
+        self.assertEqual(spec['properties'][1]['AllowWithWater'], 'False')
+        self.assertIn(':VoyageCraftingLocationValidator_0', spec['properties'][2]['CraftingLocationValidator'])
+        self.recipe['patches'] = []
+        self.assertEqual(self.run_tool('compare', self.source).returncode, 0)
+        changed = copy.deepcopy(self.source)
+        changed['Exports'][1]['Data'][0]['Value'] = True
+        self.assertNotEqual(self.run_tool('compare', changed).returncode, 0)
+
     def test_only_recipe_change_passes(self):
         self.assertEqual(self.run_tool('compare', self.patched()).returncode, 0)
 

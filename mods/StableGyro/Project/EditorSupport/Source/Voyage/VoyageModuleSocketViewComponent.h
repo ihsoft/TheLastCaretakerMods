@@ -1,4 +1,4 @@
-// ORDINAL-COMPLETE EDITOR-ONLY SERIALIZATION MIRROR: Steam build 25982825,
+// ORDINAL-COMPLETE EDITOR-ONLY SERIALIZATION MIRROR: Steam build 26971318,
 // UE 5.8. Property order and outer property types come from the reviewed Voyage
 // mappings. Unused nested structs and one unused enum intentionally carry only
 // identity/type placeholders. Authored values come from the current stock Gyro
@@ -94,7 +94,8 @@ public:
     UFUNCTION(Category="ModuleSocketComponent", BlueprintPure)
     bool IsSocketConnectedOrHasCable() const { return false; }
 
-    // Exact current mapping order: all 36 own properties are represented.
+    // The shipping schema has 38 slots, including the three cache elements.
+    UPROPERTY() TSoftObjectPtr<UObject> MountedCableSelector;
     UPROPERTY() float ItemTransferTimer = 0.0f;
     UPROPERTY(Category="ModuleSocketComponent", EditAnywhere) uint32 SocketID = 0;
     UPROPERTY() float LeakMultiplier = 0.0f;
@@ -123,6 +124,7 @@ public:
     UPROPERTY() TWeakObjectPtr<UObject> ModuleOwner;
     UPROPERTY() TWeakObjectPtr<UObject> ModuleOwnerOriginal;
     UPROPERTY() TWeakObjectPtr<UObject> ConnectionCable;
+    UPROPERTY() TWeakObjectPtr<UObject> MountedCable;
     UPROPERTY(Category="ModuleSocketComponent", BlueprintReadOnly) TObjectPtr<UObject> SocketCollisionBox;
     UPROPERTY() TObjectPtr<UObject> NiagaraFX;
     UPROPERTY() TObjectPtr<UObject> NiagaraFXLeak;
