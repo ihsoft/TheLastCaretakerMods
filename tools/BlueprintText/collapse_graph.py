@@ -172,6 +172,12 @@ def collapse(document, selection, selected, name, boundary_names=None):
         if source_type['PinCategory'] in ('"object"', '"class"'):
             ignored.add('PinSubCategoryObject')
         if (source_type['PinCategory'] == target_type['PinCategory'] == '"object"'
+                and source_type['ContainerType'] == target_type['ContainerType'] == 'None'):
+            # An existing by-value object edge can connect a wrapped property
+            # to a raw receiver. Preserve the wrapper on the source/tunnel and
+            # the original target type, just as for a derived-to-base edge.
+            ignored.add('bIsUObjectWrapper')
+        if (source_type['PinCategory'] == target_type['PinCategory'] == '"object"'
                 and source_type['PinSubCategory'] == '"self"'
                 and target_type['PinSubCategory'] == '""'):
             # Collapsing stays inside this Blueprint, so self keeps its owner.

@@ -42,6 +42,29 @@ def fixture():
 
 
 class NestedGraphsTests(unittest.TestCase):
+    def test_native_serialization_groups_descendants_without_losing_state(self):
+        source = fixture()
+        root, child, inner = source['graphs']
+        sibling = copy.deepcopy(inner)
+        sibling['name'] = 'Sibling'
+        sibling['properties']['GraphGuid'] = 'D'*32
+        sibling['owner'].update(graph='A'*32, node='OtherOperation')
+        operation = copy.deepcopy(root['body']['nodes'][0])
+        operation['id'] = 'OtherOperation'
+        for index, pin in enumerate(operation['pins'].values(), 6):
+            pin['id'] = str(index)*32
+        root['body']['nodes'].append(operation)
+        source['graphs'] = [root, child, sibling, inner]
+        original = copy.deepcopy(source)
+        encoded = native(source)
+        self.assertEqual([g['properties']['GraphGuid'] for g in encoded['graphs']],
+                         [letter*32 for letter in 'ABCD'])
+        self.assertEqual(source, original)
+        reopened = compact(encoded)
+        self.assertEqual(compare(source, reopened), [])
+        select_graph(reopened, 'C'*32)['body']['nodes'][0]['properties']['NodeComment'] = '"Changed"'
+        self.assertTrue(compare(source, reopened))
+
     def test_roundtrip_and_scoped_selection(self):
         source = fixture()
         self.assertEqual(compare(source, compact(native(source))), [])

@@ -3,7 +3,9 @@ import copy
 from contextlib import redirect_stdout
 import io
 import json
+import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import unittest
@@ -201,6 +203,28 @@ class CollapseTests(unittest.TestCase):
         entry_pin = next(iter(select_graph(after, result['childGraph'])['body']['nodes'][0]['pins'].values()))
         self.assertEqual(after['pinTemplates'][entry_pin['type']]['PinType.PinSubCategory'], '"self"')
 
+    def test_existing_wrapped_object_edge_preserves_both_pin_types(self):
+        source = fixture()
+        source['pinTemplates']['int'] = {'PinType.PinCategory': '"object"',
+            'PinType.PinSubCategoryObject': '"/Script/CoreUObject.Class\'/Script/Engine.SceneComponent\'"'}
+        source['pinTemplates']['wrapped'] = {'PinType.PinCategory': '"object"',
+            'PinType.PinSubCategoryObject': '"/Script/CoreUObject.Class\'/Script/Engine.StaticMeshComponent\'"',
+            'PinType.bIsUObjectWrapper': 'True'}
+        source['graphs'][0]['body']['nodes'][0]['pins']['out:Input']['type'] = 'wrapped'
+        after, result = collapse(source, 'Run', ['Math'], 'UseComponent')
+        child = select_graph(after, result['childGraph'])
+        entry_pin = next(iter(child['body']['nodes'][0]['pins'].values()))
+        template = after['pinTemplates'][entry_pin['type']]
+        self.assertEqual(template['PinType.bIsUObjectWrapper'], 'True')
+        self.assertEqual(template['PinType.PinSubCategoryObject'],
+                         source['pinTemplates']['wrapped']['PinType.PinSubCategoryObject'])
+        self.assertEqual(child['body']['nodes'][1]['pins']['in:A']['type'], 'int')
+        verify_inverse(source, after, result['childGraph'])
+        for metadata in source['pinTemplates'].values():
+            metadata['PinType.ContainerType'] = 'Array'
+        with self.assertRaisesRegex(ValueError, 'type conversion'):
+            collapse(source, 'Run', ['Math'], 'UnsupportedWrapperArrayConversion')
+
     def test_existing_scalar_real_conversion_stays_at_consumer(self):
         source = fixture()
         source['pinTemplates']['int'] = {'PinType.PinCategory': '"real"', 'PinType.PinSubCategory': '"double"'}
@@ -244,6 +268,45 @@ class CollapseWorkspaceTests(unittest.TestCase):
         self.asset = bw.target(self.project, '/Game/Test')
         self.asset.parent.mkdir(parents=True)
         self.asset.write_bytes(b'accepted project bytes')
+
+    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell transport boundary')
+    def test_powershell_boundary_names_reach_real_collapse(self):
+        # Python-only CLI checks miss Desktop PowerShell stripping JSON quotes.
+        source = self.original
+        replacements = {'Entry': 'K2Node_DynamicCast_0', 'Math': 'K2Node_DynamicCast_1'}
+        aliases = {'Entry': {'out:Input': 'out:AsVoyage Module Heater Actor'},
+                   'Math': {'out:Result': 'out:AsReadout'}}
+        graph = source['graphs'][0]
+        for node in graph['body']['nodes']:
+            old = node['id']
+            node['id'] = replacements.get(old, old)
+            node['pins'] = {aliases.get(old, {}).get(k, k): v for k, v in node['pins'].items()}
+        for edge in graph['body']['links']:
+            for direction in ('from', 'to'):
+                node, pin = edge[direction].split('.', 1)
+                edge[direction] = replacements.get(node, node) + '.' + aliases.get(node, {}).get(pin, pin)
+        bw.write(self.source, source)
+        bw.write(self.ws.internal/'before.json', source)
+        script = Path(self.temp.name)/'collapse names.ps1'
+        script.write_text("""param([string]$Tool, [string]$Workspace, [string]$PythonPath)
+$ErrorActionPreference = 'Stop'
+$names = @{'K2Node_DynamicCast_0.out:AsVoyage Module Heater Actor'='Heater';
+           'K2Node_DynamicCast_1.out:AsReadout'='Readout'}
+& $Tool -Action Collapse -WorkspaceRoot $Workspace -Graph Run -Node K2Node_DynamicCast_1 -Name Calculate -BoundaryNames $names -PythonPath $PythonPath
+""", encoding='utf-8')
+        result = subprocess.run([sys.executable, '-B', str(bw.HERE.parent/'run_powershell.py'),
+                                 str(script), '-Tool', str(bw.HERE/'Invoke-BlueprintWorkspace.ps1'),
+                                 '-Workspace', str(self.ws.root), '-PythonPath', sys.executable],
+                                capture_output=True, text=True, timeout=60)
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        report = json.loads(result.stdout)
+        self.assertEqual(report['status'], 'collapsed')
+        after = bw.read(self.source)
+        child = select_graph(after, report['childGraph'])
+        self.assertEqual(set(child['body']['nodes'][0]['pins']), {'out:Heater'})
+        self.assertEqual(set(child['body']['nodes'][-1]['pins']), {'in:Readout'})
+        verify_inverse(source, after, report['childGraph'])
+        self.assertEqual(self.asset.read_bytes(), b'accepted project bytes')
 
     def test_public_cli_offline_and_cumulative_review(self):
         with patch.object(bw, 'project_operation', side_effect=AssertionError('Unreal must not launch')), redirect_stdout(io.StringIO()) as stdout:

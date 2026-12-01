@@ -17,6 +17,20 @@ def select_graph(document, selection=None):
     return matches[0]
 
 
+def hierarchy_order(graphs):
+    """Depth-first native export order for a validated hierarchy; keep sibling order."""
+    children = {}
+    for graph in graphs:
+        children.setdefault(graph.get('owner', {}).get('graph'), []).append(graph)
+    result = []
+    def visit(parent):
+        for graph in children.get(parent, []):
+            result.append(graph)
+            visit(graph_key(graph))
+    visit(None)
+    return result
+
+
 def validate_hierarchy(document):
     graphs = document['graphs']
     nested = any('owner' in g or g['kind'] == 'collapsed' for g in graphs)

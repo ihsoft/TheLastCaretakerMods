@@ -133,13 +133,14 @@ const TSet<FName> ObjectDefaultOwned;
 // Start with ordinary direct UObject Blueprints. Other native UObject families
 // can have additional owned state and are not implicitly supported by this path.
 bool IsPlainObject(const UClass* Parent) { return Parent==UObject::StaticClass(); }
+bool IsComponent(const UClass* Parent) { return Parent && Parent->IsChildOf(UActorComponent::StaticClass()); }
 bool IsFunctionLibrary(const UBlueprint* BP)
 {
     return BP && BP->ParentClass==UBlueprintFunctionLibrary::StaticClass() && BP->BlueprintType==BPTYPE_FunctionLibrary;
 }
 const TSet<FName>& DefaultExclusions(const UBlueprint* BP)
 {
-    return (IsPlainObject(BP->ParentClass) || IsFunctionLibrary(BP)) ? ObjectDefaultOwned : DefaultOwned;
+    return (IsPlainObject(BP->ParentClass) || IsComponent(BP->ParentClass) || IsFunctionLibrary(BP)) ? ObjectDefaultOwned : DefaultOwned;
 }
 constexpr TCHAR LabelsMode[] = TEXT("Labels");
 
@@ -401,7 +402,7 @@ FString UnsupportedReason(const UBlueprint* BP)
     const auto* Widget=Cast<UWidgetBlueprint>(BP);
     if(!BP || !BP->ParentClass ||
        !(IsFunctionLibrary(BP) || (BP->BlueprintType==BPTYPE_Normal &&
-         (Widget?BP->ParentClass->IsChildOf(UUserWidget::StaticClass()):(BP->ParentClass->IsChildOf(AActor::StaticClass()) || IsPlainObject(BP->ParentClass))))) ||
+         (Widget?BP->ParentClass->IsChildOf(UUserWidget::StaticClass()):(BP->ParentClass->IsChildOf(AActor::StaticClass()) || IsComponent(BP->ParentClass) || IsPlainObject(BP->ParentClass))))) ||
        BP->MacroGraphs.Num() || BP->DelegateSignatureGraphs.Num() || BP->Timelines.Num() ||
        BP->ComponentClassOverrides.Num() ||
        BP->GetExtensions().Num() || (!Widget && BP->GeneratedVariables.Num()) || BP->InheritableComponentHandler)
@@ -426,11 +427,11 @@ FString UnsupportedReason(const UBlueprint* BP)
                 return TEXT("Function library currently supports pure static functions only.");
         }
     }
-    if(IsPlainObject(BP->ParentClass) || IsFunctionLibrary(BP))
+    if(IsPlainObject(BP->ParentClass) || IsComponent(BP->ParentClass) || IsFunctionLibrary(BP))
     {
         const auto* Generated=Cast<UBlueprintGeneratedClass>(BP->GeneratedClass);
         if(BP->SimpleConstructionScript || BP->ComponentTemplates.Num() || (Generated && Generated->ComponentTemplates.Num()))
-            return TEXT("Object/function library Blueprint cannot contain actor component state.");
+            return TEXT("Object, component and function-library Blueprints cannot contain actor construction state.");
     }
     else if(!Widget && !BP->SimpleConstructionScript)return TEXT("Blueprint export requires a SimpleConstructionScript.");
     return BlueprintNestedGraphs::Validate(BP);
@@ -491,10 +492,10 @@ bool Export(const FString& Asset, const FString& Path, const FString& PreviewRes
         Data->SetArrayField(Objects,ExportObjectTree(BP,Roots));
         Root->SetObjectField(WidgetState,Data);
     }
-    else if(IsPlainObject(BP->ParentClass) || IsFunctionLibrary(BP))
+    else if(IsPlainObject(BP->ParentClass) || IsComponent(BP->ParentClass) || IsFunctionLibrary(BP))
     {
-        // UObject has no construction tree. Variables, defaults and graphs below
-        // are the complete supported state; do not synthesize an Actor root.
+        // These Blueprint families have no actor construction tree. Their
+        // variables, defaults, native subobjects and graphs are exported below.
     }
     else if(LegacyRoot(BP))
     {
@@ -627,10 +628,10 @@ UBlueprint* CreateImport(const FJsonObject& Root)
     FString Type;Root.GetObjectField(ATNames::Valueproperties)->TryGetStringField(TEXT("BlueprintType"),Type);
     if((Library && Type!=TEXT("BPTYPE_FunctionLibrary")) || (!Library && !Type.IsEmpty() && Type!=TEXT("BPTYPE_Normal")))
     {UE_LOG(LogTemp,Error,TEXT("BlueprintType does not match a supported parent/type pair."));return nullptr;}
-    if(!Parent || !(Library || (IsWidget?Parent->IsChildOf(UUserWidget::StaticClass()):(Parent->IsChildOf(AActor::StaticClass()) || IsPlainObject(Parent)))))
+    if(!Parent || !(Library || (IsWidget?Parent->IsChildOf(UUserWidget::StaticClass()):(Parent->IsChildOf(AActor::StaticClass()) || IsComponent(Parent) || IsPlainObject(Parent)))))
     {UE_LOG(LogTemp,Error,TEXT("Missing or incompatible parent class for %s: %s"),*Asset,*Root.GetStringField(ATNames::Valueparent));return nullptr;}
-    if((IsPlainObject(Parent) || Library) && (Root.HasField(RootState) || Root.HasField(Components) || IsWidget))
-    {UE_LOG(LogTemp,Error,TEXT("Plain Object Blueprint must omit root, components and widget sections."));return nullptr;}
+    if((IsPlainObject(Parent) || IsComponent(Parent) || Library) && (Root.HasField(RootState) || Root.HasField(Components) || IsWidget))
+    {UE_LOG(LogTemp,Error,TEXT("Object, component and function-library Blueprints must omit root, components and widget sections."));return nullptr;}
     UPackage* Package=CreatePackage(*Asset);
     FString Role;
     if(Root.HasField(BlueprintPreviewNames::EditorRole) && (!Root.TryGetStringField(BlueprintPreviewNames::EditorRole,Role) || Role!=BlueprintPreviewNames::Stub))return nullptr;
@@ -677,7 +678,7 @@ bool PopulateImport(UBlueprint* BP,const TSharedPtr<FJsonObject>& Root,const TSe
         for(UWidgetAnimation* Animation:Widget->Animations)CheckIdentity(Animation);
         if(MissingIdentity)return false;
     }
-    else if(IsPlainObject(BP->ParentClass) || IsFunctionLibrary(BP))
+    else if(IsPlainObject(BP->ParentClass) || IsComponent(BP->ParentClass) || IsFunctionLibrary(BP))
     {
         if(Root->HasField(Components) || Root->HasField(RootState))return false;
     }

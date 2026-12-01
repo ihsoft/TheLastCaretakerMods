@@ -182,16 +182,25 @@ absence means unclassified. This is a declaration by the asset creator, not an
 inference about the asset's completeness or release ownership. See the
 [workspace stub workflow](blueprint-workspace.md#editor-stub-identity).
 
-The import/export boundary is an ordinary Actor-derived or Widget Blueprint with
+The import/export boundary is an ordinary Actor-derived, ActorComponent-derived
+or Widget Blueprint with
 a native or available Blueprint parent, or a normal Blueprint directly derived
 from `/Script/CoreUObject.Object`, or a pure static Blueprint Function Library
-as described below. Other UObject families and UObject Blueprint
-inheritance are not yet covered. A direct Object Blueprint omits `root`,
+as described below. Other UObject families and direct-Object Blueprint
+inheritance are not yet covered. A direct Object or component Blueprint omits `root`,
 `components` and `widget`; these sections are rejected on import. It retains
 member variables (including containers), CDO defaults and ordinary function
 graphs through the same schema-2 path. Actor-only CDO exclusions do not apply
-to it: a string variable named `RootComponent` remains an ordinary variable.
-Component trees include SCS nodes, component templates and
+to these families: a string variable named `RootComponent` remains an ordinary variable.
+
+Component Blueprints include ActorComponent, SceneComponent and WidgetComponent
+parents. Their K2 graphs, inherited CDO property overrides and supported native
+default subobjects use the existing representations. A WidgetComponent Blueprint
+is not a Widget Blueprint: its `WidgetClass` refers to the separate asset that
+owns the UI tree. Export both to review the component's logic and the referenced
+widget together. Components do not acquire an Actor construction tree.
+
+Actor component trees include SCS nodes, component templates and
 their owned objects, including child-actor templates. Inherited component
 overrides, macro definitions, timelines, extensions and arbitrary nested node
 objects are rejected. Ordinary K2 collapsed graphs, widget trees and implemented
@@ -544,7 +553,10 @@ reciprocal tunnel ownership pointers. Do not add those pointers to node or graph
 properties. Node properties, user-pin metadata, pin identities, typed defaults
 and links remain explicit. Links stay inside their graph; the boundary binds
 matching native pin names/types with complementary directions. Export keeps the
-parent before its descendants. Keep this order when editing the registry.
+parent immediately before its descendants, visiting each subtree before the
+next sibling. Native serialization restores this order after reparenting while
+preserving relative sibling order. Ownership, node payloads and pin order remain
+explicit and are still checked by fresh-process comparison.
 
 The codec rejects missing/multiple owners, cycles, duplicate graph identities,
 missing tunnels, inconsistent pin boundaries and invalid local links before

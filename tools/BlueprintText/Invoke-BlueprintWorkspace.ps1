@@ -48,7 +48,11 @@ if($ComparisonWorkspace){$arguments+=@('--comparison-workspace',$ComparisonWorks
 if($ComparisonLabel){$arguments+=@('--comparison-label',$ComparisonLabel)}
 foreach($identity in $Node){$arguments+=@('--node',$identity)}
 foreach($identity in $Operation){$arguments+=@('--operation',$identity)}
-if($BoundaryNames){$arguments+=@('--boundary-names',($BoundaryNames | ConvertTo-Json -Compress))}
+if($BoundaryNames){
+    # Desktop PowerShell strips embedded JSON quotes when invoking a native process.
+    $namesJson = $BoundaryNames | ConvertTo-Json -Compress
+    $arguments+=@('--boundary-names-base64',[Convert]::ToBase64String([Text.Encoding]::UTF8.GetBytes($namesJson)))
+}
 foreach($item in $Asset){$arguments+=@('--asset',$item)}
 & $PythonPath @arguments
 if($LASTEXITCODE -ne 0){throw 'Blueprint workspace failed; see the returned reason and diagnostic path.'}

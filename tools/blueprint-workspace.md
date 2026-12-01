@@ -113,8 +113,10 @@ Existing workspaces and installed shared modules using the previous names remain
 supported by the current entry points. Run Prepare to refresh their module; do
 not rename generated projects or move existing preview output just to match the
 new tool directory. New projects and workspaces use the current names.
-The current implementation selects ordinary uncooked Actor/Widget, direct UObject and pure static function-library Blueprint
-packages under `/Game/`; split packages are rejected. Use `-EngineRoot` when the
+The current implementation selects ordinary uncooked Actor, ActorComponent
+(including SceneComponent and WidgetComponent), Widget, direct UObject and pure
+static function-library Blueprint packages under `/Game/`; split packages are
+rejected. Use `-EngineRoot` when the
 project uses an engine outside the wrapper's default installation.
 
 ```powershell
@@ -306,6 +308,9 @@ Blueprint.
 both inputs and outputs; values name the new boundary parameters. Otherwise
 the tool uses the source pin name, with unique `Value` names for generic results.
 Execution boundary names remain `execute` and `then`.
+Pass an ordinary PowerShell hashtable; keys may contain spaces in source pin
+names. The wrapper handles transport to Python, including Windows PowerShell
+5.1; callers do not serialize or escape the dictionary themselves.
 
 The supported selection is one connected region: a pure calculation, or a
 region with one execution entry and at most one continuation. Several callers
@@ -317,8 +322,9 @@ classes are rejected. Special pin types may remain internal to the selection;
 boundary pins require concrete scalar or array types;
 wildcards, references, weak pointers, delegates, maps, sets and split pins are
 outside this operation. Existing derived-to-base object/class connections keep
-the source type, as do existing self-object connections, by-value const consumers
-and scalar real float/double conversions. The original consumer retains its
+the source type, as do existing self-object connections, by-value const consumers,
+scalar object-pointer wrapper differences and scalar real float/double conversions.
+The original consumer retains its
 type and conversion; extraction does not infer new conversions. Other type
 conversions and dependency paths that leave the
 selection and re-enter it are rejected. A rejection changes neither source nor

@@ -10,7 +10,7 @@ import json
 import re
 import uuid
 from pathlib import Path
-from graph_hierarchy import validate_hierarchy, select_graph
+from graph_hierarchy import validate_hierarchy, select_graph, hierarchy_order
 import call_arguments
 import parameter_defaults
 
@@ -395,6 +395,9 @@ def native(document):
         raise ValueError('Expected schema 2 compact-asset')
     validate_hierarchy(document)
     result = copy.deepcopy(document)
+    # The native exporter visits each graph's descendants before its siblings.
+    # Reparenting a composite can leave the flat authoring list interleaved.
+    result['graphs'] = hierarchy_order(result['graphs'])
     result['format'] = 'native-asset'
     dependencies = set()
     result['variables'] = ['(' + ','.join(f'{k}={v}' for k, v in variable.items()) + ')' for variable in document['variables']]

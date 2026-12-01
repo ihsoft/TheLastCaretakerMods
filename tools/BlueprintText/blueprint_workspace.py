@@ -1,5 +1,6 @@
 """Shared, transactional schema-2 editing in an existing Unreal project."""
 import argparse
+import base64
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -874,7 +875,11 @@ def main():
     parser.add_argument('--graph')
     parser.add_argument('--node', action='append')
     parser.add_argument('--name')
-    parser.add_argument('--boundary-names', type=json.loads)
+    boundary_names = parser.add_mutually_exclusive_group()
+    boundary_names.add_argument('--boundary-names', type=json.loads)
+    boundary_names.add_argument('--boundary-names-base64', dest='boundary_names',
+                                type=lambda value: json.loads(base64.b64decode(value, validate=True)),
+                                help=argparse.SUPPRESS)
     parser.add_argument('--operation', action='append')
     parser.add_argument('--comparison-workspace')
     parser.add_argument('--comparison-label')
