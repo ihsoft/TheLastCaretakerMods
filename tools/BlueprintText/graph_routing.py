@@ -7,6 +7,44 @@ STUB = 24
 BEND_COST = 18
 
 
+def feedback_lanes(nodes, edges):
+    """Identify actual execution-cycle returns, independent of wrapping/direction."""
+    adjacent = {n: [] for n in nodes}
+    incoming = {n: 0 for n in nodes}
+    for index, (source, _, target, _, execution) in enumerate(edges):
+        if execution:
+            adjacent[source].append((index, target))
+            incoming[target] += 1
+    state, returns = {}, set()
+    for root in sorted(nodes, key=lambda n: (incoming[n] != 0, n)):
+        if root in state:
+            continue
+        state[root] = 1
+        stack = [(root, iter(adjacent[root]))]
+        while stack:
+            node, links = stack[-1]
+            edge = next(links, None)
+            if edge is None:
+                state[node] = 2
+                stack.pop()
+                continue
+            index, target = edge
+            if state.get(target) == 1:
+                returns.add(index)
+            elif target not in state:
+                state[target] = 1
+                stack.append((target, iter(adjacent[target])))
+    return {index: lane for lane, index in enumerate(sorted(returns))}
+
+
+def feedback_label(start, end, boxes, horizontal, lane):
+    if horizontal:
+        outside = max(y+h for x, y, w, h in boxes.values()) + 48 + 24*lane
+        return ((start[0]+end[0])/2, outside-8)
+    outside = max(x+w for x, y, w, h in boxes.values()) + 48 + 24*lane
+    return (outside+10, (start[1]+end[1])/2)
+
+
 def segment_clear(a, b, rects):
     if a[0] == b[0]:
         return not any(l < a[0] < r and max(min(a[1], b[1]), t) < min(max(a[1], b[1]), d)
@@ -99,7 +137,7 @@ def rounded_path(points):
     return path + f' L{points[-1][0]},{points[-1][1]}'
 
 
-def edge_path(start, end, boxes, source, target, horizontal, execution):
+def edge_path(start, end, boxes, source, target, horizontal, execution, feedback_lane=None):
     sx, sy = start
     ex, ey = end
     bend = max(35, ((ex-sx) if horizontal else (ey-sy))/2)
@@ -113,6 +151,16 @@ def edge_path(start, end, boxes, source, target, horizontal, execution):
         return f'M{sx},{sy} C{controls[1][0]},{controls[1][1]} {controls[2][0]},{controls[2][1]} {ex},{ey}'
     raw = {n: (x, y, x+w, y+h) for n, (x, y, w, h) in boxes.items()}
     rects = {n: (l-CLEARANCE, t-CLEARANCE, r+CLEARANCE, b+CLEARANCE) for n, (l, t, r, b) in raw.items()}
+    if feedback_lane is not None:
+        # Separate return rails and port approaches from ordinary short bypasses.
+        leave = (sx+36, sy) if horizontal else (sx, sy+36)
+        enter = (ex-36, ey) if horizontal else (ex, ey-36)
+        label = feedback_label(start, end, boxes, horizontal, feedback_lane)
+        a = (leave[0], label[1]+8) if horizontal else (label[0]-10, leave[1])
+        b = (enter[0], label[1]+8) if horizontal else (label[0]-10, enter[1])
+        points = [start, *orthogonal_route(leave, a, list(rects.values())),
+                  *orthogonal_route(b, enter, list(rects.values())), end]
+        return rounded_path(simplify(points))
     if source != target and not any(curve_hits(controls, raw[n] if n in (source, target) else r)
                                     for n, r in rects.items()):
         return f'M{sx},{sy} C{controls[1][0]},{controls[1][1]} {controls[2][0]},{controls[2][1]} {ex},{ey}'

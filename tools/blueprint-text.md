@@ -991,7 +991,10 @@ force all data onto one side. Complex cycles and shared dependencies can still
 produce wide layouts and crossing wires.
 Unobstructed execution links curve directly between ports. Execution links that
 would intersect a card or its clearance margin use free orthogonal corridors
-with rounded bends, including back edges and self-loops. Data links retain
+with rounded bends. Edges that close an execution cycle, including self-loops,
+use separate exterior return lanes labelled `Loop back`; wrapping a forward
+edge onto another row does not make it a cycle. The return keeps its real source
+and destination ports. Data links retain
 ordinary curves and do not participate in obstacle avoidance; they can cross
 cards. The browser recalculates routing after changing direction, row width or
 visible output rows; standalone SVGs use the

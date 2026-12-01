@@ -21,7 +21,7 @@ from graph_hierarchy import select_graph, graph_key
 from asset_text_codec import split_fields
 from graph_expressions import fold_expressions, format_expression
 from graph_layout import layout_boxes, port_fractions
-from graph_routing import edge_path
+from graph_routing import edge_path, feedback_lanes, feedback_label
 
 # Legacy names remain accepted by Python/CLI callers; the viewer exposes options.
 VIEW_MODES = ('simplified', 'full', 'expressions', 'combined')
@@ -911,11 +911,15 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     geometry_nodes = [dict(id=n['id'], rank=rank[n['id']], w=card_widths[n['id']],
                            h=card_heights[n['id']]) for n in nodes]
     boxes = layout_boxes(geometry_nodes, edges, direction, columns)
+    loop_lanes = feedback_lanes(boxes, edges)
     output_fractions, input_fractions = port_fractions(geometry_nodes, edges)
     right = max((x + w for x, y, w, h in boxes.values()), default=720)
     width = max(950, right + 80)
     bottom = max((y + h for x, y, w, h in boxes.values()), default=240)
     height = bottom + 90
+    if loop_lanes:
+        if direction == 'LR':
+            height += 24 * len(loop_lanes)
     breadcrumbs = graph_context.get('breadcrumbs', [])
     title_parts = [dict(name=owner.rsplit('/', 1)[-1],
                         **({'href': breadcrumbs[0]['href']} if breadcrumbs else {})),
@@ -923,6 +927,8 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     title = ' / '.join(part['name'] for part in title_parts)
     header_width = max(950, 80 + len(title) * 13)
     width = max(width, header_width)
+    if loop_lanes and direction == 'TB':
+        width += 160 + 24 * len(loop_lanes)
     marker_prefix = marker_namespace + view + direction
     pieces = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{escape(title)}">',
               '<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#20334b} .label{font-size:11px;paint-order:stroke;stroke:#f8fafc;stroke-width:5px;stroke-linejoin:round}.graph-edge:hover>.edge-line{stroke-width:3.5}.graph-edge:hover{opacity:1}</style>',
@@ -967,7 +973,8 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
             sx, sy = x + w, y + h * source_fraction
             ex, ey = tx, ty + th * target_fraction
             lx, ly = (sx + ex) / 2, (sy + ey) / 2 - 7
-        path = edge_path((sx, sy), (ex, ey), boxes, source, target, direction == 'LR', execution)
+        lane = loop_lanes.get(i)
+        path = edge_path((sx, sy), (ex, ey), boxes, source, target, direction == 'LR', execution, lane)
         label_text, anchor = output + ' → ' + ('' if execution else 'Input: ') + input_pin, 'middle'
         branch_choice = execution
         if branch_choice:
@@ -1005,6 +1012,9 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         pieces.append(f'<path class="edge-hit" d="{path}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke" pointer-events="stroke"/>')
         if branch_choice:
             pieces.append(f'<text class="label" x="{lx}" y="{ly}" text-anchor="{anchor}"{transform}>{escape(label_text)}</text>')
+        if lane is not None:
+            fx, fy = feedback_label((sx, sy), (ex, ey), boxes, direction == 'LR', lane)
+            pieces.append(f'<text class="feedback-label label" x="{fx}" y="{fy}" text-anchor="{"middle" if direction == "LR" else "start"}" font-weight="600">Loop back</text>')
         pieces.append('</g>')
     execution_nodes = {endpoint for source, _, target, _, execution in all_edges if execution for endpoint in (source, target)}
     for node in nodes:

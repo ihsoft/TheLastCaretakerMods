@@ -2,6 +2,10 @@
 const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
 const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/graph_layout.js','utf8'),context);
 const decode=s=>s.replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
+const cycleEdges=[['CanContinue','then','WhileItemsRemain','exec',true],['Entry','then','WhileItemsRemain','exec',true],
+    ['WhileItemsRemain','then','MoveStack','exec',true],['MoveStack','then','CanContinue','exec',true],['MoveStack','value','Entry','input',false]];
+assert.equal(JSON.stringify([...context.feedbackLanes(['CanContinue','Entry','MoveStack','WhileItemsRemain'],cycleEdges)]),'[[0,0]]');
+assert.equal(context.feedbackLanes(['CanContinue','Entry','MoveStack','WhileItemsRemain'],cycleEdges.slice(1)).size,0);
 const pockets=[[-20,-20,-10,20],[-10,-20,40,-10],[-10,10,40,20],
     [110,-20,120,20],[60,-20,110,-10],[60,10,110,20],[45,-30,55,30]];
 const pocketRoute=context.orthogonalRoute([0,0],[100,0],pockets);
@@ -37,6 +41,8 @@ function auditPage(file,widths=[1,8,12]){
         const data=JSON.parse(decode(section.match(/data-layout="([^"]+)"/)[1]));
         const original=JSON.stringify(data),staticPaths=[...section.matchAll(/class="edge-line" d="([^"]+)"/g)].map(m=>m[1]);
         const normal=context.layoutRows(data,initial);
+        assert.equal((section.match(/class="feedback-label label"/g)||[]).length,
+            normal.edges.filter(e=>e.feedback).length,'Only cycle returns have visible labels');
         normal.edges.forEach((edge,i)=>{
             assert.equal(edge.path.replace(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,'#'),staticPaths[i].replace(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,'#'),id+' routing commands');
             const numbers=p=>p.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi).map(Number),a=numbers(edge.path),b=numbers(staticPaths[i]);
@@ -46,6 +52,12 @@ function auditPage(file,widths=[1,8,12]){
             const input=structuredClone(data);if(compact)input.nodes.forEach(n=>n.h=n.compactH??n.h);
             const layout=context.layoutRows(input,width);let routed=0;
             layout.edges.forEach((edge,i)=>{
+                if(edge.feedback){
+                    assert.ok(edge.feedback.x>=0&&edge.feedback.x<layout.width&&edge.feedback.y>=0&&edge.feedback.y<layout.height,'Return label stays in view');
+                    const axis=data.direction==='LR'?1:0;
+                    const outside=Math.max(...[...layout.boxes.values()].map(b=>axis?b.y+b.h:b.x+b.w));
+                    assert.ok(samples(edge.path).some(p=>p[axis]>outside+30),'Return uses an exterior lane');
+                }
                 if(data.edges[i][4]){
                     const collisions=hits(edge.path,layout.boxes);
                     assert.deepEqual(collisions,[],`${file} ${id} width=${width} compact=${compact}: ${JSON.stringify(data.edges[i])} intersects ${collisions}`);

@@ -3,7 +3,7 @@ import math
 import re
 import unittest
 
-from graph_routing import edge_path, orthogonal_route, rounded_path
+from graph_routing import edge_path, orthogonal_route, rounded_path, feedback_lanes
 
 
 def sample_path(path, spacing=2):
@@ -32,6 +32,37 @@ def crossings(path, boxes):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_only_execution_cycles_get_return_lanes(self):
+        nodes = ['CanContinue', 'Entry', 'MoveStack', 'WhileItemsRemain', 'Other']
+        edges = [('CanContinue', 'then', 'WhileItemsRemain', 'exec', True),
+                 ('Entry', 'then', 'WhileItemsRemain', 'exec', True),
+                 ('WhileItemsRemain', 'then', 'MoveStack', 'exec', True),
+                 ('MoveStack', 'then', 'CanContinue', 'exec', True),
+                 ('MoveStack', 'value', 'Entry', 'input', False),
+                 ('Entry', 'else', 'Other', 'exec', True)]
+        self.assertEqual(feedback_lanes(nodes, edges), {0: 0})
+        self.assertEqual(feedback_lanes(nodes, edges[1:]), {})
+        self.assertEqual(feedback_lanes(['Self'], [('Self', 'then', 'Self', 'exec', True)]), {0: 0})
+
+    def test_return_lane_is_outside_cards_and_separate_from_forward_bypass(self):
+        for horizontal in (True, False):
+            boxes = {'head': (500, 240, 330, 60), 'test': (500, 360, 330, 60),
+                     'action': (500, 480, 330, 100)}
+            start, end = (830, 390), (500, 270)
+            if not horizontal:
+                boxes = {n: (y, x, h, w) for n, (x, y, w, h) in boxes.items()}
+                start, end = start[::-1], end[::-1]
+            paths = [edge_path(start, end, boxes, 'test', 'head', horizontal, True, lane) for lane in (0, 1)]
+            for path in paths:
+                self.assertEqual(crossings(path, boxes), set())
+                points = list(sample_path(path))
+                self.assertEqual((points[0], points[-1]), (start, end))
+            axis = 1 if horizontal else 0
+            self.assertGreater(max(p[axis] for p in sample_path(paths[1])),
+                               max(p[axis] for p in sample_path(paths[0])))
+            ordinary = edge_path(start, end, boxes, 'test', 'head', horizontal, True)
+            self.assertNotEqual(paths[0], ordinary)
+
     def test_branch_bypass_preserves_ports_and_avoids_middle_card(self):
         for horizontal in (False, True):
             boxes = {'branch': (40, 240, 100, 80), 'set': (240, 240, 100, 80), 'join': (440, 240, 100, 80)}
