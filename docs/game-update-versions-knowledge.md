@@ -24,6 +24,12 @@ Update identity matters. On Windows, the numeric `FileVersionRaw` of
 Do not infer an Update number merely from the Unreal Engine editor or parser
 version.
 
+The main-menu build string has a separate source. On Steam build `27024100`
+the shipping executable formats `Early Access - 0.11.0.655540`, while the
+Windows numeric file version of both executables is `5.8.2.0`. Use the
+[display version reader](../tools/mappings.md#read-the-installed-games-display-version)
+for mapping filenames.
+
 Use the Update label and numeric executable version to describe player-facing
 compatibility. Steam build ID remains an exact technical identity for reviewed
 mappings, saved game-derived inputs, source provenance, and build evidence.

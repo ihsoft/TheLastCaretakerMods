@@ -56,16 +56,34 @@ For a standalone check of an old saved input, use
 recorded build. Do not add this call before a producer or resolver that already
 identifies the game during its run.
 
+## Read the installed game's display version
+
+`python -B tools/get_voyage_game_version.py` prints JSON with `gameVersion`,
+`steamBuildId` and `gameVersionBasis`. Pass `--game-root` for an alternate
+installation. The game can be closed. The reader needs the Python packages
+`pefile` and `capstone` (also supported from `.tools/energy-inspection-python/`).
+
+In Steam build `27024100`, the main-menu Blueprint's `BuildNumberText`
+contains the designer placeholder `Release 1.0`. The shipping executable
+contains the UTF-16 format string `Early Access - {0}.{1}.{2}.{3}`. The
+reader follows references to this string and reads the four numeric arguments
+in display order. An unrecognized formatter requires fresh evidence.
+
 ## `register_voyage_mappings.py`
 
-To add a reviewed candidate, pass its generation directory, the confirmed
-player-facing version and the evidence that identifies that version for this build.
+Pass the generation directory. Registration reads the installed executable
+at the game root recorded by the generator and checks the candidate's Steam
+build ID before using the detected version.
 
 ```powershell
-python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory --game-version $gameVersion --game-version-basis $versionSource
+python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory
 ```
 
 The tool derives the directory from the candidate's Steam build ID and engine
 version, names the file `Voyage-<gameVersion>.usmap`, and writes the same name
 to `mappingFile`. It validates the copy before publishing the directory and
 refuses to replace an existing entry.
+
+For a historical candidate or an unsupported executable layout, supply both
+`--game-version` and `--game-version-basis` with independent evidence for
+that exact build, such as its main-menu display or its crash context's `Build` field.

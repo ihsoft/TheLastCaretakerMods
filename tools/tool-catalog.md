@@ -49,6 +49,7 @@ failure handling.
 | Validate a changed settings schema or default INI | `Validate-VoyageModSettings.ps1` | [INI preparation](mod-setup.md#runtime-ini-preparation) |
 | Merge local development INI copies (not installation) | `Merge-VoyageModIni.ps1` | [Mod setup](mod-setup.md#existing-user-ini) |
 | Get the installed Steam build ID | `Get-VoyageBuildFingerprint.ps1` | [Mappings](mappings.md) |
+| Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
 | Check a mod's game-build pin | `Assert-VoyageModGameBuild.ps1` | [Release build](release-build.md) |
 | Find or inspect cooked assets | `Inspect-VoyageAsset.ps1` | [Asset inspection](asset-inspection.md) |
 | Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
