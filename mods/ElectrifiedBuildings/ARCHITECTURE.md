@@ -109,9 +109,8 @@ The mod is additive and requires DML; editor support is excluded from the payloa
 
 [RuntimeContracts.h](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
 declares editor-only `/Script/Voyage` identities. Runtime implementations come
-from the game. These contracts were reconstructed from native reflection,
-reviewed mappings and stock asset properties on Steam build `25982825`, Unreal
-`5.8`; [game-build.json](game-build.json) owns the source-build pin.
+from the game. The declarations follow native reflection, reviewed mappings
+and stock asset properties.
 
 `FModuleRuntimeRequirements` retains its full reflected field order for Blueprint
 struct operations. The serialized socket root also requires the native order of

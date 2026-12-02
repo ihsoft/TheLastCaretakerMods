@@ -136,6 +136,7 @@ public:
     UFUNCTION(Category="ElectrifiedBuildings", BlueprintCallable) void SetSocketID(FName Name) {}
 
     // Preserve native property order for unversioned root-component serialization.
+    UPROPERTY() TSoftObjectPtr<UObject> MountedCableSelector;
     UPROPERTY() float ItemTransferTimer = 0.0f;
     UPROPERTY(Category="ModuleSocketComponent", EditAnywhere) uint32 SocketID = 0;
     UPROPERTY() float LeakMultiplier = 0.0f;
@@ -164,6 +165,7 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="ElectrifiedBuildings") TWeakObjectPtr<UVoyageModuleComponent> ModuleOwner;
     UPROPERTY() TWeakObjectPtr<UObject> ModuleOwnerOriginal;
     UPROPERTY() TWeakObjectPtr<UObject> ConnectionCable;
+    UPROPERTY() TWeakObjectPtr<UObject> MountedCable;
     UPROPERTY(Category="ModuleSocketComponent", BlueprintReadOnly) TObjectPtr<UObject> SocketCollisionBox;
     UPROPERTY() TObjectPtr<UObject> NiagaraFX;
     UPROPERTY() TObjectPtr<UObject> NiagaraFXLeak;
