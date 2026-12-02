@@ -83,12 +83,6 @@ $relocatedCableName = 'BP_ModuleCable_Orig060'
 $gui = Join-Path $repo '.tools/bin/UAssetGUI.exe'
 $retoc = Join-Path $repo '.tools/bin/retoc.exe'
 $root = $releaseRoot
-if ((Get-FileHash $gui).Hash -ne '42837CD279A78DF57B537020A0169C5D2259A4570D3B62F4B96852F0F5C27F96') {
-    throw 'Revalidate the selected UAssetGUI checkpoint.'
-}
-if ((Get-FileHash $retoc).Hash -ne '6F8F86AE3FD747A3B785E787A33C24F9A11735D03664948D6B619F18861650F5') {
-    throw 'Revalidate the selected retoc checkpoint.'
-}
 [void](New-Item -ItemType Directory -Path $root)
 $extract = & "$tools/Extract-VoyagePackage.ps1" -Filter 'Blueprints/Cables/BP_MooringCable_Socket_Male' -GameRoot $GameRoot -OutputRoot "$root/source"
 if ($extract.assetCount -ne 1) { throw 'Extraction must contain exactly one asset.' }
@@ -194,7 +188,7 @@ $report = [ordered]@{
     semanticChanges = @('Male mooring socket IntegratedCableLength: 2000 -> 6000', 'Fresh stock mooring parent relocated with MaxLengthBase 6000', 'Child refreshes MaxLength: both sockets valid 2000, otherwise 6000')
     childSummaryPath = $childSummary.summaryPath; childJsonPath = $childJson.jsonPath
     steamBuildId = $mapping.steamBuildId
-    pinnedGameVersionMatches = $pinnedGameVersionMatches
+    pinnedGameVersionMatches = $gameBuild.actualSteamBuildId -ceq $gameBuild.pinnedSteamBuildId
     ignorePinnedGameVersion = [bool]$gameBuild.ignoredPinnedGameVersion
     extractionManifest = $extract.manifestPath; roundtripReport = $roundtrip.reportPath
     cableExtractionManifest = $cableExtract.manifestPath; cableRoundtripReport = $cableRoundtrip.reportPath

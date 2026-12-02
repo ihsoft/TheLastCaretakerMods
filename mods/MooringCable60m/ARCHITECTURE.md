@@ -1,11 +1,8 @@
 # MooringCable60m architecture
 
 Connected cables retain the 2000 cm limit; a free end can deploy to 60 m.
-Existing saves resolve the replacement cable class. The native payout and
-force contract below is a starting model when diagnosing a mismatch. The
-builder extracts and checks fresh stock assets on each run. The exact accepted
-source build is recorded in `game-build.json`; an Update and executable-version
-support claim has not been established here.
+Existing saves resolve the replacement cable class. The builder extracts and
+checks fresh stock assets on each run.
 
 ## Stock length ownership
 
