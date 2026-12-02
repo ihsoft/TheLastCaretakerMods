@@ -1,0 +1,11 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Description": "Lazarus Return",
+  "Plugins": [
+    {
+      "Name": "LazarusReturnSupport",
+      "Enabled": true
+    }
+  ]
+}
