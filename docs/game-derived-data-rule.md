@@ -170,7 +170,7 @@
   documented build path where no public producer exists). Do not
   manually audit every game contract, tool version, or mapping before that run.
   Each game-bound mod keeps its pinned Steam build ID in `mods/<Mod>/game-build.json`;
-  `version.txt` remains the published Nexus version. Every public producer that
+  `version.txt` identifies the mod release. Every public producer that
   uses this pin accepts `-IgnorePinnedGameVersion`. On a pin mismatch, retry with
   that flag. It bypasses only comparison with the previous accepted build: the
   producer must record the installed game's actual build ID, use current stock

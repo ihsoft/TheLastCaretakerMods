@@ -1,8 +1,8 @@
 # Nexus publication workflow (observed UI; recheck when changed)
 
-Use this guide for the Nexus page, upload form and visible publication state.
+Use this guide when the user explicitly asks for Nexus publication.
 The [release workflow](release-and-installation-rule.md) owns release-number
-selection, supported Updates, the exact tested ZIP, changelog, and post-publication
+selection, supported Updates, the exact tested ZIP, changelog, and local
 retention. Complete those prerequisites before uploading; a local build or
 completed upload does not itself establish publication.
 
@@ -21,8 +21,7 @@ completed upload does not itself establish publication.
    file is public.
 4. Inspect the public listing and version after publication, or use the user's
    explicit report that he completed the final step. State which evidence was
-   used. Then perform the release workflow's version, changelog and retention
-   updates using the same ZIP.
+   used. Publication completes the handoff of the locally finalized version.
 
 The site's controls can change. Verify each transition through the current
 visible state rather than treating this sequence as a fixed automation API.

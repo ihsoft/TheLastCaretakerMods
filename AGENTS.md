@@ -32,8 +32,8 @@ do not load every document just because it is indexed here.
   evidence, maintain a large-task backlog, and coordinate optional checkpoints.
 - [Generated-output lifecycle](docs/artifact-lifecycle-rule.md): choose `Tmp/`
   or retained `artifacts/`, including cleanup after a failed run.
-- [Release and installation](docs/release-and-installation-rule.md): published
-  versions, candidates, packages, installation, and rollback.
+- [Release and installation](docs/release-and-installation-rule.md): finalize
+  a local release, confirm publication, install a candidate, or roll back.
 - [Game-derived data](docs/game-derived-data-rule.md): mappings, exact source
   provenance, public tools, and build validation boundaries.
 - [Cooked-asset toolchain rules](docs/voyage-cooked-asset-toolchain-rule.md):

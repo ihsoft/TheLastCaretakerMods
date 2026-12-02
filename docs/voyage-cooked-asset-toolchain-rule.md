@@ -84,8 +84,8 @@ Use the wrappers listed in the [tool catalog](../tools/tool-catalog.md):
   `New-VoyageReleaseManifest.ps1`; give it the exact source scope and let its
   installer validation gate publish the immutable manifest;
 - validate or install an already-built standalone IoStore release through
-  `Install-VoyageRelease.ps1`, retaining the exact ZIP under `Tmp/` until
-  publication and retaining the published ZIP under `artifacts/installations/`;
+  `Install-VoyageRelease.ps1`; retain finalized packages under the
+  [release workflow](release-and-installation-rule.md#finalize-a-release-locally);
   use temporary transaction data during mutation and reinstall the
   previous ready package if a game test fails;
 - install and remove unchanged runtime canaries only through their guarded

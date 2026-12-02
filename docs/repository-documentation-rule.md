@@ -112,17 +112,16 @@
   competing summary.
   If a release ZIP includes a README, package that same `README.md`.
 - Each mod's `CHANGELOG.md` is concise player-facing publication input. Keep
-  the cumulative result since the latest published release under `Next`, index
+  the cumulative result since the latest finalized release under `Next`, index
   it from the mod's `AGENTS.md`, and follow the
   [changelog rule](release-and-installation-rule.md#changelog) when revising or
   finalizing it. It records neither commit history nor discarded
   intermediate behavior. It is not an architecture, knowledge, rule, work log,
   or release payload file.
 - Describe finished mods by their current behavior and necessary compatibility
-  boundaries. Keep exact published release packages with artifacts; selected
-  unpublished candidates follow the release workflow below.
+  boundaries.
 - The repository-wide [release and installation workflow](../docs/release-and-installation-rule.md)
-  owns published-version identity, candidate retention, installation evidence,
+  owns release numbering, publication status, retention, installation evidence,
   and installed-file layout for every mod. Mod-local rules may add necessary
   payload or migration contracts, but may not redefine those shared identities.
 - Current source, the closest rules, durable documentation, and the latest

@@ -37,7 +37,7 @@ and repository helpers. A small operation can stay in one file.
   [BPT source contract](../tools/blueprint-workspace.md#source-of-truth-and-git).
   Unapplied JSON is a proposal, not a completed project change.
 - Before committing a change under `mods/<Mod>/`, assess its net player-visible
-  effect relative to the latest published release. Update that mod's
+  effect relative to the latest finalized release. Update that mod's
   `CHANGELOG.md` in the same proposed commit when the cumulative result changes;
   rewrite or remove stale `Next` entries when later work supersedes or reverts
   them. Follow the shared release rule rather than treating the changelog as a

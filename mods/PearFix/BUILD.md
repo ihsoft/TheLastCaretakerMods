@@ -15,9 +15,9 @@ Defaults: engine `P:/UnrealEngine/UE_5.8`, game
 and fresh `-OutputRoot` select those locations. The producer checks the pinned
 game build, prepares dependencies, cooks, verifies the exact package inventory,
 and writes `PearFix-V<N+1>.zip`, `release-manifest.json`, and `build-result.json`
-under a fresh `Tmp/PearFix/` run, where N is the published version in
-`version.txt`. It does not install or publish. The published version changes
-only after publication is confirmed.
+under a fresh `Tmp/PearFix/` run, where N is the release number in
+`version.txt`. For the selected ZIP, follow the
+[local release workflow](../../docs/release-and-installation-rule.md#finalize-a-release-locally).
 
 Only `/Game/Mods/PearFix/ModActor` enters the container. Stock-path editor stubs
 and the native editor support module are compilation dependencies, not payload.

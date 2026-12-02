@@ -62,7 +62,7 @@ create empty folders or placeholder scripts to complete the table.
 | Path below `mods/<Mod>/` | Owner and applicability |
 | --- | --- |
 | `AGENTS.md`, `ARCHITECTURE.md`, `BUILD.md`, `README.md` | The four [document roles](repository-documentation-rule.md); document local contracts and commands without copying shared rules. |
-| `CHANGELOG.md`, `version.txt` | Publication input and published version under the [release workflow](release-and-installation-rule.md). |
+| `CHANGELOG.md`, `version.txt` | Player-facing notes and latest finalized version under the [release workflow](release-and-installation-rule.md). |
 | `Project/Voyage.uproject` | Maintained project descriptor. |
 | `Project/Content/` | Saved release assets and required editor dependencies; distinguish their package ownership explicitly. |
 | `Project/Config/` | Deliberately maintained project configuration, when needed. |

@@ -29,7 +29,7 @@ creates `mods/<Mod>/` with only:
   required acceptance checks pass, following the research workflow below.
 - `README.md`: a short folder label, marked planned until the mod works. Add
   the command-line candidate build command when a public producer exists.
-- `version.txt`: `0`, because no numbered `V1` release has been published.
+- `version.txt`: `0` until the first numbered release is finalized.
 - `CHANGELOG.md`: an empty `Next` section for future player-facing release
   notes; it is publication input and never part of the release ZIP.
 

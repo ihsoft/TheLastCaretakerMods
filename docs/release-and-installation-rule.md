@@ -1,27 +1,41 @@
 # Release and installation workflow
 
 This policy applies to every mod in `mods/`, including mods still in research.
-The mod's root `version.txt` contains one non-negative decimal integer: the
-latest numbered release published on Nexus. `0` is a special value meaning
-there has been no numbered `V1` release yet. The mod may already have been
-published on Nexus without such a release number. `V0` is never a release.
-The value does not identify whether a Nexus mod page already exists; establish
-the page identity separately when preparing publication.
-It is not a build number, a game version, or the version of the currently
-installed local package. Present positive values as `V<N>`; never present `0`
-as `V0`.
-Change it only for an explicitly requested release, after that exact version
-has been published. A local build, game test, or successful installation does
-not advance it.
+The mod's root `version.txt` records the latest locally finalized numbered
+release. Use a non-negative decimal integer. `0` means the first numbered
+release is still ahead, even if the mod already has an unnumbered Nexus file.
+Display positive numbers as `V<N>`. Ordinary builds, installs and game tests
+leave the release number alone.
 
-Work after `V<N>` consists of candidates for `V<N+1>`; with `0`, the work is
-on candidates for the first numbered release, `V1`.
-For a requested publication, read `version.txt` directly and compare the
-proposed release number with the numbered files already published on the mod's
-Nexus page before selecting that number. If they disagree, resolve the target
-release number explicitly; do not infer a missing or unread value from the
-usual `N+1` path. This publication check does not precede an ordinary candidate
-build that has no publication request, and it is not a game-version preflight.
+## Finalize a release locally
+
+A request to prepare or make a release ends with a local handoff:
+
+1. Select the next release number after `version.txt` (V1 for the first
+   numbered release). Reuse the selected game-tested ZIP and its original
+   manifest if available. Otherwise build and validate the candidate through
+   the mod's public workflow and complete its game test.
+2. Set `version.txt` to the selected number and finalize the player-facing
+   [changelog](#changelog) for that exact ZIP.
+3. Use the [shared installer](../tools/release-installation.md#release-installation)
+   to create `artifacts/installations/<Mod>-V<N>/` with the ZIP and its original
+   manifest. Give the user the retained ZIP path and leave the release changes
+   uncommitted for review.
+
+If retention fails, resolve the failure or report the incomplete handoff.
+Retry with the same selected number. A Git commit requires a separate explicit
+request under the [commit rule](repository-hygiene-rule.md).
+
+## Publish a prepared release
+
+Start the Nexus workflow only when the user separately requests publication.
+Use the prepared release's retained ZIP, number and
+numbered changelog section. Compare the target with the public files on the
+mod's Nexus page and resolve any conflicting file identity before upload.
+A public listing for the exact file and version, or the user's explicit
+confirmation that he published that file, establishes publication. The local
+number, archive directory and installer output establish only local state.
+
 Before publication, identify the supported game Update and whether an older
 Update remains in use on the main or beta channel. A new release for one Update
 does not automatically replace a downloadable file for another still-supported
@@ -30,18 +44,14 @@ before preparing the Nexus upload. Use the
 [Update/version mapping](game-update-versions-knowledge.md) for player-facing
 compatibility; keep Steam build IDs in technical build evidence and mapping
 provenance.
-For a Nexus file belonging to that target release, enter the integer `N+1`
-as its version, without a `.0` suffix. Until publication, `version.txt` still
-contains `N` (or `0` before V1); it is not the candidate's Nexus file version.
-The release ZIP name is exactly `<Mod>-V<N+1>.zip`, with the mod directory name
-and an uppercase `V`. Feature names, fix names, candidate labels, timestamps,
-and attempt numbers never belong in that filename. Distinguish temporary runs
-with their directory below `Tmp/<Mod>/`; multiple runs may contain ZIPs with
-the same canonical leaf name. Candidate status follows from `version.txt`, not
-from a filename suffix: while `version.txt` contains `N`, `<Mod>-V<N+1>.zip` is
-still a candidate. A candidate promoted to a release keeps one exact ZIP
-identity. Publishing a different ZIP under the same version is a conflict to
-resolve explicitly, not a routine overwrite.
+Enter the target integer as the Nexus file version, without a `.0` suffix.
+
+## Archive identity
+
+Name the ZIP `<Mod>-V<N>.zip` using the mod directory name and target number.
+Distinguish temporary runs by their directories under `Tmp/<Mod>/`. Preserve
+the exact ZIP through local finalization and publication. Resolve any attempt
+to associate a different ZIP with the same release number explicitly.
 Do not rename or rebuild an already retained historical package merely to make
 its old name conform; the canonical rule applies when creating new candidates.
 If the user explicitly changes the target release number after a game test,
@@ -76,14 +86,14 @@ users through a new release.
 Every mod owns `mods/<Mod>/CHANGELOG.md`. Its audience is players downloading
 the release, not developers or agents maintaining the repository. It is source
 for release notes, not payload: never put it inside the Vortex ZIP.
-`## Next` describes the player-visible difference between the latest published
+`## Next` describes the player-visible difference between the latest finalized
 release and the version that would be published now. It is not a history of
 commits, candidates, experiments, reversals, or implementation steps. Do not
 use build logs, Git history, architecture documents, or a descriptive ZIP
 filename as a substitute.
 
 Before committing a change to a mod, determine whether the resulting mod changes
-what a player receives or observes relative to the latest published release. If
+what a player receives or observes relative to the latest finalized release. If
 it does, update `Next` in the same proposed commit. Keep its text aligned with
 the current cumulative result: rewrite or remove an earlier entry when later
 work changes, supersedes, or reverts that result. A reverted intermediate
@@ -96,20 +106,17 @@ If internal work also fixes a player-visible problem, describe that result,
 not the implementation or production steps. A purely internal change needs no
 changelog entry.
 
-When preparing publication, read `Next`, make it accurate and concise, and use
-that text for the Nexus file changelog. Do not reconstruct a missing release
-story from commit history or preserve notes about work that is absent from the
-selected ZIP. An empty or materially incomplete `Next` is a publication
-blocker, not permission for the publishing agent to invent one. After the exact
-ZIP is publicly released and `version.txt` advances to `N`, rename that section
-to `## V<N>` and create a fresh empty `## Next` section. Do not invent history
-for releases that predate the changelog.
+At local finalization, check that `Next` accurately describes the selected ZIP.
+Resolve missing player-facing notes with the user. Rename the section to
+`## V<N>` and create a fresh empty `## Next`. Use the numbered section for the
+Nexus file changelog, even if development has since added new entries to
+`Next`. Keep existing historical sections as recorded.
 
 ## Game update and candidate builds
 
 The normal path is: run the public builder, install its candidate through the
 owning documented entry point, test that exact ZIP in the game, keep that
-selected candidate under `Tmp/<Mod>/`, then publish that same ZIP. Use the
+selected candidate under `Tmp/<Mod>/` until local finalization. Use the
 documented producer and installer commands; do not add
 a separate game-version or installation-status preflight. The producer and
 installer own their game identification and installed-file checks. A running
@@ -131,7 +138,7 @@ After the game test passes, prepare the exact tested implementation and its
 durable documentation for review; commit them only with explicit user
 authorization. Update the pin for future default builds and record the exact
 tested ZIP's existing `Tmp/` path in the active context or ignored backlog when
-it is selected for publication. Prefer a meaningful
+it is selected for release preparation. Prefer a meaningful
 `release-candidate-V<N>` output name when the producer supports choosing it,
 but do not move or rebuild an existing candidate merely to rename it. Changing
 the pin is metadata work; it must not silently
@@ -141,7 +148,7 @@ allowed final-ZIP digest from the original build under the shared
 [hash rule](hash-usage-rule.md). Do not rebuild or regenerate its manifest
 merely to update a tested-game version or other post-test metadata. Selection
 does not promote the candidate into `artifacts/`: keep the exact ZIP and its
-original manifest in `Tmp/` until that ZIP is either published or rejected.
+original manifest in `Tmp/` until the release is explicitly finalized or the candidate is rejected.
 
 ## Output lifetime
 
@@ -156,29 +163,14 @@ operation and any coupled settings edit have succeeded, those records are
 disposable. Temporary outputs do not become release artifacts merely because
 they were installed or tested in game.
 
-Only published releases belong in `artifacts/installations/`. After the exact
-ZIP is confirmed public on Nexus and `version.txt` has advanced to `N`, retain
-that ZIP and its original release manifest under
-`artifacts/installations/<Mod>-V<N>/`. The directory identifies the published
-release version, not a timestamp or installation run. Refuse to reuse an
-existing version directory for a different ZIP. Keep the selected ZIP there
-for later identification or rollback. The ZIP is the retained payload; loose
-`package/` copies are build intermediates and do not belong beside a complete
-release archive. The installer validates the
-manifest records against the ZIP and reads the container files from it when
-the loose build intermediates have been removed. Historical
-timestamped directories may be read for existing restore dependencies; migrate
-or remove them only after their ownership and recovery value are established.
-
-`artifacts/installations/` is the published rollback collection. Canonical
-`<Mod>-V<N>` directories created under this rule are published and must be
-treated as known-good rollback versions without searching for a separate chat,
-log, or gameplay-test record. Historical noncanonical directories may predate
-this contract; audit their owner and consumers rather than inferring publication
-from location alone. Every unpublished build stays in `Tmp/<Mod>/`, including a
-game-tested candidate selected for the next release. Promote the exact ZIP only
-after publication is confirmed. Normal archive-identity, installation-integrity,
-and supported-game version checks still apply when reinstalling a retained package.
+Retain finalized releases in `artifacts/installations/<Mod>-V<N>/`. Each
+directory holds the exact ZIP and its original manifest for upload and rollback.
+Loose build intermediates stay in `Tmp/`. The installer checks the manifest
+against the archive and can reinstall from the retained pair. On a repeated
+handoff, reuse an existing pair after confirming its identity. A different
+package under the same number requires explicit resolution. Historical
+timestamped directories may still support restoration; establish their owner
+and recovery value before moving or removing them.
 
 `Voyage/Content/Paks` and `LogicMods` contain only files consumed by the game.
 Never copy a ZIP into either directory, including for a temporary build. A
