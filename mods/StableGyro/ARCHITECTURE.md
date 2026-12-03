@@ -400,7 +400,7 @@ arguments, fallbacks and consumers must match that schema.
 
 | Consumer | Settings ownership and read lifetime |
 | --- | --- |
-| `ModActor` | Twelve PostPhysics settings, including both independent flight-control flags. Reload at BeginPlay and synchronously on genuine player entry through the Pawn controller-change delegate. |
+| `ModActor` | PostPhysics flight, fuel and engine heat settings. Reload at BeginPlay and synchronously on genuine player entry through the Pawn controller-change delegate. |
 | `PitchInputActor` | Owns only its `PitchRampSeconds` and `EnablePitchCorrection` members; same reload events. Read `EnableAltitudeControl` through the cached sibling, without duplicating that setting. |
 | Replacement Gyro child | Alone owns `EnableFourMooringPorts`, using the exact replacement-class CDO snapshot before parent construction. All layout, cargo and action branches share it; helper loaders exclude it. See [four-port lifecycle](#four-mooring-ports). |
 | `WBP_StableGyroCompassHUD` | Owns `MinimapSizeKm` and `MinimapOpacity`; `ReloadMapSettings` runs once at OnInitialized, before optional minimap creation and hint initialization. Children consume the supplied values. Recreate the HUD/restart after settings edits. |
@@ -415,6 +415,11 @@ inline comments and getter edge cases belong to the
 [shared INI library](../../tools/BlueprintText/Library/IniFileParser/integration.md).
 
 ## Fuel settings
+
+`EngineHeatPerResource` sets engine heat per reference resource unit using the TH-5
+coefficient (default 20000). Heat generation scales with fuel demand. Loading zero
+clears stored heat and output, releases the mod's registered source, and skips
+thermal updates until a positive setting is loaded.
 
 The PostPhysics `ModActor` owns both fuel settings in the INI:
 

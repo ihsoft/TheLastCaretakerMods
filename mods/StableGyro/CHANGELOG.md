@@ -2,6 +2,8 @@
 
 ## Next
 
+- Added heating ability. Gyro engine now generates heat when burning petrol. Can be adjusted via the `EngineHeatPerResource` setting.
+
 ## V8
 
 - Support for Update 7 (v0.11.0.655540)

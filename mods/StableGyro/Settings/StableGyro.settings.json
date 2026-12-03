@@ -66,6 +66,15 @@
       "maximum": 1000000.0
     },
     {
+      "id": "EngineHeatPerResource",
+      "runtimeName": "EngineHeatPerResource",
+      "key": "EngineHeatPerResource",
+      "type": "number",
+      "default": 20000.0,
+      "minimum": 0.0,
+      "maximum": 1000000.0
+    },
+    {
       "id": "StabilizationMinimumPropellerVelocity",
       "runtimeName": "StabilizationMinimumPropellerVelocity",
       "key": "StabilizationMinimumPropellerVelocity",
