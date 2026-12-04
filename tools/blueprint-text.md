@@ -1006,7 +1006,16 @@ would intersect a card or its clearance margin use free orthogonal corridors
 with rounded bends. Edges that close an execution cycle, including self-loops,
 use separate exterior return lanes labelled `Loop back`; wrapping a forward
 edge onto another row does not make it a cycle. The return keeps its real source
-and destination ports. Data links retain
+and destination ports. The stock `StandardMacros:ForLoopWithBreak` is recognized
+by its exact macro asset reference and execution pins: links into `Break` stop
+the loop, so they do not collapse the body into one layer or receive a `Loop back`
+label. The body follows execution order, with `LoopBody` before `Completed` in
+port ordering. Each exit is labelled at its source (`else → Break`, for example)
+and has a separate exterior rail. Junction dots mark the shared approach to the
+real `Break` input; the layout reserves space for those approaches. The preview
+does not invent an edge for the macro's implicit next iteration. A custom macro
+is not assigned exit semantics merely because a pin is named `Break`.
+Data links retain
 ordinary curves and do not participate in obstacle avoidance; they can cross
 cards. The browser recalculates routing after changing direction, row width or
 visible output rows; standalone SVGs use the

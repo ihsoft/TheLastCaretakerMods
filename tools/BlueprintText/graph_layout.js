@@ -7,7 +7,7 @@ function compareKeys(a,b){
     for(let i=0;i<a.length;i++){if(a[i]<b[i])return -1;if(a[i]>b[i])return 1}return 0;
 }
 function pinOrder(pin){
-    return [({'then':0,'else':1}[pin]??2),pin.replace(/\d+/g,n=>n.padStart(12,'0'))];
+    return [({'then':0,'else':1,'LoopBody':0,'Completed':1}[pin]??2),pin.replace(/\d+/g,n=>n.padStart(12,'0'))];
 }
 function portFractions(nodes,edges){
     return [[0,1],[2,3]].map(([endpoint,pin])=>{
@@ -119,7 +119,11 @@ function fragmentBoxes(data,columns){
             for(const n of chain){const rank=by.get(n).rank;placed.set(n,shift+offsets.get(n));if(!occupied.has(rank))occupied.set(rank,[]);occupied.get(rank).push([placed.get(n),placed.get(n)+cross(n)])}
         }
         const main=new Map();let cursor=0;
-        for(const rank of [...new Set(component.map(n=>by.get(n).rank))].sort((a,b)=>a-b)){main.set(rank,cursor);cursor+=Math.max(...component.filter(n=>by.get(n).rank===rank).map(flow))+(horizontal?170:110)}
+        for(const rank of [...new Set(component.map(n=>by.get(n).rank))].sort((a,b)=>a-b)){
+            const members=component.filter(n=>by.get(n).rank===rank),gap=horizontal?170:110;
+            cursor+=Math.max(0,Math.max(...members.map(n=>by.get(n).inputClearance||0))-gap);
+            main.set(rank,cursor);cursor+=Math.max(...members.map(flow))+gap;
+        }
         const minimum=Math.min(...placed.values());
         const local=new Map(component.map(n=>[n,horizontal?[main.get(by.get(n).rank),placed.get(n)-minimum]:[placed.get(n)-minimum,main.get(by.get(n).rank)]]));
         const margin=component.some(n=>outgoing.get(n).some(i=>by.get(edges[i][0]).rank>=by.get(edges[i][2]).rank))?80:0;
@@ -195,9 +199,9 @@ function roundedPath(points){
     }
     return path+` L${points.at(-1)[0]},${points.at(-1)[1]}`;
 }
-function feedbackLanes(nodes,edges){
+function feedbackLanes(nodes,edges,exits=[]){
     const adjacent=new Map(nodes.map(n=>[n,[]])),incoming=new Map(nodes.map(n=>[n,0]));
-    edges.forEach(([source,,target,,execution],i)=>{if(execution){adjacent.get(source).push([i,target]);incoming.set(target,incoming.get(target)+1)}});
+    edges.forEach(([source,,target,,execution],i)=>{if(execution&&!exits.includes(i)){adjacent.get(source).push([i,target]);incoming.set(target,incoming.get(target)+1)}});
     const state=new Map(),returns=new Set();
     const roots=[...nodes].sort((a,b)=>Number(incoming.get(a)!==0)-Number(incoming.get(b)!==0)||(a<b?-1:a>b?1:0));
     for(const root of roots){
@@ -217,7 +221,7 @@ function feedbackLabel(start,end,boxes,horizontal,lane){
     const outside=Math.max(...[...boxes.values()].map(b=>horizontal?b.y+b.h:b.x+b.w))+48+24*lane;
     return horizontal?{x:(start[0]+end[0])/2,y:outside-8}:{x:outside+10,y:(start[1]+end[1])/2};
 }
-function edgePath(start,end,boxes,source,target,horizontal,execution,feedbackLane=null){
+function edgePath(start,end,boxes,source,target,horizontal,execution,feedbackLane=null,returnOffset=0){
     const [sx,sy]=start,[ex,ey]=end,bend=Math.max(35,(horizontal?ex-sx:ey-sy)/2);
     const controls=horizontal?[start,[sx+bend,sy],[ex-bend,ey],end]:[start,[sx,sy+bend],[ex,ey-bend],end];
     if(!execution){
@@ -227,7 +231,7 @@ function edgePath(start,end,boxes,source,target,horizontal,execution,feedbackLan
     const raw=new Map([...boxes].map(([n,b])=>[n,[b.x,b.y,b.x+b.w,b.y+b.h]]));
     const rects=new Map([...raw].map(([n,[l,t,r,b]])=>[n,[l-14,t-14,r+14,b+14]]));
     if(feedbackLane!==null){
-        const leave=horizontal?[sx+36,sy]:[sx,sy+36],enter=horizontal?[ex-36,ey]:[ex,ey-36];
+        const leave=horizontal?[sx+36,sy]:[sx,sy+36],enter=horizontal?[ex-36-returnOffset,ey]:[ex,ey-36-returnOffset];
         const label=feedbackLabel(start,end,boxes,horizontal,feedbackLane);
         const a=horizontal?[leave[0],label.y+8]:[label.x-10,leave[1]],b=horizontal?[enter[0],label.y+8]:[label.x-10,enter[1]];
         return roundedPath(simplifyRoute([start,...orthogonalRoute(leave,a,[...rects.values()]),...orthogonalRoute(b,enter,[...rects.values()]),end]));
@@ -241,7 +245,10 @@ function layoutRows(data, columns) {
     columns=normalizeColumns(columns);
     const horizontal=data.direction==='LR';
     const boxes=fragmentBoxes(data,columns),[outputFractions,inputFractions]=portFractions(data.nodes,data.edges);
-    const loops=feedbackLanes([...boxes.keys()],data.edges);
+    const exits=data.breakEdges||[],loops=feedbackLanes([...boxes.keys()],data.edges,exits),returns=new Map(loops);
+    exits.forEach((i,lane)=>returns.set(i,loops.size+lane));
+    const first=new Map(),last=new Map();
+    for(const i of exits){const target=data.edges[i][2];if(!first.has(target))first.set(target,i);last.set(target,i)}
     const edges=data.edges.map((e,i)=>{
         const [source,output,target,,execution]=e,a=boxes.get(source),b=boxes.get(target);
         const sourceFraction=outputFractions.get(source).get(output),targetFraction=inputFractions.get(target).get(e[3]);
@@ -249,12 +256,14 @@ function layoutRows(data, columns) {
               sy=horizontal?a.y+a.h*sourceFraction:a.y+a.h;
         const ex=horizontal?b.x:b.x+b.w*targetFraction,
               ey=horizontal?b.y+b.h*targetFraction:b.y;
-        const lane=loops.get(i)??null,path=edgePath([sx,sy],[ex,ey],boxes,source,target,horizontal,execution,lane);
+        const lane=returns.get(i)??null,path=edgePath([sx,sy],[ex,ey],boxes,source,target,horizontal,execution,lane,exits.includes(i)?24*lane:0);
         return {path,label:execution?(horizontal?{x:sx+10,y:sy-7}:{x:sx,y:sy+13}):null,
-                feedback:lane===null?null:feedbackLabel([sx,sy],[ex,ey],boxes,horizontal,lane)};
+                join:exits.includes(i)&&last.get(target)!==i?(horizontal?{x:ex-36-24*lane,y:ey}:{x:ex,y:ey-36-24*lane}):null,
+                targetLabel:first.get(target)===i?(horizontal?{x:ex-10,y:ey-8}:{x:ex+8,y:ey-8}):null,
+                feedback:!loops.has(i)?null:feedbackLabel([sx,sy],[ex,ey],boxes,horizontal,lane)};
     });
-    return {columns,boxes,edges,width:Math.max(950,data.minWidth||0,...[...boxes.values()].map(b=>b.x+b.w+80))+(loops.size&&!horizontal?160+24*loops.size:0),
-            height:Math.max(240,...[...boxes.values()].map(b=>b.y+b.h))+90+(horizontal?24*loops.size:0)};
+    return {columns,boxes,edges,width:Math.max(950,data.minWidth||0,...[...boxes.values()].map(b=>b.x+b.w+80))+(returns.size&&!horizontal?160+24*returns.size:0),
+            height:Math.max(240,...[...boxes.values()].map(b=>b.y+b.h))+90+(horizontal?24*returns.size:0)};
 }
 
 function applyRowLayout(svg, columns, showUnconnected=true) {
@@ -278,6 +287,10 @@ function applyRowLayout(svg, columns, showUnconnected=true) {
         if(label&&geometry.label){label.setAttribute('x',geometry.label.x);label.setAttribute('y',geometry.label.y)}
         const feedback=edge.querySelector('.feedback-label');
         if(feedback&&geometry.feedback){feedback.setAttribute('x',geometry.feedback.x);feedback.setAttribute('y',geometry.feedback.y)}
+        const join=edge.querySelector('.return-join');
+        if(join&&geometry.join){join.setAttribute('cx',geometry.join.x);join.setAttribute('cy',geometry.join.y)}
+        const target=edge.querySelector('.return-target');
+        if(target&&geometry.targetLabel){target.setAttribute('x',geometry.targetLabel.x);target.setAttribute('y',geometry.targetLabel.y)}
     });
     svg.setAttribute('viewBox',`0 0 ${result.width} ${result.height}`);
 }

@@ -1,18 +1,33 @@
 """Execution-only card avoidance; mirrored in graph_layout.js. Coordinates are SVG units."""
 from heapq import heappush, heappop
 from itertools import count
+import re
 
 CLEARANCE = 14
 STUB = 24
 BEND_COST = 18
 
 
-def feedback_lanes(nodes, edges):
+def break_edges(nodes, edges):
+    """Only the known stock macro's Break input is an exit, not body re-entry."""
+    macros = set()
+    for node in nodes:
+        reference = node.get('properties', {}).get('MacroGraphReference', '')
+        graph = re.search(r'(?:^|[, (])MacroGraph="([^"]+)"', reference)
+        if (node.get('kind') == 'MacroInstance' and graph and graph[1] ==
+                "/Script/Engine.EdGraph'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:ForLoopWithBreak'"
+                and {'in:Execute', 'in:Break', 'out:LoopBody', 'out:Completed'} <= node.get('pins', {}).keys()):
+            macros.add(node['id'])
+    return {i for i, (_, _, target, pin, execution) in enumerate(edges)
+            if execution and target in macros and pin == 'Break'}
+
+
+def feedback_lanes(nodes, edges, exits=()):
     """Identify actual execution-cycle returns, independent of wrapping/direction."""
     adjacent = {n: [] for n in nodes}
     incoming = {n: 0 for n in nodes}
     for index, (source, _, target, _, execution) in enumerate(edges):
-        if execution:
+        if execution and index not in exits:
             adjacent[source].append((index, target))
             incoming[target] += 1
     state, returns = {}, set()
@@ -137,7 +152,7 @@ def rounded_path(points):
     return path + f' L{points[-1][0]},{points[-1][1]}'
 
 
-def edge_path(start, end, boxes, source, target, horizontal, execution, feedback_lane=None):
+def edge_path(start, end, boxes, source, target, horizontal, execution, feedback_lane=None, return_offset=0):
     sx, sy = start
     ex, ey = end
     bend = max(35, ((ex-sx) if horizontal else (ey-sy))/2)
@@ -154,7 +169,7 @@ def edge_path(start, end, boxes, source, target, horizontal, execution, feedback
     if feedback_lane is not None:
         # Separate return rails and port approaches from ordinary short bypasses.
         leave = (sx+36, sy) if horizontal else (sx, sy+36)
-        enter = (ex-36, ey) if horizontal else (ex, ey-36)
+        enter = (ex-36-return_offset, ey) if horizontal else (ex, ey-36-return_offset)
         label = feedback_label(start, end, boxes, horizontal, feedback_lane)
         a = (leave[0], label[1]+8) if horizontal else (label[0]-10, leave[1])
         b = (enter[0], label[1]+8) if horizontal else (label[0]-10, enter[1])

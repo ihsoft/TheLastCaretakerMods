@@ -41,6 +41,13 @@ function auditPage(file,widths=[1,8,12]){
         const data=JSON.parse(decode(section.match(/data-layout="([^"]+)"/)[1]));
         const original=JSON.stringify(data),staticPaths=[...section.matchAll(/class="edge-line" d="([^"]+)"/g)].map(m=>m[1]);
         const normal=context.layoutRows(data,initial);
+        const exits=data.breakEdges||[];
+        assert.equal((section.match(/class="return-join"/g)||[]).length,normal.edges.filter(e=>e.join).length);
+        assert.equal((section.match(/class="return-target label"/g)||[]).length,normal.edges.filter(e=>e.targetLabel).length);
+        if(exits.length){
+            assert.equal((section.match(/→ Break<\/text>/g)||[]).length,exits.length,'Each exit is identified at its source');
+            assert.ok(exits.every(i=>!normal.edges[i].feedback),'A Break input is not a loop re-entry');
+        }
         assert.equal((section.match(/class="feedback-label label"/g)||[]).length,
             normal.edges.filter(e=>e.feedback).length,'Only cycle returns have visible labels');
         normal.edges.forEach((edge,i)=>{
@@ -51,7 +58,32 @@ function auditPage(file,widths=[1,8,12]){
         for(const compact of [false,true])for(const width of widths){
             const input=structuredClone(data);if(compact)input.nodes.forEach(n=>n.h=n.compactH??n.h);
             const layout=context.layoutRows(input,width);let routed=0;
+            // A coincident exterior rail hides a choice even when each route
+            // independently clears every card.
+            for(let a=0;a<exits.length;a++)for(let b=a+1;b<exits.length;b++){
+                const i=exits[a],j=exits[b],axis=data.direction==='LR'?1:0;
+                const extent=k=>Math.max(...samples(layout.edges[k].path).map(p=>p[axis]));
+                assert.ok(Math.abs(extent(i)-extent(j))>=20,'Exit rails stay distinct');
+            }
+            const exitSources=new Set(exits.map(i=>data.edges[i][0]));
+            const choices=data.edges.map((e,i)=>[e,i]).filter(([e])=>e[4]&&exitSources.has(e[0]));
+            const labelBoxes=choices.map(([e,i])=>{
+                const text=e[1]+(exits.includes(i)?' → Break':''),label=layout.edges[i].label,w=text.length*6.5+4;
+                return {x:label.x-(data.direction==='TB'?w/2:0),y:label.y-12,w,h:15};
+            });
+            for(let a=0;a<labelBoxes.length;a++)for(let b=a+1;b<labelBoxes.length;b++){
+                const p=labelBoxes[a],q=labelBoxes[b];
+                // Multiple links from the very same output have one label location.
+                if(choices[a][0][0]===choices[b][0][0]&&choices[a][0][1]===choices[b][0][1])continue;
+                assert.ok(p.x+p.w<=q.x||q.x+q.w<=p.x||p.y+p.h<=q.y||q.y+q.h<=p.y,'Branch outcome labels stay separate');
+            }
             layout.edges.forEach((edge,i)=>{
+                if(edge.join){
+                    assert.ok(samples(edge.path).some(p=>Math.hypot(p[0]-edge.join.x,p[1]-edge.join.y)<4),'Junction lies on its incoming link');
+                    const others=exits.filter(j=>j!==i&&data.edges[j][2]===data.edges[i][2]);
+                    assert.ok(others.some(j=>samples(layout.edges[j].path).some(p=>Math.hypot(p[0]-edge.join.x,p[1]-edge.join.y)<4)),
+                        'A junction marks a real shared path');
+                }
                 if(edge.feedback){
                     assert.ok(edge.feedback.x>=0&&edge.feedback.x<layout.width&&edge.feedback.y>=0&&edge.feedback.y<layout.height,'Return label stays in view');
                     const axis=data.direction==='LR'?1:0;

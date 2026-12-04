@@ -4,7 +4,7 @@ import re
 
 
 def pin_order(pin):
-    return ({'then': 0, 'else': 1}.get(pin, 2),
+    return ({'then': 0, 'else': 1, 'LoopBody': 0, 'Completed': 1}.get(pin, 2),
             re.sub(r'\d+', lambda m: m[0].zfill(12), pin))
 
 
@@ -177,6 +177,8 @@ def layout_boxes(nodes, edges, direction='TB', columns=8):
                 occupied[by[n]['rank']].append((placed[n], placed[n] + cross(n)))
         main, cursor = {}, 0
         for rank in sorted({by[n]['rank'] for n in component}):
+            cursor += max(0, max(by[n].get('inputClearance', 0) for n in component if by[n]['rank'] == rank)
+                          - (170 if horizontal else 110))
             main[rank] = cursor
             cursor += max(flow(n) for n in component if by[n]['rank'] == rank) + (170 if horizontal else 110)
         minimum = min(placed.values())

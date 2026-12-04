@@ -21,7 +21,7 @@ from graph_hierarchy import select_graph, graph_key
 from asset_text_codec import split_fields
 from graph_expressions import fold_expressions, format_expression
 from graph_layout import layout_boxes, port_fractions
-from graph_routing import edge_path, feedback_lanes, feedback_label
+from graph_routing import edge_path, feedback_lanes, feedback_label, break_edges
 
 # Legacy names remain accepted by Python/CLI callers; the viewer exposes options.
 VIEW_MODES = ('simplified', 'full', 'expressions', 'combined')
@@ -160,8 +160,10 @@ def review_document(document, before, review, selection=None):
 def layers(nodes, edges, templates=None):
     """Keep execution layers stable; place data near its earliest consumer."""
     adjacent = {node["id"]: [] for node in nodes}
-    for source, _, target, _, _ in edges:
-        adjacent[source].append(target)
+    exits = break_edges(nodes, edges)
+    for i, (source, _, target, _, _) in enumerate(edges):
+        if i not in exits:
+            adjacent[source].append(target)
     indices, low, stack, active, components = {}, {}, [], set(), []
 
     adjacent = {node: sorted(set(targets)) for node, targets in adjacent.items()}
@@ -908,18 +910,26 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     compact_lines = {nid: [line for line in lines if not getattr(line, 'unconnected_output', False)]
                      for nid, lines in lines_by_id.items()}
     compact_gaps = {nid: card_section_gaps(lines) for nid, lines in compact_lines.items()}
+    exits = sorted(break_edges(nodes, edges), key=lambda i: (rank[edges[i][0]], edges[i]))
+    loop_lanes = feedback_lanes(rank, edges, exits)
+    return_lanes = dict(loop_lanes)
+    return_lanes.update({i: len(loop_lanes) + lane for lane, i in enumerate(exits)})
+    entry_gaps = {}
+    exit_first = {}
+    for i in exits:
+        entry_gaps[edges[i][2]] = max(entry_gaps.get(edges[i][2], 0), 50 + 24 * return_lanes[i])
+        exit_first.setdefault(edges[i][2], i)
     geometry_nodes = [dict(id=n['id'], rank=rank[n['id']], w=card_widths[n['id']],
-                           h=card_heights[n['id']]) for n in nodes]
+                           h=card_heights[n['id']], inputClearance=entry_gaps.get(n['id'], 0)) for n in nodes]
     boxes = layout_boxes(geometry_nodes, edges, direction, columns)
-    loop_lanes = feedback_lanes(boxes, edges)
     output_fractions, input_fractions = port_fractions(geometry_nodes, edges)
     right = max((x + w for x, y, w, h in boxes.values()), default=720)
     width = max(950, right + 80)
     bottom = max((y + h for x, y, w, h in boxes.values()), default=240)
     height = bottom + 90
-    if loop_lanes:
+    if return_lanes:
         if direction == 'LR':
-            height += 24 * len(loop_lanes)
+            height += 24 * len(return_lanes)
     breadcrumbs = graph_context.get('breadcrumbs', [])
     title_parts = [dict(name=owner.rsplit('/', 1)[-1],
                         **({'href': breadcrumbs[0]['href']} if breadcrumbs else {})),
@@ -927,8 +937,8 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     title = ' / '.join(part['name'] for part in title_parts)
     header_width = max(950, 80 + len(title) * 13)
     width = max(width, header_width)
-    if loop_lanes and direction == 'TB':
-        width += 160 + 24 * len(loop_lanes)
+    if return_lanes and direction == 'TB':
+        width += 160 + 24 * len(return_lanes)
     marker_prefix = marker_namespace + view + direction
     pieces = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{escape(title)}">',
               '<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#20334b} .label{font-size:11px;paint-order:stroke;stroke:#f8fafc;stroke-width:5px;stroke-linejoin:round}.graph-edge:hover>.edge-line{stroke-width:3.5}.graph-edge:hover{opacity:1}</style>',
@@ -973,13 +983,16 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
             sx, sy = x + w, y + h * source_fraction
             ex, ey = tx, ty + th * target_fraction
             lx, ly = (sx + ex) / 2, (sy + ey) / 2 - 7
-        lane = loop_lanes.get(i)
-        path = edge_path((sx, sy), (ex, ey), boxes, source, target, direction == 'LR', execution, lane)
+        lane = return_lanes.get(i)
+        path = edge_path((sx, sy), (ex, ey), boxes, source, target, direction == 'LR', execution, lane,
+                         24 * lane if i in exits else 0)
         label_text, anchor = output + ' → ' + ('' if execution else 'Input: ') + input_pin, 'middle'
         branch_choice = execution
         if branch_choice:
             # Branch choice belongs at the originating pin, not on a distant routing lane.
             label_text, transform = output, ''
+            if i in exits:
+                label_text += ' → Break'
             if direction == 'TB':
                 lx, ly = sx, sy + 13
             else:
@@ -1012,9 +1025,16 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         pieces.append(f'<path class="edge-hit" d="{path}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke" pointer-events="stroke"/>')
         if branch_choice:
             pieces.append(f'<text class="label" x="{lx}" y="{ly}" text-anchor="{anchor}"{transform}>{escape(label_text)}</text>')
-        if lane is not None:
+        if i in loop_lanes:
             fx, fy = feedback_label((sx, sy), (ex, ey), boxes, direction == 'LR', lane)
             pieces.append(f'<text class="feedback-label label" x="{fx}" y="{fy}" text-anchor="{"middle" if direction == "LR" else "start"}" font-weight="600">Loop back</text>')
+        if i in exits:
+            if 50 + 24 * lane < entry_gaps[target]:
+                jx, jy = (ex-36-24*lane, ey) if direction == 'LR' else (ex, ey-36-24*lane)
+                pieces.append(f'<circle class="return-join" cx="{jx}" cy="{jy}" r="3.5" fill="{color}"/>')
+            if exit_first[target] == i:
+                bx, by = (ex-10, ey-8) if direction == 'LR' else (ex+8, ey-8)
+                pieces.append(f'<text class="return-target label" x="{bx}" y="{by}" text-anchor="{"end" if direction == "LR" else "start"}">Break</text>')
         pieces.append('</g>')
     execution_nodes = {endpoint for source, _, target, _, execution in all_edges if execution for endpoint in (source, target)}
     for node in nodes:
@@ -1102,9 +1122,10 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         layout = {'direction': direction, 'minWidth': header_width, 'nodes': [dict(id=n['id'], rank=rank[n['id']], kind=n.get('kind'),
                                 x=boxes[n['id']][0], y=boxes[n['id']][1],
                                 w=boxes[n['id']][2], h=boxes[n['id']][3],
+                                inputClearance=entry_gaps.get(n['id'], 0),
                                 compactH=28 + 19 * len(compact_lines[n['id']])
                                     + sum(compact_gaps[n['id']])) for n in nodes],
-                  'edges': edges}
+                  'edges': edges, 'breakEdges': exits}
         pieces[0] = pieces[0].replace('<svg ', '<svg data-layout="' + escape(json.dumps(layout, separators=(',', ':'))) + '" ', 1)
     return '\n'.join(pieces), title, len(nodes), len(edges)
 

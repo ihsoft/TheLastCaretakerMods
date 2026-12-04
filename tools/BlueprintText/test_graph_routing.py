@@ -2,8 +2,10 @@
 import math
 import re
 import unittest
+import copy
 
-from graph_routing import edge_path, orthogonal_route, rounded_path, feedback_lanes
+from graph_routing import edge_path, orthogonal_route, rounded_path, feedback_lanes, break_edges
+from render_graph import layers
 
 
 def sample_path(path, spacing=2):
@@ -32,6 +34,31 @@ def crossings(path, boxes):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_stock_break_exit_keeps_body_in_execution_order(self):
+        macro = dict(id='loop', kind='MacroInstance', properties={'MacroGraphReference':
+            '(MacroGraph="/Script/Engine.EdGraph\'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:ForLoopWithBreak\'")'},
+            pins={p: {} for p in ('in:Execute', 'in:Break', 'out:LoopBody', 'out:Completed')})
+        nodes = [macro] + [dict(id=n) for n in ('entry', 'zFirst', 'aLast', 'done')]
+        edges = [('entry', 'then', 'loop', 'Execute', True),
+                 ('loop', 'LoopBody', 'zFirst', 'exec', True),
+                 ('zFirst', 'then', 'aLast', 'exec', True),
+                 ('zFirst', 'else', 'loop', 'Break', True),
+                 ('aLast', 'else', 'loop', 'Break', True),
+                 ('loop', 'Completed', 'done', 'exec', True)]
+        original = copy.deepcopy(nodes)
+        exits = break_edges(nodes, edges)
+        self.assertEqual(exits, {3, 4})
+        self.assertFalse(feedback_lanes([n['id'] for n in nodes], edges, exits))
+        ranks = layers(nodes, edges)
+        self.assertLess(ranks['loop'], ranks['zFirst'])
+        self.assertLess(ranks['zFirst'], ranks['aLast'])
+        self.assertEqual(nodes, original, 'Preview semantics never rewrite a macro or its links')
+        # A similarly named custom macro/input does not establish exit semantics.
+        macro['properties']['MacroGraphReference'] = macro['properties']['MacroGraphReference'].replace(
+            '/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:', '/Game/MyMacros.MyMacros:')
+        self.assertFalse(break_edges(nodes, edges))
+        self.assertTrue(feedback_lanes([n['id'] for n in nodes], edges))
+
     def test_only_execution_cycles_get_return_lanes(self):
         nodes = ['CanContinue', 'Entry', 'MoveStack', 'WhileItemsRemain', 'Other']
         edges = [('CanContinue', 'then', 'WhileItemsRemain', 'exec', True),

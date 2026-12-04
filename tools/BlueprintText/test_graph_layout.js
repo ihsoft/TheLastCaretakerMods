@@ -68,7 +68,7 @@ for(const data of layouts){
     for(const n of data.nodes){const b=normal.boxes.get(n.id);assert.equal(b.x,n.x);assert.equal(b.y,n.y)}
     const nodes=data.nodes.map(n=>{const rect=element(),frame=element();return Object.assign(element(),{dataset:{nodeId:n.id},rect,frame,querySelector:s=>s==='.nested-graph-frame'?frame:rect})});
     const edges=data.edges.map(()=>{
-        const parts=Object.fromEntries(['.edge-line','.edge-hit','.label'].map(k=>[k,element()]));
+        const parts=Object.fromEntries(['.edge-line','.edge-hit','.label','.feedback-label','.return-join','.return-target'].map(k=>[k,element()]));
         return {parts,querySelector:s=>parts[s]};
     });
     const svg=Object.assign(element(),{dataset:{layout:original},querySelectorAll:s=>s==='.graph-node'?nodes:edges});
@@ -103,6 +103,14 @@ for(const data of layouts){
             assert.equal(e.parts['.edge-hit'].attributes.d,result.edges[i].path);
             const label=result.edges[i].label;
             if(label)assert.equal(e.parts['.label'].attributes.x,String(label.x));
+            for(const [name,position,x,y] of [['.feedback-label','feedback','x','y'],
+                    ['.return-join','join','cx','cy'],['.return-target','targetLabel','x','y']]){
+                const point=result.edges[i][position];
+                if(point){
+                    assert.equal(e.parts[name].attributes[x],String(point.x));
+                    assert.equal(e.parts[name].attributes[y],String(point.y));
+                }
+            }
         });
         // The sequence ends back at the original layout, with no accumulated translation.
         if(columns===defaultColumns)assert.ok(nodes.every(n=>n.attributes.transform==='translate(0,0)'));
