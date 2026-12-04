@@ -17,6 +17,9 @@ a mod container or proves runtime rendering.
 
 ## Build StaticMesh assets
 
+For a Nanite mesh with ray-tracing support, plan the cook and final package
+check under the [shipping rule](../docs/voyage-cooked-asset-toolchain-rule.md#shipping-nanite-staticmeshes).
+
 Create a JSON manifest. Relative source paths resolve from the manifest's
 directory. This minimal request uses the builder's documented defaults:
 
@@ -135,7 +138,10 @@ fallback with the same virtual path is reported as a source error.
       "decodeNanite": true,
       "expectations": [
         { "fact": "/nanite/present", "equals": true },
-        { "fact": "/rayTracing/hasProxyFlag", "equals": true }
+        { "fact": "/rayTracing/proxyPresent", "equals": true },
+        { "fact": "/rayTracing/proxyLodCount", "min": 1 },
+        { "fact": "/rayTracing/usingRenderingLods", "equals": true },
+        { "fact": "/renderingLods/0/vertices", "min": 1 }
       ]
     }
   ]
@@ -148,6 +154,13 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass `
   -RequestPath 'Tmp\Example\static-mesh-validation.json' `
   -OutputDirectory 'Tmp\Example\static-mesh-validation'
 ```
+
+The example assumes shared rendering buffers and a selected minimum LOD of 0.
+Use the actual selected LOD for the candidate. For a separate RT proxy,
+inspect proxy LOD 0 and its own buffer payload. The report's ownership flags
+and on-disk size alone do not establish its vertex count. If the report lacks
+that evidence, obtain it from the cooked payload before accepting the mesh.
+Successful Nanite decoding covers a separate representation.
 
 Use `-ShowExample` and `-ShowSchema` before reading implementation. Relative
 UTOC and GLB paths resolve from the request directory. `inspection.json`

@@ -95,6 +95,21 @@ The script is the reusable method. Generated output follows the
 [artifact lifecycle](artifact-lifecycle-rule.md): use ignored `Tmp/` by default
 and retain only selected output with a continuing use under `artifacts/`.
 
+## Shipping Nanite StaticMeshes
+
+For each new or rebuilt Nanite `StaticMesh` shipped with ray-tracing support
+enabled, cook for the game's hardware ray-tracing configuration. Before
+installing the candidate or finalizing its release, validate the mesh from the
+final candidate UTOC. Require a decoded ray-tracing proxy, a LOD at the index
+the engine selects, and usable vertex buffers with vertices for that LOD.
+Reuse the result for the same package. Missing or inconclusive buffer evidence
+blocks acceptance. Meshes authored with ray-tracing support intentionally
+disabled are outside this requirement.
+
+See the [StaticMesh inspection guide](../tools/static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh)
+for the package checks and the [cooking notes](static-mesh-cooking-knowledge.md#independent-cooked-representations)
+for the engine's LOD selection.
+
 ## Validation ladder
 
 Passing a lower level never implies a higher one:

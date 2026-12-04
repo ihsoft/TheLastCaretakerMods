@@ -13,6 +13,14 @@ usable ray-tracing proxy, or contain ordinary geometry with Nanite disabled.
 Inspect the representation required by the consumer instead of inferring it
 from a successful cook or another representation's presence.
 
+In UE 5.8, the Nanite scene proxy constructor in `Rendering/NaniteResources.cpp`
+accesses the RT proxy when both `IsRayTracingEnabled()` and the mesh's
+`bSupportRayTracing` are true. It selects the clamped minimum rendering LOD
+when the proxy uses rendering LODs, or proxy LOD 0 otherwise. It dereferences
+that LOD's vertex buffers and tests whether the static mesh vertex count is
+positive. This explains the [packaging requirement](voyage-cooked-asset-toolchain-rule.md#shipping-nanite-staticmeshes)
+for either proxy layout.
+
 Nanite fallback percentage, relative-error targets, precision, tangent policy,
 and ray-tracing support are consumer choices. A value that worked for one mesh
 does not become a default quality budget for another. Tiny geometry, collision,
