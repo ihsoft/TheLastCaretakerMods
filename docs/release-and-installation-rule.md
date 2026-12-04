@@ -83,34 +83,30 @@ users through a new release.
 
 ## Changelog
 
-Every mod owns `mods/<Mod>/CHANGELOG.md`. Its audience is players downloading
-the release, not developers or agents maintaining the repository. It is source
-for release notes, not payload: never put it inside the Vortex ZIP.
-`## Next` describes the player-visible difference between the latest finalized
-release and the version that would be published now. It is not a history of
-commits, candidates, experiments, reversals, or implementation steps. Do not
-use build logs, Git history, architecture documents, or a descriptive ZIP
-filename as a substitute.
+Write `mods/<Mod>/CHANGELOG.md` for players deciding what an update gives them.
+Keep each entry short and focused on one feature or fix. Include a detail
+when players need it to use the feature or understand the changed behavior.
+Leave implementation details and internal maintenance out. Keep the changelog
+outside the release ZIP.
 
-Before committing a change to a mod, determine whether the resulting mod changes
-what a player receives or observes relative to the latest finalized release. If
-it does, update `Next` in the same proposed commit. Keep its text aligned with
-the current cumulative result: rewrite or remove an earlier entry when later
-work changes, supersedes, or reverts that result. A reverted intermediate
-change leaves no changelog entry. Experimental work that is not being accepted
-into the mod does not enter the changelog. Internal refactors, build/test tools,
-local candidate installation, validation and repository organization are not
-player-facing changes. For example, changing how a development script copies
-an INI does not change what players receive through the published archive.
-If internal work also fixes a player-visible problem, describe that result,
-not the implementation or production steps. A purely internal change needs no
-changelog entry.
+`## Next` describes what would change for a player if the current mod were
+released today. For the changelog, the baseline is the version recorded in
+`HEAD:mods/<Mod>/version.txt`. Read it with `git show HEAD:mods/<Mod>/version.txt`
+even when the working copy or index already contains the next number. For a
+first release, describe what players get in that release.
 
-At local finalization, check that `Next` accurately describes the selected ZIP.
-Resolve missing player-facing notes with the user. Rename the section to
-`## V<N>` and create a fresh empty `## Next`. Use the numbered section for the
-Nexus file changelog, even if development has since added new entries to
-`Next`. Keep existing historical sections as recorded.
+During development, edit only `## Next`. Existing numbered sections are
+historical records. If a feature present in V7 is removed while developing
+V8, add a removal entry to `Next`; the V7 entry records what shipped then.
+If the feature was both introduced and removed since V7, delete its entry
+from `Next`. If it changed several times, describe only the net change there.
+
+At local release preparation, create a new `## V<N>` section with the notes
+for the exact selected ZIP. Keep measuring `Next` from the committed version throughout local
+preparation. When committing the new release number, update `Next` in that
+same commit to describe only player-visible differences beyond the selected
+ZIP. Leave it empty when none remain. Confirm Nexus publication separately
+under the [publication workflow](#publish-a-prepared-release).
 
 ## Game update and candidate builds
 

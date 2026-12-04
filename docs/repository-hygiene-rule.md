@@ -36,12 +36,8 @@ and repository helpers. A small operation can stay in one file.
   inputs. Keep exported JSON and previews temporary under the
   [BPT source contract](../tools/blueprint-workspace.md#source-of-truth-and-git).
   Unapplied JSON is a proposal, not a completed project change.
-- Before committing a change under `mods/<Mod>/`, assess its net player-visible
-  effect relative to the latest finalized release. Update that mod's
-  `CHANGELOG.md` in the same proposed commit when the cumulative result changes;
-  rewrite or remove stale `Next` entries when later work supersedes or reverts
-  them. Follow the shared release rule rather than treating the changelog as a
-  list of commits.
+- When a mod change alters the [player-facing release notes](release-and-installation-rule.md#changelog),
+  update its `CHANGELOG.md` in the same proposed commit.
 - When changing C++ editor tooling, follow the
   [shared helper conventions](../tools/toolchain-maintenance.md#shared-generator-helpers)
   for named constants and semantic reflected-pin roles.

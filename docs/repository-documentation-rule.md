@@ -111,13 +111,9 @@
   folder description. Do not maintain a second `README.txt` with a
   competing summary.
   If a release ZIP includes a README, package that same `README.md`.
-- Each mod's `CHANGELOG.md` is concise player-facing publication input. Keep
-  the cumulative result since the latest finalized release under `Next`, index
-  it from the mod's `AGENTS.md`, and follow the
-  [changelog rule](release-and-installation-rule.md#changelog) when revising or
-  finalizing it. It records neither commit history nor discarded
-  intermediate behavior. It is not an architecture, knowledge, rule, work log,
-  or release payload file.
+- Index the mod's `CHANGELOG.md` from its `AGENTS.md`. The
+  [changelog rule](release-and-installation-rule.md#changelog) defines its
+  audience, content and release lifecycle.
 - Describe finished mods by their current behavior and necessary compatibility
   boundaries.
 - The repository-wide [release and installation workflow](../docs/release-and-installation-rule.md)
