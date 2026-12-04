@@ -21,7 +21,7 @@ from graph_hierarchy import select_graph, graph_key
 from asset_text_codec import split_fields
 from graph_expressions import fold_expressions, format_expression
 from graph_layout import layout_boxes, port_fractions
-from graph_routing import edge_path, feedback_lanes, feedback_label, break_edges
+from graph_routing import feedback_lanes, feedback_label, break_edges, route_paths, TRACK_GAP
 
 # Legacy names remain accepted by Python/CLI callers; the viewer exposes options.
 VIEW_MODES = ('simplified', 'full', 'expressions', 'combined')
@@ -161,8 +161,9 @@ def layers(nodes, edges, templates=None):
     """Keep execution layers stable; place data near its earliest consumer."""
     adjacent = {node["id"]: [] for node in nodes}
     exits = break_edges(nodes, edges)
+    returns = feedback_lanes(adjacent, edges, exits)
     for i, (source, _, target, _, _) in enumerate(edges):
-        if i not in exits:
+        if i not in exits and i not in returns:
             adjacent[source].append(target)
     indices, low, stack, active, components = {}, {}, [], set(), []
 
@@ -904,9 +905,23 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     card_widths = {n['id']: max(330, max((int(len(line) * 7.3 + 29)
                    for line in lines_by_id[n['id']] if getattr(line, 'code', False)), default=330))
                    for n in nodes}
+    port_minimum = defaultdict(int)
+    for endpoint, pin in ((0, 1), (2, 3)):
+        ports, execution_ports = defaultdict(set), defaultdict(set)
+        for edge in edges:
+            ports[edge[endpoint]].add(edge[pin])
+            if edge[4]:
+                execution_ports[edge[endpoint]].add(edge[pin])
+        for node, choices in execution_ports.items():
+            if len(choices) > 1:
+                port_minimum[node] = max(port_minimum[node], TRACK_GAP*(len(ports[node])+1))
+    if direction == 'TB':
+        card_widths = {n: max(w, port_minimum[n]) for n, w in card_widths.items()}
     section_gaps = {nid: card_section_gaps(lines) for nid, lines in lines_by_id.items()}
     card_heights = {nid: 28 + 19 * len(lines) + sum(section_gaps[nid])
                     for nid, lines in lines_by_id.items()}
+    if direction == 'LR':
+        card_heights = {n: max(h, port_minimum[n]) for n, h in card_heights.items()}
     compact_lines = {nid: [line for line in lines if not getattr(line, 'unconnected_output', False)]
                      for nid, lines in lines_by_id.items()}
     compact_gaps = {nid: card_section_gaps(lines) for nid, lines in compact_lines.items()}
@@ -916,13 +931,20 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     return_lanes.update({i: len(loop_lanes) + lane for lane, i in enumerate(exits)})
     entry_gaps = {}
     exit_first = {}
+    incoming_counts = defaultdict(int)
+    for _, _, target, pin, execution in edges:
+        if execution:
+            incoming_counts[target, pin] += 1
+    for (target, _), count in incoming_counts.items():
+        entry_gaps[target] = max(entry_gaps.get(target, 0), 50 + 24*(count-1))
     for i in exits:
-        entry_gaps[edges[i][2]] = max(entry_gaps.get(edges[i][2], 0), 50 + 24 * return_lanes[i])
         exit_first.setdefault(edges[i][2], i)
     geometry_nodes = [dict(id=n['id'], rank=rank[n['id']], w=card_widths[n['id']],
                            h=card_heights[n['id']], inputClearance=entry_gaps.get(n['id'], 0)) for n in nodes]
     boxes = layout_boxes(geometry_nodes, edges, direction, columns)
     output_fractions, input_fractions = port_fractions(geometry_nodes, edges)
+    paths, route_joins = route_paths(boxes, edges, output_fractions, input_fractions,
+                                    direction == 'LR', return_lanes, exits)
     right = max((x + w for x, y, w, h in boxes.values()), default=720)
     width = max(950, right + 80)
     bottom = max((y + h for x, y, w, h in boxes.values()), default=240)
@@ -984,8 +1006,7 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
             ex, ey = tx, ty + th * target_fraction
             lx, ly = (sx + ex) / 2, (sy + ey) / 2 - 7
         lane = return_lanes.get(i)
-        path = edge_path((sx, sy), (ex, ey), boxes, source, target, direction == 'LR', execution, lane,
-                         24 * lane if i in exits else 0)
+        path = paths[i]
         label_text, anchor = output + ' → ' + ('' if execution else 'Input: ') + input_pin, 'middle'
         branch_choice = execution
         if branch_choice:
@@ -1028,10 +1049,10 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         if i in loop_lanes:
             fx, fy = feedback_label((sx, sy), (ex, ey), boxes, direction == 'LR', lane)
             pieces.append(f'<text class="feedback-label label" x="{fx}" y="{fy}" text-anchor="{"middle" if direction == "LR" else "start"}" font-weight="600">Loop back</text>')
+        if i in route_joins:
+            jx, jy = route_joins[i]
+            pieces.append(f'<circle class="route-join" cx="{jx}" cy="{jy}" r="3.5" fill="{color}"/>')
         if i in exits:
-            if 50 + 24 * lane < entry_gaps[target]:
-                jx, jy = (ex-36-24*lane, ey) if direction == 'LR' else (ex, ey-36-24*lane)
-                pieces.append(f'<circle class="return-join" cx="{jx}" cy="{jy}" r="3.5" fill="{color}"/>')
             if exit_first[target] == i:
                 bx, by = (ex-10, ey-8) if direction == 'LR' else (ex+8, ey-8)
                 pieces.append(f'<text class="return-target label" x="{bx}" y="{by}" text-anchor="{"end" if direction == "LR" else "start"}">Break</text>')
@@ -1123,8 +1144,8 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
                                 x=boxes[n['id']][0], y=boxes[n['id']][1],
                                 w=boxes[n['id']][2], h=boxes[n['id']][3],
                                 inputClearance=entry_gaps.get(n['id'], 0),
-                                compactH=28 + 19 * len(compact_lines[n['id']])
-                                    + sum(compact_gaps[n['id']])) for n in nodes],
+                                compactH=max(28 + 19 * len(compact_lines[n['id']])
+                                    + sum(compact_gaps[n['id']]), port_minimum[n['id']] if direction == 'LR' else 0)) for n in nodes],
                   'edges': edges, 'breakEdges': exits}
         pieces[0] = pieces[0].replace('<svg ', '<svg data-layout="' + escape(json.dumps(layout, separators=(',', ':'))) + '" ', 1)
     return '\n'.join(pieces), title, len(nodes), len(edges)

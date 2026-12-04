@@ -1001,11 +1001,19 @@ are placed. Different ports on the same card still participate in crossing
 checks; sharing a card does not imply sharing a connection point. This does not
 force all data onto one side. Complex cycles and shared dependencies can still
 produce wide layouts and crossing wires.
-Unobstructed execution links curve directly between ports. Execution links that
-would intersect a card or its clearance margin use free orthogonal corridors
-with rounded bends. Edges that close an execution cycle, including self-loops,
+Execution links use straight segments and rounded bends. Routing considers
+cards, the approaches to other ports, and already occupied tracks; unrelated
+links must not share a run, whether or not they belong to a cycle. Crossings at
+a point remain possible and do not mean a connection. Multiple links into the
+same input pin may merge near that input, with a dot at the actual junction.
+Different pins on the same node are never merged. The layout reserves approach
+space for multiple incoming links and enough separation between execution ports;
+links from a shared output diverge immediately.
+Edges that close an execution cycle, including self-loops,
 use separate exterior return lanes labelled `Loop back`; wrapping a forward
-edge onto another row does not make it a cycle. The return keeps its real source
+edge onto another row does not make it a cycle. Return links are excluded from
+forward layer ordering, so an explicit loop does not flatten its body into a
+single row sorted by node name. The return keeps its real source
 and destination ports. The stock `StandardMacros:ForLoopWithBreak` is recognized
 by its exact macro asset reference and execution pins: links into `Break` stop
 the loop, so they do not collapse the body into one layer or receive a `Loop back`
@@ -1019,8 +1027,7 @@ Data links retain
 ordinary curves and do not participate in obstacle avoidance; they can cross
 cards. The browser recalculates routing after changing direction, row width or
 visible output rows; standalone SVGs use the
-same routing rules. Wires can still cross or overlap other wires; routing does not
-separate every connection into its own lane. Incoming and outgoing ports place
+same routing rules. Incoming and outgoing ports place
 data left of execution in vertical views (above execution in horizontal views),
 with stable pin order.
 Links from the same pin share one endpoint; distinct pins keep separate points,

@@ -4,7 +4,8 @@ import re
 import unittest
 import copy
 
-from graph_routing import edge_path, orthogonal_route, rounded_path, feedback_lanes, break_edges
+from graph_routing import edge_path, orthogonal_route, rounded_path, feedback_lanes, break_edges, route_paths
+from graph_layout import port_fractions
 from render_graph import layers
 
 
@@ -33,7 +34,61 @@ def crossings(path, boxes):
             if l+1e-6 < x < l+w-1e-6 and t+1e-6 < y < t+h-1e-6}
 
 
+def straight_runs(path):
+    tokens = re.findall(r'[MLCQ]|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?', path, re.I)
+    cursor, point = 0, None
+    while cursor < len(tokens):
+        command = tokens[cursor]
+        cursor += 1
+        count = {'M': 2, 'L': 2, 'Q': 4, 'C': 6}[command]
+        end = tuple(map(float, tokens[cursor+count-2:cursor+count]))
+        cursor += count
+        if command == 'L' and point:
+            for axis in (0, 1):
+                if abs(point[axis]-end[axis]) < 1e-7:
+                    yield axis, point[axis], min(point[1-axis], end[1-axis]), max(point[1-axis], end[1-axis])
+        point = end
+
+
+def overlaps(first, second):
+    return [(axis, value, max(lo, left), min(hi, right))
+            for axis, value, lo, hi in straight_runs(first)
+            for other, coordinate, left, right in straight_runs(second)
+            if axis == other and abs(value-coordinate) < 1e-7 and min(hi, right)-max(lo, left) > 1e-7]
+
+
 class RoutingTests(unittest.TestCase):
+    def test_ordinary_bypasses_do_not_share_corridors(self):
+        original = {'a': (0, 0, 100, 60), 'b': (0, 100, 100, 60),
+                    'barrier': (220, -100, 100, 500), 'c': (440, 0, 100, 60), 'd': (440, 100, 100, 60)}
+        for horizontal in (True, False):
+            boxes = original if horizontal else {n: (y, x, h, w) for n, (x, y, w, h) in original.items()}
+            nodes = [dict(id=n) for n in boxes]
+            edges = [('a', 'then', 'c', 'exec', True), ('b', 'then', 'd', 'exec', True)]
+            outputs, inputs = port_fractions(nodes, edges)
+            paths, joins = route_paths(boxes, edges, outputs, inputs, horizontal, {}, [])
+            self.assertFalse(overlaps(paths[0], paths[1]))
+            self.assertFalse(joins)
+            self.assertTrue(all(not crossings(p, boxes) for p in paths.values()))
+            # A common pin can have a short shared final approach, explicitly marked.
+            edges[1] = ('b', 'then', 'c', 'exec', True)
+            outputs, inputs = port_fractions(nodes, edges)
+            paths, joins = route_paths(boxes, edges, outputs, inputs, horizontal, {}, [])
+            self.assertTrue(overlaps(paths[0], paths[1]))
+            self.assertEqual(len(joins), 1)
+            join = next(iter(joins.values()))
+            for p in paths.values():
+                self.assertLess(min(math.dist(join, point) for point in sample_path(p)), 4)
+
+    def test_explicit_loop_body_follows_execution_not_node_names(self):
+        nodes = [dict(id=n) for n in ('entry', 'zCheckRoom', 'yTake', 'xRemoved', 'bLoad', 'aAdded')]
+        order = [n['id'] for n in nodes]
+        edges = [(a, 'then', b, 'exec', True) for a, b in zip(order, order[1:])]
+        edges.append(('aAdded', 'then', 'zCheckRoom', 'exec', True))
+        ranks = layers(nodes, edges)
+        self.assertTrue(all(ranks[a] < ranks[b] for a, b in zip(order, order[1:])))
+        self.assertEqual(feedback_lanes(order, edges), {len(edges)-1: 0})
+
     def test_stock_break_exit_keeps_body_in_execution_order(self):
         macro = dict(id='loop', kind='MacroInstance', properties={'MacroGraphReference':
             '(MacroGraph="/Script/Engine.EdGraph\'/Engine/EditorBlueprintResources/StandardMacros.StandardMacros:ForLoopWithBreak\'")'},

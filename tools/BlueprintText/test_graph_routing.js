@@ -34,6 +34,26 @@ function hits(path,boxes){
     return [...boxes].filter(([id,b])=>b.x<r&&b.x+b.w>l&&b.y<d&&b.y+b.h>t&&
         points.some(([x,y])=>b.x+1e-6<x&&x<b.x+b.w-1e-6&&b.y+1e-6<y&&y<b.y+b.h-1e-6)).map(([id])=>id);
 }
+function straightRuns(path){
+    const tokens=path.match(/[MLCQ]|-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi),runs=[];
+    let cursor=0,point=null;
+    while(cursor<tokens.length){
+        const command=tokens[cursor++],count={M:2,L:2,Q:4,C:6}[command];
+        const end=tokens.slice(cursor+count-2,cursor+count).map(Number);cursor+=count;
+        if(command==='L'&&point)for(const axis of [0,1])if(Math.abs(point[axis]-end[axis])<1e-7)
+            runs.push({axis,coordinate:point[axis],lo:Math.min(point[1-axis],end[1-axis]),hi:Math.max(point[1-axis],end[1-axis])});
+        point=end;
+    }
+    return runs;
+}
+function sharedRuns(first,second){
+    const result=[];
+    for(const a of straightRuns(first))for(const b of straightRuns(second)){
+        const lo=Math.max(a.lo,b.lo),hi=Math.min(a.hi,b.hi);
+        if(a.axis===b.axis&&Math.abs(a.coordinate-b.coordinate)<1e-7&&hi-lo>1e-7)result.push({...a,lo,hi});
+    }
+    return result;
+}
 function auditPage(file,widths=[1,8,12]){
     const page=fs.readFileSync(file,'utf8'),initial=Number(page.match(/id="nodes-per-row"[^>]*value="(\d+)"/)[1]);
     const sections=[...page.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)],results=[];
@@ -42,7 +62,7 @@ function auditPage(file,widths=[1,8,12]){
         const original=JSON.stringify(data),staticPaths=[...section.matchAll(/class="edge-line" d="([^"]+)"/g)].map(m=>m[1]);
         const normal=context.layoutRows(data,initial);
         const exits=data.breakEdges||[];
-        assert.equal((section.match(/class="return-join"/g)||[]).length,normal.edges.filter(e=>e.join).length);
+        assert.equal((section.match(/class="route-join"/g)||[]).length,normal.edges.filter(e=>e.join).length);
         assert.equal((section.match(/class="return-target label"/g)||[]).length,normal.edges.filter(e=>e.targetLabel).length);
         if(exits.length){
             assert.equal((section.match(/→ Break<\/text>/g)||[]).length,exits.length,'Each exit is identified at its source');
@@ -58,6 +78,18 @@ function auditPage(file,widths=[1,8,12]){
         for(const compact of [false,true])for(const width of widths){
             const input=structuredClone(data);if(compact)input.nodes.forEach(n=>n.h=n.compactH??n.h);
             const layout=context.layoutRows(input,width);let routed=0;
+            for(let i=0;i<data.edges.length;i++)if(data.edges[i][4])for(let j=i+1;j<data.edges.length;j++)if(data.edges[j][4]){
+                const shared=sharedRuns(layout.edges[i].path,layout.edges[j].path);
+                if(!shared.length)continue;
+                const a=data.edges[i],b=data.edges[j];
+                assert.ok(a[2]===b[2]&&a[3]===b[3],`${id}: unrelated execution links overlap: ${a} / ${b}`);
+                const junctions=layout.edges.filter((e,k)=>e.join&&data.edges[k][2]===a[2]&&data.edges[k][3]===a[3]).map(e=>e.join);
+                assert.ok(junctions.length,'A shared destination stem has a visible junction');
+                const horizontal=data.direction==='LR',end=layout.boxes.get(a[2]);
+                const near=Math.min(...junctions.map(p=>horizontal?p.x:p.y)),far=horizontal?end.x:end.y;
+                assert.ok(shared.every(run=>run.axis===(horizontal?1:0)&&run.lo>=near-1e-7&&run.hi<=far+1e-7),
+                    'Links merge only on the marked approach to their common input');
+            }
             // A coincident exterior rail hides a choice even when each route
             // independently clears every card.
             for(let a=0;a<exits.length;a++)for(let b=a+1;b<exits.length;b++){
@@ -80,7 +112,7 @@ function auditPage(file,widths=[1,8,12]){
             layout.edges.forEach((edge,i)=>{
                 if(edge.join){
                     assert.ok(samples(edge.path).some(p=>Math.hypot(p[0]-edge.join.x,p[1]-edge.join.y)<4),'Junction lies on its incoming link');
-                    const others=exits.filter(j=>j!==i&&data.edges[j][2]===data.edges[i][2]);
+                    const others=data.edges.flatMap((e,j)=>e[4]&&j!==i&&e[2]===data.edges[i][2]&&e[3]===data.edges[i][3]?[j]:[]);
                     assert.ok(others.some(j=>samples(layout.edges[j].path).some(p=>Math.hypot(p[0]-edge.join.x,p[1]-edge.join.y)<4)),
                         'A junction marks a real shared path');
                 }
@@ -105,4 +137,4 @@ function auditPage(file,widths=[1,8,12]){
     return results;
 }
 if(require.main===module){console.log(JSON.stringify(auditPage(process.argv[2])));console.log('Passed: execution/card clearance, unchanged data curves, both directions, compact/expanded cards, adjustable width and Python/browser routing parity.');}
-module.exports={auditPage,hits,samples,context};
+module.exports={auditPage,hits,samples,sharedRuns,context};

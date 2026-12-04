@@ -22,6 +22,21 @@ def visible_text(element):
 
 
 class GraphRenderingTests(unittest.TestCase):
+    def test_compact_sequence_keeps_separate_execution_port_corridors(self):
+        from graph_layout import port_fractions
+        from graph_routing import route_paths
+        document = {'schema': 2, 'pinTemplates': {'exec': {'PinType.PinCategory': '"exec"'}},
+                    'nodes': [{'id': 'sequence', 'kind': 'sequence',
+                               'pins': {f'out:then{i}': {'type': 'exec'} for i in range(5)}}] +
+                             [{'id': f'call{i}', 'kind': 'call', 'pins': {'in:exec': {'type': 'exec'}}} for i in range(4)],
+                    'links': [{'from': f'sequence.out:then{i}', 'to': f'call{i}.in:exec'} for i in range(4)]}
+        svg = ET.fromstring(render(document, view='full', direction='LR')[0])
+        geometry = json.loads(svg.attrib['data-layout'])
+        boxes = {n['id']: (n['x'], n['y'], n['w'], n['compactH']) for n in geometry['nodes']}
+        outputs, inputs = port_fractions(geometry['nodes'], geometry['edges'])
+        paths, _ = route_paths(boxes, geometry['edges'], outputs, inputs, True, {}, [])
+        self.assertEqual(len(paths), 4, 'Hiding unused outputs must not crowd connected execution ports')
+
     def test_event_titles_identify_custom_callbacks_and_input_actions(self):
         cases = [
             ({'kind':'CustomEvent','properties':{'CustomFunctionName':'"OnRailgunIdleDebitTimer"'}},
@@ -600,11 +615,10 @@ class GraphRenderingTests(unittest.TestCase):
         nodes = [{'id': str(i)} for i in range(5000)]
         edges = [(str(i), 'then', str(i+1), 'exec', True) for i in range(4999)]
         self.assertEqual(layers(nodes, edges), {str(i): i for i in range(5000)})
-        # One large cycle with an outgoing tail must collapse to a single layer.
+        # The return edge must not flatten the forward body or its outgoing tail.
         edges.append(('4998', 'then', '0', 'exec', True))
         ranks = layers(nodes, edges)
-        self.assertTrue(all(ranks[str(i)] == 0 for i in range(4999)))
-        self.assertEqual(ranks['4999'], 1)
+        self.assertTrue(all(ranks[str(i)] < ranks[str(i+1)] for i in range(4999)))
 
     def test_render_and_review_allow_more_than_500_nodes(self):
         document = {'schema': 1, 'nodes': [{'id': f'n{i}', 'kind': 'call'} for i in range(600)], 'links': []}
