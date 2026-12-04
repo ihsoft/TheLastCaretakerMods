@@ -17,4 +17,8 @@ public:
 
     UFUNCTION(BlueprintCallable, Category="RailgunInventory")
     void SetMaxWeightLimit(float NewDefaultMax) {}
+
+    // Steam 27024100 BP_Container_Base compares this with the incoming item's weight.
+    UFUNCTION(BlueprintPure, Category="RailgunInventory")
+    float GetRemainingWeightSpace() const { return 0.0f; }
 };

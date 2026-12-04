@@ -151,7 +151,7 @@ the remaining count. Receiver and argument direction are part of the contract;
 do not infer them from another transfer method's name. Using the native transfer
 avoids implementing a separate remove/add transaction or synthesizing slot data.
 
-The established implementation pattern obtains indices using
+For slot-based transfers, obtain indices using
 `source.FindSlotsByItem(exactItem)`, snapshots them in a function-local array,
 then reads each current slot with `GetSlot` before transferring. Recheck item
 identity and quantity, cap each positive request by the remaining transfer
@@ -161,6 +161,17 @@ Keep the snapshot, remaining budget, current slot and moved amount local to
 this invocation. Inventory callbacks can re-enter availability logic during a
 mutation; transaction scratch state must not share the actor members that
 those callbacks update.
+
+For interchangeable items with a positive unit weight, a weight-limited
+destination exposes `GetRemainingWeightSpace()`. Dividing this by the item's
+`Weight` and rounding down gives the maximum number of whole units that fit.
+For a positive request, `source.RemoveItem(item, requested, -1, true)` draws
+from matching stacks. A positive return value can be passed as
+`FVoyageItemData.ItemCount` to a single `destination.AddItem` call with
+stacking and notifications enabled. This count-only path creates fresh item
+data and suits items whose per-instance state can be discarded. Removal and
+addition are separate mutations. The consumer owns the outcome if the
+destination accepts only part of the debit or refuses it entirely.
 
 Eligibility is checked before mutation and again on execution, not only when
 rendering the action hint. The module's item validator must accept the exact
@@ -181,9 +192,8 @@ mutation entry point; its provided-action delegate does not duplicate it.
 and occupied weight with no visible contents demonstrate that plausible
 inventory calls are not enough to validate a transaction. They do not prove
 that every other transfer API is broken, or uniquely identify the cause of
-every inconsistent state. Native slot transfer is the established choice here;
-exhaustive partial/split-stack conservation, failure paths and multiplayer
-remain outside confirmed runtime coverage. Function-local scratch state is a
+every inconsistent state. Exhaustive partial/split-stack conservation, failure
+paths and multiplayer remain outside confirmed runtime coverage. Function-local scratch state is a
 defence against synchronous callbacks, not proof that all delegates broadcast
 synchronously on every native path.
 

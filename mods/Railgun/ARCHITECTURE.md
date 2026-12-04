@@ -5,7 +5,7 @@ physical gun and ammunition; a separate vehicle pawn owns station control.
 
 | Asset below `/Game/Mods/Railgun/` | Responsibility |
 | --- | --- |
-| `Module/BP_Module_Railgun` | Persistent shell, native inventory, model components and station initialization. |
+| `Module/BP_Module_Railgun` | Persistent shell, magazine interactions and ammunition transfer, native inventory, model components and station initialization. |
 | `Station/BP_RailgunOperator` | Possession, aim, ADS, energy demand/debit, reload, firing and HUD notifications. |
 | `Station/WBP_RailgunHUD` | Action hints, range/name, charge and ammunition presentation. |
 | `Station/BP_RailgunTestShot` | Projectile movement, blocking-hit attack and water-crossing detection. |
@@ -47,8 +47,9 @@ The maintained character context retains Primary Action, ADS, Reload and both
 look axes; the vehicle context retains Exit Vehicle. Mapping entries preserve
 stock action identities and device settings. Empty mapping-profile overrides and
 no alternate `SwitchGamepadMappingContext` are required by the current filter.
-Entry uses the original character's `IAV_InteractTwo` through the interaction
-provider, independently of the possessed station's contexts.
+On foot, the shell's [magazine interaction](#magazine-inventory) offers the
+character's stock actions for opening the inventory, entering the gun and quick
+reload. The possessed station uses its own contexts.
 
 Two native input-controls components own those contexts. The gameplay controller
 refreshes both on device changes; one stock hint widget renders the complete
@@ -117,8 +118,9 @@ grammar and player-value preservation.
   event each schedule one next-tick initialization attempt. Initialization
   requires a valid model root tagged `Railgun.Model.Root` and the owned entry
   component, but deliberately does not require the shell to have an external
-  parent. The created station still attaches to the shell's tagged root, and its
-  query box must retain the station interaction component as its parent. The
+  parent. The created station attaches to the shell's tagged root. Its
+  `RailgunEntryQuery` remains attached to the station interaction component and
+  receives the entry reference's transform and extent with collision disabled. The
   component tagged `Railgun.Model.Root` is the shell's scene root
   and station anchor; no additional mount collider is needed. Physical collision
   remains on `Foundation_BottomPlate`, and the
@@ -127,16 +129,14 @@ grammar and player-value preservation.
   retry or global discovery fallback. Because native fabrication helpers could
   still create a transient shell, preview open/cancel behavior remains an
   explicit runtime-test boundary along with a fresh build and save/load.
-- Interaction acquisition requires a query component that explicitly blocks the
-  `Interact` channel and an exact `InteractiveInterface` implementation. The
-  action provider and input action are separate contracts. Native pointer/query
-  acquisition owns the spatial reach. The provider and entry callback share the
-  live station, character and walking-state eligibility; the callback repeats
-  those mutable checks before entry and does not add a separate actor-root
-  distance threshold in a different coordinate space.
+- The shell's magazine query blocks the `Interact` trace for all three on-foot
+  actions. Native pointer acquisition determines their reach. The shell offers
+  entry when the station's `CanEnterFromWorld` accepts the character and walking
+  state. The station checks eligibility again in `RailgunEnterFromAction` before
+  taking control.
 - Operator control uses a dedicated child of the common Voyage vehicle pawn.
-  Entry, exit, camera, input context, HUD selection and action hints are owned
-  by that station; the physical weapon remains stationary.
+  The station owns possession, exit, camera, input contexts and the seated HUD
+  and action hints. The physical weapon remains stationary.
 - Station entry and exit follow the exact inherited Pawn possession events. Each
   transition schedules one next-tick continuation so Voyage's native possession
   and camera work completes first. Repeated events at the same callsite coalesce
@@ -185,8 +185,8 @@ export their current state to a temporary BPT workspace for inspection.
 | Yaw and pitch | `YAW` and `PITCH`, tagged `Railgun.Model.Yaw` and `Railgun.Model.Pitch`; aiming pivots whose descendants follow their rotation. |
 | Muzzle and sight | `Muzzle`, tagged `Railgun.Model.Muzzle` and `Railgun.Model.Sight`; projectile origin and scoped view reference. |
 | Charge indicator | `ChargeIndicator`, tagged `Railgun.Model.ChargeIndicator`; charge presentation. |
-| Station entry | `RailgunEntryReference`, tagged `Railgun.Model.Entry`; authored entry reference/query box at the base. |
-| Inventory interaction | `RailgunInventoryReference`, tagged `Railgun.Model.Inventory`, with the provider/query components at `AmmoMagazine_6Slot`; opens the gun inventory. |
+| Station initialization | `RailgunEntryReference`, tagged `Railgun.Model.Entry`, supplies the station box's transform and extent. |
+| On-foot interactions | `RailgunInventoryReference`, tagged `Railgun.Model.Inventory`, with the shared provider and query at `AmmoMagazine_6Slot`. |
 | Power and placement | `ElectricalSocket_Reference` anchors the socket layout; `Foundation_BottomPlate` carries placement collision. Preserve the authored socket attachments and collision settings. |
 | Ammunition visuals | Six `Slot_01_AmmoCassette` through `Slot_06_AmmoCassette` subtrees are bound by the shell's graphs; the pickup reuses their saved model resources as described under [ammunition](#authored-ammunition-contract). |
 
@@ -406,7 +406,26 @@ template; check their agreement when accepting either change. The existing
 `SetMaxWeightLimit` to initialize effective capacity; serialized defaults alone
 were insufficient.
 
-Manual reload uses the character captured as `OriginalPlayerPawn` on station
+The magazine has one on-foot interaction target. At the `AmmoMagazine_6Slot`
+anchor, `RailgunAmmoInventoryQuery` feeds the shell's
+`RailgunAmmoInventoryInteraction` (part 100). `GetInteractiveProvidedActions`
+handles that component only. The electrical socket keeps its own interaction.
+
+| Character action | Behavior at the magazine |
+| --- | --- |
+| `IAV_Interact` | Open the stock container overlay through the triggering controller's `OnPlayerInteraction`. The shell's `InteractGetInventory` returns `ModuleComponent.GetInternalInventory()` for part 100. |
+| `IAV_InteractTwo` | Enter when the station accepts the character. |
+| `IAV_InteractThree` | Hold for 0.25 seconds to call `QuickReloadFromAction` once and fill the magazine from the triggering character's `WeightInventory`. |
+
+The shell offers the quick-reload card when the character's inventory reports
+`HasItem(AcceptedRailgunAmmo)`. The card is enabled when the magazine's
+`GetRemainingWeightSpace()` is at least the weight of one round. With spare rounds
+on the player and a full magazine, it stays visible and disabled with the stock
+localized `ST_Inventory.ContainerIsFull` reason. After the fill, the shell calls
+`FlushHoverComponent` once on the triggering pawn's pointer detector. The HUD
+can then disable or hide the card while the player keeps aiming at the magazine.
+
+Seated reload uses the character captured as `OriginalPlayerPawn` on station
 entry. After possession is confirmed, the operator casts that pawn to the exact
 `VoyageBaseCharacter` owner and caches its `WeightInventory`; it never uses the
 newly possessed player pawn or performs world discovery. The gun-side target is
@@ -416,25 +435,27 @@ references are bound to their native `OnInventoryChanged` delegate;
 unpossession, EndPlay, and re-entry remove old bindings before clearing or
 replacing the cached references.
 
-One shared event-maintained predicate counts the exact accepted item across all
-source and target slots. It enables reload only during valid local station
-control, with a positive source count and fewer than six rounds in the target.
-The standard action provider reads the cached result for its `bEnabled` field,
-while the mapped Reload action repeats the live predicate and asks the shell's
-exact `VoyageInventoryItemValidatorInterface.ValidateItem` implementation to
-accept the configured ammunition. It snapshots the source slots for that item,
-then revalidates each live slot before calling native
-`target.TransferSlot(source, sourceSlot, -1, requestedAmount)`. The request is
-positive and capped by the function-local remaining six-round budget; the native
-return value must be positive and no larger than the request before the loop
-continues. `-1` retains stock target-slot autoplacement, and the native
-transaction owns capacity checks, weight checks, mutation, and inventory-change
-notifications. Synchronous inventory callbacks may refresh the cached display
-predicate, but cannot overwrite the transaction's local slot snapshot, remaining
-amount, current slot, request, or moved count. Enhanced Input `Started` is the
-sole execution path; the action-hint delegate does not also perform the
-transfer. Reload is independent of energy, scope mode, firing, and the existing
-event-driven ammunition visuals, and has no tick or polling fallback.
+During local station control, the seated reload hint is enabled when the
+character carries the accepted item and the magazine has room for one round.
+The seated action provider reads the cached result for `bEnabled`.
+The mapped Reload action fires on Enhanced Input `Started`, refreshes that
+result and passes the cached character inventory to the shell when eligible.
+
+Both actions call `FillMagazineFromInventory` on the shell. After validating the
+source, target and ammunition, the function transfers one batch.
+
+1. Compute `floor(GetRemainingWeightSpace() / AcceptedRailgunAmmo.Weight)` with
+   `SafeDivide`. Return if fewer than one whole round fits. Free weight covers
+   the entire magazine, including rounds spread across several stacks.
+2. Call `source.RemoveItem(AcceptedRailgunAmmo, roundsThatFit, -1, true)` once.
+   Slot `-1` lets the inventory draw from any matching stacks. Return if the
+   number actually removed is zero or negative.
+3. Set `FVoyageItemData.ItemCount` to the number removed and call `target.AddItem`
+   once with stacking and change notifications enabled. For example, with room
+   for five rounds and carried stacks of one and two, the gun receives three.
+
+The source debit is final. If the target rejects all or part of the batch,
+the action ends and the unaccepted rounds are lost.
 
 The shell's saved graphs bind the six ordered cassette roots listed under
 [model bindings](#model-bindings); each must have a nonempty render subtree. Their render
@@ -449,14 +470,8 @@ synchronization on the next tick, without duplicating the binding. This
 presentation path does not mutate inventory state, hide neighboring ammo-bin
 geometry, or depend on an operator entering the gun.
 
-The model's `AmmoMagazine_6Slot` anchor carries the reference, interaction
-provider and attached query box authored in `BP_Module_Railgun`. Part 100 opens
-the stock container overlay. The exact inherited
-`InteractiveInterface.InteractGetInventory` override returns
-`ModuleComponent.GetInternalInventory()`. Socket and operator interactions
-remain separate. General evidence and restrictions live in the shared [filtered
-inventory
-contract](../../docs/voyage-item-fabrication-and-pickup-knowledge.md#filtered-module-inventories-refinery-reference).
+See the shared [filtered inventory contract](../../docs/voyage-item-fabrication-and-pickup-knowledge.md#filtered-module-inventories-refinery-reference)
+for the stock module inventory and validator behavior.
 
 ### Fire transaction
 
@@ -547,8 +562,8 @@ bounds do not guarantee a visible wake at every world position.
 
 The established runtime scope is single-player, including magazine save/reload.
 Controller hardware, exhaustive remapping, multiplayer, cable/operator-entry
-edge cases, all target-specific damage/effect combinations and all partial or
-split-stack transfers are outside that scope. Native mirrors are partial editor
+edge cases, all target-specific damage/effect combinations and forced native
+inventory rejection are outside that scope. Native mirrors are partial editor
 contracts, not a complete game API or shipping ABI.
 
 The fire transaction does not branch on an unexpected native inventory-removal

@@ -73,8 +73,16 @@ public:
         return 0;
     }
 
-    // Steam25827816 native slot transaction used by manual reload. The
-    // destination is the receiver; SourceInventory and SourceSlot identify the
+    // Steam 27024100 inventory reflection. Stock grants supply ItemCount in InItemData.
+    UFUNCTION(BlueprintCallable, Category="RailgunInventory")
+    int32 AddItem(UVoyageItem* NewItem, const FVoyageItemData& InItemData,
+        bool bAllowStacking, bool bNotifyChanged) { return 0; }
+
+    UFUNCTION(BlueprintPure, Category="RailgunInventory")
+    bool HasItem(UVoyageItem* NewItem) const { return false; }
+
+    // Steam25827816 native slot transaction. The destination is the receiver.
+    // SourceInventory and SourceSlot identify the
     // live source entry, TargetSlot=-1 requests native autoplacement, and the
     // return value is the amount actually moved.
     UFUNCTION(BlueprintCallable, Category="RailgunInventory")

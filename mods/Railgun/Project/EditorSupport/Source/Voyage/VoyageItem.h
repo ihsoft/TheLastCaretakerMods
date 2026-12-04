@@ -114,7 +114,7 @@ public:
     UPROPERTY(EditAnywhere, Category="Voyage") TObjectPtr<UVoyageItemCategoryAsset> CategoryAsset;
     UPROPERTY(EditAnywhere, Category="Voyage") EVoyageItemQuality Quality = EVoyageItemQuality::Poor;
     UPROPERTY(EditAnywhere, Category="Voyage") int32 MaxStackCount = 0;
-    UPROPERTY(EditAnywhere, Category="Voyage") float Weight = 0.0f;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") float Weight = 0.0f;
     UPROPERTY(EditAnywhere, Category="Voyage") float CraftTime = 0.0f;
     UPROPERTY(EditAnywhere, Category="Voyage") float CraftElectricityCost = 0.0f;
     UPROPERTY(EditAnywhere, Category="Voyage") int32 CraftAmount = 0;
