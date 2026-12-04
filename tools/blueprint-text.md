@@ -1105,6 +1105,18 @@ actor/component tags and socket existence) retain the receiver, for example
 Array/set/map count, emptiness and membership checks and array index validation
 require concrete container element/key/value types. Numeric formulas also cover
 integer arithmetic, clamp, abs, rounding, ranges and nearly-equal checks.
+Scalar formulas additionally support `SafeDivide`, floating remainder, mixed
+integer/float multiplication, `Fraction`, powers, square/root, sign, `lerp`,
+`NormalizeToRange`, `MapRangeClamped`/`MapRangeUnclamped`, and
+`FInterpTo`/`FInterpTo_Constant`. Named calls preserve Unreal behavior rather than
+expanding a guessed identity: `SafeDivide(a, 0)` returns zero; `Sqrt` reports an
+error and returns zero for a negative argument. Floating remainder is displayed
+as `floatRemainder(a, b)`, not a language-dependent `%`; `Fraction` retains its
+native identity. Range endpoint order, clamped/unclamped mode, delta time and
+interpolation speed remain visible. A scalar lerp does not imply clamping alpha.
+The supported trigonometric calls `Sin`, `Cos`, `DegTan`, and `DegAtan` display as
+`sinRadians`, `cosRadians`, `tanDegrees`, and `atanDegrees`: the last returns
+degrees, while the first three name their input angle unit.
 Integer division/remainder retain named calls; enum-to-byte and float/double
 conversions stay explicit. Tolerances and inclusive-range flags are never dropped.
 Only supported explicit literals are rendered: missing operands, unresolved

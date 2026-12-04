@@ -44,8 +44,30 @@ for name, symbol, args, types, result in [
     ('Vector_Distance', 'distance', 'V1 V2', 'Vector Vector', 'double'),
     ('VLerp', 'lerp', 'A B Alpha', 'Vector Vector float', 'Vector'),
     ('ClassIsChildOf', 'ClassIsChildOf', 'TestClass ParentClass', 'class class', 'bool'),
+    ('SafeDivide', 'SafeDivide', 'A B', 'double double', 'double'),
+    ('Percent_FloatFloat', 'floatRemainder', 'A B', 'double double', 'double'),
+    ('Multiply_IntFloat', '*', 'A B', 'int double', 'double'),
+    ('Fraction', 'Fraction', 'A', 'double', 'double'),
+    ('MultiplyMultiply_FloatFloat', 'pow', 'Base Exp', 'double double', 'double'),
+    ('Square', 'square', 'A', 'double', 'double'),
+    ('Sqrt', 'Sqrt', 'A', 'double', 'double'),
+    ('SignOfFloat', 'sign', 'A', 'double', 'double'),
+    ('SignOfInteger', 'sign', 'A', 'int', 'int'),
+    ('Lerp', 'lerp', 'A B Alpha', 'double double double', 'double'),
+    ('Sin', 'sinRadians', 'A', 'double', 'double'),
+    ('Cos', 'cosRadians', 'A', 'double', 'double'),
+    ('DegTan', 'tanDegrees', 'A', 'double', 'double'),
+    ('DegAtan', 'atanDegrees', 'A', 'double', 'double'),
 ]:
     operation('KismetMathLibrary', name, symbol, args, types, result)
+operation('KismetMathLibrary', 'NormalizeToRange', 'NormalizeToRange', 'Value RangeMin RangeMax',
+          'double double double', 'double', ('', 'min: ', 'max: '))
+for name in ('MapRangeClamped', 'MapRangeUnclamped'):
+    operation('KismetMathLibrary', name, name, 'Value InRangeA InRangeB OutRangeA OutRangeB',
+              'double double double double double', 'double', ('', 'inA: ', 'inB: ', 'outA: ', 'outB: '))
+for name in ('FInterpTo', 'FInterpTo_Constant'):
+    operation('KismetMathLibrary', name, name, 'Current Target DeltaTime InterpSpeed',
+              'double double double double', 'double', ('current: ', 'target: ', 'deltaTime: ', 'interpSpeed: '))
 for name, symbol in [('Normal', 'normalize'), ('Vector_Normal2D', 'normalize2D'),
                      ('Vector_IsNearlyZero', 'isNearlyZero')]:
     operation('KismetMathLibrary', name, symbol, 'A Tolerance', 'Vector float',

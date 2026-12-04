@@ -35,6 +35,63 @@ def expression(doc):
 
 
 class OperationTests(unittest.TestCase):
+    def test_safe_divide_folds_into_floor_without_duplicating_shared_result(self):
+        doc = document(native('KismetMathLibrary', 'SafeDivide', [('A', 'double'), ('B', 'double')], 'double'))
+        connect(doc, 'FreeSpace', 'float', 'A')
+        connect(doc, 'Weight', 'float', 'B')
+        doc['nodes'] += [call('capacity', 'FFloor', [('A', 'double')], 'int'),
+                         dict(id='check', kind='Tunnel', pins={'in:Value': {'type': 'int'}}),
+                         dict(id='use', kind='Tunnel', pins={'in:Count': {'type': 'int'}})]
+        doc['links'] += [{'from': 'op.out:result', 'to': 'capacity.in:A'},
+                         {'from': 'capacity.out:result', 'to': 'check.in:Value'},
+                         {'from': 'capacity.out:result', 'to': 'use.in:Count'}]
+        original = copy.deepcopy(doc)
+        nodes, edges, _ = folded(doc)
+        capacity = next(n for n in nodes if n['id'] == 'capacity')
+        self.assertEqual(capacity['_formula'], 'floor(SafeDivide(double(FreeSpace), double(Weight)))')
+        self.assertEqual({n['id'] for n in capacity['_foldedNodes']}, {'op', 'capacity'})
+        self.assertEqual({e[2] for e in edges if e[0] == 'capacity'}, {'check', 'use'})
+        self.assertEqual(doc, original)
+
+    def test_scalar_calls_keep_native_edge_cases_and_operand_order_visible(self):
+        cases = [
+            ('SafeDivide', [('A', 'double'), ('B', 'double')], ['7', '0'], 'double', 'SafeDivide(7, 0)'),
+            ('Percent_FloatFloat', [('A', 'double'), ('B', 'double')], ['-5.5', '2'], 'double', 'floatRemainder(-5.5, 2)'),
+            ('Fraction', [('A', 'double')], ['-1.25'], 'double', 'Fraction(-1.25)'),
+            ('Sqrt', [('A', 'double')], ['-1'], 'double', 'Sqrt(-1)'),
+            ('MultiplyMultiply_FloatFloat', [('Base', 'double'), ('Exp', 'double')], ['2', '3'], 'double', 'pow(2, 3)'),
+            ('Multiply_IntFloat', [('A', 'int'), ('B', 'double')], ['3', '0.5'], 'double', '(3 * 0.5)'),
+            ('SignOfInteger', [('A', 'int')], ['-8'], 'int', 'sign(-8)'),
+            ('Lerp', [('A', 'double'), ('B', 'double'), ('Alpha', 'double')], ['10', '20', '1.5'], 'double', 'lerp(10, 20, 1.5)'),
+        ]
+        for name, args, values, result, expected in cases:
+            with self.subTest(name=name):
+                doc = document(native('KismetMathLibrary', name, args, result,
+                                      {'in:'+arg: value for (arg, _), value in zip(args, values)}))
+                self.assertEqual(expression(doc), expected)
+                del doc['nodes'][0]['defaults']['in:'+args[-1][0]]
+                self.assertIsNone(expression(doc), 'A native default is not an explicit formula operand')
+
+    def test_ranges_interpolation_and_angle_units_are_not_conflated(self):
+        args = [(n, 'double') for n in ('Value', 'InRangeA', 'InRangeB', 'OutRangeA', 'OutRangeB')]
+        defaults = dict(zip(('in:'+n for n, _ in args), ['12', '10', '0', '-1', '1']))
+        for name in ('MapRangeClamped', 'MapRangeUnclamped'):
+            doc = document(native('KismetMathLibrary', name, args, 'double', defaults))
+            self.assertEqual(expression(doc), name+'(12, inA: 10, inB: 0, outA: -1, outB: 1)')
+        doc = document(native('KismetMathLibrary', 'NormalizeToRange',
+            [(n, 'double') for n in ('Value', 'RangeMin', 'RangeMax')], 'double',
+            {'in:Value': '2', 'in:RangeMin': '1', 'in:RangeMax': '1'}))
+        self.assertEqual(expression(doc), 'NormalizeToRange(2, min: 1, max: 1)')
+        for name in ('FInterpTo', 'FInterpTo_Constant'):
+            args = [(n, 'double') for n in ('Current', 'Target', 'DeltaTime', 'InterpSpeed')]
+            doc = document(native('KismetMathLibrary', name, args, 'double',
+                                  dict(zip(('in:'+n for n, _ in args), ['0', '10', '0.2', '2']))))
+            self.assertEqual(expression(doc), name+'(current: 0, target: 10, deltaTime: 0.2, interpSpeed: 2)')
+        for name, symbol in [('Sin', 'sinRadians'), ('Cos', 'cosRadians'),
+                             ('DegTan', 'tanDegrees'), ('DegAtan', 'atanDegrees')]:
+            doc = document(native('KismetMathLibrary', name, [('A', 'double')], 'double', {'in:A': '0.5'}))
+            self.assertEqual(expression(doc), symbol+'(0.5)')
+
     def test_validity_keeps_native_semantics_source_and_owner(self):
         doc = document(native('KismetSystemLibrary','IsValid',[('Object','object')]))
         connect(doc, 'Target', 'object', 'Object')
