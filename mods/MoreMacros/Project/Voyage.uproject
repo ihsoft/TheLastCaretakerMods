@@ -1,0 +1,11 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Description": "More Macros",
+  "Plugins": [
+    {
+      "Name": "MoreMacrosSupport",
+      "Enabled": true
+    }
+  ]
+}

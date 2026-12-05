@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1",
+  "FriendlyName": "More Macros Catalogue",
+  "Description": "Adds More Macros actions to the game's macro editor.",
+  "Category": "Content",
+  "CanContainContent": true,
+  "EnabledByDefault": true,
+  "ExplicitlyLoaded": false,
+  "Modules": []
+}
