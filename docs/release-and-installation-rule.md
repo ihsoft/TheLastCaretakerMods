@@ -90,10 +90,9 @@ Leave implementation details and internal maintenance out. Keep the changelog
 outside the release ZIP.
 
 `## Next` describes what would change for a player if the current mod were
-released today. For the changelog, the baseline is the version recorded in
-`HEAD:mods/<Mod>/version.txt`. Read it with `git show HEAD:mods/<Mod>/version.txt`
-even when the working copy or index already contains the next number. For a
-first release, describe what players get in that release.
+released today. During ordinary development, read the baseline release number
+with `git show HEAD:mods/<Mod>/version.txt`. A local edit to the number alone
+does not change that baseline. For a first release, describe what players get.
 
 During development, edit only `## Next`. Existing numbered sections are
 historical records. If a feature present in V7 is removed while developing
@@ -101,12 +100,11 @@ V8, add a removal entry to `Next`; the V7 entry records what shipped then.
 If the feature was both introduced and removed since V7, delete its entry
 from `Next`. If it changed several times, describe only the net change there.
 
-At local release preparation, create a new `## V<N>` section with the notes
-for the exact selected ZIP. Keep measuring `Next` from the committed version throughout local
-preparation. When committing the new release number, update `Next` in that
-same commit to describe only player-visible differences beyond the selected
-ZIP. Leave it empty when none remain. Confirm Nexus publication separately
-under the [publication workflow](#publish-a-prepared-release).
+When preparing a release, update `version.txt` and move the changes included
+in the selected ZIP from `## Next` into the new `## V<N>` section together.
+From that point, even while the release is uncommitted, `Next` describes only
+player-visible changes in the working tree beyond that ZIP. If none remain,
+keep the `## Next` heading empty.
 
 ## Game update and candidate builds
 
