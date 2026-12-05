@@ -4,6 +4,8 @@ BPT is an **AI-to-Human interface**: the agent authors Blueprint behavior and
 the human understands and reviews it through the preview. Human-readable graphs
 with minimal nonessential noise are a core requirement; follow the
 [human readability contract](../docs/blueprint-graph-design-rule.md#bpt-is-an-ai-to-human-interface).
+Use the [prototype and finalization rules](../docs/blueprint-graph-design-rule.md#optimize-when-finalizing)
+to distinguish deferred prototype cleanup from the required finalization pass.
 
 Use [Invoke-BlueprintWorkspace.ps1](BlueprintText/Invoke-BlueprintWorkspace.ps1)
 for the recommended Blueprint authoring workflow for new and existing mods:

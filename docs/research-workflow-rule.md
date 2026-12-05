@@ -111,6 +111,10 @@ narrower step cannot answer the question or has already failed to do so.
 
 ## Record results and make research checkpoints
 
+When moving from an experiment to an accepted Blueprint implementation, follow
+the [graph prototype and finalization rules](blueprint-graph-design-rule.md#optimize-when-finalizing);
+a research checkpoint alone does not trigger the optimization pass.
+
 - Match every conclusion to its evidence and exact applicability. Keep per-run
   evidence in local output; preserve only the decision-relevant contract in
   documentation. Structural inspection, build, cook, and clean load are not

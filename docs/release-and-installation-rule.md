@@ -108,6 +108,10 @@ keep the `## Next` heading empty.
 
 ## Game update and candidate builds
 
+For a new final candidate that completes Blueprint graph changes, follow the
+[graph finalization pass](blueprint-graph-design-rule.md#optimize-when-finalizing)
+before building and validating that candidate.
+
 The normal path is: run the public builder, install its candidate through the
 owning documented entry point, test that exact ZIP in the game, keep that
 selected candidate under `Tmp/<Mod>/` until local finalization. Use the

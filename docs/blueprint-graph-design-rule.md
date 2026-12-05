@@ -1,11 +1,35 @@
 # Blueprint graph design
 
-Apply these rules when authoring or simplifying Blueprint graphs through BPT.
+Use these rules to design and finalize Blueprint graphs through BPT, with the
+prototype exception below.
 The objective is human understanding of the behavior authored by the agent.
 Node count is a review signal, not a quota or evidence of faster execution.
 The [workspace workflow](../tools/blueprint-workspace.md) owns editing,
 asset acceptance and preview; the [format guide](../tools/blueprint-text.md)
 owns supported graph representations.
+
+## Optimize when finalizing
+
+During prototyping and research, do not spend time optimizing temporary graphs
+that are still changing. A research checkpoint alone does not require cleanup.
+This exception concerns efficiency and presentation; it does not establish that
+an experiment is correct or ready to ship.
+
+Before accepting an implementation as finished, perform a readability and
+redundancy pass over the graphs being accepted and the callers/dependencies
+needed to assess them. This applies when leaving a prototype or investigation,
+not only when preparing a release. Do not expand it into unrelated mod-wide
+cleanup. Start with the hierarchy, then apply the simplifications below while
+preserving execution semantics. Inspect both coordinators and their extracted
+implementations; preview folding does not replace this source-level pass.
+
+Complete the pass before the final candidate validation so that acceptance
+covers the resulting graphs. Use the ordinary Apply/Preview workflow and checks
+appropriate to the affected behavior. In the handoff, briefly state what was
+simplified, why any material apparent redundancy remains, and how behavior was
+checked. Do not produce a per-node justification ledger or infer a runtime
+speedup from fewer cards. No artificial changes are required when the accepted
+graphs already meet these rules.
 
 ## BPT is an AI-to-Human interface
 
@@ -97,6 +121,15 @@ when its class identity, defaults, components or inherited behavior are needed.
 If ordinary Apply rejects a justified removal, investigate its concrete diagnostic;
 do not invent dummy nodes or retain a placeholder to satisfy an assumed tool need.
 
+Share repeated reads of the same data when the receiver, arguments and intended
+reading context are equivalent. For example, obtain an internal inventory or
+component through one node and connect its result to the relevant consumers.
+Keep separate reads when they deliberately observe different states or execution
+contexts. A shared pure node can be evaluated again for downstream consumers;
+one node does not guarantee one call. Use a local captured value when a single
+evaluation and a stable result are required, rather than introducing caches as
+an automatic readability transformation.
+
 Prefer a setter's `Output_Get` to a separate nearby Get of the same variable on
 the same target, used in the same evaluation context. For example, assigning an
 aim angle and immediately applying it should not need another getter node. Inspect
@@ -125,7 +158,31 @@ not a decision. Connect its incoming paths directly to the selected continuation
 or leave them terminal when that continuation is absent. Preserve execution count,
 order and termination; do not turn several incoming paths into a Sequence.
 
+## Express predicates directly
+
+Use `NOT Value` instead of `Value == false`, and `Value` instead of
+`Value == true`. Equality between two independent Boolean values remains a
+comparison. Do not add a negation when choosing the appropriate Branch output
+already expresses the intended continuation.
+
+When a function only answers whether all independent conditions hold, prefer
+`A AND B AND C` to a ladder of Branch nodes returning the same false result.
+Keep control flow for distinct actions and for conditions that must be evaluated
+in sequence. Ordinary Blueprint Boolean AND/OR calls do not short-circuit their
+input evaluation: `IsValid(Target) AND Target.SomeCondition()` is not a safe
+replacement for a guard followed by a member access. Preserve conditional
+evaluation when later inputs require an earlier guarantee or when skipping a
+costly computation is intentional.
+
 ## Separate flow from implementation
+
+Keep EventGraph as the readable overview of the Blueprint's behavior. Its usual
+shape is `event -> named operation`, making triggers and responsibilities clear
+without opening each implementation. Put calculations, collection processing and
+multi-step operations in purpose-named collapsed graphs or functions. A short,
+obvious action can remain at the event; do not add a wrapper for every single
+node. Preserve required parent calls and event execution semantics when moving
+the body.
 
 Decompose from the overall behavior toward its implementation. Each graph is an
 implementation detail of its caller and may coordinate the operations beneath it.
@@ -259,10 +316,17 @@ structure; one check does not establish all three.
   pins may still reject a null reference. Inspect the success and failure paths
   and other consumers before removing it. A successful cast is not a substitute
   for checking object lifetime where that matters.
+- For a necessary pure cast, use its `bSuccess` output to decide whether the cast
+  succeeded; for an execution cast, use its success/failure execution outputs.
+  Do not follow the result with IsValid merely to repeat the type-success check.
+  Preserve a separate lifetime check when its guarantee is actually required.
 - Keep IsValid when a reference can legitimately be absent or invalid at use,
   and skipping, resetting or restoring state is the appropriate response.
   Cached references, deferred work, EndPlay and calls that can trigger callbacks
   are reasons to examine lifetime, not automatic reasons to add a check everywhere.
+  Each retained IsValid needs both a concrete invalid-reference scenario at that
+  point and an intentional response. A silent exit added "just in case" does not
+  establish either one.
 - Remove a validity check when the producer or an earlier guard already provides
   the required guarantee through the point of use. A fresh typed array alone
   does not prove this: consider the producer's filtering and mutations during
@@ -277,7 +341,10 @@ Required authored components and names are project contracts. A guard that merel
 skips required work when such a contract is broken can hide a defect rather than
 provide useful recovery. Establish those contracts during development and build
 validation; do not treat a proposed check as already provided by the tooling.
-Apply the [error-handling rule](error-handling-rule.md) to contract failures.
+Do not hide a broken required contract behind IsValid followed by a silent exit.
+Explicit failure is governed by the [error-handling rule](error-handling-rule.md),
+including fatal termination only as a last resort for a critical unrecoverable
+state.
 If the necessary lifetime or producer contract is unknown, state that limit;
 neither removing the check nor retaining it proves the missing guarantee.
 
@@ -288,8 +355,7 @@ outputs and caller branches merely to reproduce defensive plumbing without a
 useful caller response. Distinguish invalid authored configuration from an
 expected runtime condition. Removing an existing failure gate can change behavior
 even when successful execution is identical; identify and obtain agreement on
-that change instead of presenting it as a mechanical extraction. The shared
-[error-handling rule](error-handling-rule.md) still applies.
+that change instead of presenting it as a mechanical extraction.
 
 For the limits of development diagnostics and early HUD notifications, see
 [Shipping feedback](vehicle-and-hud-modding-patterns-knowledge.md#feedback-before-the-hud-is-available).
