@@ -2,6 +2,10 @@
 
 ## Next
 
+## V2
+
+* Fix the character temperature disappearing on the open sea in North Bastion, including when loading a save there.
+
 ## V1
 
 * Keep the HUD temperature display visible throughout North Bastion, including warm areas and the Transfer Gate. All temperature readings are displayed in °C.

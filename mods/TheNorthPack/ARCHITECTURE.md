@@ -4,7 +4,9 @@
 
 DML loads `/Game/Mods/TheNorthPack/ModActor`. The manager reads the survival temperature for the local character or vehicle driver. It obtains the initial reading from the controller's survival component and receives subsequent readings through temperature notifications. It schedules the HUD update for the next tick so the stock battery widget has finished its own update before the mod writes the label in °C.
 
-The manager keeps the numeric label visible inside any of four stock Location areas — `NorthBastion`, `ArchSnowBiome` (Transfer Gate), `AlpineSurveySnowbiome` and `OutpostASnowBiome`. Outside those areas the stock temperature threshold controls visibility. Locator arrival, departure and changes of possession refresh the context. At startup a 0.5 s retry stops once the reading and widget are ready, or after 30 s. The manager has no frame tick and releases its delegates and timers on EndPlay.
+The manager keeps the numeric label visible across the North Bastion snow weather zone, including open water. After subscribing to `OnActorRestored`, it checks the loaded weather-volume actors once. Both paths identify the northern volume by its `DA_WeatherPreset_Snow_Biome_Default` preset and cache the component. This lets the HUD find the zone when a save loads at sea. At each HUD update, the manager compares the player's horizontal distance from the component's current world position with its current `Radius`.
+
+The label also stays visible in the four stock Location areas `NorthBastion`, `ArchSnowBiome` (Transfer Gate), `AlpineSurveySnowbiome` and `OutpostASnowBiome`. Elsewhere the stock temperature threshold controls visibility. Locator arrival, departure and changes of possession refresh the context. At startup a 0.5 s retry stops once the reading and widget are ready, or after 30 s. The manager has no frame tick and releases its delegates and timers on EndPlay.
 
 ## FLO TH-5 front panel
 
@@ -17,3 +19,5 @@ A changed label requests a manual redraw. The text widget has no Tick or animati
 ## Editor-input provenance
 
 The three shipped Blueprints (`ModActor`, `PanelComponent` and `Readout`) are mod-owned. The editor-only [Voyage declarations](Project/EditorSupport/Source/Voyage/RuntimeContracts.h) mirror the native classes, properties, delegate signatures and functions used by those graphs. The [small heater stand-in](Project/Content/Blueprints/Modules/Utility/Heating/BP_Module_Heater_Small.uasset) supplies the stock class identity used by the initial snapshot and attachment filter. At runtime Voyage supplies that heater class and the native implementations.
+
+The weather declarations mirror Voyage's UE 5.8 types from Steam build 27024100. The reviewed mappings provide the class hierarchy and field types. The stock `WeatherVolumeActor` Blueprint reads `VoyageWeatherVolumeActor.Volume.WeatherPreset`, and the persistent level of `VoyageWorld2` assigns the northern preset. Recheck those fields and the preset's asset path if a game update changes how the map defines its weather zones.

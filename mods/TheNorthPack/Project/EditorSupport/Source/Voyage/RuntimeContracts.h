@@ -1,5 +1,6 @@
 #pragma once
 #include "CoreMinimal.h"
+#include "Engine/DataAsset.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/Character.h"
 #include "GameFramework/PlayerController.h"
@@ -67,6 +68,23 @@ public:
     UPROPERTY(Category="TheNorthPack", BlueprintReadOnly) TObjectPtr<class UStaticMeshComponent> RootMesh;
     UFUNCTION(Category="TheNorthPack", BlueprintPure) UVoyageModuleHeaterComponent* GetHeaterComponent() const {return nullptr;}
 };
+UCLASS(BlueprintType) class VOYAGE_API UVoyageBaseDataAsset : public UPrimaryDataAsset { GENERATED_BODY() };
+UCLASS(BlueprintType) class VOYAGE_API UVoyagePreset : public UVoyageBaseDataAsset { GENERATED_BODY() };
+UCLASS(BlueprintType) class VOYAGE_API UVoyageWeatherPreset : public UVoyagePreset { GENERATED_BODY() };
+
+UCLASS(BlueprintType) class VOYAGE_API UVoyageWeatherVolume : public USceneComponent {
+    GENERATED_BODY()
+public:
+    UPROPERTY(Category="TheNorthPack", BlueprintReadOnly) TObjectPtr<UVoyageWeatherPreset> WeatherPreset;
+    UPROPERTY(Category="TheNorthPack", BlueprintReadOnly) float Radius;
+};
+
+UCLASS(BlueprintType) class VOYAGE_API AVoyageWeatherVolumeActor : public AActor {
+    GENERATED_BODY()
+public:
+    UPROPERTY(Category="TheNorthPack", BlueprintReadOnly) TObjectPtr<UVoyageWeatherVolume> Volume;
+};
+
 UCLASS(BlueprintType) class VOYAGE_API UVoyageTemperatureSubsystem : public UTickableWorldSubsystem {
     GENERATED_BODY()
 public:
