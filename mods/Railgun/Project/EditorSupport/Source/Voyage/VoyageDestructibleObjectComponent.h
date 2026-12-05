@@ -9,8 +9,15 @@
 #include "Components/ActorComponent.h"
 #include "VoyageDestructibleObjectComponent.generated.h"
 
+// Steam 27024100 reflected delegate. Change is the signed health delta.
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoyageDestructibleInterfaceHealthChangedDelegate,
+    UObject*, Target, float, Change);
+
 UCLASS(BlueprintType, ClassGroup = (Voyage), meta = (BlueprintSpawnableComponent))
 class VOYAGE_API UVoyageDestructibleObjectComponent : public UActorComponent
 {
     GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintAssignable, Category="Damage")
+    FVoyageDestructibleInterfaceHealthChangedDelegate OnHealthChanged;
 };

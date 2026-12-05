@@ -56,6 +56,10 @@ public:
     UFUNCTION(BlueprintCallable, Category="RailgunEnergy")
     bool RemoveResource(EModuleResourceType Type, double RemoveAmount, EModuleResourceRemovalType RemovalType) { return false; }
 
+    // Steam 27024100: the native getter returns the clamped durability fraction.
+    UFUNCTION(BlueprintPure, Category="RailgunReadOnly")
+    float GetEfficiency() const { return 1.0f; }
+
     // Returns the amount accepted after native capacity correction.
     UFUNCTION(BlueprintCallable, Category="RailgunEnergy")
     double AddResource(EModuleResourceType Type, double AddAmount) { return 0; }

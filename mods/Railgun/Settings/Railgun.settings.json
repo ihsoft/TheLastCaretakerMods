@@ -27,6 +27,8 @@
         { "id": "FullChargeEnergy", "field": "Charge::ConfiguredEnergyKWh", "key": "FullChargeEnergyKWh", "type": "number", "default": 0.85, "minimum": 0.001, "maximum": 1000000000 },
         { "id": "FullChargeTime", "field": "Charge::ConfiguredTimeSeconds", "key": "FullChargeTimeSeconds", "type": "number", "default": 5.5, "minimum": 0.001, "maximum": 86400 },
         { "id": "IdleConsumption", "field": "Charge::ConfiguredIdleConsumptionKW", "key": "IdleConsumptionKW", "type": "number", "default": 1, "minimum": 0, "maximum": 1000000000 },
+        { "id": "CriticalDamage", "runtimeName": "RailgunCriticalDamagePercent", "key": "CriticalDamagePercent", "type": "number", "default": 25, "minimum": 0, "maximum": 100 },
+        { "id": "DamagedChargeLimit", "runtimeName": "RailgunDamagedChargeLimitPercent", "key": "DamagedChargeLimitPercent", "type": "number", "default": 5, "minimum": 0, "maximum": 100 },
         { "id": "CameraRecoilStrength", "runtimeName": "RailgunCameraRecoilStrength", "key": "CameraRecoilStrength", "type": "number", "default": 0.5, "minimum": 0, "maximum": 10 },
         { "id": "ShipRecoilStrength", "runtimeName": "RailgunShipRecoilStrength", "key": "ShipRecoilStrength", "type": "number", "default": 2, "minimum": 0, "maximum": 10 }
       ]

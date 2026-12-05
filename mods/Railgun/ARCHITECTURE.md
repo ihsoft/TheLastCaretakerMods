@@ -212,6 +212,21 @@ not a second serialization test on every produced package.
   remain zero so this explicit debit is the only idle-loss path. Zero and
   fractional idle rates are valid; fallback and range values are owned by the
   settings schema.
+- The shell forwards the native destructible component's signed `OnHealthChanged`
+  event to the station. Below `CriticalDamagePercent` damage, the desired
+  storage limit is one shot plus the one-unit service allowance. At or above
+  the threshold, `DamagedChargeLimitPercent` sets the limit as a percentage
+  of one shot. A configured limit of 100% keeps the service allowance. At zero
+  durability the battery has zero capacity.
+- The station divides the desired limit by the remaining durability fraction
+  (`GetEfficiency`) for both charging and idle demand. This compensates for
+  the native capacity reduction while retaining the configured energy per shot.
+  On a damage event, a positive charge within floating-point tolerance of the
+  previous nominal capacity times the new durability is treated as clipped.
+  If the new limit permits a shot, the station restores the missing balance.
+  Other partial charges carry through, subject to the new ceiling. The station
+  removes excess charge on a forced refresh. Binding, repair and settings
+  reload can raise the ceiling without crediting energy.
 - Station initialization resolves and caches the concrete module, binds the
   exact value, socket-connection and power-state delegates, and performs initial
   charge and supply snapshots. The value callback refreshes cached charge and
@@ -291,17 +306,17 @@ not a second serialization test on every produced package.
   references. These style values are not runtime configuration options.
 - The model-authored charge-indicator render mesh keeps its project transform,
   ancestry, dimensions and UVs. The shell disables collision, overlap and shadow
-  and tags it for runtime binding. That tagged component loads the stock
-  `MI_PogressBar_Basic_LED` material at runtime. Each station instance caches
-  it, an independent MID and its last written level. Station initialization
-  binds idempotently to the concrete module's exact `OnModuleValueChanged`
-  delegate: it removes a stale or duplicate binding, adds one callback and
-  performs one initial snapshot. The visual-only callback reads Electricity
-  directly from the reported module and updates `ProgressLevel` only when the
-  clamped ratio to the configured shot energy changes. EndPlay removes the binding
-  and clears the visual cache. The successful-shot path does not write the model
-  indicator; the indicator has no polling or timer fallback. This path does not
-  use `MaxResourceAmount`, because capacity includes the extra service unit.
+  and tags it for runtime binding. Each station caches its mesh component,
+  dynamic material instance, displayed mode and last written charge level.
+  The station binds once to the concrete module's `OnModuleValueChanged`
+  delegate and takes an initial snapshot. In normal operation the stock
+  `MI_PogressBar_Basic_LED` material receives `ProgressLevel` when the ratio
+  of stored Electricity to configured shot energy changes, clamped to 0–1.
+  Critical damage selects `M_RailgunCriticalCharge`, whose emissive LED grid
+  pulses red over 1.4 seconds of game time, independent of stored charge.
+  Repair below the threshold restores the stock material and current level
+  immediately. The HUD continues to report the actual charge in both modes.
+  EndPlay removes the binding and clears the visual cache.
   Display-specific save/load and multiplayer remain separate validation
   boundaries.
 

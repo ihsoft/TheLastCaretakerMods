@@ -4,6 +4,7 @@
 
 - Aim at the magazine to open the railgun’s inventory or take control of the gun from the same spot.
 - Hold the third interaction key (V by default) at the magazine to reload directly from your inventory.
+- Minor damage no longer prevents the railgun from firing. At 25% damage the lower panel pulses red and the battery is limited to 5% charge until repaired. Both percentages are configurable.
 
 ## V6
 
