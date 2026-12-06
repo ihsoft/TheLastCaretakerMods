@@ -26,6 +26,17 @@ supplies the preview diff. Successful Apply advances the accepted baseline witho
 erasing the review baseline. None of these comparisons establishes gameplay
 equivalence or preservation outside the supported envelope.
 
+## Reviewed alternatives
+
+Keep a short list of assessed alternatives with the scope, current conclusion
+and a useful reason to revisit. Update an entry when the assessment changes;
+keep experiment logs and generated comparisons outside this guide. These are
+task-specific conclusions, not a ranking or a closed list of possible solutions.
+
+| Alternative | Assessment scope | Current conclusion | Reason to revisit |
+| --- | --- | --- | --- |
+| Mermaid 12.4.1 (Dagre and ELK) | Blueprint graph layout and readability with matching cards and links, both directions, individual nodes and BPT-prepared grouping/formulas. VS Code integration, editing and change review are outside this assessment. | Keep BPT for the current review workflow: the comparison did not establish sufficient benefit to justify migration or a maintained export. | A concrete exchange consumer, a new review need, or relevant evidence of a readability or maintenance benefit. |
+
 ## Choose validation by the change
 
 Use the [test scope rule](../docs/testing-rule.md) to choose retained coverage.

@@ -24,6 +24,7 @@ consumer.
 - [Function libraries](../blueprint-text.md#blueprint-function-libraries): share
   stateless pure operations through a supported Blueprint Function Library.
 - [Maintenance](../blueprint-text-maintenance.md): choose implementation owners
-  and validation checks for a shared BPT change or a failed operation.
+  and validation checks for a shared BPT change or a failed operation; consult
+  the list of reviewed alternatives before evaluating a replacement.
 - [Specialist decisions](../../docs/blueprint-text-maintenance-rule.md): review
-  proposed shared contracts and unresolved limitations.
+  proposed shared contracts, unresolved limitations and alternative solutions.

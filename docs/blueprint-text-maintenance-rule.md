@@ -49,6 +49,15 @@ routine agent accounting. A short decision is sufficient for a small change.
 
 ## Consider tool changes proactively
 
+Assess relevant alternative tools and libraries as a normal part of BPT
+maintenance. Compare them on representative tasks without a default preference
+for our implementation or an external solution. Consider readability, fidelity,
+workflow fit and integration and maintenance costs. The outcome may be adoption,
+reuse of one part, or keeping the current implementation. Consult the
+[reviewed alternatives](../tools/blueprint-text-maintenance.md#reviewed-alternatives)
+when relevant; before repeating a comparison, identify the new question or
+evidence. A decision about one candidate does not settle the value of others.
+
 Apply the [shared-tool preference](unreal-project-rule.md#shared-mechanics-and-mod-owned-contracts)
 when a mod needs custom asset work. For BPT, also consider manual work, format
 omissions, ambiguous diagnostics and misleading previews. A tool extension needs
