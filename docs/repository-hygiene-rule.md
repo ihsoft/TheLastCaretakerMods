@@ -1,5 +1,13 @@
 # Repository hygiene
 
+## Chat scope
+
+Each chat has its own task. Context from other chats can inform that task.
+If a request falls outside it, ask whether the user meant to send it here
+and wants to switch tasks in this chat. Wait for confirmation before
+discussing solutions, investigating or running tools for the new topic,
+even when another chat makes the request easy to understand.
+
 ## Script implementation
 
 Write new repository and mod scripts in Python 3. Existing PowerShell entry
