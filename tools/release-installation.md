@@ -12,6 +12,25 @@ not replace it. Exact commands and additional contracts belong to that mod.
 The read-only status snapshot below is for a specific installation question or
 unexpected result.
 
+## Python candidates
+
+For schema 4 plain patches built with [Voyage Tools](release-build.md#python-builds),
+run this command from the repository root, substituting the mod name and the
+producer's returned manifest path.
+
+```text
+python -B -m tools.voyage_tools.install_patch --expected-mod ScopeFix --release-manifest Tmp/ScopeFix/example/output/release-manifest.json
+```
+
+For a DML candidate, use the mod's installer. It selects the LogicMods layout
+and includes the complete archived INI when declared. Both commands use
+`voyage.local.toml` and accept `--game-root`, `--validate-only` and
+`--allow-dirty-source`. Validation checks the selected ZIP, manifest, Steam
+build and destinations without writing to the game. Close Voyage before
+installation. A failed recovery reports the transaction directory under
+`Tmp/<Mod>/installations/`. Keep its backups until the failure is resolved.
+Use the existing release workflow below for publication retention and legacy formats.
+
 ## Read-only installation status
 
 ```powershell
@@ -27,6 +46,9 @@ This read-only snapshot does not replace the installer's immediate process and
 copy-integrity checks.
 
 ## Install a candidate with settings
+
+For [Python candidates](#python-candidates), the DML declaration selects
+the INI automatically. The following switch applies to PowerShell producers.
 
 `Install-VoyageRelease.ps1 -SettingsArchivePath <entry>` includes one complete
 INI from the selected ZIP in the same installation and recovery operation as

@@ -1,0 +1,42 @@
+"""Check identity across extraction and the manifest's independent Steam read."""
+
+from datetime import UTC, datetime
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from . import BuildCheck, BuildRun, Game
+from .paths import REPO
+from .release import package_release, pack_stage
+
+
+class ReleaseTests(unittest.TestCase):
+    def test_container_inventory_cannot_hide_an_unrelated_property_change(self):
+        parent = REPO / "Tmp" / "VoyageTools"
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix="test-readback-") as folder:
+            run = BuildRun(Path(folder) / "Example", "V1", Path(folder))
+            game = Game(Path(folder) / "Game", "42", datetime.now(UTC))
+            container = str(run.output / "Example_P.utoc")
+            expected = {"/Game/Example": [dict(Properties=dict(Length=20, Keep=2))]}
+            with patch("tools.voyage_tools.release.pack", return_value=({}, Path(container))), \
+                    patch("tools.voyage_tools.release.reopen", return_value=[dict(Properties=dict(Length=20, Keep=3))]):
+                with self.assertRaisesRegex(ValueError, "Packed properties differ"):
+                    pack_stage(run, game, list(expected), expected=expected, script_objects=False)
+
+    def test_new_steam_build_cannot_relabel_an_older_stage_even_with_pin_override(self):
+        parent = REPO / "Tmp" / "VoyageTools"
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent, prefix="test-release-") as folder:
+            run = BuildRun(Path(folder) / "Example", "V1", Path(folder))
+            game = Game(Path(folder) / "Alternate Game", "42", datetime.now(UTC))
+            check = BuildCheck("41", "42", True)
+            run.output.mkdir()
+            updated = Game(game.root, "43", game.captured_at_utc)
+            with patch.object(Game, "open", return_value=updated) as opened:
+                with self.assertRaisesRegex(ValueError, "Steam build 42"):
+                    package_release(run, game, check, [],
+                                      producer=None, allow_dirty_source=False, validation={})
+            self.assertEqual(opened.call_args.kwargs["game_root"], game.root)
+            self.assertFalse((run.output / "build-evidence.json").exists())

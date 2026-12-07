@@ -1,5 +1,7 @@
 # Local tool checkouts and build output
 .tools/
+/voyage.local.toml
+**/__pycache__/
 **/bin/
 **/obj/
 

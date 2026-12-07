@@ -31,13 +31,9 @@ function Reject([scriptblock]$Action,[string]$Name) {
     try { & $Action | Out-Null } catch { $rejected=$true }
     Check $rejected $Name
 }
-$copyWrapper=Join-Path $mod 'New-ExampleProjectCopy.ps1'
-Copy-Item -LiteralPath (Join-Path $repo 'mods/ContainerLidLabel/New-ContainerLidLabelProjectCopy.ps1') -Destination $copyWrapper
-$wrapped=& $copyWrapper -Destination (Join-Path $fixture 'Tmp/Example/wrapped/Project')
-$copiedDescriptor=Join-Path (Split-Path -Parent $wrapped) 'Voyage.uproject'
-Check ([IO.File]::ReadAllText($copiedDescriptor) -ceq [IO.File]::ReadAllText((Join-Path $project 'Voyage.uproject'))) 'public copy wrapper preserves source descriptor'
 $copy=New-VoyageModProjectCopy -ModRoot $mod -Destination (Join-Path $fixture 'Tmp/Example/nested/edit/Project')
 Check (Test-Path -LiteralPath $copy) 'copy descriptor'
+Check ([IO.File]::ReadAllText($copy) -ceq [IO.File]::ReadAllText((Join-Path $project 'Voyage.uproject'))) 'copy preserves source descriptor'
 Check ((Get-Content -LiteralPath (Join-Path (Split-Path $copy -Parent) 'Content/Owned.uasset') -Raw).Trim() -eq 'uncommitted asset') 'current uncommitted content'
 Check (-not (Test-Path -LiteralPath (Join-Path (Split-Path $copy -Parent) 'Intermediate'))) 'exclude generated input'
 Reject { New-VoyageModProjectCopy -ModRoot $mod -Destination (Split-Path $copy -Parent) } 'existing target'

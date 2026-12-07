@@ -10,7 +10,6 @@ import sys
 import tempfile
 import time
 import uuid
-from run_powershell import run_command
 
 ROOT = Path(tempfile.gettempdir()) / 'Codex-Unreal-Queue'
 TOKEN = 'CODEX_UNREAL_QUEUE_LEASE'
@@ -131,6 +130,10 @@ def engine_slot(operation, *, root=None, processes=None, notify=emit, timeout=No
 
 
 def main():
+    if __package__:
+        from .run_powershell import run_command
+    else:
+        from run_powershell import run_command
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--operation',required=True)
     parser.add_argument('--timeout',type=float)

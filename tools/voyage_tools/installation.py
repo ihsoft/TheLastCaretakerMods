@@ -1,0 +1,145 @@
+"""Install a validated patch or LogicMods candidate as one recoverable operation."""
+
+import csv
+from dataclasses import dataclass
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from uuid import uuid4
+
+from .archive import Layout
+from .build import _check_path, _unlinked
+from .game import Game
+from .native import write
+from .paths import REPO, ToolPaths
+
+
+def _require_closed():
+    command = Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"
+    result = subprocess.run([command, "/FO", "CSV", "/NH"], capture_output=True)
+    rows = list(csv.reader(result.stdout.decode(errors="replace").splitlines()))
+    if result.returncode or not rows or any(len(row) < 2 or not row[1].isdigit() for row in rows):
+        raise RuntimeError("Could not check running game processes")
+    if any(row[0].lower() in {"voyage.exe", "voyagesteam-win64-shipping.exe"} for row in rows):
+        raise RuntimeError("Close Voyage before installing")
+
+
+def _contents(path):
+    _unlinked(path)
+    if not path.exists():
+        return None
+    if not path.is_file():
+        raise ValueError(f"Expected an ordinary installation target: {path}")
+    return path.read_bytes()
+
+
+def _replace(path, content):
+    if content is None:
+        path.unlink()
+        return
+    temp = path.with_name(f".{path.name}.{uuid4().hex}.tmp")
+    try:
+        with temp.open("xb") as stream:
+            stream.write(content)
+        os.replace(temp, path)
+    finally:
+        temp.unlink(missing_ok=True)
+
+
+def installation_target(layout: Layout, game: Game):
+    target = game.root / "Voyage/Content/Paks"
+    if layout.logic:
+        target /= "LogicMods"
+    _unlinked(game.root)
+    _check_path(game.root, target)
+    if target.exists() and not target.is_dir():
+        raise ValueError(f"Not an installation directory: {target}")
+    for name in layout.files:
+        path = target / name
+        _unlinked(path)
+        if path.exists() and not path.is_file():
+            raise ValueError(f"Expected an ordinary installation target: {path}")
+    return target
+
+
+@dataclass(frozen=True)
+class InstallOptions:
+    release_manifest: Path
+    game_root: Path | None = None
+    allow_dirty_source: bool = False
+
+
+class ValidatedRelease:
+    """Keep the exact ZIP contents that passed validation until installation."""
+
+    def __init__(self, layout: Layout, options: InstallOptions):
+        self._layout = layout
+        self._game = Game.open(ToolPaths.load(), game_root=options.game_root)
+        manifest = options.release_manifest.absolute()
+        self._version, self._files = layout.validate(
+            manifest, self._game.steam_build_id, options.allow_dirty_source)
+        self._target = installation_target(layout, self._game)
+        self._manifest = manifest
+
+    def summary(self):
+        return dict(status="validated", mod=self._layout.name, artifactVersion=self._version,
+                    releaseManifestPath=str(self._manifest), paksDirectory=str(self._target),
+                    steamBuildId=self._game.steam_build_id, files=list(self._files))
+
+    def install(self):
+        game = Game.open(ToolPaths.load(), game_root=self._game.root)
+        if game.steam_build_id != self._game.steam_build_id:
+            raise ValueError("Steam build changed after release validation")
+        target = installation_target(self._layout, game)
+        return _install(game, target, self._files, self.summary())
+
+
+def _install(game, target, files, report):
+    _require_closed()
+    before = {name: _contents(target / name) for name in files}
+    evidence = REPO / "Tmp" / report["mod"] / "installations" / f"{report['artifactVersion']}-{uuid4().hex}"
+    _check_path(REPO, evidence)
+    backups = evidence / "previous-files"
+    backups.mkdir(parents=True)
+    changed = []
+    try:
+        for name, old in before.items():
+            if old is not None:
+                (backups / name).write_bytes(old)
+                if (backups / name).read_bytes() != old:
+                    raise OSError(f"Backup failed: {name}")
+        write(evidence / "install-transaction.json", dict(report, previous=[
+            name for name, value in before.items() if value is not None]))
+        _require_closed()
+        _check_path(game.root, target)
+        target.mkdir(exist_ok=True)
+        for name, data in files.items():
+            path = target / name
+            _check_path(game.root, path)
+            if _contents(path) != before[name]:
+                raise RuntimeError(f"Installation target changed: {path}")
+            _replace(path, data)
+            changed.append(name)
+        for name, data in files.items():
+            if _contents(target / name) != data:
+                raise OSError(f"Installed file differs from ZIP: {name}")
+    except BaseException as error:
+        unresolved = []
+        for name in reversed(changed):
+            path = target / name
+            try:
+                _check_path(game.root, path)
+                if _contents(path) != files[name]:
+                    raise RuntimeError(f"Unexpected file during recovery: {path}")
+                _replace(path, before[name])
+                if _contents(path) != before[name]:
+                    raise OSError(f"Restore failed: {path}")
+            except Exception as failure:
+                unresolved.append(str(failure))
+        if unresolved:
+            raise RuntimeError(f"Recovery incomplete: {unresolved}. Backups: {evidence}") from error
+        shutil.rmtree(evidence)
+        raise
+    shutil.rmtree(evidence)
+    return dict(report, status="installed")

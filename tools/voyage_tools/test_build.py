@@ -1,0 +1,119 @@
+"""Offline tests for local configuration and build ownership boundaries."""
+
+import os
+from pathlib import Path
+import tempfile
+import unittest
+
+from . import BuildRun, ToolPaths
+from .paths import CONFIG, REPO
+from .project import copy_project
+
+
+class BuildTests(unittest.TestCase):
+    def setUp(self):
+        parent = REPO / "Tmp" / "VoyageTools"
+        parent.mkdir(parents=True, exist_ok=True)
+        temp = tempfile.TemporaryDirectory(dir=parent, prefix="test-build-")
+        self.addCleanup(temp.cleanup)
+        self.repo = Path(temp.name)
+        self.mod = self.repo / "mods" / "Example"
+        self.mod.mkdir(parents=True)
+        self.version = self.mod / "version.txt"
+        self.version.write_text("0\n", encoding="utf-8")
+        self.owner = self.repo / "Tmp" / "Example"
+
+    def build(self, root=None):
+        return BuildRun.create(self.mod, repo=self.repo, output_root=root)
+
+    def test_project_copy_preserves_sources_and_rebases_only_owned_dependencies(self):
+        import json
+        project = self.mod / "Project"
+        (project / "Content").mkdir(parents=True)
+        (project / "Intermediate").mkdir()
+        (project / "Voyage.uproject").write_bytes(b"{}\r\n")
+        (project / "Content/Owned.uasset").write_bytes(b"uncommitted")
+        plugin = dict(source="EditorSupport/Test.uplugin",
+                      overlays=[dict(source="Source"), dict(source="../../../Shared")])
+        (project / "EditorSupport.json").write_text(json.dumps(dict(schema=1, plugins=[plugin])))
+        target = self.owner / "copy/Project"
+        descriptor = copy_project(self.mod, target)
+        self.assertEqual(descriptor.read_bytes(), b"{}\r\n")
+        self.assertEqual((target / "Content/Owned.uasset").read_bytes(), b"uncommitted")
+        self.assertFalse((target / "Intermediate").exists())
+        copied, = json.loads((target / "EditorSupport.json").read_text())["plugins"]
+        self.assertEqual(Path(copied["source"]), target / "EditorSupport/Test.uplugin")
+        self.assertEqual(Path(copied["overlays"][0]["source"]), target / "EditorSupport/Source")
+        self.assertEqual(Path(copied["overlays"][1]["source"]), self.repo / "mods/Shared")
+        with self.assertRaises(FileExistsError):
+            copy_project(self.mod, target)
+        with self.assertRaises(ValueError):
+            copy_project(self.mod, self.owner / "../Other/Project")
+        (project / "Saved").mkdir()
+        with self.assertRaisesRegex(ValueError, "Unexpected maintained"):
+            copy_project(self.mod, self.owner / "another")
+
+    def test_paths_are_local_to_each_checkout_and_override_is_per_call(self):
+        config = self.repo / CONFIG
+        empty = ToolPaths.load(self.repo)
+        with self.assertRaisesRegex(ValueError, CONFIG):
+            empty.require("game_root")
+        config.write_text("[paths]\ngame_root = 'Game Files'\n", encoding="utf-8")
+        paths = ToolPaths.load(self.repo)
+        self.assertEqual(paths.require("game_root", override=self.mod), self.mod)
+        self.assertEqual(paths.require("game_root"), self.repo / "Game Files")
+        self.assertEqual(empty.require("game_root", override=Path("alt")), self.repo / "alt")
+        for invalid in ("[paths]\ngame_root = 7", "[paths]\ngame_root = ''", "[path]", "["):
+            config.write_text(invalid, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, CONFIG):
+                ToolPaths.load(self.repo)
+
+    def test_only_scratch_is_removed_and_existing_run_cannot_be_reused(self):
+        with self.build(Path("Tmp/Example/nested/run")) as run:
+            self.assertEqual(run.version, "V1")
+            self.assertFalse(run.output.exists())
+            run.output.mkdir()
+            (run.output / "result").touch()
+            (run.stage / "temporary").touch()
+        self.assertFalse(run.stage.parent.exists())
+        with self.assertRaises(FileExistsError), self.build(run.root):
+            self.fail("Reused a build directory")
+        self.assertTrue((run.output / "result").is_file())
+
+    def test_failure_keeps_diagnostics_and_reports_the_run(self):
+        with self.assertRaises(RuntimeError) as failure, self.build() as run:
+            (run.stage / "diagnostic").touch()
+            raise RuntimeError("Packaging failed")
+        self.assertIn(str(run.root), failure.exception.__notes__[0])
+        self.assertTrue((run.stage / "diagnostic").is_file())
+
+    def test_rejects_invalid_version_before_creating_the_run(self):
+        for value in ("", "03", "-1", "1.0", "V3"):
+            self.version.write_text(value, encoding="utf-8")
+            with self.assertRaises(ValueError), self.build():
+                self.fail("Accepted an invalid version")
+        self.assertFalse(self.owner.exists())
+
+    def test_rejects_escapes_before_creating_directories(self):
+        for root in (self.owner, self.owner / "../other", self.repo / "Tmp/Example2/run"):
+            with self.assertRaises(ValueError), self.build(root):
+                self.fail("Accepted a foreign output path")
+        self.assertFalse((self.repo / "Tmp").exists())
+
+    def test_rejects_redirected_output_and_redirected_cleanup(self):
+        def link(path):
+            if os.name == "nt":
+                import _winapi
+                _winapi.CreateJunction(str(self.mod), str(path))
+            else:
+                path.symlink_to(self.mod, target_is_directory=True)
+
+        self.owner.mkdir(parents=True)
+        link(self.owner / "redirect")
+        with self.assertRaisesRegex(ValueError, "Linked"), self.build(self.owner / "redirect/run"):
+            self.fail("Created a run through a link")
+        self.assertFalse((self.mod / "run").exists())
+        with self.assertRaisesRegex(ValueError, "Linked"), self.build() as run:
+            link(run.stage / "redirect")
+        self.assertTrue(self.version.is_file())
+        self.assertTrue(run.stage.is_dir())

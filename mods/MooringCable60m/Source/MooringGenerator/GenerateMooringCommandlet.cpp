@@ -21,13 +21,12 @@
 #include "Kismet2/BlueprintEditorUtils.h"
 #include "Kismet2/KismetEditorUtilities.h"
 #include "Misc/PackageName.h"
+#include "Misc/Parse.h"
 #include "UObject/SavePackage.h"
 IMPLEMENT_MODULE(FDefaultModuleImpl, MooringGenerator)
 namespace P = BlueprintGraphNames::Pins;
 namespace
 {
-constexpr TCHAR OriginalPackage[] = TEXT("/Game/Blueprints/Cables/BP_ModuleCable_Mooring");
-constexpr TCHAR ParentPackage[] = TEXT("/Game/Blueprints/Cables/BP_ModuleCable_Orig060");
 constexpr TCHAR FreeLimit[] = TEXT("6000");
 constexpr TCHAR AttachedLimit[] = TEXT("2000");
 constexpr TCHAR RefreshSeconds[] = TEXT("0.05");
@@ -115,9 +114,19 @@ UGenerateMooringCommandlet::UGenerateMooringCommandlet()
 }
 int32 UGenerateMooringCommandlet::Main(const FString& Params)
 {
-    auto* Parent = Make(ParentPackage, AModulesConnectCable::StaticClass());
+    FString ParentPath;
+    FString ChildPath;
+    const bool HasParent = FParse::Value(*Params, TEXT("ParentPackage="), ParentPath);
+    const bool HasChild = FParse::Value(*Params, TEXT("ChildPackage="), ChildPath);
+    if (!HasParent || !HasChild || ParentPath.Equals(ChildPath, ESearchCase::IgnoreCase)
+        || !FPackageName::IsValidLongPackageName(ParentPath) || !FPackageName::IsValidLongPackageName(ChildPath))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Expected distinct ParentPackage and ChildPackage paths together."));
+        return 1;
+    }
+    auto* Parent = Make(*ParentPath, AModulesConnectCable::StaticClass());
     Save(Parent); // Editor placeholder only; replaced by freshly relocated stock package.
-    auto* Child = Make(OriginalPackage, Parent->GeneratedClass);
+    auto* Child = Make(*ChildPath, Parent->GeneratedClass);
     check(Child->UbergraphPages.Num() == 1);
     FGraph G{Child->UbergraphPages[0]};
     auto* Begin = NewObject<UK2Node_Event>(G.Graph);

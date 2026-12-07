@@ -7,9 +7,9 @@ import unreal
 
 # Refuse to create fixtures or write INI files in the maintained project.
 # The runner supplies a fresh project below the mod's Tmp owner directory.
-run_root = Path(os.environ['CONTAINER_LID_LABEL_TEST_RUN']).resolve()
 project_root = Path(unreal.Paths.project_content_dir()).resolve().parent
-assert any(p.name == 'ContainerLidLabel' and p.parent.name == 'Tmp' for p in run_root.parents), 'Use Test-ContainerLidLabel.ps1'
+run_root = Path(os.environ['VOYAGE_EDITOR_TEST_RUN']).resolve()
+assert any(p.name == 'ContainerLidLabel' and p.parent.name == 'Tmp' for p in run_root.parents), 'Use test_container_lid_label.py'
 assert project_root == run_root / 'Project', 'Tests require the disposable project copy'
 assert Path(__file__).resolve().parents[1] == project_root, 'Run the copied test script'
 report = run_root / 'editor-validation.json'

@@ -121,10 +121,10 @@ installer own their game identification and installed-file checks. A running
 game is a reported blocker for a phase that needs it closed, not a reason to
 inspect game contracts manually.
 
-Run the mod's public builder before manually inspecting game contracts. If its
-only blocker is the pinned Steam build ID in `game-build.json`, rerun with
-`-IgnorePinnedGameVersion`. The flag never changes the actual build ID in the
-candidate's evidence or waives fresh-input and package checks. Missing current
+Run the mod's public builder before manually inspecting game contracts. When
+the installed Steam build differs from `game-build.json`, Python builders
+warn and continue. Retry PowerShell builders with `-IgnorePinnedGameVersion`.
+Both paths record the actual build ID and require fresh inputs and package checks. Missing current
 mappings are a separate prerequisite; resolve them and retry. Analyze the
 specific failing contract only when these inexpensive paths fail.
 

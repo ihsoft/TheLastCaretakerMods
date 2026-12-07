@@ -1,0 +1,103 @@
+"""Disposable copies and editor checks for maintained Voyage projects."""
+
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+from uuid import uuid4
+
+from tools.unreal_coordination import engine_slot
+
+from .build import _check_path, _check_tree
+from .paths import REPO, ToolPaths
+
+
+def _target(mod: Path, destination: Path) -> Path:
+    repo = mod.parent.parent
+    target = repo / destination
+    if mod.name == ".." or mod.parent != repo / "mods" or (repo / "Tmp" / mod.name) not in target.parents:
+        raise ValueError(f"Expected a fresh directory under Tmp/{mod.name}: {target}")
+    _check_path(repo, mod)
+    _check_path(repo, target)
+    return target
+
+
+def copy_project(mod: Path, destination: Path) -> Path:
+    target = _target(mod, destination)
+    source = mod / "Project"
+    _check_path(mod, source)
+    entries = [p for p in source.iterdir() if p.name not in {".gitignore", "Intermediate"}]
+    for p in entries:
+        _check_tree(p)
+        allowed = {"Content", "Config", "EditorSupport", "Tests"} if p.is_dir() else {
+            "Voyage.uproject", "EditorSupport.json"}
+        if p.name not in allowed:
+            raise ValueError(f"Unexpected maintained project input: {p}")
+    if not (source / "Voyage.uproject").is_file() or not (source / "Content").is_dir():
+        raise ValueError(f"Missing Voyage.uproject or Content in {source}")
+
+    def copied(path: Path) -> str:
+        return str(target / path.relative_to(source) if path.is_relative_to(source) else path)
+
+    declaration = source / "EditorSupport.json"
+    if declaration.is_file():
+        support = json.loads(declaration.read_text(encoding="utf-8-sig"))
+        if support.get("schema") != 1:
+            raise ValueError(f"Unsupported editor support schema in {declaration}")
+        for plugin in support["plugins"]:
+            origin = Path(os.path.abspath(source / plugin["source"]))
+            plugin["source"] = copied(origin)
+            for overlay in plugin.get("overlays", []):
+                overlay["source"] = copied(Path(os.path.abspath(origin.parent / overlay["source"])))
+
+    target.mkdir(parents=True, exist_ok=False)
+    for p in entries:
+        if p == declaration:
+            (target / p.name).write_text(json.dumps(support, indent=2) + "\n", encoding="utf-8")
+        elif p.is_dir():
+            shutil.copytree(p, target / p.name)
+        else:
+            shutil.copy2(p, target / p.name)
+    return target / "Voyage.uproject"
+
+
+def prepare_blueprints(project: Path, engine: Path, workspace: Path):
+    from tools.BlueprintText.blueprint_workspace import Workspace, lock, project_operation
+
+    bpt = Workspace(workspace, engine)
+    with lock(workspace.with_name(workspace.name + ".workspace.lock")), project_operation(project):
+        return bpt.prepare(project)
+
+
+def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root: Path | None = None) -> dict:
+
+    engine = ToolPaths.load().require("engine_root", override=engine_root)
+    mod = REPO / "mods" / name
+    root = _target(mod, output_root or REPO / "Tmp" / name / f"test-{uuid4().hex}")
+    workspace = REPO / "Tmp/BlueprintText" / f"{name}-test-{uuid4().hex}"
+    with engine_slot(f"Test {name}"):
+        root.mkdir(parents=True, exist_ok=False)
+        try:
+            project = copy_project(mod, root / "Project")
+            script = project.parent / "Tests/ValidateEditor.py"
+            if not script.is_file():
+                raise FileNotFoundError(script)
+            prepared = prepare_blueprints(project, engine, workspace)
+            (root / "prepare.json").write_text(json.dumps(prepared, indent=2), encoding="utf-8")
+            report = root / "editor-validation.json"
+            args = [engine / "Engine/Binaries/Win64/UnrealEditor.exe", project,
+                    f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash",
+                    "-nullrhi", "-RenderOffscreen", "-ddc=NoZenLocalFallback", f"-abslog={root / 'editor.log'}"]
+            with (root / "test-console.log").open("xb") as log:
+                env = dict(os.environ, VOYAGE_EDITOR_TEST_RUN=str(root))
+                result = subprocess.run(args, env=env, stdout=log, stderr=subprocess.STDOUT)
+            if result.returncode or json.loads(report.read_text(encoding="utf-8-sig")).get("status") != "passed":
+                raise RuntimeError(f"Editor tests failed: {report}")
+            _check_path(REPO, project.parent)
+            _check_tree(project.parent)
+            shutil.rmtree(project.parent)
+            return dict(status="passed", reportPath=str(report), evidence=str(root), bptWorkspace=str(workspace))
+        except BaseException as error:
+            error.add_note(f"Test evidence: {root}. Blueprint workspace: {workspace}")
+            raise

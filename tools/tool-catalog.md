@@ -84,6 +84,7 @@ failure handling.
 | Create a Vortex archive | `New-VoyageVortexArchive.ps1` | [Release installation](release-installation.md) |
 | Create a release manifest | `New-VoyageReleaseManifest.ps1` | [Release installation](release-installation.md) |
 | Inspect the installed game and mods | `Get-VoyageInstallationStatus.ps1` | [Release installation](release-installation.md) |
+| Validate or install a Python candidate | `python -m tools.voyage_tools.install_patch` or the mod's DML installer | [Python candidates](release-installation.md#python-candidates) |
 | Validate, install (including a complete packaged INI), or retain a release | `Install-VoyageRelease.ps1` | [Release installation](release-installation.md) |
 | Restore an interrupted installation | `Restore-VoyageReleaseInstallation.ps1` | [Release installation](release-installation.md) |
 | Inspect the shipping executable | `Invoke-VoyageExecutableInspector.ps1` | [Executable inspection](executable-inspection.md) |

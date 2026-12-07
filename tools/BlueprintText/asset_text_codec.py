@@ -10,9 +10,13 @@ import json
 import re
 import uuid
 from pathlib import Path
-from graph_hierarchy import validate_hierarchy, select_graph, hierarchy_order
-import call_arguments
-import parameter_defaults
+if __package__:
+    from .graph_hierarchy import validate_hierarchy, select_graph, hierarchy_order
+    from . import call_arguments, parameter_defaults
+else:
+    from graph_hierarchy import validate_hierarchy, select_graph, hierarchy_order
+    import call_arguments
+    import parameter_defaults
 
 
 KINDS = {'K2Node_CallFunction': 'call', 'K2Node_Event': 'event',

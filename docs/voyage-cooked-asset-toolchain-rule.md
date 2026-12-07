@@ -45,7 +45,15 @@ explains this layout.
 
 ## Operations
 
-Use the wrappers listed in the [tool catalog](../tools/tool-catalog.md):
+For [Python producers](../tools/release-build.md#python-builds), the shared
+Voyage Tools API owns game identity, reviewed mappings, extraction, bounded
+tool execution, cook, container verification and schema 4 candidate creation.
+Use the [Python installer](../tools/release-installation.md#python-candidates)
+for these patch and LogicMods candidates. Keep tool selection and local paths
+inside the API.
+
+For standalone operations and PowerShell producers use the wrappers listed
+in the [tool catalog](../tools/tool-catalog.md):
 
 - read the installation identity with `Get-VoyageBuildFingerprint.ps1`;
 - resolve the existing reviewed mapping with `Get-VoyageMappings.ps1`; create a

@@ -12,11 +12,15 @@ import sys
 import uuid
 import time
 
-import asset_text_codec as codec
-
-sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-from unreal_coordination import engine_slot
-from UnrealEditorSupport.project_support import prepare_project, prepare_provider
+if __package__:
+    from . import asset_text_codec as codec
+    from ..unreal_coordination import engine_slot
+    from ..UnrealEditorSupport.project_support import prepare_project, prepare_provider
+else:
+    import asset_text_codec as codec
+    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
+    from unreal_coordination import engine_slot
+    from UnrealEditorSupport.project_support import prepare_project, prepare_provider
 
 HERE = Path(__file__).resolve().parent
 OWNER = HERE.parents[1] / 'Tmp' / 'BlueprintText'

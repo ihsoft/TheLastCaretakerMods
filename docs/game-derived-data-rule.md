@@ -170,14 +170,14 @@
   documented build path where no public producer exists). Do not
   manually audit every game contract, tool version, or mapping before that run.
   Each game-bound mod keeps its pinned Steam build ID in `mods/<Mod>/game-build.json`;
-  `version.txt` identifies the mod release. Every public producer that
-  uses this pin accepts `-IgnorePinnedGameVersion`. On a pin mismatch, retry with
-  that flag. It bypasses only comparison with the previous accepted build: the
+  `version.txt` identifies the mod release. On a pin mismatch the Python API
+  warns and continues. Retry PowerShell producers with `-IgnorePinnedGameVersion`.
+  Only comparison with the previous accepted build is waived. The
   producer must record the installed game's actual build ID, use current stock
   inputs, and retain structural, provenance, and package checks. Do not relabel
   an old extracted input as current. No game-build pin is needed for a contract
   governed only by the engine or serialization format.
-- If that retry cannot resolve reviewed mappings for the installed game, use
+- If the producer cannot resolve reviewed mappings for the installed game, use
   `Get-VoyageMappings.ps1` to confirm the gap, then ask the user whether to
   update mappings. Retry the producer after the mapping is ready.
   Investigate source and game contracts only when the normal build path still
