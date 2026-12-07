@@ -47,6 +47,7 @@ internal static class Program
             var fingerprint = JsonNode.Parse(File.ReadAllText(Str("fingerprintPath")))!;
             var mapping = JsonNode.Parse(File.ReadAllText(Str("mappingManifestPath")))!;
             var gameRoot = fingerprint["gameRoot"]!.GetValue<string>();
+            var modContainerPath = request["modContainerPath"]?.GetValue<string>();
             var build = fingerprint["steam"]!["buildId"]!.GetValue<string>();
             if (mapping["engineVersion"]!.GetValue<string>() != "5.8" ||
                 mapping["steamBuildId"]!.GetValue<string>() != build)
@@ -54,7 +55,8 @@ internal static class Program
 
             Directory.SetCurrentDirectory(Path.GetDirectoryName(Path.GetFullPath(args[0]))!);
             TextureDecoder.UseAssetRipperTextureDecoder = true;
-            using var provider = new StockProvider(new DirectoryInfo(Path.Combine(gameRoot, "Voyage/Content/Paks")));
+            using var provider = new StockProvider(new DirectoryInfo(Path.Combine(gameRoot, "Voyage/Content/Paks")),
+                modContainerPath == null ? null : new FileInfo(modContainerPath));
             provider.ReadNaniteData = geometryMode == "Nanite";
             provider.MappingsContainer = new FileUsmapTypeMappingsProvider(Str("mappingPath"));
             provider.Initialize(); provider.Mount(); provider.PostMount(); provider.LoadVirtualPaths();
@@ -67,6 +69,7 @@ internal static class Program
             var nodeCount = 0;
             var inheritedOverrideCount = 0;
             NaniteMeshData? naniteMeshData = null;
+            var atlasDecisions = new Dictionary<string, bool>(StringComparer.Ordinal);
 
             void Omit(string key, string node, string reason)
             {
@@ -121,10 +124,48 @@ internal static class Program
                     if (selected == null && mesh.StaticMaterials[i].MaterialInterface is { IsNull: false } original)
                         selected = original;
                     UMaterialInterface? material = selected?.Load<UMaterialInterface>();
-                    result[i] = new MaterialBinding(materialFactory.Get(material, mesh.StaticMaterials[i].MaterialSlotName.Text),
-                        material == null ? null : ModelMaterialFactory.PackagePath(material.GetPathName()));
+                    var fallbackName = mesh.StaticMaterials[i].MaterialSlotName.Text;
+                    var builder = materialFactory.Get(material, fallbackName);
+                    result[i] = new MaterialBinding(builder,
+                        material == null ? null : ModelMaterialFactory.PackagePath(material.GetPathName()),
+                        materialFactory.AtlasColumns(material, fallbackName));
                 }
                 return result;
+            }
+            void ConfigureAtlasMaterials(MaterialBinding[] bindings, MeshLodDto<MeshVertex> lod, string componentName)
+            {
+                for (var slot = 0; slot < bindings.Length; slot++)
+                {
+                    var binding = bindings[slot];
+                    if (binding.AtlasColumns <= 1) continue;
+                    var uses = lod.Sections.Where(section => section.MaterialIndex == slot).ToArray();
+                    if (uses.Length == 0) continue;
+                    var min = float.PositiveInfinity;
+                    var max = float.NegativeInfinity;
+                    foreach (var section in uses)
+                        for (var i = section.FirstIndex; i < section.FirstIndex + section.NumFaces * 3; i++)
+                        {
+                            var vertex = checked((int)lod.Indices[i]);
+                            if ((uint)vertex >= lod.Vertices.Length)
+                                throw new InvalidDataException($"Atlas material section has an invalid vertex: {componentName}");
+                            var uv = lod.Vertices[vertex].Uv.U;
+                            min = Math.Min(min, uv);
+                            max = Math.Max(max, uv);
+                        }
+                    var columns = binding.AtlasColumns;
+                    var needsScale = min >= -.1f && min < .1f && max > 1.1f && max <= columns + .1f;
+                    var key = binding.Source ?? binding.Builder.Name;
+                    if (atlasDecisions.TryGetValue(key, out var prior))
+                    {
+                        if (prior != needsScale)
+                            throw new InvalidDataException($"Conflicting atlas UV ranges for {key} at {componentName}");
+                        continue;
+                    }
+                    atlasDecisions[key] = needsScale;
+                    if (!needsScale) continue;
+                    foreach (var channel in binding.Builder.Channels)
+                        channel.Texture?.WithTransform(Vector2.Zero, new Vector2(1f / columns, 1), 0, null);
+                }
             }
             void AddMesh(NodeBuilder node, UStaticMesh mesh, UStaticMeshComponent? component, string componentName)
             {
@@ -145,6 +186,7 @@ internal static class Program
                         uvChannels != nanite.UvChannels)
                         throw new InvalidDataException($"Nanite DTO differs from the complete leaf decode: {mesh.GetPathName()}");
                 }
+                ConfigureAtlasMaterials(bindings, lod, componentName);
                 var includeTangents = nanite?.HasTangents ?? true;
                 if (nanite != null) naniteMeshData = ModelMeshWriter.CaptureNanite(lod);
                 var builder = ModelMeshWriter.Build(
@@ -281,6 +323,7 @@ internal static class Program
                 status = materialFactory.Textures.Any(x => x.Error != null) ? "partial-textures" :
                     materialMode == "BakeReconstructed" ? "reconstructed-bake" : "approximate",
                 source,
+                modContainerPath,
                 sourceKind,
                 materialMode,
                 geometryMode,
@@ -509,7 +552,7 @@ internal static class Program
     }
 }
 
-internal sealed record MaterialBinding(SharpGLTF.Materials.MaterialBuilder Builder, string? Source);
+internal sealed record MaterialBinding(SharpGLTF.Materials.MaterialBuilder Builder, string? Source, int AtlasColumns);
 
 internal sealed class MeshRecord
 {
@@ -566,7 +609,7 @@ internal sealed class OmittedComponentRecord
     public string Reason { get; set; } = "";
 }
 
-internal sealed class StockProvider(DirectoryInfo directory) : DefaultFileProvider(directory,
+internal sealed class StockProvider(DirectoryInfo directory, FileInfo? modContainer) : DefaultFileProvider(directory,
     SearchOption.TopDirectoryOnly, new VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase)
 {
     internal static bool IsStock(string name) => name.Equals("global.utoc", StringComparison.OrdinalIgnoreCase) ||
@@ -574,5 +617,12 @@ internal sealed class StockProvider(DirectoryInfo directory) : DefaultFileProvid
     public override void Initialize()
     {
         foreach (var file in directory.EnumerateFiles("*.utoc").Where(f => IsStock(f.Name))) RegisterVfs(file);
+        if (modContainer != null)
+        {
+            if (!modContainer.Exists || !modContainer.Extension.Equals(".utoc", StringComparison.OrdinalIgnoreCase) ||
+                !File.Exists(Path.ChangeExtension(modContainer.FullName, ".ucas")))
+                throw new FileNotFoundException("Local model container and UCAS companion are required.", modContainer.FullName);
+            RegisterVfs(modContainer);
+        }
     }
 }

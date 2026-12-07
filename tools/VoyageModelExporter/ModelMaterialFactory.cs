@@ -19,6 +19,7 @@ internal sealed class ModelMaterialFactory
 {
     readonly string materialMode;
     readonly Dictionary<string, MaterialBuilder> builders = new(StringComparer.Ordinal);
+    readonly Dictionary<string, int> atlasColumns = new(StringComparer.Ordinal);
     readonly Dictionary<string, TextureRecord> textureCache = new(StringComparer.Ordinal);
     readonly Dictionary<string, UUnrealMaterial> textureSources = new(StringComparer.Ordinal);
     internal List<MaterialRecord> Materials { get; } = [];
@@ -46,6 +47,7 @@ internal sealed class ModelMaterialFactory
             missingRecord.Warnings.Add("Material reference is missing or unresolved; neutral fallback used.");
             missing.Extras = JsonSerializer.SerializeToNode(missingRecord, Program.JsonOptions);
             Materials.Add(missingRecord);
+            atlasColumns[key] = 1;
             return builders[key] = missing;
         }
 
@@ -86,6 +88,7 @@ internal sealed class ModelMaterialFactory
             return texture;
         }
         var builder = MakeMaterial(report, parameters, Resolve);
+        atlasColumns[key] = report.AtlasColumns;
         var blend = master.BlendMode;
         var twoSided = master.TwoSided;
         var cutoff = master.OpacityMaskClipValue;
@@ -106,6 +109,12 @@ internal sealed class ModelMaterialFactory
         builder.Extras = JsonSerializer.SerializeToNode(report, Program.JsonOptions);
         Materials.Add(report);
         return builders[key] = builder;
+    }
+
+    internal int AtlasColumns(UMaterialInterface? material, string fallbackName)
+    {
+        var key = material == null ? "missing:" + fallbackName : PackagePath(material.GetPathName());
+        return atlasColumns[key];
     }
 
     static TextureRecord Decode(UUnrealMaterial source)
@@ -176,6 +185,11 @@ internal sealed class ModelMaterialFactory
         var strength = parameters.Scalars.Where(x => new[] { "emissivestrength", "emissivestrenght", "emissiveintensity" }.Contains(Normalize(x.Key))).ToArray();
         var emissionValue = strength.Length == 1 && float.IsFinite(strength[0].Value) ? Math.Max(0, strength[0].Value) : 1;
         var emissive = emissionValue > 0 ? Select("emissive", "emissive", "emissivetexture", "emissivecolor") : null;
+        if (baseColor is { Height: > 0 } && baseColor.Width > baseColor.Height &&
+            baseColor.Width % baseColor.Height == 0 &&
+            new[] { normal, orm, emissive }.Where(x => x != null)
+                .All(x => x!.Width == baseColor.Width && x.Height == baseColor.Height))
+            report.AtlasColumns = baseColor.Width / baseColor.Height;
         if (emissionValue == 0) report.Warnings.Add("Emission is disabled by named scalar; its texture is neither decoded nor embedded.");
         builder.WithBaseColor(Vector4.One).WithMetallicRoughness(Scalar("metallic", orm != null ? 1 : 0), Scalar("roughness", orm != null ? 1 : .8f));
         if (baseColor != null)
@@ -392,6 +406,7 @@ internal sealed class MaterialRecord
 {
     public string? Source { get; set; }
     public string Name { get; set; } = "";
+    public int AtlasColumns { get; set; } = 1;
     public string[] Parents { get; set; } = [];
     public JsonNode Parameters { get; set; } = new JsonObject();
     public object? RenderState { get; set; }

@@ -1,7 +1,8 @@
 # Voyage model exporter index
 
-This project exports one exact stock `StaticMesh` or one Blueprint's default
-static-mesh assembly to GLB. Use the public wrapper as a black box:
+This project exports one exact stock or locally cooked `StaticMesh`, or one
+Blueprint's default static-mesh assembly, to GLB. Use the public wrapper as a
+black box; the [model export guide](../model-export.md) covers local projects:
 
 ```powershell
 powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModelGlb.ps1 -Asset '/Game/Path/Asset' -MaterialMode PbrApproximation -OutputPath 'Tmp/model-export/asset.glb'

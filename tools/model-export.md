@@ -1,8 +1,9 @@
 # Voyage model export
 
-Use `Export-VoyageModelGlb.ps1` to export one exact stock `StaticMesh` package
-or one Blueprint's default static-mesh assembly to a self-contained GLB. The
-wrapper reads current stock containers, validates its published exporter and
+Use `Export-VoyageModelGlb.ps1` to export one exact `StaticMesh` package or one
+Blueprint's default static-mesh assembly to a self-contained GLB. The source
+can be the current game, an exact local mod container, or the maintained Unreal
+project of a repository mod. The wrapper validates its published exporter and
 returns a compact result plus paths to detailed ignored evidence.
 
 ## Normal call
@@ -17,6 +18,25 @@ powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModel
 `-Asset` is one exact virtual package path without `.uasset`, object suffix,
 wildcard, or fragment. Convert `Voyage/Content/.../SM_Name.uasset` to
 `/Game/.../SM_Name`; preserve other mount names.
+
+For a maintained local project, add `-ProjectFile` and `-ModRoot`:
+
+```powershell
+powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModelGlb.ps1 `
+  -Asset '/Game/Mods/Example/SM_Example' `
+  -ProjectFile 'mods/Example/Project/Voyage.uproject' -ModRoot 'mods/Example' `
+  -MaterialMode PbrApproximation -GeometryMode Nanite `
+  -OutputPath 'Tmp/Example/SM_Example-preview.glb'
+```
+
+The wrapper copies the maintained project into the output's evidence directory,
+cooks the selected package with the shared mod pipeline, packs a temporary
+container, and reads that container alongside the current stock game. Use
+`-EngineRoot` if the shared UE 5.8 installation differs from the default.
+`-AdditionalProjectPackages` names exact `/Game/...` packages whose locally
+authored materials or other dependencies must accompany the selected asset;
+stock game dependencies need no such entry. A selected existing container can
+instead be passed as `-ModContainer '<path>.utoc'` without `-ProjectFile`.
 
 Choose `-MaterialMode` explicitly:
 
@@ -41,6 +61,10 @@ relative transforms, supported vertex attributes, material slot overrides, and
 bounded PBR material data. It does not establish runtime Blueprint behavior,
 construction-script effects, animation, dynamic visibility, skeletal content,
 widgets, Niagara, collision, audio, or exact Unreal shader fidelity.
+For a wide texture atlas whose selected mesh UVs span multiple horizontal
+tiles, the PBR export applies `KHR_texture_transform` to the bound textures;
+the original UV arrays remain available in the GLB. This is an inferred mapping,
+so inspect the exported model in the intended viewer before claiming visual parity.
 
 Use the GLB as an editable static/default reference. The omissions report is
 part of the result: do not synthesize missing textures or present a successful

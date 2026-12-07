@@ -56,7 +56,7 @@ failure handling.
 | Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
 | Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
-| Export a stock model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |
+| Export a stock or local Unreal model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |
 | Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |
 | Inspect or validate cooked StaticMesh assets | `Test-VoyageStaticMesh.ps1` | [StaticMesh tools](static-mesh-assets.md) |
 | Export stock material samples | `Export-VoyageMaterialsGlb.ps1` | [Material export](material-export.md) |

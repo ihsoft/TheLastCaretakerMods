@@ -4,7 +4,12 @@ param(
     [Parameter(Mandatory = $true)][string]$OutputPath,
     [ValidateSet('PbrApproximation', 'BakeReconstructed')][string]$MaterialMode,
     [ValidateSet('Ordinary', 'Nanite')][string]$GeometryMode = 'Ordinary',
-    [string]$GameRoot = 'P:\SteamLibrary\steamapps\common\Voyage'
+    [string]$GameRoot = 'P:\SteamLibrary\steamapps\common\Voyage',
+    [string]$ProjectFile,
+    [string]$ModRoot,
+    [string[]]$AdditionalProjectPackages = @(),
+    [string]$ModContainer,
+    [string]$EngineRoot = 'P:\UnrealEngine\UE_5.8'
 )
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -15,13 +20,22 @@ $repo = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
 if ($Asset -notmatch '^/(Game|Engine|[A-Za-z0-9_]+)/[A-Za-z0-9_ /-]+$' -or $Asset.Trim() -cne $Asset) {
     throw 'Asset must be one exact virtual StaticMesh or Blueprint package path, without .uasset, object suffix, wildcard or traversal.'
 }
+if ($ProjectFile -and $ModContainer) { throw 'Choose either -ProjectFile or -ModContainer.' }
+if (($ProjectFile -and -not $ModRoot) -or (-not $ProjectFile -and ($ModRoot -or $AdditionalProjectPackages.Count))) {
+    throw '-ProjectFile requires -ModRoot; -ModRoot and -AdditionalProjectPackages require -ProjectFile.'
+}
+foreach ($package in $AdditionalProjectPackages) {
+    if ($package -notmatch '^/Game/[A-Za-z0-9_ /-]+$' -or $package.Trim() -cne $package) {
+        throw "Invalid additional project package: $package"
+    }
+}
 $output = [IO.Path]::GetFullPath($OutputPath)
 $artifacts = [IO.Path]::GetFullPath((Join-Path $repo 'artifacts')) + [IO.Path]::DirectorySeparatorChar
 $temporary = [IO.Path]::GetFullPath((Join-Path $repo 'Tmp')) + [IO.Path]::DirectorySeparatorChar
 $supportedRoot = $output.StartsWith($temporary, [StringComparison]::OrdinalIgnoreCase) -or
     $output.StartsWith($artifacts, [StringComparison]::OrdinalIgnoreCase)
 if (-not $supportedRoot -or [IO.Path]::GetExtension($output) -ine '.glb') {
-    throw 'Game-derived GLB output must be a fresh .glb path below repository Tmp, or below artifacts only when retention was explicitly justified.'
+    throw 'GLB output must be a fresh .glb path below repository Tmp, or below artifacts only when retention was explicitly justified.'
 }
 $evidence = $output + '.evidence'
 if ((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $evidence)) { throw 'Output/evidence already exists; choose a new output path.' }
@@ -39,12 +53,36 @@ $fingerprintText = (& (Join-Path $PSScriptRoot 'Get-VoyageBuildFingerprint.ps1')
 $fingerprint = $fingerprintText | ConvertFrom-Json
 $mapping = & (Join-Path $PSScriptRoot 'Get-VoyageMappings.ps1') -GameRoot $GameRoot
 if ($mapping.engineVersion -ne '5.8' -or $mapping.steamBuildId -cne $fingerprint.steam.buildId) { throw 'Unsupported/mismatched game mapping.' }
+$selectedContainer = $null
+if ($ProjectFile) {
+    $modPath = (Resolve-Path -LiteralPath $ModRoot).Path
+    $projectPath = (Resolve-Path -LiteralPath $ProjectFile).Path
+    $maintainedProject = [IO.Path]::GetFullPath((Join-Path $modPath 'Project/Voyage.uproject'))
+    if (-not $projectPath.Equals($maintainedProject, [StringComparison]::OrdinalIgnoreCase)) {
+        throw "ProjectFile must select the maintained project of ModRoot: $maintainedProject"
+    }
+    $packages = @($Asset) + @($AdditionalProjectPackages)
+    if (@($packages | Sort-Object -Unique).Count -ne $packages.Count) { throw 'Duplicate project package.' }
+    Import-Module (Join-Path $PSScriptRoot 'VoyageModPipeline.psm1')
+    $cookRoot = Join-Path $evidence 'project-cook'
+    [IO.Directory]::CreateDirectory($cookRoot) | Out-Null
+    $projectCopy = New-VoyageModProjectCopy -ModRoot $modPath -Destination (Join-Path $cookRoot 'Project')
+    $cooked = Invoke-VoyageModCookAssets -ModRoot $modPath -ProjectFile $projectCopy `
+        -EngineRoot $EngineRoot -OutputRoot $cookRoot -Packages $packages
+    $packed = New-VoyageModContainer -ModRoot $modPath -Stage $cooked.stage `
+        -OutputRoot (Join-Path $evidence 'project-container') -Packages $packages `
+        -ParserVersion 'UE5_8' -GameRoot $GameRoot -ContainerName 'VoyageModelPreview_P'
+    $selectedContainer = $packed.container
+} elseif ($ModContainer) {
+    $selectedContainer = (Resolve-Path -LiteralPath $ModContainer).Path
+}
 $requestPath = Join-Path $evidence 'request.json'
 $request = [ordered]@{
     output = $output
     asset = $Asset
     materialMode = $MaterialMode
     geometryMode = $GeometryMode
+    modContainerPath = $selectedContainer
     fingerprintPath = $fingerprintPath
     mappingPath = $mapping.mappingsPath
     mappingManifestPath = $mapping.manifestPath
