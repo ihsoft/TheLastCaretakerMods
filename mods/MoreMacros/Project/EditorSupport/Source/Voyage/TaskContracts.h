@@ -15,7 +15,7 @@ class VOYAGE_API UVoyageItem : public UPrimaryDataAsset
     GENERATED_BODY()
 public:
     UPROPERTY(EditAnywhere, Category="Item") FText Name;
-    UPROPERTY(EditAnywhere, Category="Item") TObjectPtr<UTexture2D> Icon;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item") TObjectPtr<UTexture2D> Icon;
     UPROPERTY(BlueprintReadOnly, Category="Tasks") TMap<UVoyageItem*, int32> Components;
 };
 

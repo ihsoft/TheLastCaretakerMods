@@ -95,6 +95,8 @@ do not load every document just because it is indexed here.
   serialization, registries, DML discovery, and known format boundaries.
 - [Input integration](docs/voyage-input-integration-knowledge.md): stock action
   identity, mappings, device settings, and hint ownership.
+- [Macro editor and execution](docs/voyage-macros-knowledge.md): catalogue
+  registration, action-specific rows, input slots and native dispatch limits.
 - [Item fabrication and pickup](docs/voyage-item-fabrication-and-pickup-knowledge.md):
   item serialization, inventories, crafting, and transfer behavior.
 - [Scanning, research and recipe unlocks](docs/voyage-scanning-and-recipe-unlocks-knowledge.md):

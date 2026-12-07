@@ -6,9 +6,12 @@ From the repository root, run the producer with Python 3.
 python -B mods/MoreMacros/build_more_macros.py --allow-dirty-source
 ```
 
-The producer cooks ModActor, DA_Macro_FillTasks and T_FillTasks on a temporary
-project copy and builds a DML LogicMods ZIP. The build result includes the archive,
-release manifest and container validation. Install using the shared
+The producer cooks ModActor, BP_MacroCore, BP_FillTasks, DA_Macro_FillTasks
+and T_FillTasks on a temporary project copy. The ZIP includes the DML container
+in LogicMods and the MoreMacrosCatalogue content plugin descriptor.
+The producer checks the cooked catalogue's primary IDs and generated action
+classes. It returns the archive, release manifest and container validation.
+Install using the shared
 [release installer](../../tools/release-installation.md) with the candidate's
 manifest, `-ExpectedMod MoreMacros`, `-LogicMods` and `-AllowDirtySource` for
 an uncommitted candidate.
@@ -16,6 +19,15 @@ an uncommitted candidate.
 When upgrading from FillTheTasks, disable its old LogicMods triplet and
 FillTheTasksCatalogue descriptor before enabling MoreMacros. Both actors
 listen to the same macro slots.
+
+## Gameplay check
+
+Bind Fill Tasks, track a repair and a multi-unit recipe sharing a material,
+and put part of the total in the backpack. Verify the combined shortfall,
+then press again to check that no excess transfers. Check a direct item,
+an empty task list and a container with nearby access disabled. Rebind the
+action and check that the hint, old slot and new slot follow the assignment.
+For changes to discovery, also try the [independent example](../HelloMacro/BUILD.md).
 
 ## Editor declarations
 

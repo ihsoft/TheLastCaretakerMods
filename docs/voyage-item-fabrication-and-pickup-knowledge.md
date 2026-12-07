@@ -96,6 +96,30 @@ incorrect first write; semantic readback must compare against the intended
 object and import identities. Do not generalize this to byte-identical `.uasset`
 JSON roundtrips: fields such as name-map hashes can be recomputed by the writer.
 
+## Personal build menu and nearby materials
+
+On Steam build 27024100 the pawn's `VoyageFabricatorComponent` registers its
+owner's root with the loot subsystem using `DefaultInventoryQueryRange`.
+The spatial query follows the owner's movement. Blueprint callers can read
+its cached inventory references with
+`VoyageLootSubsystem.GetInventoryQuerySourceInventories(Fabricator, Inventories, Clear)`.
+Set Clear to reset the output before filling it.
+
+The personal menu's **Gather raw materials** action walks the fabricator's
+`CurrentInventories`. The cache accessor omits the menu's
+`bAllowNearbyQueries` check. To follow the menu's source policy, require a
+live inventory with that flag, exclude the destination and skip
+`PlayerInventory`, `PlayerVault` and `Hidden`. These paths share the query
+origin and filters after that adjustment. Exact membership at range boundaries
+has not been compared in game.
+
+`VoyagePatternGatherMaterialsAction.OnExecute` expects the selected
+`VoyageInventoryPatternItem` widget inside a `VoyageFabricatorWidget` and
+uses a craft count of one. The internal helper accepting outstanding amounts
+has no reflected Blueprint entry point. For a custom list, use
+`FindSlotsByItem` and `EstimateRemoveAmount` on each source, then call
+`TransferSlot` on the destination. Count the actual quantity returned.
+
 ## Filtered module inventories: refinery reference
 
 ### Inventory change notifications

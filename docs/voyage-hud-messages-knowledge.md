@@ -12,8 +12,9 @@ requirement. Recheck affected contracts when current evidence disagrees.
 
 Use the live `VoyagePlayerController` and its callable
 `AddMessageBySlot(MessageContent, int32 Slot, float ThrottleTime) -> bool`.
-Read `LootMessageListIndex` for the slot and `LootMessageSubClass` for the
-content's widget class; do not hardcode a slot number. The inspected stock
+For a new loot-style card, read `LootMessageListIndex` for the slot and
+`LootMessageSubClass` for the content's widget class. Updating an existing
+card requires its original list and key. The inspected stock
 `BP_VoyagePlayerController` selects `BP_LootMessage_C` and has
 `LootMessageDuration = 4.0`. A caller can supply a different duration.
 
@@ -55,6 +56,24 @@ Stock `BP_Notification_Area` uses both `AddMessageBySlot` and
 `ExpireMessageWithKey`, providing an inspection target for explicit expiry.
 Automatic grouping behavior and the exact inventory-removal callers are not
 established by the text-card contract.
+
+## Replacing a stock macro card
+
+On Steam build 27024100 the native unavailable message uses key
+`VoyageMacro`, HUD list slot 3 and zero throttle. This slot is independent of
+the player's macro binding. Only use that key and list when intentionally
+updating the game's macro result. Keep unrelated cards on their own keys.
+
+With empty Group and zero Delay, a matching key in the list reuses the
+widget, updates its text and refreshes a positive duration. The widget class
+is selected at creation. An immediate custom write can therefore change the
+card style while the later native write wins the text. Changing input
+priority alone did not fix that ordering in game.
+
+Capture the result, wait with `DelayUntilNextFrame`, then resolve the live
+controller and post the result to the same key and list. A timer scheduled
+for the next tick can still run in the input frame. The delayed update
+displayed smoothly in game. It does not suppress the initial native message.
 
 ## Editor declarations and reinspection
 

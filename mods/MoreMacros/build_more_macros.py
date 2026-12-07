@@ -39,9 +39,16 @@ def project_copy(destination):
     return Path(shared(f"New-VoyageModProjectCopy -ModRoot {literal(MOD)} -Destination {literal(destination)}"))
 
 
-MACRO_PACKAGE = "/Game/Data/Assets/Macros/DA_Macro_FillTasks"
-# Saved Fill Tasks bindings may reference the original icon package.
-PACKAGES = (MACRO_PACKAGE, "/Game/Mods/FillTheTasks/T_FillTasks", "/Game/Mods/MoreMacros/ModActor")
+CATALOGUE_ROOT = "/Game/Data/Assets/Macros/"
+ACTION_ROOT = "/Game/Mods/MoreMacros/Actions/"
+PACKAGES = (
+    CATALOGUE_ROOT + "DA_Macro_FillTasks",
+    # Saved bindings reference the original icon package.
+    "/Game/Mods/FillTheTasks/T_FillTasks",
+    ACTION_ROOT + "BP_FillTasks",
+    "/Game/Mods/MoreMacros/BP_MacroCore",
+    "/Game/Mods/MoreMacros/ModActor",
+)
 
 
 def catalogue_pak(output, project, engine):
@@ -58,10 +65,17 @@ def catalogue_pak(output, project, engine):
         pages.append(data.decode("utf-16" if data.startswith(b"\xff\xfe") else "utf-8-sig"))
     report = "\n".join(pages)
     names = set(re.findall(r"^\s*(/[^\s]+) : \d+ item\(s\)", report, re.MULTILINE))
-    macro = MACRO_PACKAGE + ".DA_Macro_FillTasks"
-    if names != set(PACKAGES) or not all(macro + ", " + value in report
-                                         for value in ("Macro", "DA_Macro_FillTasks")):
-        raise ValueError(f"Unexpected cooked catalogue package names or primary ID. See {dump}")
+    if names != set(PACKAGES):
+        raise ValueError(f"Unexpected cooked catalogue package names. See {dump}")
+    for package in PACKAGES:
+        name = package.rsplit("/", 1)[1]
+        asset = f"{package}.{name}"
+        if package.startswith(CATALOGUE_ROOT):
+            if not all(f"{asset}, {value}" in report for value in ("Macro", name)):
+                raise ValueError(f"Missing macro primary ID for {asset}. See {dump}")
+        elif package.startswith(ACTION_ROOT):
+            if f"{asset}, /Script/Engine.BlueprintGeneratedClass'{asset}_C'" not in report:
+                raise ValueError(f"Missing generated action class for {asset}. See {dump}")
     manifest = output / "registry-files.json"
     manifest.write_text(json.dumps({"schemaVersion": 1, "files": [{
         "source": str(registry), "mountPath": "../../../Voyage/Mods/MoreMacrosCatalogue/AssetRegistry.bin"

@@ -8,3 +8,7 @@ knowledge. For a new mod, follow its
   goal and the current verification status.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
 - [Build and install](BUILD.md) describes the DML candidate and editor declarations.
+- [Stock macro contracts](../../docs/voyage-macros-knowledge.md) explains the
+  picker, native action limits and slot bindings.
+- [External action example](../HelloMacro/AGENTS.md) shows how to add a new
+  action without editing the host.

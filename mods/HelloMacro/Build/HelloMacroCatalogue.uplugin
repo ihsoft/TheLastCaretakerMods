@@ -1,0 +1,12 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1",
+  "FriendlyName": "HelloMacro (More Macros Example)",
+  "Description": "Example extension for More Macros. Adds the Hello World action to the Inventory macro editor.",
+  "Category": "Content",
+  "CanContainContent": true,
+  "EnabledByDefault": true,
+  "ExplicitlyLoaded": false,
+  "Modules": []
+}
