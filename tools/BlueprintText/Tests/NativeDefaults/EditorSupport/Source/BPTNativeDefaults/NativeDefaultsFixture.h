@@ -30,6 +30,13 @@ public:
     UPROPERTY(VisibleAnywhere, Instanced, Category="Fixture") TObjectPtr<UBPTNativeChild> Nested;
     UPROPERTY(EditAnywhere, Category="Fixture") TObjectPtr<UActorComponent> Peer;
 };
+UCLASS()
+class BPTNATIVEDEFAULTS_API UBPTCustomNativeComponent : public UBPTNativeComponent
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(EditAnywhere, Category="Fixture") TMap<FName,double> ConsumptionsOn;
+};
 UCLASS(Blueprintable)
 class BPTNATIVEDEFAULTS_API ABPTNativeActor : public AActor
 {

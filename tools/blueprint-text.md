@@ -309,6 +309,24 @@ serialization evidence, not a test in the game.
 
 ### Component trees
 
+Actor Blueprints support optional `componentClassOverrides`, an array of
+`{"name":"ModuleComponent","class":"/Script/Game.CustomModuleComponent"}`.
+Each entry replaces a direct constructor-created native ActorComponent with a
+concrete native subclass of the inherited component class. Names are unique
+(case-insensitive); the component must exist on the parent. Unreal's
+`[Kismet] bAllowNativeComponentClassOverrides` must be enabled. BPT preserves
+the native Blueprint declaration and applies it before compilation; it does
+not patch the editor's native parent implementation or require BPT at runtime.
+Omitting/removing an entry uses the inherited class. Keep the corresponding
+`nativeDefaults.objects` classes, complete object inventory and property values
+consistent with the chosen class, including typed object references in CDO
+defaults. A class change can also change the subobject archetype used for delta
+properties; retain constructor-initialized values against that new baseline.
+Incompatible classes or incomplete state fail Apply rather than losing values.
+Import a changed parent before a child; the existing batch contract requires
+parent classes to exist outside the batch. The preview index lists authored
+class substitutions and their before/after changes.
+
 The `components` section contains `objects`, the `scs` root identity, and
 `templates` / `generatedTemplates` reference lists. Each object declares `id`,
 `name`, `class`, `outer`, `flags` and native-text `properties`. IDs are package-relative;
@@ -727,7 +745,9 @@ compiles/saves the Blueprint, and compares a fresh-process export with the sourc
 This verifies represented state; it does not establish runtime equivalence or general lossless
 Blueprint support. Existing export exclusions still apply to macros, timelines,
 extensions, unsupported nested object families and SCS inherited-component
-overrides stored in `InheritableComponentHandler`.
+overrides stored in nonempty `InheritableComponentHandler` records. An empty
+handler created by the editor carries no override state and is accepted as
+absence. This is distinct from supported native `componentClassOverrides`.
 
 To add a widget or animation, declare its objects and hierarchy in the complete
 source, then allocate its missing editor identity without changing existing GUIDs:

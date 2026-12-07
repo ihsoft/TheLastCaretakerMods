@@ -21,7 +21,7 @@ KINDS = {'K2Node_CallFunction': 'call', 'K2Node_Event': 'event',
          'K2Node_Self': 'self', 'K2Node_DynamicCast': 'cast'}
 PIN_SEPARATE = {'PinId', 'PinName', 'Direction', 'LinkedTo',
                 'DefaultValue', 'DefaultObject', 'DefaultTextValue'}
-FIELDS = {'schema', 'format', 'asset', 'objectName', 'parent', 'properties', 'variables', 'defaults', 'graphs', 'dependencies', 'root', 'components', 'interfaces', 'widget', 'editorRole', 'nativeDefaults'}
+FIELDS = {'schema', 'format', 'asset', 'objectName', 'parent', 'properties', 'variables', 'defaults', 'graphs', 'dependencies', 'root', 'components', 'interfaces', 'widget', 'editorRole', 'nativeDefaults', 'componentClassOverrides'}
 
 
 def check_keys(obj, allowed, context):
@@ -71,6 +71,22 @@ def validate_object_tree(rows, owners=('$blueprint', '$class')):
 
 
 def validate_components(document):
+    overrides = document.get('componentClassOverrides', [])
+    if not isinstance(overrides, list):
+        raise ValueError('componentClassOverrides must be an array')
+    names = set()
+    for row in overrides:
+        if not isinstance(row, dict):
+            raise ValueError('Component class override must be an object')
+        check_keys(row, {'name', 'class'}, 'component class override')
+        name, cls = row.get('name'), row.get('class')
+        if not isinstance(name, str) or not name or name.lower() in names or any(c in name for c in '.:/'):
+            raise ValueError('Duplicate or invalid native component name')
+        if not isinstance(cls, str) or not re.fullmatch(r'/Script/[^/.]+\.[^/.]+', cls):
+            raise ValueError('Component override requires a native class path')
+        names.add(name.lower())
+    if overrides and document.get('parent') in ('/Script/CoreUObject.Object', '/Script/UMG.UserWidget', '/Script/Engine.BlueprintFunctionLibrary'):
+        raise ValueError('Native component class overrides require an Actor Blueprint')
     library = document.get('parent') == '/Script/Engine.BlueprintFunctionLibrary'
     library_type = document.get('properties', {}).get('BlueprintType') == 'BPTYPE_FunctionLibrary'
     if library != library_type:
@@ -78,7 +94,7 @@ def validate_components(document):
     if library and (document.get('variables') or document.get('defaults') or document.get('interfaces') or
                     any(key in document for key in ('root', 'components', 'widget')) or
                     any(g['kind'] not in ('function', 'collapsed') for g in document.get('graphs', [])) or
-                    document.get('nativeDefaults', {}).get('objects')):
+                    document.get('nativeDefaults', {}).get('objects') or overrides):
         raise ValueError('Function library must contain functions only, without instance/component state')
     if 'nativeDefaults' in document:
         data = document['nativeDefaults']
@@ -639,6 +655,8 @@ def compare(expected, actual):
     # only with an empty set, never with an omitted nonempty native object tree.
     for document in (expected, actual):
         document.setdefault('nativeDefaults', {'objects': []})
+        document.setdefault('componentClassOverrides', [])
+        document['componentClassOverrides'].sort(key=lambda row: row['name'].lower())
     differences = []
     def visit(a, b, path):
         if isinstance(a, dict) and isinstance(b, dict):

@@ -8,6 +8,7 @@
 #include "K2Node_AddComponent.h"
 #include "Engine/Blueprint.h"
 #include "Engine/BlueprintGeneratedClass.h"
+#include "Engine/InheritableComponentHandler.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SCS_Node.h"
 #include "Components/SceneComponent.h"
@@ -397,6 +398,7 @@ bool ValidateComponentTemplateOwners(UBlueprint* BP)
     return true;
 }
 #include "BlueprintNativeDefaults.h"
+#include "BlueprintComponentClassOverrides.h"
 FString UnsupportedReason(const UBlueprint* BP)
 {
     const auto* Widget=Cast<UWidgetBlueprint>(BP);
@@ -404,8 +406,8 @@ FString UnsupportedReason(const UBlueprint* BP)
        !(IsFunctionLibrary(BP) || (BP->BlueprintType==BPTYPE_Normal &&
          (Widget?BP->ParentClass->IsChildOf(UUserWidget::StaticClass()):(BP->ParentClass->IsChildOf(AActor::StaticClass()) || IsComponent(BP->ParentClass) || IsPlainObject(BP->ParentClass))))) ||
        BP->MacroGraphs.Num() || BP->DelegateSignatureGraphs.Num() || BP->Timelines.Num() ||
-       BP->ComponentClassOverrides.Num() ||
-       BP->GetExtensions().Num() || (!Widget && BP->GeneratedVariables.Num()) || BP->InheritableComponentHandler)
+       BP->GetExtensions().Num() || (!Widget && BP->GeneratedVariables.Num()) ||
+       (BP->InheritableComponentHandler && !BP->InheritableComponentHandler->IsEmpty()))
     {
         return FString::Printf(TEXT("Unsupported Blueprint state: %s parent=%s type=%d macros=%d delegates=%d timelines=%d overrides=%d extensions=%d generatedVariables=%d inheritedOverrides=%d"),
             *GetNameSafe(BP),BP?*GetPathNameSafe(BP->ParentClass):TEXT("None"),BP?int32(BP->BlueprintType):-1,
@@ -473,6 +475,7 @@ bool Export(const FString& Asset, const FString& Path, const FString& PreviewRes
     auto Root=MakeShared<FJsonObject>();
     Root->SetNumberField(ATNames::Valueschema,2);Root->SetStringField(ATNames::Valueformat,ATNames::Valuenative_asset);
     Root->SetStringField(ATNames::Valueasset,Asset);Root->SetStringField(ATNames::Valueparent,BP->ParentClass->GetPathName());
+    if(!ExportComponentClassOverrides(BP,Root))return false;
     const FString Role=BP->GetOutermost()->GetMetaData().GetValue(BP,BlueprintPreviewNames::RoleMetadata);
     if(!Role.IsEmpty())Root->SetStringField(BlueprintPreviewNames::EditorRole,Role);
     if(BP->GetName()!=FPackageName::GetLongPackageAssetName(Asset))
@@ -610,7 +613,7 @@ struct GraphFactory final : FCustomizableTextObjectFactory
 };
 UBlueprint* CreateImport(const FJsonObject& Root)
 {
-    if(!Keys(Root,{ATNames::Valueschema,ATNames::Valueformat,ATNames::Valueasset,ATNames::ValueobjectName,ATNames::Valueparent,ATNames::Valueproperties,ATNames::Valuevariables,ATNames::Valuedefaults,ATNames::Valuegraphs,Dependencies,RootState,Components,Interfaces,WidgetState,NativeDefaults,BlueprintPreviewNames::EditorRole}) ||
+    if(!Keys(Root,{ATNames::Valueschema,ATNames::Valueformat,ATNames::Valueasset,ATNames::ValueobjectName,ATNames::Valueparent,ATNames::Valueproperties,ATNames::Valuevariables,ATNames::Valuedefaults,ATNames::Valuegraphs,Dependencies,RootState,Components,Interfaces,WidgetState,NativeDefaults,ComponentClassOverrides,BlueprintPreviewNames::EditorRole}) ||
        Root.GetIntegerField(ATNames::Valueschema)!=2 || Root.GetStringField(ATNames::Valueformat)!=ATNames::Valuenative_asset)return nullptr;
     const FString Asset=Root.GetStringField(ATNames::Valueasset);
     if(!Asset.StartsWith(ATNames::Value_Game_) || !FPackageName::IsValidLongPackageName(Asset))return nullptr;
@@ -645,6 +648,7 @@ bool PopulateImport(UBlueprint* BP,const TSharedPtr<FJsonObject>& Root,const TSe
 {
     const bool IsWidget=Root->HasField(WidgetState);
     if(!BP || !Apply(BP,*Root->GetObjectField(ATNames::Valueproperties),BlueprintOwned))return false;
+    if(!RestoreComponentClassOverrides(BP,*Root))return false;
     if(IsWidget)
     {
         if(Root->HasField(Components) || Root->HasField(RootState))return false;

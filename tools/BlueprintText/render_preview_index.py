@@ -242,6 +242,19 @@ def searchable_nodes(document, pages, directory, snapshot):
     return result
 
 
+def component_class_summary(docs):
+    current = {r['name']: r['class'] for r in docs.get('source', docs.get('before', {})).get('componentClassOverrides', [])}
+    before = {r['name']: r['class'] for r in docs.get('before', {}).get('componentClassOverrides', [])}
+    rows = []
+    for name in sorted(current.keys() | before.keys()):
+        value = escape(current.get(name, 'Inherited class'))
+        if 'before' in docs and before.get(name) != current.get(name):
+            value = escape(before.get(name, 'Inherited class')) + ' → ' + value
+        rows.append('<li><code>' + escape(name) + '</code>: ' + value + '</li>')
+    heading = 'Native component class overrides' if 'source' in docs else 'Before: native component class overrides'
+    return '<p>' + heading + '</p><ul>' + ''.join(rows) + '</ul>' if rows else ''
+
+
 def generate(manifest, output, columns=8):
     data, entries = plan(manifest)
     reviewing = any(entry['status'] != 'unchanged' for entry in entries)
@@ -379,6 +392,7 @@ def generate(manifest, output, columns=8):
             badge += f'<span class="badge">{scope}</span>'
             if context['reason']:
                 information = f'<p>{escape(context["reason"])}</p>'
+        information += component_class_summary(docs)
         # These are actual editable fields, never the registry's flat dependency list.
         for snapshot, doc in docs.items():
             uses = [(field, target) for field, target in property_references(doc)
