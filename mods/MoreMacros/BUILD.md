@@ -9,8 +9,8 @@ python -B mods/MoreMacros/build_more_macros.py --allow-dirty-source
 The producer cooks ModActor, BP_MacroCore, BP_FillTasks, DA_Macro_FillTasks
 and T_FillTasks on a temporary project copy. The ZIP includes the DML container
 in LogicMods and the MoreMacrosCatalogue content plugin descriptor.
-The producer checks the cooked catalogue's primary IDs and generated action
-classes. It returns the archive, release manifest and container validation.
+The builder packages the project's cooked registry and verifies its package
+inventory. It returns the archive, release manifest and container validation.
 Install using the shared
 [release installer](../../tools/release-installation.md) with the candidate's
 manifest, `-ExpectedMod MoreMacros`, `-LogicMods` and `-AllowDirtySource` for

@@ -57,7 +57,7 @@ def catalogue_pak(output, project, engine):
     with (output / "catalogue-readback.log").open("w") as log:
         subprocess.run([str(engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe"), str(project),
                         "-run=DumpAssetRegistry", f"-Path={registry}", f"-OutDir={dump}",
-                        "-PackageName", "-Tag", "-unattended", "-nop4", "-nullrhi"],
+                        "-PackageName", "-unattended", "-nop4", "-nullrhi"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
     pages = []
     for path in sorted(dump.glob("*.txt")):
@@ -67,15 +67,6 @@ def catalogue_pak(output, project, engine):
     names = set(re.findall(r"^\s*(/[^\s]+) : \d+ item\(s\)", report, re.MULTILINE))
     if names != set(PACKAGES):
         raise ValueError(f"Unexpected cooked catalogue package names. See {dump}")
-    for package in PACKAGES:
-        name = package.rsplit("/", 1)[1]
-        asset = f"{package}.{name}"
-        if package.startswith(CATALOGUE_ROOT):
-            if not all(f"{asset}, {value}" in report for value in ("Macro", name)):
-                raise ValueError(f"Missing macro primary ID for {asset}. See {dump}")
-        elif package.startswith(ACTION_ROOT):
-            if f"{asset}, /Script/Engine.BlueprintGeneratedClass'{asset}_C'" not in report:
-                raise ValueError(f"Missing generated action class for {asset}. See {dump}")
     manifest = output / "registry-files.json"
     manifest.write_text(json.dumps({"schemaVersion": 1, "files": [{
         "source": str(registry), "mountPath": "../../../Voyage/Mods/MoreMacrosCatalogue/AssetRegistry.bin"

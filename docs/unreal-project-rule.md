@@ -73,16 +73,20 @@ create empty folders or placeholder scripts to complete the table.
 | `slideshow/` | Publication media, when available. |
 | `game-build.json` | Accepted source-build pin when a game-bound contract requires it; provenance and update handling remain with the [game-derived data rule](game-derived-data-rule.md). |
 
-For Voyage Tools producers, the build script lives at the mod root. It names
-the maintained project and declares mod-specific work. The shared API creates
+For Voyage Tools producers, the build script lives at the mod root and names
+the maintained project. Keep asset definitions, references and metadata that
+authors can inspect in Unreal Editor in that project. Declare each mod-specific
+operation before or after cook in the script, such as preparing a stock input
+or packaging the cooked registry as a content plugin. The shared API creates
 working copies, validates declared settings and packages the release. Editor
 checks belong to the project and run through the shared runner. The shared
 installer consumes the release manifest. Ignore rules belong to the owning mod or project under the
 [repository hygiene rule](repository-hygiene-rule.md).
 
 This layout assigns a home to necessary files; it does not justify creating
-them. Keep ordinary short parameters of a shared operation, including a small
-package inventory, beside the call in its owning script. Extract data into a
+them. Keep ordinary short parameters of a shared operation beside its call.
+Project-backed producers discover their release assets from the project.
+Extract data into a
 separate file when an independent consumer, a required file format, or the
 volume and complexity of the data makes that separation useful. Avoid adding
 file loading and another maintained input merely to shorten the script.
