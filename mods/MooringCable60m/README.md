@@ -1,6 +1,6 @@
 # MooringCable60m
 
-Extends manual mooring-cable deployment to 60 meters while retaining the stock connected limit.
+Sets the mooring cable's deployment limit to 60 meters, including when both ends are connected.
 
 Build from the repository root using the [Python build setup](../../tools/release-build.md#python-builds).
 

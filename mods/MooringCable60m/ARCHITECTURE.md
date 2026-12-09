@@ -1,8 +1,8 @@
 # MooringCable60m architecture
 
-Connected cables retain the 2000 cm limit; a free end can deploy to 60 m.
-Existing saves resolve the replacement cable class. The builder extracts and
-checks fresh stock assets on each run.
+The mooring cable has a 6000 cm deployment limit with a free end and with
+both ends connected. The [builder](build_mooring_cable_60m.py) produces a
+stock patch from two game packages at their original virtual paths.
 
 ## Stock length ownership
 
@@ -18,42 +18,23 @@ into the cable actor's `MaxLength`. Deployment checks both positive limits,
 `MaxLength` and `MaxLengthBase`. `CableSnapLength` is separate from this
 deployment limit.
 
-## Runtime packages and class identity
+## Stock overrides
 
-The release contains exactly three packages:
+- In `BP_MooringCable_Socket_Male`, the builder selects the
+  `VoyageModuleSocketView` component, checks that its integrated cable is
+  `DA_Cable_Mooring`, and sets `IntegratedCableLength` to 6000 cm.
+- In `BP_ModuleCable_Mooring`, it sets `MaxLengthBase` to 6000 cm on the
+  mooring class itself. Other cable classes keep their inherited defaults.
 
-- The male mooring socket keeps its original virtual identity and supplies
-  `IntegratedCableLength = 6000` cm for newly created integrated cables.
-- A fresh stock `BP_ModuleCable_Mooring` is relocated to
-  `/Game/Blueprints/Cables/BP_ModuleCable_Orig060`; its only intentional data
-  change is `MaxLengthBase = 6000` cm.
-- A generated child of that relocated class occupies the original
-  `/Game/Blueprints/Cables/BP_ModuleCable_Mooring` identity. Keeping that
-  identity allows existing saved cables to resolve the replacement class.
-
-The child's `ReceiveBeginPlay` starts a repeating 0.05 s object-bound timer.
-`MooringRefreshLimit` checks native `CachedSocketA` and `CachedSocketB`:
-when both are valid, it sets `MaxLength = 2000` cm; otherwise, it sets
-`MaxLength = 6000` cm. The resulting behavior keeps the stock automatic
-payout ceiling for connected cables while allowing manual deployment of a free
-end to 60 m. Strength, stretch, tightness and snap defaults remain stock;
-other cable classes are untouched. Existing long connected cables are not
-forcibly shortened by this graph; native reeling continues.
-
-The child has no active SCS root nodes and its CDO overrides only
-`UberGraphFrame` and the inherited `RootComponent`. The minimal native mirrors
-exist only in the editor build. The child is cooked with tagged properties so
-mirror property indices cannot enter an unversioned runtime CDO. The relocated
-stock package retains its original property serialization. No editor placeholder,
-native DLL or autoload actor is shipped.
+Both edits accept stock limits up to and including 6000 cm. If a game update
+raises either limit above 6000 cm, the build stops for review.
 
 ## Connected cable mechanics
 
 The native payout path adds segments using the actor's `MaxLength` as a ceiling
 for eligible endpoint ownership. The exact meaning of its endpoint-owner
-predicate has not been established as a reusable contract. The 20 m connected
-payout setting is not a hard geometric limit under load: connected cables can
-stretch farther while towing.
+predicate has not been established as a reusable contract. Connected cables
+can stretch beyond their deployed length under towing load.
 
 The connected force path calculates
 `D = CableLengthCurrent - (1 + CableTightness) * NumSegments * CableWidth`.

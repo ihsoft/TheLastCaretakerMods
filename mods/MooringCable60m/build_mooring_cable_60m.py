@@ -3,27 +3,21 @@ if __name__ == "__main__" and not __package__:
     from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.voyage_tools import StockMod, cli
+from tools.voyage_tools import PatchMod, cli
 
 
 def main():
-    mod = StockMod("MooringCable60m")
-    socket = mod.override("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male",
-                          export="VoyageModuleSocketView_GEN_VARIABLE")
-    socket.require("IntegratedCable.ObjectPath", "/Game/Data/Assets/Cable/DA_Cable_Mooring.0")
-    socket.replace("IntegratedCableLength", expect=2000, value=6000)
+    mod = PatchMod.from_stock("MooringCable60m")
+    # The socket sets the deployed cable's length limit. The cable class also caps it.
+    socket = mod.override("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
+    cable_view = socket.component("VoyageModuleSocketView")
+    cable_view.precondition("IntegratedCable.ObjectPath", "/Game/Data/Assets/Cable/DA_Cable_Mooring.0")
+    cable_view.precondition("IntegratedCableLength", "<=", 6000)
+    cable_view.replace("IntegratedCableLength", 6000)
 
-    cable = mod.relocate("/Game/Blueprints/Cables/BP_ModuleCable_Mooring",
-                         as_name="BP_ModuleCable_Orig060")
-    cable.require("CableSnapLength", 2000)
-    cable.add("MaxLengthBase", inherited=2000, value=6000)
-
-    # Keep the original class path for saved cables. The generated child allows
-    # 60 m with a free end and restores the stock 20 m limit once both ends attach.
-    cable.create_child(
-        generator="GenerateMooring",
-        require_functions=("ReceiveBeginPlay", "MooringRefreshLimit"),
-    )
+    cable = mod.override("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+    cable.precondition("MaxLengthBase", "<=", 6000)
+    cable.replace("MaxLengthBase", 6000)
 
     candidate = mod.build()
     cli.print_result(candidate.summary())
