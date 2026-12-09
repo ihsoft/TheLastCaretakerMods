@@ -51,7 +51,7 @@ $sourcePaths = @(
     'tools/Get-VoyageBuildFingerprint.ps1',
     'tools/Get-VoyageMappings.ps1',
     'tools/Install-VoyageRelease.ps1',
-    'tools/VoyageModSettings',
+    'tools/BlueprintText/Library/IniFileParser/VoyageModSettings.psm1',
     'tools/Invoke-VoyageBoundedTool.ps1',
     'tools/New-VoyageAssetRegistry.ps1',
     'tools/Convert-VoyageDataAsset.ps1',

@@ -13,7 +13,11 @@ by the configuration's shape:
   lifetime, getters, fallbacks, bounds and value syntax.
 - [Sectioned grammar](integration.md#sectioned-parser): section identity,
   presence and malformed-header behavior.
+- [Flat settings schema validator](VoyageModSettings.psm1): check a shipped INI against its JSON schema
+  using the [public validation command](../../../mod-setup.md#runtime-ini-preparation).
+- [Schema validator tests](Test-VoyageModSettings.ps1): run with the repository
+  PowerShell launcher after changing schema or INI validation.
 - [Maintenance checks](integration.md#validation-and-maintenance): validate a
   parser change and distinguish editor coverage from consumer game checks.
 - [Settings lifecycle](../../../../docs/runtime-configuration-patterns-knowledge.md):
-  choose reload policy and preserve player INI values during installation.
+  choose when to reload settings and how to distribute the complete INI.

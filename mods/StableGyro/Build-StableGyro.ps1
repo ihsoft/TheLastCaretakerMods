@@ -76,7 +76,7 @@ $sourceStatus = @(& git -C $repoRoot status --porcelain -- `
     'mods/StableGyro' `
     'tools/VoyageModPipeline.psm1' `
     'tools/UnrealCookSupport' `
-    'tools/VoyageModSettings' `
+    'tools/BlueprintText/Library/IniFileParser/VoyageModSettings.psm1' `
     ':(exclude)mods/StableGyro/Slideshow')
 if ($LASTEXITCODE -ne 0) {
     throw 'Unable to inspect StableGyro source status.'

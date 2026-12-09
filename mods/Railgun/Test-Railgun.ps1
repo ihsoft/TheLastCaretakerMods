@@ -8,7 +8,7 @@ if (-not $env:CODEX_UNREAL_QUEUE_LEASE) {
 }
 Set-StrictMode -Version Latest
 Import-Module (Join-Path $PSScriptRoot '../../tools/VoyageModPipeline.psm1')
-Import-Module (Join-Path $PSScriptRoot '../../tools/VoyageModSettings/VoyageModSettings.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot '../../tools/BlueprintText/Library/IniFileParser/VoyageModSettings.psm1') -Force
 $null = Read-VoyageModSettingsSchema -SchemaPath (Join-Path $PSScriptRoot 'Settings/Railgun.settings.json') -DefaultIniPath (Join-Path $PSScriptRoot 'Assets/Railgun.ini')
 Invoke-VoyageModEditorTest -ModRoot $PSScriptRoot -EngineRoot $EngineRoot -OutputRoot $OutputRoot `
     -ReportName 'settings-validation.json' -Run {

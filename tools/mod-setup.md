@@ -226,8 +226,8 @@ case-sensitive keys, number/boolean/quoted-string values, schema fallbacks,
 optional inclusive ranges, final storage, and duplicate-free repository INI.
 It returns `status: passed`, the setting count and the two input paths, and writes
 no files. Invalid input fails with the offending setting; correct the input and
-rerun. Ordinary builds copy the canonical INI unchanged without repeating this
-validation or tracking a separate validation cache.
+rerun. For Python release builds, supplying `ini_schema` also validates the
+bytes selected for packaging. See the [release build guide](release-build.md).
 
 ```powershell
 python -B tools/run_powershell.py tools/Validate-VoyageModSettings.ps1 `
@@ -242,7 +242,7 @@ mod adapter. It writes no game files and requires no installed game or
 tool-version precheck.
 
 Tools that consume normalized setting records can import
-[VoyageModSettings.psm1](VoyageModSettings/VoyageModSettings.psm1) and use
+[VoyageModSettings.psm1](BlueprintText/Library/IniFileParser/VoyageModSettings.psm1) and use
 `Read-VoyageModSettingsSchema`, the same implementation as the public validator.
 
 A minimal numeric schema entry is:
@@ -281,11 +281,3 @@ migrate keys. The [shared installer](release-installation.md#install-a-candidate
 owns these mechanics; mod installers supply the exact INI archive entry.
 Runtime read policy and schema authoring belong to the
 [INI recipe](../docs/runtime-configuration-patterns-knowledge.md).
-
-`Merge-VoyageModIni.ps1` is a local development utility, not the distribution or
-candidate-installation path. Its existing interface produces a new file from
-`-TemplatePath`, optional `-CurrentPath`, and a fresh `-OutputPath`; optional
-`-RetiredKeys`, `-RetiredComments`, and `-DefaultsComment` control that local
-transformation. It returns `Created`, `Changed`, `AddedKeys`, and `RemovedKeys`
-without writing the installed INI. Do not infer player migration support from
-this utility.

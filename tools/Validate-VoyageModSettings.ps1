@@ -4,7 +4,7 @@ param(
     [Parameter(Mandatory)][string]$DefaultIniPath
 )
 $ErrorActionPreference = 'Stop'
-Import-Module (Join-Path $PSScriptRoot 'VoyageModSettings/VoyageModSettings.psm1') -Force
+Import-Module (Join-Path $PSScriptRoot 'BlueprintText/Library/IniFileParser/VoyageModSettings.psm1') -Force
 $settings = @(Read-VoyageModSettingsSchema -SchemaPath $SchemaPath -DefaultIniPath $DefaultIniPath)
 [pscustomobject]@{
     status = 'passed'

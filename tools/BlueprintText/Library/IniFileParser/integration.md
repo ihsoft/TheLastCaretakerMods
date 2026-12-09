@@ -196,17 +196,23 @@ Threshold = 20
 
 ## Validation and maintenance
 
-Run the focused integration test in a new temporary directory:
+For changes to the flat schema validator, run its PowerShell tests from the repository root:
 
 ```powershell
-./tools/BlueprintText/Test-IniParser.ps1 `
+python -B tools/run_powershell.py tools/BlueprintText/Library/IniFileParser/Test-VoyageModSettings.ps1
+```
+
+For changes to the flat Blueprint parser, run its editor integration test in a fresh output directory:
+
+```powershell
+python -B tools/run_powershell.py tools/BlueprintText/Test-IniParser.ps1 `
   -OutputRoot './Tmp/BlueprintText/test-ini-parser'
 ```
 
 For the sectioned variant, run:
 
 ```powershell
-./tools/BlueprintText/Test-SectionedIniParser.ps1 `
+python -B tools/run_powershell.py tools/BlueprintText/Test-SectionedIniParser.ps1 `
   -OutputRoot './Tmp/BlueprintText/test-sectioned-ini-parser'
 ```
 

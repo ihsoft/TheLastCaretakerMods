@@ -47,10 +47,9 @@ For flat, schema-driven settings:
    final storage and binding in the settings schema. Distributed values and
    runtime fallbacks have distinct roles.
 3. Use the [INI preparation guide](../tools/mod-setup.md#runtime-ini-preparation)
-   to validate changes to the schema or canonical INI. Ordinary builds copy the
-   INI unchanged without repeating that validation. The validator does not
-   generate the maintained Blueprint loader; consuming BPT graphs own getters,
-   members and application.
+   to validate changes to the schema or canonical INI. Python release builds
+   with `ini_schema` also validate the distributed bytes. The consuming
+   Blueprint owns the getters, members and application of settings.
 4. On reload, assign every owned setting from the new snapshot or its defined
    fallback. BPT getters return that fallback for missing or invalid values;
    a separate reset-before-read chain is unnecessary.
