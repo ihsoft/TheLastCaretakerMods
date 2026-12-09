@@ -9,6 +9,7 @@ from pathlib import Path
 from tools.unreal_coordination import engine_slot
 
 from .assets import StockAsset, extract_stock
+from .archive import Layout
 from .build import BuildOptions, BuildRun
 from .child import BlueprintChild
 from .game import BuildCheck, Game
@@ -16,6 +17,8 @@ from .paths import ToolPaths
 from .properties import AssetOverride
 from .relocation import Relocation
 from .release import Candidate, pack_stage, package_release
+from .installation import InstallOptions, ValidatedRelease
+from .settings import ini_source, stage_ini
 
 
 @dataclass
@@ -78,25 +81,19 @@ class StockBuild:
         return pack_stage(self._run, self._game, packages, expected=self._expected,
                           script_objects=self._script_objects, children=self._children)
 
-    def build_candidate(self) -> Candidate:
+    def build_candidate(self, *, layout=None, ini=None, ini_schema=None) -> Candidate:
         validation = self.verify_container()
+        layout = layout or Layout(self._run.mod.name)
+        stage_ini(self._run, layout, ini, ini_schema, validation)
         return package_release(
             self._run, self._game, self._check, self._changes,
             producer=self._options.producer, allow_dirty_source=self._options.allow_dirty_source,
-            validation=validation,
+            validation=validation, layout=layout,
         )
 
 
-class StockMod:
-    """Declare stock property changes without opening the game during import."""
-
-    def __init__(self, name: str):
-        self.name = name
-        self._overrides: dict[str, AssetOverride] = {}
-
-    @property
-    def needs_engine(self) -> bool:
-        return any(edit.child for edit in self._overrides.values())
+class StockEdits:
+    """Stock package operations available in a temporary or maintained project."""
 
     def override(self, package: str, *, export: str | None = None) -> AssetOverride:
         return self._declare(AssetOverride(package, export))
@@ -114,6 +111,24 @@ class StockMod:
         self._overrides[edit.package] = edit
         return edit
 
+
+class StockMod(StockEdits):
+    """Projectless stock patch with a fresh, disposable staging context."""
+
+    def __init__(self, name: str, *, ini=None, ini_schema=None):
+        self.name = name
+        self.ini = ini_source(ini, ini_schema)
+        self.layout = Layout(name, settings=self.ini is not None)
+        self.ini_schema = ini_schema
+        self._overrides: dict[str, AssetOverride] = {}
+
+    def validate_release(self, options: InstallOptions) -> ValidatedRelease:
+        return ValidatedRelease(self.layout, options)
+
+    @property
+    def needs_engine(self) -> bool:
+        return any(edit.child for edit in self._overrides.values())
+
     @contextmanager
     def _prepare(self, options: BuildOptions) -> Iterator[StockBuild]:
         outputs = [edit.destination for edit in self._overrides.values()]
@@ -128,7 +143,7 @@ class StockMod:
     def build(self, options: BuildOptions = BuildOptions()) -> Candidate:
         """Apply the declared stock edits, verify the packed assets and create the candidate archive."""
         with self._prepare(options) as build:
-            return build.build_candidate()
+            return build.build_candidate(layout=self.layout, ini=self.ini, ini_schema=self.ini_schema)
 
     def verify(self, options: BuildOptions = BuildOptions()) -> dict:
         """Check an isolated override without producing a release or installing it."""

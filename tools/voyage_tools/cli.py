@@ -22,19 +22,6 @@ def print_result(result):
     print(json.dumps(result) if isinstance(result, dict) else result)
 
 
-def parse_copy_args(mod):
-    parser = argparse.ArgumentParser(description=f"Copy the maintained {mod.name} project")
-    parser.add_argument("--destination", required=True, type=Path)
-    return parser.parse_args()
-
-
-def parse_test_args(mod):
-    parser = argparse.ArgumentParser(description=f"Run {mod.name} editor tests")
-    parser.add_argument("--engine-root", type=Path)
-    parser.add_argument("--output-root", type=Path)
-    return parser.parse_args()
-
-
 def _install_parser(description):
     parser = argparse.ArgumentParser(description=description)
     parser.add_argument("--release-manifest", type=Path, required=True)
@@ -48,8 +35,8 @@ def _install_options(args):
     return InstallOptions(args.release_manifest, args.game_root, args.allow_dirty_source)
 
 
-def parse_install_args(mod):
-    args = _install_parser(f"Install a validated {mod.name} candidate").parse_args()
+def parse_install_args():
+    args = _install_parser("Install a Voyage candidate from its release manifest").parse_args()
     return _install_options(args), args.validate_only
 
 

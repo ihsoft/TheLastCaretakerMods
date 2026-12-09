@@ -73,10 +73,11 @@ create empty folders or placeholder scripts to complete the table.
 | `slideshow/` | Publication media, when available. |
 | `game-build.json` | Accepted source-build pin when a game-bound contract requires it; provenance and update handling remain with the [game-derived data rule](game-derived-data-rule.md). |
 
-The standard build/test/install and project-copy scripts below live at the mod
-root. Internal helpers stay with their owning responsibility instead of creating
-a second set of root-level build or
-test commands. Ignore rules belong to the owning mod or project under the
+For Voyage Tools producers, the build script lives at the mod root. It names
+the maintained project and declares mod-specific work. The shared API creates
+working copies, validates declared settings and packages the release. Editor
+checks belong to the project and run through the shared runner. The shared
+installer consumes the release manifest. Ignore rules belong to the owning mod or project under the
 [repository hygiene rule](repository-hygiene-rule.md).
 
 This layout assigns a home to necessary files; it does not justify creating
@@ -97,14 +98,11 @@ stock stand-ins and test-only assets.
 
 ## Public command conventions
 
-Use one public entry point per operation. These names and common fields define
-the migration target, not an additional tool API already supplied by the
-skeleton generator. `BUILD.md` records the interface actually available.
-The table shows the established PowerShell spellings. For new entry points,
-use the same operations and result contracts in
-[Python](repository-hygiene-rule.md#script-implementation), with names such as
-`build_<mod>.py` and options such as `--output-root`. Add a test entry point
-when the [test scope rule](testing-rule.md) justifies retained coverage.
+Use the [Python build API](../tools/release-build.md#python-builds) for migrated
+mods. Build arguments express choices the mod owns. Keep local tool and game
+paths in the checkout configuration. Use the [test scope rule](testing-rule.md)
+to decide which project-specific checks to retain. The table and switches below
+describe existing PowerShell producers. `BUILD.md` records each mod's public interface.
 
 | Entry point | Contract |
 | --- | --- |

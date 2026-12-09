@@ -10,8 +10,32 @@ import struct
 from .build import _check_path
 
 
-def logic_ini_path(filename: str) -> str:
-    return f"Voyage/Content/Paks/LogicMods/{filename}"
+def ini_source(ini, schema) -> Path | None:
+    if ini is None and schema is None:
+        return None
+    if not isinstance(ini, (str, Path)):
+        raise ValueError("Expected a mod-relative path to the distributed INI")
+    path = Path(ini)
+    if path.anchor or ".." in path.parts or path.suffix.lower() != ".ini" or ":" in str(path):
+        raise ValueError(f"Expected a mod-relative INI path: {ini}")
+    return path
+
+
+def stage_ini(run, layout, ini, schema, validation):
+    """Ship the author's complete flat or sectioned INI at its runtime destination."""
+    if not layout.settings:
+        return
+    source = run.mod / ini
+    _check_path(run.mod, source)
+    content = source.read_bytes()
+    if schema is not None:
+        settings = IniSettings(run.mod, schema, ini)
+        report = settings.validate(content=content)
+        validation["validatedSettingsCount"] = report["settingsCount"]
+        validation["settingsSchema"] = settings.schema.relative_to(run.mod).as_posix()
+    name = layout.name + ".ini"
+    (run.output / name).write_bytes(content)
+    validation["runtimeIni"] = layout.destination(name)
 
 
 @dataclass(frozen=True)
@@ -19,7 +43,7 @@ class IniSettings:
     mod: Path
     filename: str
 
-    parser = "Settings/BP_IniFileParser"
+    source: Path
 
     def __post_init__(self):
         if not isinstance(self.filename, str) or not re.fullmatch(r"[\w.-]+\.json", self.filename):
@@ -31,20 +55,18 @@ class IniSettings:
 
     @property
     def ini(self) -> Path:
-        return self.mod / "Assets" / f"{self.mod.name}.ini"
+        return self.mod / self.source
 
     def check_inputs(self) -> None:
         for path in (self.schema, self.ini):
             _check_path(self.mod.parent, path)
             if not path.is_file():
                 raise FileNotFoundError(path)
-        # Select only the flat contract supported by the maintained parser.
-        # Full key/value validation is a separate authoring operation.
         schema = json.loads(self.schema.read_text(encoding="utf-8-sig"))
         if not isinstance(schema, dict) or schema.get("schemaVersion") != 2:
             raise ValueError(f"Expected a version 2 settings schema: {self.schema}")
 
-    def validate(self) -> dict:
+    def validate(self, *, content: bytes | None = None) -> dict:
         self.check_inputs()
         schema = json.loads(self.schema.read_text(encoding="utf-8-sig"))
         if set(schema) == {"schemaVersion", "groups"}:
@@ -64,7 +86,7 @@ class IniSettings:
             raise ValueError(f"Invalid settings schema: {self.schema}")
         if not isinstance(items, list) or not items:
             raise ValueError("Expected a nonempty settings array")
-        values = _ini(self.ini)
+        values = _ini(self.ini, self.ini.read_bytes() if content is None else content)
         ids, runtime_names = set(), set()
         for item in items:
             if (not isinstance(item, dict) or not {"type", "default"} <= item.keys()
@@ -95,9 +117,9 @@ class IniSettings:
         return dict(status="passed", settingsCount=len(items), schemaPath=str(self.schema), iniPath=str(self.ini))
 
 
-def _ini(path):
+def _ini(path, content):
     values = {}
-    for number, line in enumerate(path.read_text(encoding="utf-8-sig").splitlines(), 1):
+    for number, line in enumerate(content.decode("utf-8-sig").splitlines(), 1):
         if not line.strip() or line.lstrip().startswith("#"):
             continue
         match = re.fullmatch(r'\s*([A-Za-z][A-Za-z0-9]*)\s*=\s*("(?:[^"\\]|\\["\\])*"|[^"#\s]+)\s*(?:#.*)?', line)

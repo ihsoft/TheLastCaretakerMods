@@ -1,11 +1,12 @@
 """Installation safety and recovery without an installed game."""
 
 from pathlib import Path
+import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from . import DmlMod, InstallOptions, installation
+from . import DmlMod, InstallOptions, UPluginMod, installation
 from .archive import Layout, publish_candidate
 from .build import BuildRun
 from .paths import REPO
@@ -31,7 +32,7 @@ class InstallationTests(unittest.TestCase):
             (run.output / name).write_bytes(name.encode())
         publish_candidate(run, self.layout, [REPO / "tools/voyage_tools"], "42", True)
         self.manifest = run.output / "release-manifest.json"
-        self.mod = DmlMod("Example", ini_schema="Example.json")
+        self.mod = DmlMod("Example", ini="Assets/Example.ini", ini_schema="Example.json")
         self.options = InstallOptions(self.manifest, game_root=self.game, allow_dirty_source=True)
         self.closed = self.enterContext(patch.object(installation, "_require_closed"))
         self.enterContext(patch.object(installation, "REPO", root))
@@ -54,7 +55,7 @@ class InstallationTests(unittest.TestCase):
     def test_retained_pair_and_complete_ini_replacement(self):
         for name in self.layout.files:
             (self.manifest.parent / name).unlink()
-        release = self.mod.validate_release(self.options)
+        release = installation.ValidatedRelease(Layout.from_manifest(self.manifest), self.options)
         self.assertEqual(release.summary()["status"], "validated")
         self.assertFalse(list(self.target.iterdir()))
         self.closed.assert_not_called()
@@ -62,6 +63,16 @@ class InstallationTests(unittest.TestCase):
         release.install()
         for name in self.layout.files:
             self.assertEqual((self.target / name).read_bytes(), name.encode())
+
+    def test_legacy_layout_and_rejection_of_nonstandard_install_destination(self):
+        data = json.loads(self.manifest.read_bytes())
+        plan = data.pop("installation")
+        self.manifest.write_text(json.dumps(data))
+        self.assertEqual(Layout.from_manifest(self.manifest), self.layout)
+        plan[0]["installRelativePath"] = "../Other.pak"
+        self.manifest.write_text(json.dumps(dict(data, installation=plan)))
+        with self.assertRaisesRegex(ValueError, "installation layout"):
+            Layout.from_manifest(self.manifest)
 
     def test_game_rechecked_after_backup_and_corrupt_zip_rejected(self):
         self.closed.side_effect = [None, RuntimeError("game running")]
@@ -79,3 +90,50 @@ class InstallationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Steam build changed"):
             release.install()
         self.assertFalse(list(self.target.iterdir()))
+
+    def test_plugin_install_and_rollback_span_paks_ini_and_descriptor(self):
+        mod = UPluginMod("Example", ini="Assets/Example.ini")
+        root = self.manifest.parent.parent / "plugin-candidate"
+        root.mkdir()
+        run = BuildRun(root / "Example", "V2", root)
+        run.output.mkdir()
+        for name in mod.layout.files:
+            (run.output / name).write_bytes(name.encode())
+        descriptor = mod.layout.descriptor
+        (run.output / descriptor).write_text('{"CanContainContent":true,"EnabledByDefault":true,'
+                                             '"ExplicitlyLoaded":false,"Modules":[]}')
+        publish_candidate(run, mod.layout, [REPO / "tools/voyage_tools"], "42", True)
+        release = mod.validate_release(InstallOptions(run.output / "release-manifest.json",
+                                                      game_root=self.game, allow_dirty_source=True))
+        paks = self.target.parent
+        ini = paks / "Example.ini"
+        ini.write_bytes(b"previous")
+        desc = self.game / "Voyage/Mods/ExampleCatalogue" / descriptor
+        original = installation._contents
+
+        def fail_on_readback(path):
+            if path == paks / "Example.pak" and desc.exists():
+                raise OSError("post-descriptor readback")
+            return original(path)
+
+        with patch.object(installation, "_contents", fail_on_readback), self.assertRaisesRegex(OSError, "readback"):
+            release.install()
+        self.assertEqual(ini.read_bytes(), b"previous")
+        self.assertFalse(desc.parent.exists())
+        self.assertFalse((paks / "Example.pak").exists())
+        release.install()
+        self.assertEqual(desc.read_bytes(), (run.output / descriptor).read_bytes())
+        self.assertEqual(ini.read_bytes(), b"Example.ini")
+
+    def test_shared_patch_installer_recognizes_ini_from_the_archive(self):
+        layout = Layout("Example", settings=True)
+        root = self.manifest.parent.parent / "patch-candidate"
+        run = BuildRun(root / "Example", "V2", root)
+        run.output.mkdir(parents=True)
+        for name in layout.files:
+            (run.output / name).write_bytes(name.encode())
+        publish_candidate(run, layout, [REPO / "tools/voyage_tools"], "42", True)
+        release = installation.ValidatedRelease.for_patch(
+            "Example", InstallOptions(run.output / "release-manifest.json", self.game, True))
+        release.install()
+        self.assertEqual((self.target.parent / "Example.ini").read_bytes(), b"Example.ini")

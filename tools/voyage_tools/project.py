@@ -1,5 +1,6 @@
 """Disposable copies and editor checks for maintained Voyage projects."""
 
+from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
@@ -9,8 +10,20 @@ from uuid import uuid4
 
 from tools.unreal_coordination import engine_slot
 
-from .build import _check_path, _check_tree
+from .build import BuildRun, _check_path, _check_tree
 from .paths import REPO, ToolPaths
+
+
+@dataclass(frozen=True)
+class CookedProject:
+    run: BuildRun
+    project: Path
+    engine: Path
+    packages: tuple[str, ...]
+
+    @property
+    def registry(self):
+        return self.project.parent / "Saved/Cooked/Windows/Voyage/AssetRegistry.bin"
 
 
 def _target(mod: Path, destination: Path) -> Path:
@@ -23,11 +36,15 @@ def _target(mod: Path, destination: Path) -> Path:
     return target
 
 
-def copy_project(mod: Path, destination: Path) -> Path:
+def copy_project(mod: Path, destination: Path, *, project_file: Path | None = None) -> Path:
     target = _target(mod, destination)
-    source = mod / "Project"
+    descriptor = project_file or mod / "Project/Voyage.uproject"
+    if descriptor.name != "Voyage.uproject" or not descriptor.is_relative_to(mod):
+        raise ValueError(f"Expected a mod-owned Voyage.uproject: {descriptor}")
+    source = descriptor.parent
     _check_path(mod, source)
-    entries = [p for p in source.iterdir() if p.name not in {".gitignore", "Intermediate"}]
+    entries = [p for p in source.iterdir() if p.name not in {
+        ".gitignore", "Intermediate", "StockAssets.json"}]
     for p in entries:
         _check_tree(p)
         allowed = {"Content", "Config", "EditorSupport", "Tests"} if p.is_dir() else {
@@ -70,7 +87,8 @@ def prepare_blueprints(project: Path, engine: Path, workspace: Path):
         return bpt.prepare(project)
 
 
-def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root: Path | None = None) -> dict:
+def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root: Path | None = None,
+                     project_file: Path | None = None) -> dict:
 
     engine = ToolPaths.load().require("engine_root", override=engine_root)
     mod = REPO / "mods" / name
@@ -79,7 +97,7 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
     with engine_slot(f"Test {name}"):
         root.mkdir(parents=True, exist_ok=False)
         try:
-            project = copy_project(mod, root / "Project")
+            project = copy_project(mod, root / "Project", project_file=project_file)
             script = project.parent / "Tests/ValidateEditor.py"
             if not script.is_file():
                 raise FileNotFoundError(script)

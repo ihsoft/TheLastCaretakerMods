@@ -5,12 +5,13 @@ import re
 import shutil
 
 from .assets import inspect_asset, inventory, mappings, virtual_path
+from .archive import Layout
 from .build import BuildRun, _check_tree
 from .game import Game
 from .native import retoc, write
 
 
-def pack(run: BuildRun, game: Game, packages: list[str], *, logic_mods=False, script_objects=False):
+def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_objects=False):
     work = run.scratch / "pack"
     paths = {virtual_path(package) for package in packages}
     if not paths or len({p.casefold() for p in paths}) != len(packages):
@@ -32,7 +33,7 @@ def pack(run: BuildRun, game: Game, packages: list[str], *, logic_mods=False, sc
             raise ValueError(f"Invalid script object extraction: {metadata}")
         shutil.copyfile(files[0], run.stage / files[0].name)
     run.output.mkdir()
-    container = run.output / (run.mod.name + (".utoc" if logic_mods else "_P.utoc"))
+    container = run.output / ((layout or Layout(run.mod.name)).stem + ".utoc")
     retoc(work / "encode", "to-zen", "--version", "UE5_8", run.stage, container)
     for ext in (".pak", ".ucas", ".utoc"):
         if not container.with_suffix(ext).stat().st_size:

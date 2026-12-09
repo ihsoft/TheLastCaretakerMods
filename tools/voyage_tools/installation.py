@@ -8,7 +8,7 @@ import shutil
 import subprocess
 from uuid import uuid4
 
-from .archive import Layout
+from .archive import ArchiveLayoutMismatch, Layout
 from .build import _check_path, _unlinked
 from .game import Game
 from .native import write
@@ -48,16 +48,16 @@ def _replace(path, content):
 
 
 def installation_target(layout: Layout, game: Game):
-    target = game.root / "Voyage/Content/Paks"
-    if layout.logic:
-        target /= "LogicMods"
+    target = game.root / layout.paks
     _unlinked(game.root)
     _check_path(game.root, target)
     if target.exists() and not target.is_dir():
         raise ValueError(f"Not an installation directory: {target}")
     for name in layout.files:
-        path = target / name
-        _unlinked(path)
+        path = game.root / layout.destination(name)
+        _check_path(game.root, path)
+        if any(parent.exists() and not parent.is_dir() for parent in path.parents if parent.is_relative_to(game.root)):
+            raise ValueError(f"Not an installation directory for {path}")
         if path.exists() and not path.is_file():
             raise ValueError(f"Expected an ordinary installation target: {path}")
     return target
@@ -72,6 +72,14 @@ class InstallOptions:
 
 class ValidatedRelease:
     """Keep the exact ZIP contents that passed validation until installation."""
+
+    @classmethod
+    def for_patch(cls, name: str, options: InstallOptions):
+        """The shared patch command accepts both flat patch ZIP formats."""
+        try:
+            return cls(Layout(name), options)
+        except ArchiveLayoutMismatch:
+            return cls(Layout(name, settings=True), options)
 
     def __init__(self, layout: Layout, options: InstallOptions):
         self._layout = layout
@@ -91,18 +99,20 @@ class ValidatedRelease:
         game = Game.open(ToolPaths.load(), game_root=self._game.root)
         if game.steam_build_id != self._game.steam_build_id:
             raise ValueError("Steam build changed after release validation")
-        target = installation_target(self._layout, game)
-        return _install(game, target, self._files, self.summary())
+        installation_target(self._layout, game)
+        destinations = {name: game.root / self._layout.destination(name) for name in self._files}
+        return _install(game, destinations, self._files, self.summary())
 
 
-def _install(game, target, files, report):
+def _install(game, destinations, files, report):
     _require_closed()
-    before = {name: _contents(target / name) for name in files}
+    before = {name: _contents(destinations[name]) for name in files}
     evidence = REPO / "Tmp" / report["mod"] / "installations" / f"{report['artifactVersion']}-{uuid4().hex}"
     _check_path(REPO, evidence)
     backups = evidence / "previous-files"
     backups.mkdir(parents=True)
     changed = []
+    created_dirs = []
     try:
         for name, old in before.items():
             if old is not None:
@@ -110,24 +120,27 @@ def _install(game, target, files, report):
                 if (backups / name).read_bytes() != old:
                     raise OSError(f"Backup failed: {name}")
         write(evidence / "install-transaction.json", dict(report, previous=[
-            name for name, value in before.items() if value is not None]))
+            name for name, value in before.items() if value is not None],
+            destinations={n: p.relative_to(game.root).as_posix() for n, p in destinations.items()}))
         _require_closed()
-        _check_path(game.root, target)
-        target.mkdir(exist_ok=True)
         for name, data in files.items():
-            path = target / name
+            path = destinations[name]
             _check_path(game.root, path)
+            for directory in reversed(path.parents):
+                if directory.is_relative_to(game.root) and not directory.exists():
+                    directory.mkdir()
+                    created_dirs.append(directory)
             if _contents(path) != before[name]:
                 raise RuntimeError(f"Installation target changed: {path}")
             _replace(path, data)
             changed.append(name)
         for name, data in files.items():
-            if _contents(target / name) != data:
+            if _contents(destinations[name]) != data:
                 raise OSError(f"Installed file differs from ZIP: {name}")
     except BaseException as error:
         unresolved = []
         for name in reversed(changed):
-            path = target / name
+            path = destinations[name]
             try:
                 _check_path(game.root, path)
                 if _contents(path) != files[name]:
@@ -136,6 +149,13 @@ def _install(game, target, files, report):
                 if _contents(path) != before[name]:
                     raise OSError(f"Restore failed: {path}")
             except Exception as failure:
+                unresolved.append(str(failure))
+        for directory in reversed(created_dirs):
+            try:
+                _check_path(game.root, directory)
+                if directory.is_dir() and not any(directory.iterdir()):
+                    directory.rmdir()
+            except (ValueError, OSError) as failure:
                 unresolved.append(str(failure))
         if unresolved:
             raise RuntimeError(f"Recovery incomplete: {unresolved}. Backups: {evidence}") from error

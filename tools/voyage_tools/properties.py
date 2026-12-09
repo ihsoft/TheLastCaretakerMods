@@ -4,6 +4,7 @@ from copy import deepcopy
 from dataclasses import dataclass, field
 import json
 import math
+import operator
 from pathlib import Path
 import struct
 
@@ -12,6 +13,10 @@ from .assets import StockAsset, extract_packages, inventory, virtual_path
 from .child import BlueprintChild
 from .game import Game
 from .relocation import Relocation
+
+
+_COMPARISONS = {"==": operator.eq, "<": operator.lt, ">": operator.gt,
+                "<=": operator.le, ">=": operator.ge}
 
 
 def _number(value):
@@ -37,123 +42,226 @@ def _parent_identity(owner: dict) -> tuple[str, str]:
     return package, name
 
 
-def _float_field(obj: dict, name: str, expected: float) -> dict:
-    prop = _one((p for p in obj["Data"] if p["Name"] == name), name)
-    if ("FloatPropertyData," not in prop["$type"] or not _number(prop["Value"])
-            or prop["Value"] != expected):
-        raise ValueError(f"Expected FloatProperty {obj['ObjectName']}.{name} = {expected}")
-    return prop
+def _vector(value):
+    if isinstance(value, dict) and set(value) == set("XYZ"):
+        value = tuple(value[axis] for axis in "XYZ")
+    if not isinstance(value, tuple) or len(value) != 3 or not all(map(_number, value)):
+        raise ValueError(f"Expected an XYZ vector, got {value!r}")
+    return value
+
+
+@dataclass(frozen=True)
+class Replacement:
+    owner: str
+    name: str
+    before: float | tuple
+    after: float | tuple
+    parent: tuple[str, str] | None
+
+
+def _component_template(objects, package, name):
+    nodes = (obj for obj in objects if obj.get("Type") == "SCS_Node"
+             and obj.get("Properties", {}).get("InternalVariableName") == name)
+    node = _one(nodes, f"Blueprint component {name!r} in {package}")
+    reference = node["Properties"].get("ComponentTemplate") or {}
+    path, _, slot = reference.get("ObjectPath", "").rpartition(".")
+    if path != package or not slot.isdecimal() or int(slot) >= len(objects):
+        raise ValueError(f"Invalid template reference for {package}.{name}: {reference}")
+    template = objects[int(slot)]
+    outer = (template.get("Outer") or {}).get("ObjectName", "")
+    owner = outer.partition("'")[2].removesuffix("'")
+    identity = f"{template.get('Type')}'{owner}:{template.get('Name')}'"
+    if not owner or reference.get("ObjectName") != identity:
+        raise ValueError(f"Inconsistent template reference for {package}.{name}: {reference}")
+    return template
 
 
 @dataclass
-class AssetOverride:
+class PropertyEdits:
+    _fields: dict = field(default_factory=dict, init=False)
+    _preconditions: dict = field(default_factory=dict, init=False)
+
+    def precondition(self, path: str, comparison=..., value=...) -> None:
+        """Check the effective stock value. The two-argument form checks equality."""
+        if comparison is ...:
+            if value is ...:
+                raise TypeError("precondition() requires a comparison value")
+            comparison = "=="
+        elif value is ...:
+            comparison, value = "==", comparison
+        if comparison not in _COMPARISONS:
+            raise ValueError(f"Unknown comparison for {path}: {comparison!r}")
+        if comparison != "==" and not _number(value):
+            raise ValueError(f"Expected a numeric comparison bound for {path}")
+        self._preconditions.setdefault(path, []).append((comparison, value))
+
+    def replace(self, name: str, value) -> None:
+        """Set a property's effective value on this object."""
+        if not name or "." in name or name in self._fields:
+            raise ValueError(f"Expected one declaration per direct property: {name}")
+        if not _number(value):
+            value = _vector(value)
+        self._fields[name] = value
+
+    def _check_preconditions(self, props, label):
+        for path, conditions in self._preconditions.items():
+            actual = props
+            for part in path.split("."):
+                if not isinstance(actual, dict) or part not in actual:
+                    raise ValueError(f"Missing {label}: {path}")
+                actual = actual[part]
+            for comparison, bound in conditions:
+                if isinstance(bound, tuple):
+                    actual = _vector(actual)
+                if comparison != "==" and not _number(actual):
+                    raise ValueError(f"Expected a number at {label}.{path}, got {actual!r}")
+                if not _COMPARISONS[comparison](actual, bound):
+                    raise ValueError(f"Precondition failed for {label}.{path}: {actual!r} {comparison} {bound!r}")
+
+    def _resolve_properties(self, obj, package, load_parent):
+        label = f"{package}.{obj['Name']}"
+        effective = dict(obj.get("Properties", {}))
+        missing = (self._fields.keys() | {p.split(".")[0] for p in self._preconditions}) - effective.keys()
+        sources = {}
+        ancestor = obj
+        visited = {package}
+        while missing:
+            if load_parent is None or "RF_ClassDefaultObject" not in ancestor.get("Flags", "").split(" | "):
+                raise ValueError(f"Missing {label}: {sorted(missing)}")
+            parent, name = _parent_identity(ancestor)
+            if parent in visited:
+                raise ValueError(f"Cyclic Blueprint inheritance at {parent}")
+            visited.add(parent)
+            ancestor = _one((o for o in load_parent(parent).objects if o["Name"] == name), name)
+            props = ancestor.get("Properties", {})
+            for key in missing.intersection(props):
+                effective[key] = props[key]
+                sources[key] = (parent, name)
+            missing.difference_update(props)
+        self._check_preconditions(effective, label)
+        result = []
+        for name, after in self._fields.items():
+            before = effective[name]
+            if isinstance(after, tuple):
+                before = _vector(before)
+            elif not _number(before):
+                raise ValueError(f"Expected a numeric property for {label}.{name}")
+            if before != after:
+                result.append(Replacement(obj["Name"], name, before, after, sources.get(name)))
+                obj.setdefault("Properties", {})[name] = dict(zip("XYZ", after)) if isinstance(after, tuple) else after
+        return result
+
+
+@dataclass
+class AssetOverride(PropertyEdits):
     package: str
     export: str | None = None
     relocation: Relocation | None = None
     child: BlueprintChild | None = field(default=None, init=False)
-    _fields: dict = field(default_factory=dict, init=False)
-    _additions: dict = field(default_factory=dict, init=False)
-    _requirements: dict = field(default_factory=dict, init=False)
+    _components: dict[str, PropertyEdits] = field(default_factory=dict, init=False)
 
     @property
     def destination(self) -> str:
         return self.relocation.destination if self.relocation else self.package
 
-    def require(self, path: str, value) -> None:
-        self._requirements[path] = value
+    def component(self, name: str) -> PropertyEdits:
+        """Select the template linked to this Blueprint component variable."""
+        if not isinstance(name, str) or not name.strip():
+            raise ValueError("Expected a Blueprint component name")
+        if name not in self._components:
+            self._components[name] = PropertyEdits()
+        return self._components[name]
 
-    def create_child(self, *, generator: str, require_functions: tuple[str, ...] = ()) -> None:
+    def source_recipe(self) -> dict:
+        """Inputs that change the prepared stock package or its stock checks."""
+        recipe = dict(source=self.package, destination=self.destination, export=self.export,
+                      preconditions=self._preconditions, replace=self._fields)
+        if self._components:
+            recipe["components"] = {name: dict(preconditions=edit._preconditions, replace=edit._fields)
+                                    for name, edit in self._components.items()}
+        return recipe
+
+    def require_project_child(self, *, functions: tuple[str, ...] = (), defaults: dict | None = None) -> None:
+        """Verify the saved project Blueprint occupying the original package path."""
+        if not self.relocation or self.child:
+            raise ValueError(f"Expected one child per relocated Blueprint: {self.package}")
+        self.child = BlueprintChild(self.relocation, None, functions, deepcopy(defaults or {}))
+
+    def create_child(self, *, generator: str, project: Path | None = None, require_functions: tuple[str, ...] = (),
+                     require_defaults: dict | None = None) -> None:
         """Occupy the original identity with a child of this relocated Blueprint."""
         if not self.relocation or self.child:
             raise ValueError(f"Expected one child per relocated Blueprint: {self.package}")
-        self.child = BlueprintChild(self.relocation, generator, require_functions)
+        self.child = BlueprintChild(self.relocation, generator, require_functions,
+                                    deepcopy(require_defaults or {}), project)
 
-    def _check_name(self, name: str) -> None:
-        if not name or "." in name or name in self._fields or name in self._additions:
-            raise ValueError(f"Expected one declaration per direct property: {name}")
-
-    def add(self, name: str, *, inherited: float, value: float) -> None:
-        """Add a local override only if the direct parent supplies the expected float."""
-        self._check_name(name)
-        if not _number(inherited) or not _number(value):
-            raise ValueError(f"Expected numeric inherited and local values for {name}")
-        self._additions[name] = (inherited, value)
-
-    def replace(self, name: str, *, expect, value) -> None:
-        self._check_name(name)
-        if isinstance(expect, tuple) and isinstance(value, tuple):
-            valid = len(expect) == len(value) == 3 and all(map(_number, expect + value))
-        else:
-            valid = _number(expect) and _number(value)
-        if not valid or expect == value:
-            raise ValueError(f"Expected distinct numeric values or XYZ triples for {name}")
-        self._fields[name] = (expect, value)
-
-    def resolve(self, asset: StockAsset) -> tuple[str, list[dict]]:
-        if not self._fields and not self._additions and not self.relocation:
-            raise ValueError(f"No changes declared for {self.package}")
-        expected = deepcopy(asset.objects)
+    def _asset_owner(self, expected):
         if self.export is not None:
             owners = (obj for obj in expected if obj.get("Name") == self.export)
-        elif self._additions or not self._fields:
+        elif any("RF_ClassDefaultObject" in obj.get("Flags", "").split(" | ") for obj in expected):
             owners = (obj for obj in expected if "RF_ClassDefaultObject" in obj.get("Flags", "").split(" | "))
         else:
             owners = (obj for obj in expected if self._fields.keys() <= (obj.get("Properties") or {}).keys())
-        owner = _one(owners, f"export {self.export or self._fields.keys()} in {self.package}")
-        props = owner.setdefault("Properties", {}) if self._additions else owner.get("Properties", {})
-        if self._additions:
-            _parent_identity(owner)
-            for name in self._additions:
-                if name in props:
-                    raise ValueError(f"{self.package} already defines {name} locally")
-        for path, required in self._requirements.items():
-            current = props
-            for part in path.split("."):
-                if not isinstance(current, dict) or part not in current:
-                    raise ValueError(f"Missing {self.package}: {path}")
-                current = current[part]
-            if current != required:
-                raise ValueError(f"Unexpected {self.package}: {path} = {current!r}")
-        for name, (before, after) in self._fields.items():
-            original = props.get(name)
-            if isinstance(before, tuple):
-                if not isinstance(original, dict) or set(original) != set("XYZ"):
-                    raise ValueError(f"Expected an XYZ vector for {self.package}: {name}")
-                original = tuple(original[k] for k in "XYZ")
-                if not all(map(_number, original)):
-                    raise ValueError(f"Invalid vector for {self.package}: {name}")
-                after = dict(zip("XYZ", after))
-            elif not _number(original):
-                raise ValueError(f"Expected a numeric property for {self.package}: {name}")
-            if original != before:
-                raise ValueError(f"Expected {self.package} {name} = {before!r}, got {original!r}")
-            props[name] = after
-        for name, (_, value) in self._additions.items():
-            props[name] = float(value)
-        owner_name = owner["Name"]
+        return _one(owners, f"export {self.export or self._fields.keys()} in {self.package}")
+
+    def _resolved(self, asset, load_parent=None):
+        if not (self._fields or self.relocation or any(e._fields for e in self._components.values())):
+            raise ValueError(f"No changes declared for {self.package}")
+        expected = deepcopy(asset.objects)
+        targets = []
+        if self._fields or self._preconditions or self.relocation or self.export:
+            targets.append((self._asset_owner(expected), self))
+        for name, edits in self._components.items():
+            targets.append((_component_template(expected, self.package, name), edits))
+
+        # Read every precondition against the original data. Each template has one writer.
+        names = [obj["Name"] for obj, edits in targets]
+        if len(set(names)) != len(names):
+            raise ValueError(f"Overlapping export selections in {self.package}: {names}")
+        changes = []
+        for obj, edits in targets:
+            changes.extend(edits._resolve_properties(obj, self.package, load_parent))
         if self.relocation:
             self.relocation.expected_exports(expected)
-        return owner_name, expected
+        return names[0], expected, changes
+
+    def resolve(self, asset: StockAsset, *, load_parent=None) -> tuple[str, list[dict]]:
+        owner, expected, _ = self._resolved(asset, load_parent)
+        return owner, expected
 
     def write(self, asset: StockAsset, target: Path, workspace: Path, *, game: Game | None = None):
-        owner, expected = self.resolve(asset)
-        target.parent.mkdir(parents=True, exist_ok=True)
-        vector_only = not (self._additions or self.relocation) and all(
-            isinstance(before, tuple) for before, _ in self._fields.values())
-        if vector_only:
-            changes = self._write_vectors(asset, target)
-        else:
-            if any(isinstance(before, tuple) for before, _ in self._fields.values()):
-                raise ValueError("Vector edits cannot be combined with structural edits")
-            changes = self._write_document(asset, owner, target, workspace, game)
-        return expected, changes, not vector_only
+        parents = {}
 
-    def _write_vectors(self, asset, target):
+        def load_parent(package):
+            if game is None:
+                raise ValueError(f"An installed game is required to resolve {package}")
+            if package not in parents:
+                folder = workspace.parent / (workspace.name + "-parents") / str(len(parents))
+                parent = extract_packages(game, folder, [package])[package]
+                if parent.mappings != asset.mappings:
+                    raise ValueError(f"Different mappings for {asset.package} and {package}")
+                parents[package] = parent
+            return parents[package]
+
+        _, expected, fields = self._resolved(asset, load_parent)
+        target.parent.mkdir(parents=True, exist_ok=True)
+        vector_only = not self.relocation and all(isinstance(f.after, tuple) and not f.parent for f in fields)
+        if vector_only:
+            changes = self._write_vectors(asset, target, fields)
+        else:
+            changes = self._write_document(asset, fields, target, workspace, game, parents)
+        needs_metadata = not vector_only or any(
+            not isinstance(value, tuple) for edits in (self, *self._components.values())
+            for value in edits._fields.values())
+        return expected, changes, needs_metadata
+
+    def _write_vectors(self, asset, target, fields):
         source = asset.read_export()
         data = bytearray(source)
         ranges = []
         changes = []
-        for name, (before, after) in self._fields.items():
+        for edit in fields:
+            name, before, after = edit.name, edit.before, edit.after
             needle = struct.pack("<3d", *before)
             start = source.find(needle)
             if start < 0 or source.find(needle, start + 1) != -1:
@@ -176,7 +284,7 @@ class AssetOverride:
                 raise ValueError(f"Staged bytes differ for {file}")
         return changes
 
-    def _write_document(self, asset, owner, target, workspace, game):
+    def _write_document(self, asset, fields, target, workspace, game, parents):
         workspace.mkdir()
         changed = workspace / "changed.json"
         gui = published_binary("UAssetGUI")
@@ -206,16 +314,6 @@ class AssetOverride:
                 raise ValueError(f"Stock roundtrip changed payload or versions: {output}")
         if before != (asset.header.read_bytes(), asset.read_export()):
             raise ValueError(f"Source changed during roundtrip: {asset.header}")
-        if self._additions:
-            if game is None:
-                raise ValueError("An installed game is required to resolve the parent")
-            child = _one((o for o in asset.objects if o["Name"] == owner), owner)
-            package, parent_name = _parent_identity(child)
-            parent = extract_packages(game, workspace / "parent", [package])[package]
-            if parent.mappings != asset.mappings:
-                raise ValueError(f"Different mappings for {asset.package} and {package}")
-            self._check_parent(parent, parent_name)
-            parent_doc = decode("parent-document", parent.header)
         if self.relocation:
             if game is None:
                 raise ValueError("An installed game is required to check the destination")
@@ -223,15 +321,17 @@ class AssetOverride:
             if any(p.rsplit(".", 1)[0].casefold() == virtual for p in inventory(game, workspace / "inventory")):
                 raise ValueError(f"Relocation would overwrite stock package {self.destination}")
         exports = document["Exports"]
-        obj = _one((obj for obj in exports if obj["ObjectName"] == owner), owner)
         changes = []
-        for name, (before, after) in self._fields.items():
-            prop = _float_field(obj, name, before)
-            prop["Value"] = float(after)
-            changes.append(dict(export=owner, property=name, before=before, after=after))
-        if self._additions:
-            base = _one((o for o in parent_doc["Exports"] if o["ObjectName"] == parent_name), parent_name)
-            changes.extend(self._add_floats(obj, base, package))
+        parent_docs = {}
+        for edit in fields:
+            obj = _one((o for o in exports if o["ObjectName"] == edit.owner), edit.owner)
+            source = obj
+            if edit.parent:
+                package, parent_name = edit.parent
+                if package not in parent_docs:
+                    parent_docs[package] = decode(f"parent-document-{len(parent_docs)}", parents[package].header)
+                source = _one((o for o in parent_docs[package]["Exports"] if o["ObjectName"] == parent_name), parent_name)
+            changes.append(self._write_field(obj, source, edit))
         if self.relocation:
             self.relocation.rename_document(document)
             changes.append(dict(operation="relocate", destination=self.destination))
@@ -239,21 +339,26 @@ class AssetOverride:
         convert("encode", "fromjson", changed, target.with_suffix(".uasset"), asset.mappings, "5.8")
         return changes
 
-    def _check_parent(self, parent, name):
-        base = _one((o for o in parent.objects if o["Name"] == name), name)
-        for field_name, (inherited, _) in self._additions.items():
-            value = base.get("Properties", {}).get(field_name)
-            if not _number(value) or value != inherited:
-                raise ValueError(f"Expected inherited {parent.package}.{field_name} = {inherited}, got {value!r}")
-
-    def _add_floats(self, obj, base, package):
-        changes = []
-        for name, (inherited, value) in self._additions.items():
-            if any(p["Name"] == name for p in obj["Data"]):
-                raise ValueError(f"{obj['ObjectName']} already serializes {name}")
-            prop = deepcopy(_float_field(base, name, inherited))
-            prop["Value"] = float(value)
+    @staticmethod
+    def _write_field(obj, source, edit):
+        prop = _one((p for p in source["Data"] if p["Name"] == edit.name), edit.name)
+        if edit.parent:
+            if any(p["Name"] == edit.name for p in obj["Data"]):
+                raise ValueError(f"{edit.owner} already serializes {edit.name}")
+            prop = deepcopy(prop)
+        if isinstance(edit.after, tuple):
+            if prop.get("StructType") != "Vector" or len(prop["Value"]) != 1:
+                raise ValueError(f"Expected FVector {edit.owner}.{edit.name}")
+            vector = prop["Value"][0]
+            if "VectorPropertyData," not in vector["$type"] or _vector(vector["Value"]) != edit.before:
+                raise ValueError(f"Unexpected vector data for {edit.owner}.{edit.name}")
+            vector["Value"].update(zip("XYZ", edit.after))
+        else:
+            if "FloatPropertyData," not in prop["$type"] or not _number(prop["Value"]) or prop["Value"] != edit.before:
+                raise ValueError(f"Expected FloatProperty {edit.owner}.{edit.name} = {edit.before}")
+            prop["Value"] = float(edit.after)
+        change = dict(export=edit.owner, property=edit.name, before=edit.before, after=edit.after)
+        if edit.parent:
             obj["Data"].append(prop)
-            changes.append(dict(export=obj["ObjectName"], property=name, operation="add",
-                                parent=package, inherited=inherited, after=value))
-        return changes
+            change.update(operation="add", parent=edit.parent[0])
+        return change

@@ -75,15 +75,79 @@ source changes in the manifest. Installation has its own dirty-source policy.
 Use the returned `releaseManifestPath` under the run's `output/` directory
 for the [Python installer](release-installation.md#python-candidates). Building never installs.
 
-Stock producers declare changes through `StockMod`. A relocated Blueprint
-can request a child at its original identity. The generator receives both
-package names from that declaration. For maintained additive projects,
-`DmlMod` adds ModActor to the declared relative assets. Its optional
-`ini_schema` selects a file in `Settings/`, the maintained flat parser
-and the complete `Assets/<Mod>.ini`. Run the mod's settings validator after
-editing the schema or defaults. These producers run the published tools
-directly. The bounded runner uses the Windows .NET Framework x64 compiler
-and the repository's Windows job implementation in the disposable build area.
+### Stock patches
+
+Use `PatchMod.from_stock(name)` for a patch built entirely from installed game
+assets. The builder declares its edits and calls `mod.build()`. Voyage Tools
+extracts the selected packages into a temporary workspace and reopens the
+packed result to verify the changes. This path needs no repository Unreal project.
+
+```python
+mod = PatchMod.from_stock("MooringCable60m")
+cable = mod.override("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+cable.precondition("MaxLengthBase", "<=", 6000)
+cable.replace("MaxLengthBase", 6000)
+```
+
+`override(package)` selects the stock asset. For a Blueprint component, call
+`asset.component("VoyageModuleSocketView")` with its Blueprint variable name.
+The API follows the component node's template reference. Apply checks and edits
+to the returned component.
+
+`replace(property, value)` takes a numeric target for a float property or an XYZ
+tuple for a vector. For a Blueprint class default, the API follows the Blueprint
+parent chain when the field is inherited and writes the override on the selected
+class. An already matching value needs no local override. An unresolved field
+fails the build.
+
+`precondition(path, comparison, value)` optionally checks the effective stock
+value before editing. Use `==` for an exact reference, calibrated vector or
+scalar, and `<`, `>`, `<=` or `>=` for numeric bounds. Dotted paths can check
+nested values such as `IntegratedCable.ObjectPath`. The two-argument form
+`precondition(path, value)` checks equality. A failed check stops the build.
+
+When a recipe needs the stock Blueprint at a second identity, use
+`mod.relocate(package, as_name="NewName")`. It stages the Blueprint under
+the new name and frees the original path for a replacement class. Ordinary
+property overrides keep the original package path.
+
+### Maintained Unreal projects
+
+Pass the mod-owned `.uproject` explicitly, relative to the builder file.
+Choose `PatchMod` for a patch, `DmlMod` for a DML entry actor, or `UPluginMod`
+for a standalone content plugin. A DML mod can also declare a `ContentPlugin`
+when it needs its own catalogue.
+
+```python
+mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
+             ini="Assets/ContainerLidLabel.ini",
+             ini_schema="ContainerLidLabel.settings.json")
+candidate = mod.build()
+```
+
+The API copies the project, discovers the release assets under `Content/`
+and cooks the selected packages at their existing virtual paths. Mark editor
+stand-ins with `BlueprintText.Role=stub` so they stay out of the package.
+For DML, the API reopens `/Game/Mods/<Mod>/ModActor` and checks that its cooked
+class is a concrete Actor descendant. Keep gameplay in the project and leave
+only mod-specific build decisions in the producer.
+
+A project-backed `PatchMod` can combine these authored assets with cooked
+stock inputs prepared by `override()` or `relocate()`. The API keys the
+prepared inputs by Steam build and edit recipe. A clean checkout rebuilds the
+cache under `Project/Intermediate/`. A warm build reuses matching inputs and
+verifies the packaged result. The editable assets remain under `Project/Content/`.
+
+Pass the mod-relative source path with `ini="Assets/<Mod>.ini"`. The layout
+packages those bytes as `<Mod>.ini` at the runtime destination. For a flat
+file, an optional `ini_schema="<file>.json"` in `Settings/` validates the
+distributed bytes. For a sectioned file, supply the same source path and omit
+the flat schema. The runtime parser is a Blueprint in the project. Its caller
+selects the flat or section-aware class. See the [INI parser integration guide](BlueprintText/Library/IniFileParser/integration.md).
+
+Keep project-specific editor checks in `Project/Tests/ValidateEditor.py`. Run
+them independently on a disposable copy with
+`python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
 
 ## Release container verification
 

@@ -48,3 +48,19 @@ class ChildTests(unittest.TestCase):
             objects[i].update(update)
             with self.subTest(index=i), self.assertRaises(ValueError):
                 self.edit.child.verify(objects, self.parent)
+
+    def test_declared_default_must_be_present_on_the_child_with_the_exact_value(self):
+        edit = StockMod("Example").relocate("/Game/A", as_name="B")
+        edit.create_child(generator="GenerateExample", require_defaults={"Length": 6000.0})
+        verify = edit.child.verify
+        props = self.objects[1]["Properties"]
+        with self.assertRaisesRegex(ValueError, "Expected child default"):
+            verify(self.objects, self.parent)
+        props["Length"] = 2000.0
+        with self.assertRaisesRegex(ValueError, "Expected child default"):
+            verify(self.objects, self.parent)
+        props["Length"] = 6000.0
+        self.assertEqual(verify(self.objects, self.parent)["defaults"], {"Length": 6000.0})
+        props["Other"] = 1
+        with self.assertRaisesRegex(ValueError, "Unexpected child defaults"):
+            verify(self.objects, self.parent)

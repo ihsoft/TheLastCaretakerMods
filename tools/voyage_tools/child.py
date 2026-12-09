@@ -1,6 +1,6 @@
 """Generate a tagged Blueprint child in an isolated source-only Unreal project."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import os
 from pathlib import Path
 import re
@@ -15,22 +15,29 @@ from .relocation import Relocation
 @dataclass(frozen=True)
 class BlueprintChild:
     parent: Relocation
-    generator: str
+    generator: str | None
     functions: tuple[str, ...]
+    defaults: dict = field(default_factory=dict)
+    project: Path | None = None
 
     def __post_init__(self):
-        if not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", self.generator):
+        if self.generator is not None and not re.fullmatch(r"[A-Za-z][A-Za-z0-9_]*", self.generator):
             raise ValueError(f"Expected a commandlet name: {self.generator}")
         if isinstance(self.functions, str) or not all(isinstance(f, str) and f for f in self.functions):
             raise ValueError("Expected a sequence of function names")
 
     def cook(self, run: BuildRun, engine_root: Path, index: int) -> None:
         # Mirror relative include paths without bringing in old Content or build output.
+        if not self.project or not self.generator:
+            raise ValueError("Generating a Blueprint requires an explicit generator project")
+        origin = self.project.resolve(strict=True)
+        if origin.name != "Voyage.uproject" or not origin.is_relative_to(run.mod):
+            raise ValueError(f"Expected a mod-owned generator project: {origin}")
         root = run.scratch / f"ue{index}"
         project = root / "mods" / run.mod.name / "Voyage.uproject"
         project.parent.mkdir(parents=True)
-        shutil.copyfile(run.mod / project.name, project)
-        shutil.copytree(run.mod / "Source", project.parent / "Source")
+        shutil.copyfile(origin, project)
+        shutil.copytree(origin.parent / "Source", project.parent / "Source")
         common = Path("tools/UnrealEditorGeneratorCommon/Public")
         shutil.copytree(REPO / common, root / common)
         engine = engine_root / "Engine"
@@ -87,7 +94,11 @@ class BlueprintChild:
         check_ref(cdo.get("Template"), base, "Default__" + base)
         if cdo.get("Class") != f"BlueprintGeneratedClass'{package}.{name}'":
             raise ValueError(f"Wrong child CDO class in {package}")
-        extra = set(cdo.get("Properties", {})) - {"UberGraphFrame", "RootComponent"}
+        properties = cdo.get("Properties", {})
+        for key, expected in self.defaults.items():
+            if key not in properties or properties[key] != expected:
+                raise ValueError(f"Expected child default {package}.{key} = {expected!r}")
+        extra = properties.keys() - {"UberGraphFrame", "RootComponent"} - self.defaults.keys()
         if extra:
             raise ValueError(f"Unexpected child defaults in {package}: {sorted(extra)}")
         for obj in objects:
@@ -96,4 +107,5 @@ class BlueprintChild:
         for function in self.functions:
             one("Function", function)
         return dict(package=package, parent=self.parent.destination, generator=self.generator,
-                    superClass=child["Super"], template=cdo["Template"], functions=list(self.functions))
+                    superClass=child["Super"], template=cdo["Template"], functions=list(self.functions),
+                    defaults={key: properties[key] for key in self.defaults})

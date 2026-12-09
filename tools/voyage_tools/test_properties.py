@@ -8,7 +8,7 @@ import unittest
 
 from . import StockAsset, StockMod
 from .paths import REPO
-from .properties import _parent_identity
+from .properties import Replacement
 
 
 class OverrideTests(unittest.TestCase):
@@ -26,12 +26,12 @@ class OverrideTests(unittest.TestCase):
         self.edit = StockMod("Example").override(self.asset.package)
 
     def test_named_export_and_reference_guard(self):
-        self.edit.replace("Length", expect=10, value=20)
+        self.edit.replace("Length", 20)
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.edit.resolve(self.asset)
         edit = StockMod("Example").override(self.asset.package, export="First")
-        edit.require("Ref.Id", "original")
-        edit.replace("Length", expect=10, value=20)
+        edit.precondition("Ref.Id", "original")
+        edit.replace("Length", 20)
         _, result = edit.resolve(self.asset)
         self.assertEqual(result[0]["Properties"]["Length"], 20)
         self.assertEqual(self.asset.objects[0]["Properties"]["Length"], 10)
@@ -40,48 +40,112 @@ class OverrideTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Ref.Id"):
             edit.resolve(self.asset)
 
-    def test_add_uses_the_parent_field_and_preserves_both_originals(self):
-        child = dict(Name="Default__Example_C", Flags="RF_Public | RF_ClassDefaultObject",
-                     Template=dict(ObjectName="Parent_C'Default__Parent_C'", ObjectPath="/Game/Parent.3"))
-        asset = replace(self.asset, objects=[*self.asset.objects, child])
-        self.edit.add("Limit", inherited=20, value=60)
-        owner, expected = self.edit.resolve(asset)
-        self.assertEqual(owner, child["Name"])
-        self.assertEqual(expected[-1]["Properties"], {"Limit": 60})
-        self.assertNotIn("Properties", child)
-        package, name = _parent_identity(child)
-        self.assertEqual((package, name), ("/Game/Parent", "Default__Parent_C"))
-        parent = replace(asset, package=package, objects=[dict(Name=name, Properties={"Limit": 20})])
-        self.edit._check_parent(parent, name)
-        base = dict(ObjectName=name, Data=[{"$type": "Example.FloatPropertyData, UAssetAPI",
-                                           "Name": "Limit", "Value": 20}])
-        target = dict(ObjectName=owner, Data=[])
-        self.edit._add_floats(target, base, package)
-        self.assertEqual(target["Data"][0]["Value"], 60)
-        self.assertEqual(base["Data"][0]["Value"], 20)
-        with self.assertRaisesRegex(ValueError, "already serializes"):
-            self.edit._add_floats(target, base, package)
-        with self.assertRaisesRegex(ValueError, "already defines"):
-            self.edit.resolve(replace(asset, objects=expected))
-        with self.assertRaisesRegex(ValueError, "one declaration"):
-            self.edit.replace("Limit", expect=20, value=60)
+    def test_component_edits_follow_the_scs_template_reference(self):
+        objects = []
+        for name, template in (("Socket", "CustomTemplate"), ("Spare", "Socket_GEN_VARIABLE")):
+            index = len(objects)
+            objects.append(dict(Type="View", Name=template, Properties={"Length": 10},
+                                Outer={"ObjectName": "BlueprintGeneratedClass'Example_C'"}))
+            objects.append(dict(Type="SCS_Node", Properties=dict(InternalVariableName=name,
+                                ComponentTemplate=dict(ObjectPath=f"/Game/Example.{index}",
+                                                       ObjectName=f"View'Example_C:{template}'"))))
+        asset = replace(self.asset, objects=objects)
+        for name, length in (("Socket", 60), ("Spare", 30)):
+            component = self.edit.component(name)
+            component.precondition("Length", 10)
+            component.replace("Length", length)
+        _, expected = self.edit.resolve(asset)
+        self.assertEqual([expected[i]["Properties"]["Length"] for i in (0, 2)], [60, 30])
+        objects[0]["Properties"]["Length"] = 20
+        with self.assertRaisesRegex(ValueError, "Length"):
+            self.edit.resolve(asset)
+        objects[0]["Properties"]["Length"] = 10
+        node = objects[1]
+        with self.assertRaisesRegex(ValueError, "found 2"):
+            self.edit.resolve(replace(asset, objects=[*objects, node]))
+        with self.assertRaisesRegex(ValueError, "found 0"):
+            self.edit.resolve(replace(asset, objects=objects[:1]))
+        for path in ("/Game/Other.0", "/Game/Example.99", "/Game/Example.2"):
+            node["Properties"]["ComponentTemplate"]["ObjectPath"] = path
+            with self.subTest(path=path), self.assertRaisesRegex(ValueError, "template reference"):
+                self.edit.resolve(asset)
 
-    def test_add_rejects_missing_or_changed_inheritance(self):
-        self.edit.add("Limit", inherited=20, value=60)
-        for props in ({}, {"Limit": 21}, {"Limit": "20"}):
-            parent = replace(self.asset, objects=[dict(Name="Base", Properties=props)])
-            with self.subTest(props=props), self.assertRaisesRegex(ValueError, "Expected inherited"):
-                self.edit._check_parent(parent, "Base")
+    def test_optional_comparisons_and_equal_target(self):
+        for op, bound, passes in ((">", 9, True), (">", 10, False),
+                                  ("<", 11, True), ("<", 10, False),
+                                  ("==", 10, True), ("==", 9, False),
+                                  (">=", 10, True), ("<=", 10, True)):
+            with self.subTest(op=op, bound=bound):
+                edit = StockMod("Example").override(self.asset.package, export="First")
+                edit.precondition("Length", op, bound)
+                edit.replace("Length", 10)
+                if passes:
+                    self.assertEqual(edit.resolve(self.asset)[1], self.asset.objects)
+                else:
+                    with self.assertRaisesRegex(ValueError, "Precondition failed"):
+                        edit.resolve(self.asset)
+        edit = StockMod("Example").override(self.asset.package, export="First")
+        edit.replace("Length", 9)
+        self.assertEqual(edit.resolve(self.asset)[1][0]["Properties"]["Length"], 9)
+
+    def test_inherited_replacement_uses_the_effective_value(self):
+        def cdo(name, parent, **props):
+            return dict(Name=f"Default__{name}_C", Flags="RF_ClassDefaultObject",
+                        Template=dict(ObjectName=f"{parent}_C'Default__{parent}_C'",
+                                      ObjectPath=f"/Game/{parent}.0"), Properties=props)
+
+        child = cdo("Example", "Parent")
+        asset = replace(self.asset, objects=[child])
+        parent = cdo("Parent", "Base")
+        base = cdo("Base", "Native")
+        ancestors = {"/Game/Parent": replace(asset, objects=[parent]),
+                     "/Game/Base": replace(asset, objects=[base])}
+        self.edit.precondition("Limit", "<=", 6000)
+        self.edit.replace("Limit", 6000)
+        for initial in (2000, 3000, 6000, 7000):
+            base["Properties"]["Limit"] = initial
+            with self.subTest(initial=initial):
+                if initial > 6000:
+                    with self.assertRaisesRegex(ValueError, "7000 <= 6000"):
+                        self.edit.resolve(asset, load_parent=ancestors.__getitem__)
+                else:
+                    _, result, fields = self.edit._resolved(asset, ancestors.__getitem__)
+                    if initial == 6000:
+                        self.assertEqual(result, asset.objects)
+                        self.assertEqual(fields, [])
+                    else:
+                        self.assertEqual(result[0]["Properties"]["Limit"], 6000)
+                        self.assertEqual(fields[0].parent, ("/Game/Base", base["Name"]))
+                self.assertEqual(child["Properties"], {})
+                self.assertEqual(base["Properties"]["Limit"], initial)
+        child["Properties"]["Limit"] = 3000
+        self.assertEqual(self.edit.resolve(asset)[1][0]["Properties"]["Limit"], 6000)
+        del child["Properties"]["Limit"], base["Properties"]["Limit"]
+        parent["Template"] = child["Template"]
+        with self.assertRaisesRegex(ValueError, "Cyclic"):
+            self.edit.resolve(asset, load_parent=ancestors.__getitem__)
+
+    def test_copying_an_inherited_field_preserves_its_type_and_parent(self):
+        parent = dict(Data=[{"$type": "Example.FloatPropertyData, UAssetAPI",
+                             "Name": "Limit", "Value": 30}])
+        child = dict(Data=[])
+        edit = Replacement("Child", "Limit", 30, 60, ("/Game/Base", "Base"))
+        change = self.edit._write_field(child, parent, edit)
+        self.assertEqual(change["before"], 30)
+        self.assertEqual(child["Data"][0]["Value"], 60)
+        self.assertEqual(parent["Data"][0]["Value"], 30)
+        with self.assertRaisesRegex(ValueError, "already serializes"):
+            self.edit._write_field(child, parent, edit)
+        parent["Data"][0]["$type"] = "Example.IntPropertyData, UAssetAPI"
         with self.assertRaisesRegex(ValueError, "FloatProperty"):
-            self.edit._add_floats(dict(ObjectName="Child", Data=[]),
-                                  dict(ObjectName="Base", Data=[
-                                      {"$type": "IntPropertyData, UAssetAPI", "Name": "Limit", "Value": 20}
-                                  ]), "/Game/Base")
-        with self.assertRaisesRegex(ValueError, "exactly one"):
+            self.edit._write_field(dict(Data=[]), parent, edit)
+        self.edit.replace("Missing", 60)
+        with self.assertRaises(ValueError):
             self.edit.resolve(self.asset)
 
     def test_vector_requires_the_complete_original_and_unique_encoding(self):
-        self.edit.replace("Offset", expect=(1, 2, 3), value=(5, 2, 3))
+        self.edit.precondition("Offset", (1, 2, 3))
+        self.edit.replace("Offset", (5, 2, 3))
         blob = struct.pack("<3d", 1, 2, 3)
         self.asset.header.write_bytes(b"header")
         for invalid in [b"", blob * 2]:

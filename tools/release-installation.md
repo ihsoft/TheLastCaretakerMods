@@ -3,7 +3,8 @@
 Use the owning mod's public producer for a new candidate. This guide covers an
 already-built IoStore triplet. The [shared release rule](../docs/release-and-installation-rule.md)
 owns version identity, candidate retention, installation, and rollback.
-For a routine candidate whose payload needs no mod-specific coupled file writes,
+For Voyage Tools Python releases, follow the manifest procedure below.
+For legacy candidates whose payload needs no mod-specific coupled file writes,
 use the producer's release manifest directly with the shared installer. When
 installation also copies a packaged INI or another coupled payload file,
 use the installation entry point documented by that mod's index. It supplies the
@@ -14,17 +15,18 @@ unexpected result.
 
 ## Python candidates
 
-For schema 4 plain patches built with [Voyage Tools](release-build.md#python-builds),
-run this command from the repository root, substituting the mod name and the
-producer's returned manifest path.
+For a [Voyage Tools](release-build.md#python-builds) candidate, run the shared
+installer from the repository root with the producer's returned manifest path.
 
 ```text
-python -B -m tools.voyage_tools.install_patch --expected-mod ScopeFix --release-manifest Tmp/ScopeFix/example/output/release-manifest.json
+python -B -m tools.voyage_tools.install --release-manifest Tmp/ScopeFix/example/output/release-manifest.json
 ```
 
-For a DML candidate, use the mod's installer. It selects the LogicMods layout
-and includes the complete archived INI when declared. Both commands use
-`voyage.local.toml` and accept `--game-root`, `--validate-only` and
+The manifest records each installable file's ZIP entry and game-relative destination. The
+installer validates these against the supported layout and installs the complete
+payload together, including any archived INI. For earlier schema 4 and 5 manifests
+it identifies the layout from the ZIP inventory. The command uses
+`voyage.local.toml` and accepts `--game-root`, `--validate-only` and
 `--allow-dirty-source`. Validation checks the selected ZIP, manifest, Steam
 build and destinations without writing to the game. Close Voyage before
 installation. A failed recovery reports the transaction directory under
