@@ -14,9 +14,9 @@ python -B -m mods.ContainerLidLabel.build_container_lid_label
 ```
 
 [The builder](build_container_lid_label.py) prepares and cooks a copy
-of [Project](Project/Voyage.uproject). The [definition](definition.py) declares
-two owned helpers and the settings schema. The DML API includes ModActor and
-the flat INI parser automatically.
+of [Project](Project/Voyage.uproject). It declares the DML project, the source
+`Assets/ContainerLidLabel.ini` and the settings schema. The API selects release assets from the project, verifies the cooked
+ModActor and validates the distributed INI against the schema.
 It returns `status: built`, `archivePath`, `releaseManifestPath` and
 `validationSummaryPath`.
 Use the returned manifest path for installation. The
@@ -26,11 +26,11 @@ is defined in architecture. Building does not install the candidate.
 ## Editor checks
 
 ```powershell
-python -B -m mods.ContainerLidLabel.test_container_lid_label
+python -B -m tools.voyage_tools.editor_tests mods/ContainerLidLabel/Project/Voyage.uproject
 ```
 
-[The test runner](test_container_lid_label.py) prepares its own project
-copy through the shared test runner and returns `reportPath` with
+[The shared test runner](../../tools/voyage_tools/editor_tests.py) runs the mod's
+checks on a disposable project copy and returns `reportPath` with
 `status: passed`. Use `--engine-root` to override the editor. An explicit `--output-root` must be fresh below
 `Tmp/ContainerLidLabel`. Use this runner rather than launching ValidateEditor.py directly.
 The suite checks discovery/filtering, capacity snapshots, presentation events,
@@ -44,8 +44,12 @@ contracts covered by the suite.
 
 ## Authoring copy
 
-```powershell
-python -B -m mods.ContainerLidLabel.copy_container_lid_label --destination Tmp/ContainerLidLabel/edit-label/Project
+```python
+from pathlib import Path
+from tools.voyage_tools import DmlMod
+
+mod = DmlMod(Path("mods/ContainerLidLabel/Project/Voyage.uproject"))
+project = mod.copy_project(Path("Tmp/ContainerLidLabel/edit-label/Project"))
 ```
 
 Destination must be fresh and below `Tmp/ContainerLidLabel`. Use the returned
@@ -54,11 +58,11 @@ The copy helper is also used automatically by the build and test entry points.
 
 ## Install and upgrade
 
-DML must already be installed. Use the owning installer for both the LogicMods
+DML must already be installed. Use the shared installer for both the LogicMods
 payload and user settings:
 
 ```powershell
-python -B -m mods.ContainerLidLabel.install_container_lid_label `
+python -B -m tools.voyage_tools.install `
   --release-manifest $releaseManifestPath `
   --allow-dirty-source
 ```
@@ -66,16 +70,11 @@ python -B -m mods.ContainerLidLabel.install_container_lid_label `
 Set `$releaseManifestPath` to the path returned by the build.
 Omit `--allow-dirty-source` for a candidate built from clean source.
 The installer replaces the complete INI from the selected ZIP, together with
-its containers, through the [shared installation operation](../../tools/release-installation.md#install-a-candidate-with-settings).
+its containers, through the [shared installer](../../tools/release-installation.md#python-candidates).
 `--validate-only` checks the candidate and destinations without installing.
 
 ## Changing settings
 
-After changing the schema or canonical INI, run the shared validator once:
-
-```powershell
-python -B -m mods.ContainerLidLabel.validate_settings
-```
-
-Ordinary builds copy the INI unchanged. Runtime loader changes also need their
+The normal build validates the packaged INI against the declared schema.
+Runtime loader changes also need their
 editor and game checks under the [settings contract](ARCHITECTURE.md#settings-ownership).

@@ -9,7 +9,7 @@ import unreal
 # The runner supplies a fresh project below the mod's Tmp owner directory.
 project_root = Path(unreal.Paths.project_content_dir()).resolve().parent
 run_root = Path(os.environ['VOYAGE_EDITOR_TEST_RUN']).resolve()
-assert any(p.name == 'ContainerLidLabel' and p.parent.name == 'Tmp' for p in run_root.parents), 'Use test_container_lid_label.py'
+assert any(p.name == 'ContainerLidLabel' and p.parent.name == 'Tmp' for p in run_root.parents), 'Use the shared editor test runner'
 assert project_root == run_root / 'Project', 'Tests require the disposable project copy'
 assert Path(__file__).resolve().parents[1] == project_root, 'Run the copied test script'
 report = run_root / 'editor-validation.json'

@@ -22,8 +22,9 @@ may find them, but the shared handler leaves them unchanged.
 The release contains four authored packages under `/Game/Mods/ContainerLidLabel/`:
 `ModActor`, `BP_ContainerLidDisplay`, `BFL_ContainerTypes`, and
 `Settings/BP_IniFileParser`. Stock text widgets, fonts, icon palettes, materials,
-and container classes resolve from the game. Editor stand-ins and native DLLs
-are excluded by the producer's exact package list.
+and container classes resolve from the game. The builder discovers release
+assets in project Content and excludes stand-ins marked `BlueprintText.Role=stub`.
+Native DLLs serve the editor only.
 
 ## Discovery and lifetime
 
