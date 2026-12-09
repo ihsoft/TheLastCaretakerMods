@@ -30,8 +30,10 @@ an exact calibration or a universally correct geometric formula.
 | `Data/Assets/Weapon/DA_Weapon_ElectricRifle` | `ADSCameraOffset` | `(-2, 0, 13.5)` | `(-2.74, 0, 13.5)` |
 | `Data/Assets/Attachments/DA_Weapon_Attachment_Sight_RedDot` | `ADSCameraOffset` | `(1, 0, 0.275)` | `(1.13, 0, 0.275)` |
 
-Only X changes. The builder validates each stock vector semantically, locates
-its unique serialized double-vector representation and replaces the X bytes.
+Only X changes. The builder declares an equality precondition on each full
+stock vector because the correction was calibrated for that camera position.
+If the game changes either vector, review the alignment before updating that
+precondition. Voyage Tools locates the unique serialized vector and replaces the X bytes.
 Current headers and all other export bytes are preserved. X's exact physical
 axis in the native aiming implementation has not been verified; it should not
 be described simply as world-space height.
