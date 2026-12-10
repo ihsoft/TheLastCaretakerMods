@@ -59,6 +59,12 @@ needed for an ordinary asset query:
 `Build-JmapVoyageMappingsDumper.ps1` are lower-level development builders.
 Use their public publishers for a canonical binary.
 
+When repacking raw IoStore chunks to a temporary output name, pass
+`retoc pack-raw <input> <temporary.utoc> --container-name <final-stem>`.
+The final stem determines the container ID stored in the TOC. Move the resulting
+`.utoc` and `.ucas` together to the final stem. Without this option, the output
+filename stem determines the ID.
+
 ## UAssetGUI stress inspection
 
 Use the published `UAssetGUI.exe stress-open` only when diagnosing or
