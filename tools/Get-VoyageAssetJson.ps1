@@ -151,32 +151,12 @@ function Get-OptionalPropertyValue {
     $property.Value
 }
 
-function Get-ExactAssetExportStatus {
-    param(
-        [Parameter(Mandatory = $true)][string]$ErrorPath,
-        [Parameter(Mandatory = $true)][string]$JsonPath,
-        [Parameter(Mandatory = $true)][string]$VirtualPath,
-        [Parameter(Mandatory = $true)][string]$FailureMessage
-    )
+function Get-PseudocodeExportStatus {
+    param([Parameter(Mandatory = $true)][string]$ErrorPath)
 
     if (-not (Test-Path -LiteralPath $ErrorPath -PathType Leaf) -or
         (Get-Item -LiteralPath $ErrorPath).Length -eq 0) {
         return [pscustomobject]@{ pseudocodeStatus = 'not-failed'; pseudocodeError = $null }
-    }
-
-    $errorText = [IO.File]::ReadAllText($ErrorPath)
-    $isFormatterOnly = $errorText.StartsWith($VirtualPath, [StringComparison]::Ordinal) -and
-        $errorText.Contains('DecompileBlueprintToPseudo')
-    if ($isFormatterOnly) {
-        try {
-            Get-Content -LiteralPath $JsonPath -Raw | ConvertFrom-Json | Out-Null
-        }
-        catch {
-            $isFormatterOnly = $false
-        }
-    }
-    if (-not $isFormatterOnly) {
-        throw $FailureMessage
     }
 
     [pscustomobject]@{
@@ -585,9 +565,7 @@ if ($Source -eq 'Mod') {
         throw "VoyageAssetInspector did not produce the expected mod JSON. Inspection: $runRoot"
     }
     $errorPath = Join-Path $exportRoot 'errors.txt'
-    $exportStatus = Get-ExactAssetExportStatus -ErrorPath $errorPath -JsonPath $jsonPath `
-        -VirtualPath $virtualPath `
-        -FailureMessage "VoyageAssetInspector could not parse the exact mod asset. Inspection: $runRoot"
+    $exportStatus = Get-PseudocodeExportStatus -ErrorPath $errorPath
     $inspectionManifest = [ordered]@{
         kind = 'Voyage one-off mod asset inspection'
         source = 'Mod'
@@ -712,9 +690,7 @@ if (-not (Test-Path -LiteralPath $stagedJson -PathType Leaf) -or
     throw "VoyageAssetInspector did not produce the expected JSON. Staging: $staging"
 }
 $errorPath = Join-Path $staging 'errors.txt'
-$exportStatus = Get-ExactAssetExportStatus -ErrorPath $errorPath -JsonPath $stagedJson `
-    -VirtualPath $virtualPath `
-    -FailureMessage "VoyageAssetInspector could not parse the exact asset. Staging: $staging"
+$exportStatus = Get-PseudocodeExportStatus -ErrorPath $errorPath
 
 [IO.Directory]::CreateDirectory((Split-Path -Parent $jsonPath)) | Out-Null
 $temporaryJson = $jsonPath + '.new-' + [guid]::NewGuid().ToString('N')

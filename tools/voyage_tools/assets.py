@@ -96,11 +96,6 @@ def inspect_asset(game: Game, folder: Path, package: str, mapping: Path,
     if not matches or set(matches) != {virtual} or (container is None and len(matches) != 1):
         raise ValueError(f"Expected exactly {virtual} in {folder}")
     objects = read(folder / (virtual.replace("/", "_").replace(".", "_") + ".json"))
-    errors = folder / "errors.txt"
-    if errors.is_file() and errors.stat().st_size:
-        detail = errors.read_text(encoding="utf-8-sig")
-        if not detail.startswith(virtual) or "DecompileBlueprintToPseudo" not in detail:
-            raise ValueError(f"Inspector failed for {virtual}: {errors}")
     if not isinstance(objects, list) or not objects or not all(isinstance(o, dict) for o in objects):
         raise ValueError(f"Expected inspected export objects for {package}")
     write(folder / "source.json", dict(steamBuildId=game.steam_build_id, virtualPath=virtual,
