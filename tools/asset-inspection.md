@@ -45,8 +45,8 @@ members, soft objects, or components:
 
 ```powershell
 .\tools\Get-VoyageAssetSummary.ps1 `
-  -Query '/Game/Blueprints/Modules/Utility/Weapons/BP_Module_Turret' `
-  -Focus Calls -FunctionName GetInteractiveProvidedActions -AsJson
+  -Query '/Game/Blueprints/Modules/Utility/Boat/BP_Steering' `
+  -Focus Calls -FunctionName GetInteractText -AsJson
 ```
 
 `Overview` is the default focus. Other focuses are `Functions`, `Calls`,

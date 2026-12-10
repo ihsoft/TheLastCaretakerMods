@@ -133,9 +133,11 @@ Assert-InspectorTest ($jsonInventory.packageCount -eq $packages.packageCount -an
     $jsonInventory.packageListPath -ceq $packages.packageListPath) `
     'Get-VoyageAssetJson -AsJson did not preserve the complete inventory result.'
 $checks.Add('game-inventory-json-file-entry-point')
+# The stock helm exercises both the optional pseudocode failure and exact function lookup.
+$helmQuery = '/Game/Blueprints/Modules/Utility/Boat/BP_Steering'
 $formatterJsonText = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $getJson `
     -GameRoot $GameRoot `
-    -Query 'Voyage/Content/Blueprints/Modules/Utility/Weapons/BP_Module_Turret.uasset' `
+    -Query $helmQuery `
     -AsJson
 Assert-InspectorTest ($LASTEXITCODE -eq 0) 'Formatter-only failure blocked Get-VoyageAssetJson.'
 $formatterResult = ([string]::Join([Environment]::NewLine, @($formatterJsonText))) | ConvertFrom-Json
@@ -145,7 +147,7 @@ Assert-InspectorTest ($formatterResult.pseudocodeStatus -ceq 'unavailable' -and
 $checks.Add('asset-json-independent-of-optional-pseudocode')
 $summaryText = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $summaryScript `
     -GameRoot $GameRoot `
-    -Query 'Voyage/Content/Blueprints/Modules/Utility/Weapons/BP_Module_Turret.uasset' `
+    -Query $helmQuery `
     -Focus Overview -AsJson
 Assert-InspectorTest ($LASTEXITCODE -eq 0) 'Get-VoyageAssetSummary overview failed through powershell.exe -File.'
 $summaryResult = ([string]::Join([Environment]::NewLine, @($summaryText))) | ConvertFrom-Json
@@ -157,7 +159,7 @@ Assert-InspectorTest ($summaryResult.status -ceq 'summarized' -and
 $checks.Add('compact-asset-structure-overview')
 $functionText = & powershell.exe -NoProfile -ExecutionPolicy Bypass -File $summaryScript `
     -GameRoot $GameRoot `
-    -Query 'Voyage/Content/Blueprints/Modules/Utility/Weapons/BP_Module_Turret.uasset' `
+    -Query $helmQuery `
     -Focus Functions -FunctionName GetInteractiveProvidedActions -AsJson
 Assert-InspectorTest ($LASTEXITCODE -eq 0) 'Get-VoyageAssetSummary exact function failed through powershell.exe -File.'
 $functionResult = ([string]::Join([Environment]::NewLine, @($functionText))) | ConvertFrom-Json

@@ -84,6 +84,12 @@ function Write-ProgressMessage {
     }
 }
 
+function Format-ManifestTimestamp($Value) {
+    # PowerShell 7 can deserialize ISO timestamps as DateTime, while 5.1 keeps strings.
+    if ($Value -is [datetime]) { return $Value.ToUniversalTime().ToString('o') }
+    [string]$Value
+}
+
 function Get-TextSha256 {
     param(
         [Parameter(Mandatory = $true)]
@@ -484,7 +490,7 @@ function New-PackageListResult {
 
 $inspector = & $getInspectorScript
 $inspectorManifest = Get-Content -LiteralPath $inspector.ManifestPath -Raw | ConvertFrom-Json
-$inspectorPublication = [string]$inspectorManifest.publishedAtUtc + ':' + [string]$inspectorManifest.length
+$inspectorPublication = (Format-ManifestTimestamp $inspectorManifest.publishedAtUtc) + ':' + [string]$inspectorManifest.length
 $fingerprintText = (& $fingerprintScript -GameRoot $GameRoot) -join [Environment]::NewLine
 $fingerprint = $fingerprintText | ConvertFrom-Json
 $steamBuildId = [string]$fingerprint.steam.buildId
@@ -631,7 +637,8 @@ if ((Test-Path -LiteralPath $jsonPath -PathType Leaf) -and
     if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'steamBuildId') -cne $steamBuildId) { $provenanceFailures.Add('steamBuildId') }
     if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'gameContainersSha256') -cne [string]$gameContainerSet.gameContainersSha256) { $provenanceFailures.Add('gameContainersSha256') }
     if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'virtualPath') -cne $virtualPath) { $provenanceFailures.Add('virtualPath') }
-    if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'mappingManifestUpdatedUtc') -cne (Get-Item -LiteralPath $mapping.manifestPath).LastWriteTimeUtc.ToString('o')) { $provenanceFailures.Add('mappingManifestUpdatedUtc') }
+    $cachedMappingTime = Get-OptionalPropertyValue -Object $manifest -Name 'mappingManifestUpdatedUtc'
+    if ((Format-ManifestTimestamp $cachedMappingTime) -cne (Get-Item -LiteralPath $mapping.manifestPath).LastWriteTimeUtc.ToString('o')) { $provenanceFailures.Add('mappingManifestUpdatedUtc') }
     if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'inspectorPublication') -cne $inspectorPublication) { $provenanceFailures.Add('inspectorPublication') }
     if ([string](Get-OptionalPropertyValue -Object $manifest -Name 'jsonSha256') -cne $actualJsonHash) { $provenanceFailures.Add('jsonSha256') }
     if ([long](Get-OptionalPropertyValue -Object $manifest -Name 'jsonLength') -ne (Get-Item -LiteralPath $jsonPath).Length) { $provenanceFailures.Add('jsonLength') }
