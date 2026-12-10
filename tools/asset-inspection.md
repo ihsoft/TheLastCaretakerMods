@@ -7,6 +7,12 @@ only when the installation is outside the configured default location.
 
 ## Find an asset or query mappings
 
+In package export mode, `VoyageAssetInspector` returns zero when it finds
+packages and writes every requested JSON. A package load or output error
+returns a nonzero status after the remaining matches have been processed.
+If only Blueprint pseudocode formatting fails, the JSON remains usable and
+the inspector records the formatter diagnostic in `errors.txt`.
+
 `Inspect-VoyageAsset.ps1` supports these query shapes:
 
 | Need | Example `-Query` |

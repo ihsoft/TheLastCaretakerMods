@@ -19,6 +19,10 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageStaticMeshBuilder/` | `VoyageStaticMeshBuilder/Publish-VoyageStaticMeshBuilder.ps1` |
 | `VoyageStaticMeshValidator.exe` | `VoyageStaticMeshValidator/Publish.ps1` |
 
+After validating and committing changes to VoyageAssetInspector, pass
+`-Rebuild` to its publisher to replace an existing valid binary. By default
+the publisher reuses that binary.
+
 Run commands from the repository root through the
 [shared PowerShell launcher](powershell-execution.md), unless the entry point
 explicitly documents another host. Unreal build, generation, and cook stages

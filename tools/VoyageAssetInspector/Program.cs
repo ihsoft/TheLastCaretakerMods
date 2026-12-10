@@ -266,6 +266,7 @@ if (listOnly)
     foreach (var file in matches) Console.WriteLine(file.Path);
     return matches.Length == 0 ? 1 : 0;
 }
+var exportFailed = false;
 foreach (var file in matches)
 {
     Console.WriteLine(file.Path);
@@ -280,26 +281,42 @@ foreach (var file in matches)
 
         foreach (var unrealClass in exports.OfType<UClass>())
         {
+            string pseudocode;
+            try
+            {
+                pseudocode = unrealClass.DecompileBlueprintToPseudo();
+            }
+            catch (Exception exception)
+            {
+                RecordExportError(outputDirectory, file.Path, exception);
+                Console.Error.WriteLine($"Pseudocode unavailable for {file.Path} ({unrealClass.Name}): {exception.Message}");
+                continue;
+            }
             File.WriteAllText(
                 Path.Combine(outputDirectory, safeName + "." + unrealClass.Name + ".pseudo.cpp"),
-                unrealClass.DecompileBlueprintToPseudo());
+                pseudocode);
         }
     }
     catch (Exception exception)
     {
-        File.AppendAllText(
-            Path.Combine(outputDirectory, "errors.txt"),
-            $"{file.Path}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
+        exportFailed = true;
+        RecordExportError(outputDirectory, file.Path, exception);
         Console.Error.WriteLine($"Failed: {file.Path}: {exception.Message}");
     }
 }
 
-return matches.Length == 0 ? 1 : 0;
+return matches.Length > 0 && !exportFailed ? 0 : 1;
 }
 catch (Exception exception)
 {
     Console.Error.WriteLine($"{exception.GetType().FullName}: {exception.Message}");
     return 1;
+}
+
+static void RecordExportError(string directory, string path, Exception exception)
+{
+    File.AppendAllText(Path.Combine(directory, "errors.txt"),
+        $"{path}{Environment.NewLine}{exception}{Environment.NewLine}{Environment.NewLine}");
 }
 
 static string Describe(CUE4Parse.MappingsProvider.PropertyType type)

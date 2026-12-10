@@ -1,5 +1,5 @@
 [CmdletBinding()]
-param()
+param([switch]$Rebuild)
 
 $ErrorActionPreference = 'Stop'
 Set-StrictMode -Version Latest
@@ -12,7 +12,7 @@ if ($LASTEXITCODE -ne 0 -or $sourceChanges.Count -ne 0) {
 }
 $existing = $null
 try { $existing = & $resolver } catch { Write-Verbose $_.Exception.Message }
-if ($null -ne $existing) {
+if ($null -ne $existing -and -not $Rebuild) {
     $existing | Add-Member -NotePropertyName Rebuilt -NotePropertyValue $false -PassThru
     return
 }
