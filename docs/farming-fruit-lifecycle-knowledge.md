@@ -26,6 +26,28 @@ at the ripe threshold. Fruit interaction requires `IsRipe` or an unattached
 actor; collection also checks `Scale.X >= 1`. A visible full-size attached fruit
 therefore need not be collectible or participating in the growth loop.
 
+## Update 7 pickup
+
+On Steam build `27024100`, the stock `BP_DynamicMeshActor_Fruit` checks
+`Scale.X >= 1` in `CanCollect`. Its interaction query accepts a full-size
+fruit or a detached actor, subject to the parent interaction query.
+`CanAreaCollect` also requires detachment. The orchard's
+`DA_Seed_Coffee` fruit record identifies `DA_Item_TreeFruit_Pear`.
+
+The native Loot interaction binds a handler that takes the interacting
+Voyage character and passes the target actor to
+`VoyageCharacter.CollectActor(DroppedActor)`, returning its boolean result.
+The stock tree Blueprint separately calls the same method on itself in
+`BP_FarmingSeed.OnLoot`. Passing the individual attached fruit to
+`CollectActor` does not transfer it to the player's inventory. Detachment runs
+the fruit's `OnDetach`, which spawns a separate pickup with a 500 cm
+auto-collect radius. Adding an item to the inventory and then calling
+`CollectActor` on the fruit can therefore duplicate the harvest. For remote
+collection, the Update 7 game-checked path adds one item to the backpack,
+then removes the attached fruit through
+`VoyagePersistentSubsystem.DestroyActor`. A detached or already destroyed
+fruit is not eligible for that transaction.
+
 ## Two different space checks
 
 `UpdateHasSpace` uses the seed octree and `SpaceRequirement` to check neighboring

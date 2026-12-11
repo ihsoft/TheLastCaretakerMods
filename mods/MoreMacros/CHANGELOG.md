@@ -5,3 +5,5 @@
 - Use additional actions from compatible mods through the game's macro editor.
 - Bind Fill Tasks in the macro editor to collect missing materials for your
   tracked tasks from storage in range of your personal build menu.
+- Bind Harvest Pears to collect ripe pears from trees within 20 m into your
+  backpack.

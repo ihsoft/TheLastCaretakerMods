@@ -26,6 +26,14 @@ struct VOYAGE_API FVoyageTaskSerializeData
     UPROPERTY(BlueprintReadOnly, Category="Tasks") int32 Amount = 0;
     UPROPERTY(BlueprintReadOnly, Category="Tasks") bool bShowInHud = false;
 };
+
+// Bytecode-only mirror. The macro constructs ItemCount and does not store this struct.
+USTRUCT(BlueprintType)
+struct VOYAGE_API FVoyageItemData
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Item") int32 ItemCount = 0;
+};
 static_assert(sizeof(FVoyageTaskSerializeData) == 8);
 
 UENUM(BlueprintType)
@@ -51,6 +59,12 @@ public:
     UFUNCTION(BlueprintPure, Category="Inventory") int32 EstimateRemoveAmount(int32 SlotIndex, int32 ItemCount) const { return 0; }
     UFUNCTION(BlueprintCallable, Category="Inventory") void FindSlotsByItem(UVoyageItem* Item, TArray<int32>& OutSlotIndices) const {}
     UFUNCTION(BlueprintCallable, Category="Inventory") int32 TransferSlot(UVoyageBaseInventoryComponent* Source, int32 SourceSlot, int32 TargetSlot, int32 TransferAmount) { return 0; }
+    UFUNCTION(BlueprintCallable, Category="Inventory")
+    int32 AddItem(UVoyageItem* NewItem, const FVoyageItemData& InItemData,
+                  bool bAllowStacking, bool bNotifyChanged) { return 0; }
+    UFUNCTION(BlueprintCallable, Category="Inventory")
+    int32 RemoveItem(UVoyageItem* RemovedItem, int32 RemoveCount,
+                     int32 DesiredSlot, bool bNotifyChanged) { return 0; }
 };
 
 UCLASS(BlueprintType)
@@ -96,6 +110,21 @@ public:
 };
 
 UCLASS(BlueprintType)
+class VOYAGE_API AVoyageCharacter : public AVoyageBaseCharacter
+{
+    GENERATED_BODY()
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API AVoyageDynamicStaticMeshActor : public AActor
+{
+    GENERATED_BODY()
+public:
+    UFUNCTION(BlueprintCallable, BlueprintNativeEvent, Category="Item") UVoyageItem* GetItem();
+    virtual UVoyageItem* GetItem_Implementation() { return nullptr; }
+};
+
+UCLASS(BlueprintType)
 class VOYAGE_API UVoyageLootSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
@@ -103,6 +132,16 @@ public:
     UFUNCTION(BlueprintCallable, Category="Inventory")
     void GetInventoryQuerySourceInventories(UObject* QuerySource, TArray<UVoyageBaseInventoryComponent*>& Inventories, bool Clear) {}
     virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UVoyageLootSubsystem, STATGROUP_Tickables); }
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyagePersistentSubsystem : public UTickableWorldSubsystem
+{
+    GENERATED_BODY()
+public:
+    UFUNCTION(BlueprintCallable, Category="Persistence")
+    void DestroyActor(AActor* Actor, bool bForce) {}
+    virtual TStatId GetStatId() const override { RETURN_QUICK_DECLARE_CYCLE_STAT(UVoyagePersistentSubsystem, STATGROUP_Tickables); }
 };
 
 UENUM(BlueprintType)

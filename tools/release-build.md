@@ -37,6 +37,7 @@ examples or shared build/installation contracts:
 | DonkLiftKeyboardControl | [Build-DonkLiftRelease.ps1](../mods/DonkLiftKeyboardControl/Build-DonkLiftRelease.ps1) | [Index](../mods/DonkLiftKeyboardControl/AGENTS.md) |
 | ElectrifiedBoat | [Build-ElectrifiedBoat.ps1](../mods/ElectrifiedBoat/Build-ElectrifiedBoat.ps1) | [Index](../mods/ElectrifiedBoat/AGENTS.md) |
 | MooringCable60m | [build_mooring_cable_60m.py](../mods/MooringCable60m/build_mooring_cable_60m.py) | [Index](../mods/MooringCable60m/AGENTS.md) |
+| MoreMacros | [build_more_macros.py](../mods/MoreMacros/build_more_macros.py) | [Index](../mods/MoreMacros/AGENTS.md) |
 | Railgun | [Build-Railgun.ps1](../mods/Railgun/Build-Railgun.ps1) | [Index](../mods/Railgun/AGENTS.md) |
 | ScopeFix | [build_scope_fix.py](../mods/ScopeFix/build_scope_fix.py) | [Index](../mods/ScopeFix/AGENTS.md) |
 | StableGyro | [Build-StableGyro.ps1](../mods/StableGyro/Build-StableGyro.ps1) | [Index](../mods/StableGyro/AGENTS.md) |
@@ -69,7 +70,7 @@ engine_root = 'D:/UnrealEngine/UE_5.8'
 ```
 
 Only engine operations need `engine_root`. Build arguments are reserved for
-choices specific to the mod. The three current Python producers need none.
+choices specific to the mod.
 The API allocates a fresh directory below `Tmp/<Mod>/` and records local
 source changes in the manifest. Installation has its own dirty-source policy.
 Use the returned `releaseManifestPath` under the run's `output/` directory
@@ -128,6 +129,9 @@ candidate = mod.build()
 The API copies the project, discovers the release assets under `Content/`
 and cooks the selected packages at their existing virtual paths. Mark editor
 stand-ins with `BlueprintText.Role=stub` so they stay out of the package.
+Use `editor_assets=(path,)` for a parent Blueprint supplied by another
+maintained project. Its project-relative Content path is preserved in the
+working copy and excluded from the release inventory.
 For DML, the API reopens `/Game/Mods/<Mod>/ModActor` and checks that its cooked
 class is a concrete Actor descendant. Keep gameplay in the project and leave
 only mod-specific build decisions in the producer.

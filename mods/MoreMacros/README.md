@@ -12,15 +12,25 @@ Fill Tasks adds up materials across tracked repairs and item tasks, including
 tasks hidden from the HUD. It collects the immediate ingredients of recipes
 and accounts for what you already carry. A HUD card shows the result.
 
+## Harvest Pears
+
+Choose **Inventory → Harvest Pears** and assign a macro input slot. Press its
+key to put ripe pears from trees within 20 m into your backpack. The HUD shows
+the number picked and the number ripe in range.
+
 ## Building
 
 ```powershell
-python -B mods/MoreMacros/build_more_macros.py --allow-dirty-source
+python -B mods/MoreMacros/build_more_macros.py
 ```
 
 See [Build and installation](BUILD.md) for the package and installer.
 
 ## Adding actions
 
-[HelloMacro](../HelloMacro/README.md) demonstrates how to add an action
-from a separate mod. More Macros works without it.
+Follow the [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki/Adding-a-macro-with-More-Macros)
+to build a separate mod using [HelloMacro](../HelloMacro/README.md), an editable example.
+Create a child of `BP_MacroAction`, set **Class Defaults → Definition** and
+override **ExecuteMacro**. Use **Show Result** for HUD feedback. More Macros
+registers the component and handles slot bindings. Players can
+use your extension without installing HelloMacro.
