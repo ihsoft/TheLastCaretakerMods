@@ -19,6 +19,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Pack a plugin registry or other explicitly mapped extra files into a PAK | [Additional-file PAK](pak-files.md) |
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
+| Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
 | Build a native primary-asset registry | [Asset registry](asset-registry.md) |
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |

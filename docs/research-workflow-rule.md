@@ -92,6 +92,14 @@ full export; for a specific package, narrow extraction is usually cheaper than
 a broad inventory or binary scan. These are examples, not a fixed ladder:
 choose by the question and by what the existing evidence already establishes.
 
+For saved world state, use the [Voyage save CLI](../tools/voyage-save.md) as
+a black box. Start with a filtered search if the persistent ID is unknown.
+For before/after checks, follow that ID across slots from the same world history.
+Report record presence and replacement links separately from any inferred cause
+of disappearance. Use the documented JSON before considering raw GVAS or
+parser internals. Follow the [public tool rules](game-derived-data-rule.md)
+when the interface cannot answer the question.
+
 Before asking the user to launch or test the game, weigh the information gained
 against the time needed to start, observe, and close it. State what each
 observable result would change about the next decision. Keep a known-good

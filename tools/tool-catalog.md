@@ -51,6 +51,9 @@ failure handling.
 | Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
 | Check a mod's game-build pin | `Assert-VoyageModGameBuild.ps1` | [Release build](release-build.md) |
 | Find or inspect cooked assets | `Inspect-VoyageAsset.ps1` | [Asset inspection](asset-inspection.md) |
+| Find persistent IDs in a Voyage world save (`.sav`) by item, class or cell | `voyage_save.py find` | [Find actors](voyage-save.md#find-actors) |
+| Inspect or compare an actor and its replacement links across saves | `voyage_save.py actor` | [Inspect an actor](voyage-save.md#inspect-an-actor) |
+| Unpack a compressed Voyage world slot to GVAS | `voyage_save.py unpack` | [Unpack](voyage-save.md#unpack) |
 | Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
 | Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |

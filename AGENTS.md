@@ -112,6 +112,8 @@ do not load every document just because it is indexed here.
   host selection and module-path isolation are owned by the tool.
 - [Tool index](tools/tool-index.md): choose a public script by intent and read its
   supported interface before inspecting implementations.
+- [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
+  `.sav`, compare records and replacement links, or unpack GVAS.
 - [Git coordination](tools/repository-git-coordination.md): required semaphore
   and exact-path commit wrapper for Git mutations.
 - [Artifact families](artifacts/ARTIFACT-FAMILIES.md): owners and consumers of
