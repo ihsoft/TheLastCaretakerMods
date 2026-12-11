@@ -1,0 +1,42 @@
+# Building and editing MooringCable60m
+
+Set `game_root` and `engine_root` in the [shared Python configuration](../../tools/release-build.md#python-builds).
+Use Unreal Editor 5.8 on Windows with its C++ build tools. The editor support
+modules compile on first use. This producer does not require UAssetGUI.
+
+From the repository root, run
+
+```text
+python -B -m mods.MooringCable60m.build_mooring_cable_60m
+```
+
+The [producer](build_mooring_cable_60m.py) first
+[refreshes stock Blueprints](../../tools/release-build.md#importing-editable-stock-blueprints)
+when required, then cooks a copy of [the project](Project/Voyage.uproject).
+On a Steam build change, review the resulting project diff before committing.
+Keep any edits you want to carry forward in the import recipe or reapply them
+after refresh. The importer does not merge manual edits across game versions.
+
+## Edit the length
+
+Use [BlueprintText](../../tools/blueprint-workspace.md) on a working copy
+of the project. Set both values in centimeters.
+
+| Package under `/Game/Blueprints/Cables/` | Value to edit |
+| --- | --- |
+| `BP_ModuleCable_Mooring` | Class default `MaxLengthBase` |
+| `BP_MooringCable_Socket_Male` | `IntegratedCableLength` on the `VoyageModuleSocketView` component template |
+
+Review the saved assets after Apply. Text round trips can round small
+transform and physics values and omit the empty inherited component handler.
+Transfer only the intended assets back to the maintained project and rebuild.
+Leave the [base cable and other dependencies](ARCHITECTURE.md#editor-input-provenance)
+out of the release.
+
+## Verify and install
+
+The candidate's `validationSummaryPath` lists the packaged assets. Expect
+exactly the two packages above. Use the returned `releaseManifestPath` with
+the [shared installer](../../tools/release-installation.md#python-candidates).
+In the game, check deployment to 60 meters both with a free end and with
+both ends connected. Towing stretch is separate from the deployment limit.

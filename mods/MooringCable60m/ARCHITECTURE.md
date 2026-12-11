@@ -1,8 +1,8 @@
 # MooringCable60m architecture
 
 The mooring cable has a 6000 cm deployment limit with a free end and with
-both ends connected. The [builder](build_mooring_cable_60m.py) produces a
-stock patch from two game packages at their original virtual paths.
+both ends connected. The [Unreal project](Project/Voyage.uproject) supplies
+two Blueprint overrides at their original virtual paths.
 
 ## Stock length ownership
 
@@ -18,16 +18,38 @@ into the cable actor's `MaxLength`. Deployment checks both positive limits,
 `MaxLength` and `MaxLengthBase`. `CableSnapLength` is separate from this
 deployment limit.
 
-## Stock overrides
+## Project overrides
 
-- In `BP_MooringCable_Socket_Male`, the builder selects the
-  `VoyageModuleSocketView` component, checks that its integrated cable is
-  `DA_Cable_Mooring`, and sets `IntegratedCableLength` to 6000 cm.
-- In `BP_ModuleCable_Mooring`, it sets `MaxLengthBase` to 6000 cm on the
-  mooring class itself. Other cable classes keep their inherited defaults.
+- In `BP_MooringCable_Socket_Male`, the `VoyageModuleSocketView` component
+  template sets `IntegratedCableLength` to 6000 cm.
+- In `BP_ModuleCable_Mooring`, the class default object overrides
+  `MaxLengthBase` with 6000 cm. Other cable classes keep their inherited defaults.
 
-Both edits accept stock limits up to and including 6000 cm. If a game update
-raises either limit above 6000 cm, the build stops for review.
+The [import recipe](build_mooring_cable_60m.py) checks that the socket still
+selects `DA_Cable_Mooring` and that neither stock limit exceeds 6000 cm.
+These checks run when the project needs stock inputs. An ordinary build
+uses the saved values, including edits made through BlueprintText.
+
+## Editor input provenance
+
+[BlueprintSources.json](Project/BlueprintSources.json) identifies the Steam
+build, engine, imported packages and editor-only dependencies. The importer
+reconstructs the data-only Blueprints from stock exports and Unreal reflection.
+The base cable supplies inherited defaults in the editor. Placeholder meshes,
+materials, sounds, items and string tables preserve reference identities.
+Only the two overrides ship. The game supplies their actual dependencies.
+
+The [Voyage declarations](Project/EditorSupport/Source/Voyage/ModulesConnectCable.h)
+mirror property order from the reviewed game mappings. The
+[constructors](Project/EditorSupport/Source/Voyage/Voyage.cpp) reproduce
+native component names and attachments. The [collision channels](Project/Config/DefaultEngine.ini)
+preserve the socket's collision responses. Recheck these contracts if a game
+update changes the reflected types, component hierarchy or channel assignments.
+
+For the child cable, the reconstructed class lacks bit `0x100` of the stock
+class flags. UE 5.8 calls this bit `CLASS_Partial`, while the Inspector reports
+`CLASS_NoExport`. The import comparison allows this difference. Any other
+export difference outside the declared edits stops the import.
 
 ## Connected cable mechanics
 

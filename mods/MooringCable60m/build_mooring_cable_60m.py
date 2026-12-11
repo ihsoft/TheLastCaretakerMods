@@ -1,24 +1,27 @@
+from pathlib import Path
+
 if __name__ == "__main__" and not __package__:
     import sys
-    from pathlib import Path
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.voyage_tools import PatchMod, cli
 
 
 def main():
-    mod = PatchMod.from_stock("MooringCable60m")
+    mod = PatchMod(Path(__file__).parent / "Project/Voyage.uproject")
+    # These defaults apply only when importing missing assets or a new game build.
     # The socket sets the deployed cable's length limit. The cable class also caps it.
-    socket = mod.override("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
+    socket = mod.import_blueprint("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
     cable_view = socket.component("VoyageModuleSocketView")
     cable_view.precondition("IntegratedCable.ObjectPath", "/Game/Data/Assets/Cable/DA_Cable_Mooring.0")
     cable_view.precondition("IntegratedCableLength", "<=", 6000)
     cable_view.replace("IntegratedCableLength", 6000)
 
-    cable = mod.override("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+    cable = mod.import_blueprint("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
     cable.precondition("MaxLengthBase", "<=", 6000)
     cable.replace("MaxLengthBase", 6000)
 
+    mod.refresh_blueprints()
     candidate = mod.build()
     cli.print_result(candidate.summary())
 

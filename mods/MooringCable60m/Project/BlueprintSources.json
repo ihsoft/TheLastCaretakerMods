@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "steamBuildId": "27024100",
+  "engine": "UE5_8",
+  "method": "Data-only Blueprint import via Unreal reflection",
+  "assets": [
+    "/Game/Blueprints/Cables/BP_ModuleCable_Mooring",
+    "/Game/Blueprints/Cables/BP_MooringCable_Socket_Male"
+  ],
+  "stubs": [
+    "/Game/AssetSets/Channel37/Large_Boat_Carpe/Large_Boat/BoatCustomization/ColorOnly/MI_CustomPaint_Deck_ColorOnly",
+    "/Game/AssetSets/Sockets/Mooring_Cable_ShipPlate",
+    "/Game/AssetSets/Sockets/SM_Mooring_CableSocket_Out",
+    "/Game/Audio/SFX/World/Systems/Sys_Cables/MTS_Sys_Cable_Electric",
+    "/Game/Audio/SFX/World/Systems/Sys_Cables/MTS_Sys_Cables_Handling",
+    "/Game/Blueprints/Cables/BP_ModuleCable_Base",
+    "/Game/Data/Assets/Cable/DA_Cable_Electricity",
+    "/Game/Data/Assets/Cable/DA_Cable_Mooring",
+    "/Game/External/GermanCommunacationEquipmentPack/StaticMeshes/SM_Cable_Plug_09",
+    "/Game/LocalizationStringTables/ST_Interaction",
+    "/Game/LocalizationStringTables/ST_Modules",
+    "/Game/LocalizationStringTables/ST_UI",
+    "/Game/Materials/Cables/MI_AnchorCable",
+    "/Game/Materials/Cables/MI_ConnectCable_Electric"
+  ]
+}
