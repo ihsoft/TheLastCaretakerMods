@@ -2,6 +2,7 @@
 
 ## Next
 
+- Target Update 7 (v0.11.0.655540).
 - Aim at a supported storage socket and press V (Interact 3) to select smart
   input, smart output or normal. Each port remembers its own mode. The HUD hint
   shows the next/current modes and their enable/disable percentages.
@@ -12,6 +13,8 @@
   across saves; missing state starts enabled before thresholds are applied.
 - Show enabled ports with a slow green pulse and disabled ports with a faster
   red pulse. Glow can be disabled per mode; normal restores the stock appearance.
-- Supply battery output at 80/20 and fresh/salt water tank input at 20/100,
-  plus optional Tier 11 research access for the salt water tank and its ingredients,
+- Default smart output for the medium battery opens at 80% and closes at 20%.
+- Default smart input for fresh water, salt water and large methane tanks
+  opens at 20% and closes at 100%.
+- Optionally unlock Tier 11 research for the salt water tank and its ingredients
   alongside the fresh water tank.
