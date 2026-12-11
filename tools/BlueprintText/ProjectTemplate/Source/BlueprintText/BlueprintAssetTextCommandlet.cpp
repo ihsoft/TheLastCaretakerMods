@@ -12,6 +12,8 @@
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SCS_Node.h"
 #include "Components/SceneComponent.h"
+#include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "WidgetBlueprint.h"
 #include "Blueprint/UserWidget.h"
 #include "Blueprint/WidgetTree.h"
@@ -214,6 +216,7 @@ Json Properties(const UObject* Object, const UObject* Baseline, const TSet<FName
 }
 bool Apply(UObject* Object, const FJsonObject& Map, const TSet<FName>& Excluded)
 {
+    static const FName StaticMeshField(TEXT("StaticMesh"));
     for(const TPair<FString,TSharedPtr<FJsonValue>>& Pair:Map.Values)
     {
         FProperty* P=FindFProperty<FProperty>(Object->GetClass(),*Pair.Key);
@@ -238,6 +241,16 @@ bool Apply(UObject* Object, const FJsonObject& Map, const TSet<FName>& Excluded)
                 else return false;
             }
             P->ContainerPtrToValuePtr<FMovieSceneFrameRange>(Object)->Value=TRange<FFrameNumber>(Bounds[0],Bounds[1]);
+            continue;
+        }
+        if(auto* Component=Cast<UStaticMeshComponent>(Object);Component && P->GetFName()==StaticMeshField)
+        {
+            // A direct write leaves KnownStaticMesh pointing at the inherited mesh.
+            TObjectPtr<UStaticMesh> Mesh=nullptr;
+            const TCHAR* End=P->ImportText_Direct(*Text,&Mesh,Object,PPF_None,GWarn);
+            if(!End || *End || (!Mesh && Text!=TEXT("None")) ||
+               (Component->GetStaticMesh()!=Mesh.Get() && !Component->SetStaticMesh(Mesh.Get())))
+            { UE_LOG(LogTemp,Error,TEXT("Cannot import StaticMesh on %s"),*Object->GetPathName());return false; }
             continue;
         }
         const TCHAR* End=P->ImportText_Direct(*Text,P->ContainerPtrToValuePtr<void>(Object),Object,PPF_None,GWarn);
