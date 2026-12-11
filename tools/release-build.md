@@ -83,10 +83,10 @@ extracts the selected packages into a temporary workspace and reopens the
 packed result to verify the changes. This path needs no repository Unreal project.
 
 ```python
-mod = PatchMod.from_stock("MooringCable60m")
-cable = mod.override("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
-cable.precondition("MaxLengthBase", "<=", 6000)
-cable.replace("MaxLengthBase", 6000)
+mod = PatchMod.from_stock("ExamplePatch")
+asset = mod.override("/Game/Data/Example")
+asset.replace("Offset", (0, 0, 25))
+candidate = mod.build()
 ```
 
 `override(package)` selects the stock asset. For a Blueprint component, call
@@ -148,6 +148,49 @@ selects the flat or section-aware class. See the [INI parser integration guide](
 Keep project-specific editor checks in `Project/Tests/ValidateEditor.py`. Run
 them independently on a disposable copy with
 `python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
+
+### Importing editable stock Blueprints
+
+Use `PatchMod.import_blueprint()` for a data-only Actor Blueprint that will
+be edited in the project. It returns the same property and component selectors
+as `override()`. Call `refresh_blueprints()` explicitly before `build()`.
+
+```python
+mod = PatchMod(Path(__file__).parent / "Project/Voyage.uproject")
+socket = mod.import_blueprint("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
+view = socket.component("VoyageModuleSocketView")
+view.precondition("IntegratedCable.ObjectPath", "/Game/Data/Assets/Cable/DA_Cable_Mooring.0")
+view.precondition("IntegratedCableLength", "<=", 6000)
+view.replace("IntegratedCableLength", 6000)
+cable = mod.import_blueprint("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+cable.precondition("MaxLengthBase", "<=", 6000)
+cable.replace("MaxLengthBase", 6000)
+mod.refresh_blueprints()
+candidate = mod.build()
+```
+
+Declare all imported packages before refreshing. The project must supply
+compatible native declarations through `EditorSupport.json` and the required
+engine configuration. Import currently requires Windows and UE 5.8. It supports
+a default scene root with direct component children and native subobjects.
+It cannot recover executable Blueprint graphs.
+
+- On first import the API reconstructs editable assets and editor stubs in a
+  disposable project. It cooks and reopens the imported overrides for comparison
+  with the requested stock edits before accepting source files.
+- On the same Steam build, only missing files are restored. Existing assets
+  keep their edits, even if the Python recipe changed. Use
+  [BlueprintText](blueprint-workspace.md) to edit current values.
+- A different Steam build triggers a fresh import of the owned assets using
+  the recipe. Review the changes and reapply any manual edits you still need.
+  Replaced files are backed up under `Tmp/<Mod>/refresh-*/previous/`.
+
+Keep `Project/BlueprintSources.json` with the assets. It records the game
+build and separates overrides from dependencies. A missing marker alongside
+existing assets cannot establish ownership. Restore the marker from source
+control before retrying. On an import failure, inspect the reported refresh
+directory and check the project declarations against the game's mappings.
+The producer stops before packaging stale project content.
 
 ## Release container verification
 

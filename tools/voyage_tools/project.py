@@ -36,7 +36,8 @@ def _target(mod: Path, destination: Path) -> Path:
     return target
 
 
-def copy_project(mod: Path, destination: Path, *, project_file: Path | None = None) -> Path:
+def copy_project(mod: Path, destination: Path, *, project_file: Path | None = None,
+                 empty_content: bool = False) -> Path:
     target = _target(mod, destination)
     descriptor = project_file or mod / "Project/Voyage.uproject"
     if descriptor.name != "Voyage.uproject" or not descriptor.is_relative_to(mod):
@@ -44,14 +45,14 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
     source = descriptor.parent
     _check_path(mod, source)
     entries = [p for p in source.iterdir() if p.name not in {
-        ".gitignore", "Intermediate", "StockAssets.json"}]
+        ".gitignore", "Intermediate", "StockAssets.json", "BlueprintSources.json"}]
     for p in entries:
         _check_tree(p)
         allowed = {"Content", "Config", "EditorSupport", "Tests"} if p.is_dir() else {
             "Voyage.uproject", "EditorSupport.json"}
         if p.name not in allowed:
             raise ValueError(f"Unexpected maintained project input: {p}")
-    if not (source / "Voyage.uproject").is_file() or not (source / "Content").is_dir():
+    if not descriptor.is_file() or (not empty_content and not (source / "Content").is_dir()):
         raise ValueError(f"Missing Voyage.uproject or Content in {source}")
 
     def copied(path: Path) -> str:
@@ -69,7 +70,11 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
                 overlay["source"] = copied(Path(os.path.abspath(origin.parent / overlay["source"])))
 
     target.mkdir(parents=True, exist_ok=False)
+    if empty_content:
+        (target / "Content").mkdir()
     for p in entries:
+        if empty_content and p.name == "Content":
+            continue
         if p == declaration:
             (target / p.name).write_text(json.dumps(support, indent=2) + "\n", encoding="utf-8")
         elif p.is_dir():

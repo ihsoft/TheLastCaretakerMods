@@ -62,6 +62,8 @@ def package_release(
     if "taggedPackages" in validation:
         sources.extend(REPO / "tools" / item for item in (
             "unreal_coordination.py", "UnrealCookSupport", "UnrealEditorSupport", "BlueprintText"))
+    if validation.get("importedBlueprints"):
+        sources.append(REPO / "tools/UnrealStockBlueprint")
     if layout.plugin:
         sources.append(REPO / "tools/AssetPackaging")
     if any(child.get("generator") for child in validation.get("verifiedChildren", [])):

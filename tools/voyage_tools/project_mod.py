@@ -226,10 +226,38 @@ class ProjectMod:
 class PatchMod(ProjectMod, StockEdits):
     """Build a patch from a maintained project or from edits to stock assets."""
     _overrides: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    _imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def import_blueprint(self, package: str):
+        """Declare edits for initial import and game updates only."""
+        from .properties import AssetOverride
+
+        virtual_path(package)
+        if self.project_file is None or package.casefold() in {p.casefold() for p in self._imports}:
+            raise ValueError(f"Expected a distinct Blueprint in a maintained project: {package}")
+        self._imports[package] = AssetOverride(package)
+        return self._imports[package]
+
+    def refresh_blueprints(self, options: BuildOptions = BuildOptions()):
+        """Accept missing or outdated editor inputs before taking the release copy."""
+        from .blueprint_import import refresh
+
+        return refresh(self, self._imports, options)
 
     def _prepare_stock(self, run, game):
+        if self._imports:
+            from .blueprint_import import pending
+            if pending(self.project_file, game, self._imports):
+                raise ValueError("Run refresh_blueprints() before building the changed stock inputs")
         if self._overrides:
             return ProjectStock(run, game, self.project_file, self._overrides.values())
+
+    def _verify_entry(self, run, game, container, packages):
+        if not self._imports:
+            return {}
+        from .blueprint_import import verify_roles
+
+        return verify_roles(self.project_file, packages)
 
     @staticmethod
     def from_stock(name: str, *, ini: str | Path | None = None, ini_schema: str | None = None) -> StockMod:
