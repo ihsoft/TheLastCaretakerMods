@@ -18,6 +18,7 @@ from review_details import render_details
 from preview_references import node_references, package as reference_package, label as reference_label
 from preview_references import is_type_reference, is_implicit_target, with_type_reference_details
 from graph_hierarchy import select_graph, graph_key
+from editor_scaffolding import editor_nodes
 from asset_text_codec import split_fields
 from graph_expressions import fold_expressions, format_expression
 from graph_layout import layout_boxes, port_fractions
@@ -802,7 +803,7 @@ def variable_label(variable):
     return name + ": " + kind
 
 
-def render(document, selection=None, view="simplified", direction="TB", review=None, before=None, asset_context=None, graph_context=None, marker_namespace="", columns=8, group_chains=None, expressions=None):
+def render(document, selection=None, view="simplified", direction="TB", review=None, before=None, asset_context=None, graph_context=None, marker_namespace="", columns=8, group_chains=None, expressions=None, include_editor=False):
     asset_context = asset_context or {}
     graph_context = graph_context or {}
     if review is not None:
@@ -814,6 +815,15 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     expressions = legacy_expressions if expressions is None else expressions
     view = next(key for key, options in VIEW_OPTIONS.items() if options == (group_chains, expressions))
     all_nodes, all_edges, owner, graph = load_graph(document, selection)
+    body = select_graph(document, selection)['body'] if 'graphs' in document else document
+    automatic = editor_nodes(document, body)
+    # A starter-only graph is already behind a disclosure in the index. Opening
+    # it deliberately should show the actual nodes instead of a blank canvas.
+    mixed = 0 < len(automatic) < len(all_nodes)
+    node_total, edge_total = len(all_nodes), len(all_edges)
+    if mixed and not include_editor:
+        all_nodes = [n for n in all_nodes if n['id'] not in automatic]
+        all_edges = [e for e in all_edges if e[0] not in automatic]
     all_nodes = [with_type_reference_details(n, document.get('pinTemplates', {})) for n in all_nodes]
     all_nodes = [with_input_references(n, document.get('pinTemplates', {}), owner, asset_context) for n in all_nodes]
     terminal = terminal_exit_ids(all_nodes, all_edges, document.get('pinTemplates', {}))
@@ -973,7 +983,9 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         escape(part['name']) + '</tspan></a>' if 'href' in part else '<tspan>' + escape(part['name']) + '</tspan>'
         for part in title_parts)
     pieces.append(f'<text class="graph-title" x="40" y="34" font-size="22" font-weight="600" aria-label="Graph hierarchy">{title_markup}</text>')
-    pieces.append(f'<text x="40" y="59" font-size="12">Group chains: {"on" if group_chains else "off"} · Expressions: {"on" if expressions else "off"} · {direction} · {len(nodes)} / {len(all_nodes)} nodes · {len(edges)} / {len(all_edges)} links · source unchanged</text>')
+    counts = f'{len(nodes)} / {node_total} nodes · {len(edges)} / {edge_total} links'
+    suffix = 'Editor scaffolding · automatic starter nodes' if automatic and not mixed else 'source unchanged'
+    pieces.append(f'<text x="40" y="59" font-size="12">Group chains: {"on" if group_chains else "off"} · Expressions: {"on" if expressions else "off"} · {direction} · <tspan class="visible-counts">{counts}</tspan> · {suffix}</text>')
     pieces.append('<g class="graph-legend" role="group" aria-label="Node and link legend">')
     for x, label, color in ((40, 'Entry / event', '#dce9fc'), (197, 'Execution step', '#f7e9d7'), (354, 'Data / other', '#e8edf4')):
         pieces.append(f'<rect x="{x}" y="73" width="145" height="36" rx="8" fill="{color}" stroke="#8b9bae" stroke-width="1.5"/><text x="{x+72.5}" y="96" text-anchor="middle" font-size="13" font-weight="600">{label}</text>')
@@ -1147,6 +1159,9 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
                                 compactH=max(28 + 19 * len(compact_lines[n['id']])
                                     + sum(compact_gaps[n['id']]), port_minimum[n['id']] if direction == 'LR' else 0)) for n in nodes],
                   'edges': edges, 'breakEdges': exits}
+        if mixed and include_editor:
+            layout.update(editorNodes=sorted(automatic), nodeTotal=node_total, edgeTotal=edge_total)
+            pieces[0] = pieces[0].replace('<svg ', f'<svg data-editor-count="{len(automatic)}" ', 1)
         pieces[0] = pieces[0].replace('<svg ', '<svg data-layout="' + escape(json.dumps(layout, separators=(',', ':'))) + '" ', 1)
     return '\n'.join(pieces), title, len(nodes), len(edges)
 
@@ -1204,7 +1219,7 @@ def main():
             if any(review.values()):
                 has_review = True
                 document = reviewed
-        variants = {(view, direction): render(document, args.graph, view, direction, asset_context=asset_context, graph_context=graph_context, columns=args.columns)
+        variants = {(view, direction): render(document, args.graph, view, direction, asset_context=asset_context, graph_context=graph_context, columns=args.columns, include_editor=True)
                     for view in VIEW_MODES for direction in ("TB", "LR")}
         svg, title, nodes, links = variants[args.view, args.direction]
         sections = ''.join(f'<section id="{view}-{direction}"' +
@@ -1218,7 +1233,7 @@ def main():
                 child.pop('changed', None)
             sections += ''.join(f'<section id="final-{view}-{direction}" hidden>' +
                 render(final_document, args.graph, view, direction,
-                       asset_context=asset_context, graph_context=final_context, marker_namespace='final-', columns=args.columns)[0] + '</section>'
+                       asset_context=asset_context, graph_context=final_context, marker_namespace='final-', columns=args.columns, include_editor=True)[0] + '</section>'
                 for view in VIEW_MODES for direction in ('TB', 'LR'))
         page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>''' + escape(title) + '''</title>
 <style>body{margin:0;background:#f8fafc;font:14px 'Segoe UI',sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}nav{padding:10px 18px;background:#fff;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,select{padding:6px 10px}main{overflow:auto;min-height:0;position:relative}svg{display:block}</style>
@@ -1230,6 +1245,7 @@ def main():
 <label title="Group exclusive data chains and linear actions into numbered steps."><input id="group-chains" type="checkbox" checked onchange="choose()">Group chains</label>
 <label title="Show supported pure calculations as formulas. Can be combined with chain grouping."><input id="expressions" type="checkbox" onchange="choose()">Show expressions</label>
 <label title="Show unconnected outputs on every node, including execution branches and output defaults."><input id="unconnected" type="checkbox" onchange="changeUnconnected()">Show unconnected</label>
+<label hidden title="Show automatic starter events and their parent calls."><input id="editor-nodes" type="checkbox" onchange="choose()">Show editor nodes</label>
 <style>svg.hide-unconnected [data-unconnected-output="true"]{display:none}svg.hide-unconnected [data-card-row]{transform:translateY(var(--compact-dy,0px))}</style>
 <span id="copy-status" role="status" aria-live="polite"></span></nav><main>''' + sections + '''
 <aside id="node-details" hidden aria-label="Node details"><div class="detail-toolbar"><select id="detail-version" aria-label="Details version" hidden><option>After</option><option>Before</option></select><button id="copy-detail-ids">Copy IDs</button><button id="copy-details">Copy contents</button><button id="close-details" aria-label="Close details">×</button></div><div id="detail-ids"></div><pre id="detail-text" tabindex="0"></pre></aside></main><div id="edge-tooltip" role="tooltip" hidden></div>
@@ -1241,6 +1257,10 @@ def main():
         page = page.replace('<aside id="node-details"', caller_navigation(graph_context.get('callers', [])) + '<aside id="node-details"', 1)
         page = page.replace('<nav>', '<style>.open-caller-graph{cursor:pointer}.open-caller-graph:focus{outline:none}.open-caller-graph:hover>rect,.open-caller-graph:focus-visible>rect{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2}#caller-menu{position:absolute;z-index:40;min-width:280px;width:max-content;max-width:min(650px,85vw);max-height:60vh;overflow:auto;padding:5px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33}#caller-menu[hidden]{display:none}#caller-menu ul{list-style:none;margin:0;padding:0}#caller-menu a{display:block;padding:8px;color:#175ba4;overflow-wrap:anywhere;text-decoration:none}#caller-menu a:hover,#caller-menu a:focus-visible{background:#dbeafe}#caller-menu small{display:block;color:#52657a}</style><nav>', 1)
         args.output.parent.mkdir(parents=True, exist_ok=True)
+        body = select_graph(document, args.graph)['body'] if 'graphs' in document else document
+        if 0 < len(editor_nodes(document, body)) < len(body['nodes']):
+            svg, title, nodes, links = render(document, args.graph, args.view, args.direction,
+                asset_context=asset_context, graph_context=graph_context, columns=args.columns)
         args.output.write_text(svg, encoding="utf-8")
         full_path.write_text(variants["full", args.direction][0], encoding="utf-8")
         html_path.write_text(page, encoding="utf-8")

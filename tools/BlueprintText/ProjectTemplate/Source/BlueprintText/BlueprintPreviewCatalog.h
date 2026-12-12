@@ -5,6 +5,40 @@
 
 namespace BlueprintPreview
 {
+// Only the preview needs the value behind an omitted delta. Use the same
+// comparison objects as Export, without adding inherited state to editable JSON.
+void ReadPropertyDefaults(UBlueprint* BP,const FJsonObject& Query,AssetText::Json Row)
+{
+    auto Result=MakeShared<FJsonObject>();
+    auto Read=[&](const FString& Id,UObject* Base)
+    {
+        if(!Base || !Query.HasTypedField<EJson::Array>(Id))return;
+        auto Fields=MakeShared<FJsonObject>();
+        for(const auto& Field:Query.GetArrayField(Id))
+        {
+            const FString Name=Field->AsString();
+            if(Name.IsEmpty() || Name.Len()>=NAME_SIZE)continue;
+            const auto* P=FindFProperty<FProperty>(Base->GetClass(),FName(*Name,FNAME_Find));
+            if(!P || P->GetName()!=Name || P->ArrayDim!=1 || P->HasAnyPropertyFlags(CPF_Transient|CPF_Deprecated))continue;
+            const auto* Struct=CastField<FStructProperty>(P);
+            if(!CastField<FNumericProperty>(P) && !(Struct && Struct->Struct==TBaseStructure<FVector>::Get()))continue;
+            FString Text;
+            P->ExportTextItem_Direct(Text,P->ContainerPtrToValuePtr<void>(Base),nullptr,Base,PPF_None);
+            Fields->SetStringField(Name,Text);
+        }
+        if(!Fields->Values.IsEmpty())Result->SetObjectField(Id,Fields);
+    };
+    Read(AssetText::CDOOwner,BP->ParentClass->GetDefaultObject());
+    TArray<UObject*> Native;
+    if(AssetText::NativeDefaultObjects(BP->GeneratedClass->GetDefaultObject(),Native))
+        for(auto* Object:Native)Read(AssetText::ObjectKey(Object,BP),Object->GetArchetype());
+    if(BP->SimpleConstructionScript)
+        for(auto* Node:BP->SimpleConstructionScript->GetAllNodes())
+            if(Node && Node->ComponentTemplate)
+                Read(AssetText::ObjectKey(Node->ComponentTemplate,BP),Node->ComponentTemplate->GetClass()->GetDefaultObject());
+    if(!Result->Values.IsEmpty())Row->SetObjectField(BlueprintPreviewNames::PropertyDefaults,Result);
+}
+
 bool Catalog(const FString& Input,const FString& Output)
 {
     TSharedPtr<FJsonObject> Request;
@@ -66,6 +100,12 @@ bool Catalog(const FString& Input,const FString& Output)
         {
             FString Reason=AssetText::UnsupportedReason(BP);
             if(!BP->GeneratedClass)Reason=TEXT("Blueprint has no generated class.");
+            if(Reason.IsEmpty() && BP->ParentClass && Request->HasTypedField<EJson::Object>(BlueprintPreviewNames::PropertyDefaults))
+            {
+                auto Queries=Request->GetObjectField(BlueprintPreviewNames::PropertyDefaults);
+                if(Queries->HasTypedField<EJson::Object>(Package))
+                    ReadPropertyDefaults(BP,*Queries->GetObjectField(Package),Row);
+            }
             if(!Reason.IsEmpty())Row->SetStringField(BlueprintPreviewNames::Reason,Reason);
             else if(!Selected.Contains(Package))
             {

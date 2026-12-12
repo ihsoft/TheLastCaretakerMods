@@ -10,6 +10,7 @@ constexpr TCHAR Unclassified[] = TEXT("unclassified");
 constexpr TCHAR CatalogMode[] = TEXT("PreviewCatalog");
 constexpr TCHAR MarkStubsMode[] = TEXT("MarkStubs");
 constexpr TCHAR Selected[] = TEXT("selected");
+constexpr TCHAR PropertyDefaults[] = TEXT("propertyDefaults");
 constexpr TCHAR RegistryModule[] = TEXT("AssetRegistry");
 constexpr TCHAR GameRoot[] = TEXT("/Game/");
 constexpr TCHAR PathSeparator[] = TEXT("/");

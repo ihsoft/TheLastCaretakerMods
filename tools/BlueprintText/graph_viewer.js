@@ -8,6 +8,7 @@ const edgeTip=document.getElementById('edge-tooltip');
 const detailVersion=document.getElementById('detail-version');
 const rowCapacity=document.getElementById('nodes-per-row');
 const showUnconnected=document.getElementById('unconnected');
+const showEditor=document.getElementById('editor-nodes');
 const showChanges=document.getElementById('show-changes');
 const callersMenu=document.getElementById('caller-menu');
 let callerButton=null;
@@ -33,7 +34,7 @@ function saveViewerState(){
     if(restoringState||!svg)return;
     clearTimeout(stateTimer);
     const state={g:groupChains.checked,e:showExpressions.checked,d:direction.value,c:normalizeColumns(rowCapacity.value),
-        u:showUnconnected.checked,r:showChanges?showChanges.checked:true,
+        u:showUnconnected.checked,a:!!showEditor?.checked,r:showChanges?showChanges.checked:true,
         z:scale,x:box.scrollLeft,y:box.scrollTop,n:selectedId};
     // Per history entry: two visits to the same graph may have different views.
     try{history.replaceState({...history.state,bptGraph:state},'')}catch(error){/* Restricted embedding may disable history writes. */}
@@ -48,6 +49,7 @@ function restoreViewerState(){
         if(['TB','LR'].includes(state.d))direction.value=state.d;
         rowCapacity.value=String(normalizeColumns(state.c));
         if(typeof state.u==='boolean')showUnconnected.checked=state.u;
+        if(showEditor&&typeof state.a==='boolean')showEditor.checked=state.a;
         if(showChanges&&typeof state.r==='boolean')showChanges.checked=state.r;
     }else if(showChanges&&new URL(location.href).searchParams.get('r')==='0')showChanges.checked=false;
     choose();
@@ -72,6 +74,10 @@ function focusLinkedNode(){
         if(find(full)){groupChains.checked=false;showExpressions.checked=false;choose();entry=find(svg)}
     }
     if(!entry)return;
+    if(showEditor&&entry.node.style.display==='none'){
+        showEditor.checked=true;
+        choose();
+    }
     highlight(entry.node.dataset.nodeId);
     const node=entry.node.getBoundingClientRect(),viewport=box.getBoundingClientRect();
     box.scrollLeft=Math.max(0,box.scrollLeft+(node.left+node.right)/2-viewport.left-box.clientWidth/2);
@@ -103,7 +109,7 @@ function changeReview(){
 function changeUnconnected(){
     const selected=graphIndex(svg).selected;
     closeDetails();svg.classList.toggle('hide-unconnected',!showUnconnected.checked);
-    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked);
+    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked,showEditor?.checked);
     if(selected){
         show(); // Keep the user's zoom while centering the node in the new layout.
         const node=selected.getBoundingClientRect(),viewport=box.getBoundingClientRect();
@@ -252,12 +258,13 @@ function choose(){
     closeDetails();const id=(showChanges&&!showChanges.checked?'final-':'')+presentationKey()+'-'+direction.value;
     document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);
     svg=document.getElementById(id).querySelector('svg');
+    if(showEditor)showEditor.parentElement.hidden=!svg.dataset.editorCount;
     changeUnconnected();
     highlight(null);box.scrollTop=0;box.scrollLeft=0;fit();
 }
 function changeColumns(){
     rowCapacity.value=String(normalizeColumns(rowCapacity.value));
     closeDetails();
-    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked);
+    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked,showEditor?.checked);
     box.scrollTop=0;box.scrollLeft=0;fit();
 }

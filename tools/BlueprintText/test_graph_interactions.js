@@ -49,6 +49,7 @@ assert.equal(sections.length, 8);
 const handlers = {}, direction = {value: ''};
 const ui=Object.fromEntries(['group-chains','expressions','unconnected','nodes-per-row','detail-version','node-details','detail-text','detail-ids','copy-status','copy-detail-ids','copy-details','close-details','edge-tooltip'].map(id=>[id,element()]));
 ui['unconnected'].checked=false;
+ui['editor-nodes']=Object.assign(element(),{parentElement:{},checked:false});
 // Use preset names only as a test helper for the independent checkbox pairs.
 const view={get value(){return ui.expressions.checked?(ui['group-chains'].checked?'combined':'expressions'):(ui['group-chains'].checked?'simplified':'full')},
     set value(key){ui['group-chains'].checked=['simplified','combined'].includes(key);ui.expressions.checked=['expressions','combined'].includes(key)}};
@@ -123,9 +124,16 @@ if(ui['caller-menu']){
     const full=sections.find(s=>s.id==='full-TB'),target=full.nodes.at(-1),originalIds=target.dataset.nodeIds;
     // Simulate an ID only available in the fully expanded source topology.
     target.dataset.nodeIds=JSON.stringify([...JSON.parse(originalIds),'hidden search target']);
+    target.style.display='none';
+    full.svg.dataset.editorCount='1';
     view.value='simplified';direction.value='TB';context.choose();history.state=null;
     location.href='file:///preview/graph.html#node-hidden%20search%20target';context.focusLinkedNode();
     assert.equal(view.value,'full');assert.equal(target.classList.contains('selected'),true);
+    assert.equal(ui['editor-nodes'].checked,true,'A search link reveals an automatic event');
+    assert.equal(ui['editor-nodes'].parentElement.hidden,false);
+    ui['editor-nodes'].checked=false;
+    delete full.svg.dataset.editorCount;
+    target.style.display='';
     target.dataset.nodeIds=originalIds;
     view.value='simplified';context.choose();
     location.href='file:///preview/graph.html#node-missing';context.focusLinkedNode();

@@ -16,7 +16,7 @@ for(const direction of ['TB','LR']){
     const short=structuredClone(tall);short.nodes[0].h=100;
     assert.ok(context.layoutRows(short,3).height<context.layoutRows(tall,3).height,'Reducing the extent-setting card reduces graph height');
 }
-function element(){return {attributes:{},setAttribute(k,v){this.attributes[k]=String(v)}}}
+function element(){return {style:{},attributes:{},setAttribute(k,v){this.attributes[k]=String(v)}}}
 for(const direction of ['TB','LR'])for(const columns of [1,3,6]){
     const data={direction,nodes:['source','a','b'].map((id,i)=>({id,rank:i?1:0,w:330,h:90})),
         edges:[['source','value','a','x',false],['source','value','b','x',false],
@@ -69,9 +69,21 @@ for(const data of layouts){
     const nodes=data.nodes.map(n=>{const rect=element(),frame=element();return Object.assign(element(),{dataset:{nodeId:n.id},rect,frame,querySelector:s=>s==='.nested-graph-frame'?frame:rect})});
     const edges=data.edges.map(()=>{
         const parts=Object.fromEntries(['.edge-line','.edge-hit','.label','.feedback-label','.route-join','.return-target'].map(k=>[k,element()]));
-        return {parts,querySelector:s=>parts[s]};
+        return {style:{},parts,querySelector:s=>parts[s]};
     });
-    const svg=Object.assign(element(),{dataset:{layout:original},querySelectorAll:s=>s==='.graph-node'?nodes:edges});
+    const counts=element();
+    const svg=Object.assign(element(),{dataset:{layout:original},querySelector:s=>s==='.visible-counts'?counts:null,
+        querySelectorAll:s=>s==='.graph-node'?nodes:edges});
+    if(data.editorNodes){
+        const hidden=new Set(data.editorNodes);
+        context.applyRowLayout(svg,defaultColumns,true,false);
+        for(const n of nodes)assert.equal(n.style.display==='none',hidden.has(n.dataset.nodeId));
+        edges.forEach((e,i)=>assert.equal(e.style.display==='none',hidden.has(data.edges[i][0])));
+        const visibleEdges=data.edges.filter(e=>!hidden.has(e[0]));
+        assert.equal(counts.textContent,`${nodes.length-hidden.size} / ${data.nodeTotal} nodes · ${visibleEdges.length} / ${data.edgeTotal} links`);
+        context.applyRowLayout(svg,defaultColumns,true,true);
+        assert.ok([...nodes,...edges].every(e=>e.style.display!=='none'));
+    }
     for(const columns of [1,6,12,defaultColumns]){
         context.applyRowLayout(svg,columns);
         const result=context.layoutRows(data,columns),rows=new Map();

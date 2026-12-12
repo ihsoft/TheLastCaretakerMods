@@ -192,6 +192,50 @@ absence means unclassified. This is a declaration by the asset creator, not an
 inference about the asset's completeness or release ownership. See the
 [workspace stub workflow](blueprint-workspace.md#editor-stub-identity).
 
+#### Import edit history
+
+An importer may set the string tag `BlueprintText.ImportEdits` on the Blueprint
+before saving. BPT preserves it through the ordinary metadata path. Only the
+[property preview](blueprint-workspace.md#review-blueprint-properties) interprets
+its contents. The tag describes actual replacements made during import.
+Omit it when there were none. Keep it unchanged during subsequent authoring.
+
+```json
+{
+  "schema": 1,
+  "edits": [
+    {
+      "owner": {"kind": "classDefaults"},
+      "property": "Limit",
+      "before": 20,
+      "after": 60,
+      "inheritedFrom": "/Game/Example/BP_Base"
+    },
+    {
+      "owner": {"kind": "component", "name": "Display", "guid": "78541422D57445818E1C91BC7AE33CDD"},
+      "property": "Offset",
+      "before": [0, 1, 2],
+      "after": [0, 4, 2]
+    }
+  ]
+}
+```
+
+Each owner and exact reflected property name may occur once. Use matching
+finite numbers or three-number XYZ arrays for `before` (effective stock value)
+and `after` (value written by the importer). Optional `inheritedFrom` identifies
+the original supplying ancestor by package path. It is historical context.
+
+| Owner kind | Identity |
+| --- | --- |
+| `classDefaults` | This Blueprint's class default object. |
+| `component` | SCS variable GUID (32 hexadecimal digits or standard hyphenated form) and internal variable name. Preview follows the GUID to the node's template. A reused name cannot substitute for a missing GUID. |
+| `native` | `name` is the default subobject path relative to the CDO, e.g. `Sensor` or `Mount.Sensor`. |
+
+The history supplies neither a current value nor a complete comparison with
+the game. A malformed or unsupported record leaves the ordinary property view
+available with a warning. An unresolved owner or field is explicitly marked.
+
 ### Supported Blueprint families
 
 The import/export boundary is an ordinary Actor-derived, ActorComponent-derived
@@ -1101,8 +1145,19 @@ added or removed graphs retain their status without a comparison toggle.
 
 **Group chains** folds exclusive data chains and linear action chains into numbered
 steps. It does not combine repeated computations or invent bypass connections.
-Explicit Self nodes and their connections stay visible. Disabled nodes stay separate
-and labelled `DISABLED`; they are not removed from the authored topology.
+Explicit Self nodes and their connections stay visible. Manually disabled nodes
+stay separate and labelled `DISABLED`.
+
+In schema 2, **Show editor nodes** reveals isolated automatic Unreal events
+and their automatic parent calls in mixed graphs. The viewer checks Unreal's
+ghost state (`Disabled` with no user-set enabled state) and connectivity.
+It keeps nodes involved in edits or linked to authored work visible. Search
+links reveal hidden targets. The full SVG and exported source retain every node.
+The batch index groups unchanged starter-only or empty event graphs and
+standard construction scripts with no local work under **Editor scaffolding**.
+Opening a starter-only graph shows its nodes. A parent constructor call can
+still execute.
+
 An action with a connected data input stays separate, including when that input
 comes from the preceding action. Unconnected defaults and technical Self target
 inputs do not prevent folding; a target supplied by another object does.

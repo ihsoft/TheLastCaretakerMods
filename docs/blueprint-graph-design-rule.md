@@ -54,8 +54,10 @@ from the authored graph under the preservation rules below. For information
 needed by serialization or detailed inspection but not by the main reading task,
 improve the preview's presentation and keep the detail accessible through Details
 or by turning off grouping and expressions. Hiding a necessary decision or failure
-path is not simplification. Keep explicit Self nodes and disabled nodes visible:
-they are part of the authored topology, even when they should later be removed.
+path is not simplification. Keep explicit Self nodes and intentionally disabled
+logic visible. An isolated automatic Unreal event and its disabled parent call
+can stay out of the default view. Preserve access to editor scaffolding on
+demand and show any changes to it during review.
 
 Callers state their own requirements. If a maximum must be 1000, pass 1000 even
 when the callee happens to default to 1000. If the caller has no maximum

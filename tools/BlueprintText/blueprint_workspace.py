@@ -625,9 +625,9 @@ class Workspace:
                     contextParent=document['parent'], engineVersion=catalog['engineVersion'],
                     operations=[{k: e[k] for k in ('identity', 'pure', 'requiredConnections')} for e in catalog['entries']])
 
-    def preview_catalog(self, selected):
+    def preview_catalog(self, selected, property_defaults=None):
         request, output = self.run / 'catalog-request.json', self.run / 'catalog/catalog.json'
-        write(request, dict(selected=selected))
+        write(request, dict(selected=selected, propertyDefaults=property_defaults or {}))
         self.engine_run('PreviewCatalog', 'preview-catalog', Input=request, Output=output)
         catalog = read(output)
         if catalog.get('schema') != 1 or not isinstance(catalog.get('assets'), list):
@@ -684,11 +684,14 @@ class Workspace:
         self.prepare(self.project)
         # The catalog skips exporting the packages in this list. Include selected
         # widgets in its exports so their images are current, independently of Apply.
-        catalog = self.preview_catalog([d['asset'] for _, _, d in entries if 'widget' not in d])
+        from preview_properties import default_queries, resolved_defaults
+        queries, sources = default_queries(d for _, _, d in entries)
+        catalog = self.preview_catalog([d['asset'] for _, _, d in entries if 'widget' not in d], queries)
         baseline, records = self.baseline(), []
         from call_arguments import preview_documents
         from graph_review import review_marks
         views = {d['asset']: d for d in preview_documents([d for _, _, d in entries])}
+        defaults = resolved_defaults(sources, views, catalog)
         selected = {d['asset'] for _, _, d in entries}
         referenced_by = {a: [] for a in catalog}
         missing = {}
@@ -753,6 +756,8 @@ class Workspace:
                 catalog[asset] = dict(asset=asset, role=document.get('editorRole', 'unclassified'),
                                      **{'class': 'Proposed Blueprint'}, dependencies=[], reason='Not yet applied to the project.')
             record.update(context(asset))
+            if asset in defaults:
+                record['propertyDefaults'] = defaults[asset]
             proposed_role = document.get('editorRole', 'unclassified')
             if proposed_role != record['context']['role']:
                 project_role = record['context']['role']

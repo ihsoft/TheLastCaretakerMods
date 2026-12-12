@@ -23,6 +23,8 @@ from graph_review import graph_signature, review_marks
 from render_graph import load_graph, review_document, node_lines
 from render_widget import render as render_widget
 from preview_references import property_references, package as reference_package, label as reference_label
+from preview_properties import property_review
+from editor_scaffolding import editor_nodes, scaffolding
 from graph_hierarchy import graph_key, select_graph, validate_hierarchy
 from preview_graph_links import build_catalog, build_callers, displayed as entry_displayed, graph_pages, resolve_calls
 
@@ -70,7 +72,11 @@ def plan(manifest):
     entries, identities = [], set()
     for item in data['assets']:
         item = {'source': item} if isinstance(item, str) else dict(item)
-        keys(item, {'source', 'before', 'placeholder', 'status', 'note', 'reviews', 'resources', 'beforeResources', 'context'}, 'asset')
+        keys(item, {'source', 'before', 'placeholder', 'status', 'note', 'reviews', 'resources', 'beforeResources', 'context', 'propertyDefaults'}, 'asset')
+        defaults = item.get('propertyDefaults', {})
+        if not isinstance(defaults, dict) or any(not isinstance(fields, dict) or
+                any(not isinstance(v, str) for v in fields.values()) for fields in defaults.values()):
+            raise ValueError('Invalid preview property defaults')
         context = item.get('context')
         if context is not None:
             keys(context, {'asset', 'assetClass', 'role', 'reason', 'selected', 'dependencies', 'referencedBy'}, 'project context')
@@ -211,13 +217,20 @@ def graph_navigation(document, other, key, pages):
                 movedFrom=moved_from)
 
 
-def graph_tree(rows, registry):
+def graph_tree(rows, registry, folded=()):
     def branch(key):
         children = [k for k, g in registry.items() if g.get('owner', {}).get('graph') == key]
         if not children:
             return '<li>' + rows[key] + '</li>'
         return '<li><details open><summary>' + rows[key] + '</summary><ul>' + ''.join(branch(k) for k in children) + '</ul></details></li>'
-    return [branch(k) for k, g in registry.items() if 'owner' not in g]
+    roots = [key for key, graph in registry.items() if 'owner' not in graph]
+    main = [branch(k) for k in roots if k not in folded]
+    extra = [branch(k) for k in roots if k in folded]
+    if extra:
+        main.append(f'<li class="scaffolding"><details><summary>Editor scaffolding ({len(extra)})</summary>'
+                    '<p>Empty event graphs, automatic starter events or construction scripts with no local work. '
+                    'Parent construction can still run.</p><ul>' + ''.join(extra) + '</ul></details></li>')
+    return main
 
 
 def searchable_nodes(document, pages, directory, snapshot):
@@ -326,7 +339,7 @@ def generate(manifest, output, columns=8):
         def descendant_count(identity):
             return sum(len(g['body']['nodes']) + descendant_count(k) for k, g in registry.items()
                        if g.get('owner', {}).get('graph') == identity)
-        rows = {}
+        rows, folded = {}, set()
         reviews = review_marks(old, current) if old and current else {}
         # Explicit annotations supplement comparison; an incomplete list cannot
         # hide changes visible in the two snapshots.
@@ -353,6 +366,11 @@ def generate(manifest, output, columns=8):
             navigation = graph_navigation(current, old, name, current_pages) if name in current_graphs else graph_navigation(old, None, name, old_pages)
             if graph_status is None and navigation['comparisonAvailable'] and navigation['changed']:
                 graph_status = 'changed'
+            # The disclosure is for unchanged editor structure. A review of an
+            # actual edit, including deactivating an event, must stay discoverable.
+            if (not graph_status and not any((marks or {}).values()) and not navigation['children']
+                    and scaffolding(current, displayed)):
+                folded.add(name)
             navigation['calls'] = resolve_calls(current, name, graph_catalog['source']) if name in current_graphs else {}
             navigation['beforeCalls'] = resolve_calls(old, name, graph_catalog['before']) if before else {}
             snapshot = 'source' if name in current_graphs else 'before'
@@ -379,9 +397,13 @@ def generate(manifest, output, columns=8):
             descendants = descendant_count(name)
             scope = 'local' if descendants or 'owner' in displayed else 'full'
             extra = f' · {descendants} nested nodes' if descendants else ''
+            if name not in folded and not graph_status and current:
+                automatic = editor_nodes(current, counted)
+                if automatic and len(automatic) < len(counted['nodes']):
+                    extra += f' · {len(automatic)} editor nodes hidden'
             stats = f'<span class="graph-stats" title="{version} {scope} graph">{len(counted["nodes"])} nodes · {len(counted["links"])} links{extra}</span>'
             rows[name] = '<span>' + links + '</span>' + stats
-        graph_links = graph_tree(rows, registry)
+        graph_links = graph_tree(rows, registry, folded)
         label = entry['asset'].rsplit('/', 1)[-1]
         placeholder = item.get('placeholder', False)
         warning = '<p class="placeholder-warning">STUB — Editor dependency placeholder; not the complete game asset.</p>' if placeholder else ''
@@ -392,6 +414,7 @@ def generate(manifest, output, columns=8):
             badge += f'<span class="badge">{scope}</span>'
             if context['reason']:
                 information = f'<p>{escape(context["reason"])}</p>'
+        information += property_review(docs, reference, item.get('propertyDefaults'), stub=placeholder, workspace=bool(context))
         information += component_class_summary(docs)
         # These are actual editable fields, never the registry's flat dependency list.
         for snapshot, doc in docs.items():

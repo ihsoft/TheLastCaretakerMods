@@ -351,12 +351,31 @@ function layoutRows(data, columns) {
             height:Math.max(240,...[...boxes.values()].map(b=>b.y+b.h))+90+(horizontal?24*returns.size:0)};
 }
 
-function applyRowLayout(svg, columns, showUnconnected=true) {
+function applyRowLayout(svg, columns, showUnconnected=true, showEditor=true) {
     if(!svg.dataset.layout)return;
     const data=JSON.parse(svg.dataset.layout);
+    const nodes=new Map([...svg.querySelectorAll('.graph-node')].map(n=>[n.dataset.nodeId,n]));
+    let edges=[...svg.querySelectorAll('.graph-edge')];
+    if(data.editorNodes){
+        const hidden=new Set(showEditor?[]:data.editorNodes);
+        for(const id of data.editorNodes)nodes.get(id).style.display=showEditor?'':'none';
+        data.nodes=data.nodes.filter(n=>!hidden.has(n.id));
+        // Only disconnected islands qualify. Keep DOM and layout edge indices
+        // in lockstep, including the indices used for loop exits.
+        const indices=new Map();
+        data.edges=data.edges.filter(([source],i)=>{
+            const keep=!hidden.has(source);
+            edges[i].style.display=keep?'':'none';
+            if(keep)indices.set(i,indices.size);
+            return keep;
+        });
+        edges=edges.filter((_,i)=>indices.has(i));
+        data.breakEdges=data.breakEdges.filter(i=>indices.has(i)).map(i=>indices.get(i));
+        svg.querySelector('.visible-counts').textContent=
+            `${data.nodes.length} / ${data.nodeTotal} nodes · ${data.edges.length} / ${data.edgeTotal} links`;
+    }
     if(!showUnconnected)for(const n of data.nodes)n.h=n.compactH??n.h;
     const result=layoutRows(data,columns);
-    const nodes=new Map([...svg.querySelectorAll('.graph-node')].map(n=>[n.dataset.nodeId,n]));
     for(const n of data.nodes){
         const b=result.boxes.get(n.id);
         nodes.get(n.id).setAttribute('transform',`translate(${b.x-n.x},${b.y-n.y})`);
@@ -364,7 +383,7 @@ function applyRowLayout(svg, columns, showUnconnected=true) {
         const frame=nodes.get(n.id).querySelector('.nested-graph-frame');
         if(frame)frame.setAttribute('height',b.h-8);
     }
-    svg.querySelectorAll('.graph-edge').forEach((edge,i)=>{
+    edges.forEach((edge,i)=>{
         const geometry=result.edges[i];
         edge.querySelector('.edge-line').setAttribute('d',geometry.path);
         edge.querySelector('.edge-hit').setAttribute('d',geometry.path);

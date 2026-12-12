@@ -469,6 +469,37 @@ editing support. In particular, a stub's empty graphs are not the original game
 implementation. An explicitly selected stub can still be reviewed as an editor
 contract. Discovered context does not expand the workspace's Apply selection.
 
+### Review Blueprint properties
+
+The index shows schema-2 class defaults and component values even on the first
+export. Open **All exported class and component values** for the exact texts
+grouped by owner. These are exported fields, including native subobject deltas.
+Unchanged inherited fields need not be present.
+
+- **Import history** compares recorded stock values with the current source.
+  **Imported** appears when the current value differs from what the importer
+  wrote or cannot be resolved. A linked parent can be an editor stub. The
+  [optional tag](blueprint-text.md#import-edit-history) covers only the fields
+  recorded by the importer.
+- **Workspace changes** compares the initial export with the current proposal,
+  including edits made after import. Removing a local value is shown separately
+  from its effective default. For omitted tagged values on selected assets,
+  Preview follows selected parent class defaults, including pending edits,
+  and queries the saved parent CDO, component default or native archetype as
+  needed. Offline renderers without that evidence can show **Unresolved**.
+- Without import history, Blueprints with no active graph logic beyond entry
+  and parent construction calls show a short **Current values** list of numbers
+  and booleans. The list starts collapsed after twelve entries. Stubs and
+  logic-heavy assets keep the full property list available on demand.
+
+### Graph navigation and comparisons
+
+**Editor scaffolding** groups unchanged empty event graphs, automatic starter
+events and construction scripts with no local work. Expand it to open the
+original graphs. A parent construction script can still run. In mixed graphs,
+**Show editor nodes** reveals isolated automatic events and their disabled parent
+calls. Explicit Self nodes and deliberately disabled logic remain visible.
+
 The same Preview call includes collapsed graphs automatically: an expandable
 tree, operation-to-child links, ancestor navigation, local/descendant counts and
 labels on operations whose nested implementation changed. Before links stay in
