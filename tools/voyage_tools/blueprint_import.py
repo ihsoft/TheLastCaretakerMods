@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import shutil
 import sys
-from uuid import uuid4
+from uuid import UUID, uuid4
 
 from .assets import extract_packages, virtual_path
 from .build import _check_path, _check_tree
@@ -37,6 +37,32 @@ def _references(value, dependencies, sources):
 
 def _class_path(ref):
     return ref["ObjectPath"].split(".")[0] + "." + ref["ObjectName"].split("'")[1]
+
+
+def _import_edits(changes, objects, nodes):
+    """Record effective stock values and the recipe's replacements at import time."""
+    edits = []
+    for change in changes:
+        kind = objects[change.owner]["kind"]
+        if kind == "default":
+            owner = dict(kind="classDefaults")
+        elif kind == "native":
+            owner = dict(kind="native", name=change.owner)
+        elif kind == "template":
+            node, = (n for n in nodes if n["template"] == change.owner)
+            guid = UUID(node["guid"])
+            if not guid.int or any(UUID(n["guid"]) == guid for n in nodes if n is not node):
+                raise ValueError(f"Missing or ambiguous component GUID for {change.owner}")
+            owner = dict(kind="component", name=node["name"], guid=guid.hex.upper())
+        else:
+            raise ValueError(f"Unsupported import edit owner: {change.owner}")
+        edit = dict(owner=owner, property=change.name, before=change.before, after=change.after)
+        if change.parent:
+            edit["inheritedFrom"] = change.parent[0]
+        edits.append(edit)
+    if not edits:
+        return ""
+    return json.dumps(dict(schema=1, edits=edits), allow_nan=False, separators=(",", ":"))
 
 
 def _blueprint(asset, changes, stub):
@@ -79,6 +105,7 @@ def _blueprint(asset, changes, stub):
             or {n["template"] for n in nodes} != {k for k, v in objects.items() if v["kind"] == "template"}):
         raise ValueError(f"Unsupported construction script in {asset.package}")
     return dict(parent=parent, objects=objects, nodes=nodes, stub=stub,
+                importEdits=_import_edits(changes, objects, nodes),
                 handler="InheritableComponentHandler" in cls["Properties"])
 
 
@@ -344,6 +371,9 @@ def refresh_inputs(mod, source, engine, game, edits, rows, needed, work):
     if (imported.keys() != packages or pending(imported, game.steam_build_id, edits)
             or any(not row["build"] for row in imported.values())):
         raise ValueError("Incomplete source metadata on reconstructed editor assets")
+    for package, bp in plan["blueprints"].items():
+        if imported[package]["importEdits"] != bp["importEdits"]:
+            raise ValueError(f"Unexpected BlueprintText.ImportEdits after saving {package}")
     _verify_import(mod, game, generated, engine, work, edits, assets)
     if Game.open(ToolPaths.load(), game_root=game.root).steam_build_id != game.steam_build_id:
         raise RuntimeError("Game changed during Blueprint import")

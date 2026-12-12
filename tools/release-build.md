@@ -196,6 +196,13 @@ tables. This lets refresh detect missing stubs without extracting stock
 packages on a warm build. Editor-only inputs also carry `BlueprintText.Role=stub`.
 Keep [asset metadata](blueprint-text.md#editor-asset-tags) intact when editing.
 
+For each Blueprint with actual replacements, the importer writes
+`BlueprintText.ImportEdits` on the Blueprint asset. It records the owner,
+property, effective stock value and imported value. An inherited value also
+identifies its source package. The tag describes the last import. Manual
+edits can change the current value without changing this history. A normal
+build leaves existing history intact, including its absence on older assets.
+
 For a current project with imported Blueprints and one serialization mode
 (`tagged=False` or `True`), a single Unreal process loads the native modules,
 reads the tags, selects the release packages and cooks that same copy.

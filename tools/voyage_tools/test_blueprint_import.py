@@ -1,9 +1,31 @@
+import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
 import unittest
 
-from .blueprint_import import _accept, _asset_file, pending
+from .blueprint_import import _accept, _asset_file, _import_edits, pending
 from .paths import REPO
+from .properties import Replacement
+
+
+class ImportEditTests(unittest.TestCase):
+    def test_history_distinguishes_inherited_defaults_scs_and_native_fields(self):
+        objects = {"Default__A_C": dict(kind="default"), "Template": dict(kind="template"),
+                   "Cable": dict(kind="native")}
+        nodes = [dict(template="Template", name="Socket", guid="1234abcd-11223344-55667788-99aabbcc")]
+        changes = [
+            Replacement("Default__A_C", "Length", 20, 60, ("/Game/Base", "Default__Base_C")),
+            Replacement("Template", "Length", 30, 60, None),
+            Replacement("Cable", "Offset", (1, 2, 3), (4, 5, 6), None),
+        ]
+        self.assertEqual(json.loads(_import_edits(changes, objects, nodes)), dict(schema=1, edits=[
+            dict(owner=dict(kind="classDefaults"), property="Length", before=20, after=60,
+                 inheritedFrom="/Game/Base"),
+            dict(owner=dict(kind="component", name="Socket", guid="1234ABCD112233445566778899AABBCC"),
+                 property="Length", before=30, after=60),
+            dict(owner=dict(kind="native", name="Cable"), property="Offset", before=[1, 2, 3], after=[4, 5, 6]),
+        ]))
+        self.assertFalse(_import_edits([], objects, nodes))
 
 
 class BlueprintImportTests(unittest.TestCase):

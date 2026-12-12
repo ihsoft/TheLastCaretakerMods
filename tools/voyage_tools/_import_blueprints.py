@@ -10,6 +10,7 @@ import unreal
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 plan = json.loads((root / "import.json").read_text(encoding="utf-8"))
 lib = unreal.EditorAssetLibrary
+IMPORT_EDITS = "BlueprintText.ImportEdits"
 if plan["step"] not in ("catalog", "cook"):
     bridge = unreal.StockBlueprintLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
@@ -34,6 +35,8 @@ def catalog():
             build=lib.get_metadata_tag(asset, "VoyageTools.SteamBuildId"),
             dependencies=lib.get_metadata_tag(asset, "VoyageTools.SourceDependencies"),
             blueprint=isinstance(asset, unreal.Blueprint))
+        if plan["step"] == "catalog" and rows[package]["blueprint"]:
+            rows[package]["importEdits"] = lib.get_metadata_tag(asset, IMPORT_EDITS)
     (root / "catalog.json").write_text(json.dumps(rows), encoding="utf-8")
     return rows
 
@@ -53,10 +56,12 @@ def cook():
         raise RuntimeError("Cooking imported Blueprints failed")
 
 
-def save(asset, stub, sources=None):
+def save(asset, stub, sources=None, import_edits=""):
     lib.set_metadata_tag(asset, "VoyageTools.SteamBuildId", plan["steamBuildId"])
     if sources is not None:
         lib.set_metadata_tag(asset, "VoyageTools.SourceDependencies", json.dumps(sources))
+    if import_edits:
+        lib.set_metadata_tag(asset, IMPORT_EDITS, import_edits)
     if stub:
         lib.set_metadata_tag(asset, "BlueprintText.Role", "stub")
     if not lib.save_loaded_asset(asset, False):
@@ -136,7 +141,7 @@ def author():
                 restore(cdo, entry)
             elif entry["kind"] == "native":
                 restore(unreal.find_object(cdo, name), entry)
-        save(asset, bp["stub"], bp["sources"])
+        save(asset, bp["stub"], bp["sources"], bp["importEdits"])
 
 
 {"catalog": catalog, "cook": cook, "dependencies": dependencies, "read": read_stock, "author": author}[plan["step"]]()
