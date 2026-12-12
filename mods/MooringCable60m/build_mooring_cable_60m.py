@@ -21,8 +21,7 @@ def main():
     cable.precondition("MaxLengthBase", "<=", 6000)
     cable.replace("MaxLengthBase", 6000)
 
-    mod.refresh_blueprints()
-    candidate = mod.build()
+    candidate = mod.build(refresh_blueprints=True)
     cli.print_result(candidate.summary())
 
 

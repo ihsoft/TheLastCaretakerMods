@@ -10,9 +10,10 @@ From the repository root, run
 python -B -m mods.MooringCable60m.build_mooring_cable_60m
 ```
 
-The [producer](build_mooring_cable_60m.py) first
-[refreshes stock Blueprints](../../tools/release-build.md#importing-editable-stock-blueprints)
-when required, then cooks a copy of [the project](Project/Voyage.uproject).
+The [producer](build_mooring_cable_60m.py) checks and cooks a copy of
+[the project](Project/Voyage.uproject) in one editor process when the inputs
+are current. If it needs to [refresh stock Blueprints](../../tools/release-build.md#importing-editable-stock-blueprints),
+it updates the maintained project before taking a fresh copy for cook.
 On a Steam build change, review the resulting project diff before committing.
 Keep any edits you want to carry forward in the import recipe or reapply them
 after refresh. The importer does not merge manual edits across game versions.
@@ -20,7 +21,9 @@ after refresh. The importer does not merge manual edits across game versions.
 ## Edit the length
 
 Use [BlueprintText](../../tools/blueprint-workspace.md) on a working copy
-of the project. Set both values in centimeters.
+of the project. Leave `assetMetadata` intact and set both values in
+centimeters. Changing the Python import recipe alone leaves the values in
+current Blueprints unchanged.
 
 | Package under `/Game/Blueprints/Cables/` | Value to edit |
 | --- | --- |

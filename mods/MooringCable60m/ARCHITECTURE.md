@@ -32,9 +32,11 @@ uses the saved values, including edits made through BlueprintText.
 
 ## Editor input provenance
 
-[BlueprintSources.json](Project/BlueprintSources.json) identifies the Steam
-build, engine, imported packages and editor-only dependencies. The importer
-reconstructs the data-only Blueprints from stock exports and Unreal reflection.
+Each imported asset carries its source Steam build in `VoyageTools.SteamBuildId`.
+The [importer](../../tools/release-build.md#importing-editable-stock-blueprints)
+reconstructs the data-only Blueprints from stock exports and UE 5.8 reflection.
+It restores missing inputs and refreshes assets whose build differs from the
+installed game. The Blueprint metadata tracks the required editor dependencies.
 The base cable supplies inherited defaults in the editor. Placeholder meshes,
 materials, sounds, items and string tables preserve reference identities.
 Only the two overrides ship. The game supplies their actual dependencies.
