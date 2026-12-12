@@ -8,6 +8,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+import sys
 from uuid import uuid4
 
 from tools.unreal_coordination import engine_slot
@@ -18,6 +19,7 @@ from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
 from .game import Game
 from .installation import InstallOptions, ValidatedRelease
+from .native import read, write
 from .paths import REPO, ToolPaths
 from .plugin import ContentPlugin
 from .project import CookedProject, copy_project, run_editor_tests
@@ -60,20 +62,30 @@ def cook_assets(run, project, engine, packages, tagged):
             _cook_group(run, project, engine, work, group, kind)
 
 
+def _cook_flags(kind):
+    flags = ["-RunAsCookCommandlet", "-targetplatform=Windows", "-SkipZenStore", "-CookSinglePackageNoRefs"]
+    if kind == "unversioned":
+        flags.append("-unversioned")
+    return flags
+
+
 def _cook_group(run, project, engine, work, packages, kind):
     manifest = work / f"{kind}.txt"
     manifest.write_text("\n".join(packages) + "\n", encoding="utf-8")
     log = work / f"{kind}.log"
     args = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", project,
-            "-run=CookVoyagePackages", "-RunAsCookCommandlet", f"-PackageManifest={manifest}",
-            "-targetplatform=Windows", "-SkipZenStore", "-CookSinglePackageNoRefs",
+            "-run=CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(kind),
             "-unattended", "-nop4", "-nosplash", "-nullrhi", "-ddc=NoZenLocalFallback",
             f"-abslog={log}"]
-    if kind == "unversioned":
-        args.append("-unversioned")
     with (work / f"{kind}-console.log").open("xb") as console:
         result = subprocess.run(args, stdout=console, stderr=subprocess.STDOUT)
-    if result.returncode or re.search(
+    if result.returncode:
+        raise RuntimeError(f"Cook failed: {log}")
+    _stage_cooked(run, project, packages, log)
+
+
+def _stage_cooked(run, project, packages, log):
+    if re.search(
             r"Log(Blueprint|Linker|Cook): Error:|LogStaticMesh: Error: Bad MeshDescription|"
             r"VerifyImport: Failed to find script package", log.read_text(encoding="utf-8-sig"), re.I):
         raise RuntimeError(f"Cook failed: {log}")
@@ -164,30 +176,35 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    @contextmanager
-    def _prepare(self, options):
+    def _project_inputs(self, run, engine, game, refresh_blueprints):
         from tools.BlueprintText.blueprint_workspace import Workspace, project_operation
 
+        project = self.copy_project(run.scratch / "cook/Project")
+        workspace = Workspace(REPO / "Tmp/BlueprintText" / f"{self.name}-cook-{uuid4().hex}", engine)
+        with project_operation(project):
+            workspace.prepare(project)
+            return project, workspace.preview_catalog([]), None
+
+    @contextmanager
+    def _prepare(self, options, *, refresh_blueprints=False):
         paths = ToolPaths.load()
         engine = paths.require("engine_root", override=options.engine_root)
-        game = Game.open(paths, game_root=options.game_root)
-        check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
         with engine_slot(f"Build {self.name}"), BuildRun.create(
                 self.mod, output_root=options.output_root) as run:
-            project = self.copy_project(run.scratch / "cook/Project")
+            game = Game.open(paths, game_root=options.game_root)
+            check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
+            project, rows, cook_log = self._project_inputs(run, engine, game, refresh_blueprints)
             stock = self._prepare_stock(run, game)
-            workspace = Workspace(REPO / "Tmp/BlueprintText" / f"{self.name}-cook-{uuid4().hex}", engine)
-            with project_operation(project):
-                workspace.prepare(project)
-                rows = workspace.preview_catalog([])
-                packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
+            packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
             stock_packages = list(stock.expected) if stock else []
             if {p.casefold() for p in packages} & {p.casefold() for p in stock_packages}:
                 raise ValueError("A stock destination is also an authored project package")
             if stock and not stock.children.keys() <= set(packages):
                 raise ValueError(f"Missing saved project children: {stock.children.keys() - set(packages)}")
             tagged = self._tagged_packages(packages)
-            if packages:
+            if cook_log:
+                _stage_cooked(run, project, packages, cook_log)
+            elif packages:
                 cook_assets(run, project, engine, packages, tagged)
             packages = packages + stock_packages
             cook = CookedProject(run, project, engine, tuple(packages))
@@ -209,7 +226,10 @@ class ProjectMod:
         return ValidatedRelease(self.layout, options)
 
     def build(self, options: BuildOptions = BuildOptions()) -> Candidate:
-        with self._prepare(options) as (run, game, check, validation, changes):
+        return self._build(options)
+
+    def _build(self, options, *, refresh_blueprints=False):
+        with self._prepare(options, refresh_blueprints=refresh_blueprints) as (run, game, check, validation, changes):
             return package_release(run, game, check, changes, producer=options.producer,
                                    allow_dirty_source=options.allow_dirty_source,
                                    validation=validation, layout=self.layout)
@@ -244,20 +264,60 @@ class PatchMod(ProjectMod, StockEdits):
 
         return refresh(self, self._imports, options)
 
+    def build(self, options: BuildOptions = BuildOptions(), *, refresh_blueprints=False) -> Candidate:
+        """Optionally accept missing or outdated imports before cooking the saved project."""
+        if refresh_blueprints and not self._imports:
+            raise ValueError("Declare imported Blueprints before requesting refresh")
+        return self._build(options, refresh_blueprints=refresh_blueprints)
+
+    def _project_inputs(self, run, engine, game, refresh_blueprints):
+        if not self._imports:
+            return super()._project_inputs(run, engine, game, refresh_blueprints)
+        from .blueprint_import import pending, refresh_inputs, refresh_workspace
+
+        if sys.platform != "win32":
+            raise RuntimeError("Blueprint import currently requires Windows editor support")
+        for phase in ("cook", "after-refresh"):
+            work = run.scratch / phase
+            project = copy_project(self.mod, work / "Project", project_file=self.project_file,
+                                   empty_content=not (self.project_file.parent / "Content").exists())
+            rows, log = self._inspect_and_cook(project, engine, game, work)
+            needed = pending(rows, game.steam_build_id, self._imports)
+            if not needed:
+                return project, rows, log
+            if not refresh_blueprints or phase == "after-refresh":
+                raise ValueError(f"Missing or outdated Blueprint inputs: {sorted(needed)}")
+            with refresh_workspace(self) as update:
+                refresh_inputs(self, project, engine, game, self._imports, rows, needed, update)
+
+    def _inspect_and_cook(self, project, engine, game, work):
+        from tools.UnrealEditorSupport.project_support import run_in_fresh_project
+        from .blueprint_import import catalog, source_packages
+
+        # Mixed serialization needs separate cooker processes with different flags.
+        if not isinstance(self.tagged, bool):
+            return catalog(project, engine, work), None
+        packages = source_packages(project)
+        if not packages:
+            return {}, None
+        write(project.parent / "import.json", dict(step="cook", packages=packages,
+              steamBuildId=game.steam_build_id, imports=list(self._imports)))
+        output = work / "support"
+        run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
+                             Path(__file__).with_name("_import_blueprints.py"),
+                             _cook_flags("tagged" if self.tagged else "unversioned"))
+        if (project.parent / "completed.txt").read_text(encoding="utf-8") != "cook":
+            raise RuntimeError(f"Incomplete project inspection: {output}")
+        return read(project.parent / "catalog.json"), output / "load-unreal.log"
+
     def _prepare_stock(self, run, game):
-        if self._imports:
-            from .blueprint_import import pending
-            if pending(self.project_file, game, self._imports):
-                raise ValueError("Run refresh_blueprints() before building the changed stock inputs")
         if self._overrides:
             return ProjectStock(run, game, self.project_file, self._overrides.values())
 
     def _verify_entry(self, run, game, container, packages):
         if not self._imports:
             return {}
-        from .blueprint_import import verify_roles
-
-        return verify_roles(self.project_file, packages)
+        return dict(importedBlueprints=sorted(self._imports))
 
     @staticmethod
     def from_stock(name: str, *, ini: str | Path | None = None, ini_schema: str | None = None) -> StockMod:

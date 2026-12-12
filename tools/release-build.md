@@ -157,7 +157,8 @@ them independently on a disposable copy with
 
 Use `PatchMod.import_blueprint()` for a data-only Actor Blueprint that will
 be edited in the project. It returns the same property and component selectors
-as `override()`. Call `refresh_blueprints()` explicitly before `build()`.
+as `override()`. Use `build(refresh_blueprints=True)` to allow the producer
+to update missing or outdated project inputs before cooking.
 
 ```python
 mod = PatchMod(Path(__file__).parent / "Project/Voyage.uproject")
@@ -169,8 +170,7 @@ view.replace("IntegratedCableLength", 6000)
 cable = mod.import_blueprint("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
 cable.precondition("MaxLengthBase", "<=", 6000)
 cable.replace("MaxLengthBase", 6000)
-mod.refresh_blueprints()
-candidate = mod.build()
+candidate = mod.build(refresh_blueprints=True)
 ```
 
 Declare all imported packages before refreshing. The project must supply
@@ -185,16 +185,35 @@ It cannot recover executable Blueprint graphs.
 - On the same Steam build, only missing files are restored. Existing assets
   keep their edits, even if the Python recipe changed. Use
   [BlueprintText](blueprint-workspace.md) to edit current values.
-- A different Steam build triggers a fresh import of the owned assets using
-  the recipe. Review the changes and reapply any manual edits you still need.
+- The API reapplies the recipe to inputs from a different Steam build.
+  Review the changes and reapply any manual edits you still need.
   Replaced files are backed up under `Tmp/<Mod>/refresh-*/previous/`.
 
-Keep `Project/BlueprintSources.json` with the assets. It records the game
-build and separates overrides from dependencies. A missing marker alongside
-existing assets cannot establish ownership. Restore the marker from source
-control before retrying. On an import failure, inspect the reported refresh
-directory and check the project declarations against the game's mappings.
-The producer stops before packaging stale project content.
+The importer marks every saved input with `VoyageTools.SteamBuildId`.
+Each imported Blueprint records the direct dependencies created for it in
+`VoyageTools.SourceDependencies`, including its imported parent and string
+tables. This lets refresh detect missing stubs without extracting stock
+packages on a warm build. Editor-only inputs also carry `BlueprintText.Role=stub`.
+Keep [asset metadata](blueprint-text.md#editor-asset-tags) intact when editing.
+
+For a current project with imported Blueprints and one serialization mode
+(`tagged=False` or `True`), a single Unreal process loads the native modules,
+reads the tags, selects the release packages and cooks that same copy.
+If refresh is needed, the editor stops before cooking. Python verifies and
+accepts the updated assets into the maintained project, then takes a fresh
+copy for the build. Initial import, repair and mixed serialization can
+require additional editor processes.
+
+Use `mod.refresh_blueprints()` on its own to update sources without a release.
+It returns the project-relative paths it changed, or an empty list when all
+inputs are current. Calling it separately before `build()` adds an editor
+pass. Plain `build()` and `verify()` reject missing or outdated imports.
+
+If an existing import destination has no source build tag, refresh stops to
+protect authored content. Review the asset and restore its tagged version
+from source control if appropriate. On an import failure, inspect the
+reported refresh directory and check the project declarations against the
+game's mappings.
 
 ## Release container verification
 

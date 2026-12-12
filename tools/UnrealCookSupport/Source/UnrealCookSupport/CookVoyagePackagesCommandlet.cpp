@@ -2,6 +2,7 @@
 
 #include "HAL/FileManager.h"
 #include "Misc/App.h"
+#include "Misc/CommandLine.h"
 #include "Misc/FileHelper.h"
 #include "Templates/UnrealTemplate.h"
 #include "Misc/PackageName.h"
@@ -22,6 +23,8 @@ constexpr TCHAR PackageSeparator[] = TEXT("+");
 constexpr TCHAR GameRoot[] = TEXT("/Game/");
 constexpr TCHAR CookedPlatform[] = TEXT("Cooked/Windows");
 constexpr TCHAR ContentDirectory[] = TEXT("Content");
+
+int32 CookInventory(TArray<FString> Packages, const FString& Params);
 }
 
 UCookVoyagePackagesCommandlet::UCookVoyagePackagesCommandlet()
@@ -44,6 +47,26 @@ int32 UCookVoyagePackagesCommandlet::Main(const FString& Params)
         UE_LOG(LogTemp, Error, TEXT("Supply one nonempty package manifest, without a direct Package argument."));
         return 1;
     }
+    return CookInventory(MoveTemp(Packages), Params);
+}
+
+int32 UVoyageCookLibrary::CookPackages(const TArray<FString>& Packages)
+{
+    const FString Params = FCommandLine::Get();
+    FString DirectPackage;
+    if (!IsRunningCookCommandlet() || Packages.IsEmpty() ||
+        FParse::Value(*Params, DirectPackageArgument, DirectPackage))
+    {
+        UE_LOG(LogTemp, Error, TEXT("Expected a cook process and one explicit package inventory."));
+        return 1;
+    }
+    return CookInventory(Packages, Params);
+}
+
+namespace
+{
+int32 CookInventory(TArray<FString> Packages, const FString& Params)
+{
     TSet<FName> Seen;
     for (FString& Package : Packages)
     {
@@ -86,4 +109,5 @@ int32 UCookVoyagePackagesCommandlet::Main(const FString& Params)
         }
     }
     return 0;
+}
 }

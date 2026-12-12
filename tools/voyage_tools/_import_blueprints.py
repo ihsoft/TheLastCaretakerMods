@@ -2,6 +2,7 @@
 
 import json
 from pathlib import Path
+import sys
 
 import unreal
 
@@ -9,7 +10,8 @@ import unreal
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
 plan = json.loads((root / "import.json").read_text(encoding="utf-8"))
 lib = unreal.EditorAssetLibrary
-bridge = unreal.StockBlueprintLibrary
+if plan["step"] not in ("catalog", "cook"):
+    bridge = unreal.StockBlueprintLibrary
 tools = unreal.AssetToolsHelpers.get_asset_tools()
 
 
@@ -21,7 +23,40 @@ def create(package, cls, factory):
     return asset
 
 
-def save(asset, stub):
+def catalog():
+    rows = {}
+    for package in plan["packages"]:
+        asset = lib.load_asset(package)
+        if not asset or asset.get_path_name().split(".")[0] != package:
+            raise ValueError(f"Cannot load project package {package}")
+        rows[package] = dict(
+            role=lib.get_metadata_tag(asset, "BlueprintText.Role") or "unclassified",
+            build=lib.get_metadata_tag(asset, "VoyageTools.SteamBuildId"),
+            dependencies=lib.get_metadata_tag(asset, "VoyageTools.SourceDependencies"),
+            blueprint=isinstance(asset, unreal.Blueprint))
+    (root / "catalog.json").write_text(json.dumps(rows), encoding="utf-8")
+    return rows
+
+
+def cook():
+    # Use the same selection and freshness checks as the host Python process.
+    sys.dont_write_bytecode = True
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+    from tools.voyage_tools.blueprint_import import pending
+    from tools.voyage_tools.project_mod import project_packages
+
+    rows = catalog()
+    if pending(rows, plan["steamBuildId"], plan["imports"]):
+        return  # The host must accept updated sources before taking a new copy.
+    packages = project_packages(root / "Content", rows)
+    if unreal.VoyageCookLibrary.cook_packages(packages) != 0:
+        raise RuntimeError("Cooking imported Blueprints failed")
+
+
+def save(asset, stub, sources=None):
+    lib.set_metadata_tag(asset, "VoyageTools.SteamBuildId", plan["steamBuildId"])
+    if sources is not None:
+        lib.set_metadata_tag(asset, "VoyageTools.SourceDependencies", json.dumps(sources))
     if stub:
         lib.set_metadata_tag(asset, "BlueprintText.Role", "stub")
     if not lib.save_loaded_asset(asset, False):
@@ -101,8 +136,8 @@ def author():
                 restore(cdo, entry)
             elif entry["kind"] == "native":
                 restore(unreal.find_object(cdo, name), entry)
-        save(asset, bp["stub"])
+        save(asset, bp["stub"], bp["sources"])
 
 
-{"dependencies": dependencies, "read": read_stock, "author": author}[plan["step"]]()
+{"catalog": catalog, "cook": cook, "dependencies": dependencies, "read": read_stock, "author": author}[plan["step"]]()
 (root / "completed.txt").write_text(plan["step"], encoding="utf-8")

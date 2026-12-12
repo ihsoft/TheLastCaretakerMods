@@ -45,7 +45,7 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
     source = descriptor.parent
     _check_path(mod, source)
     entries = [p for p in source.iterdir() if p.name not in {
-        ".gitignore", "Intermediate", "StockAssets.json", "BlueprintSources.json"}]
+        ".gitignore", "Intermediate", "StockAssets.json"}]
     for p in entries:
         _check_tree(p)
         allowed = {"Content", "Config", "EditorSupport", "Tests"} if p.is_dir() else {

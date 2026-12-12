@@ -1,5 +1,7 @@
 """Seed editable data-only Actor Blueprints from the installed game's cooked exports."""
 
+from contextlib import contextmanager
+import json
 from pathlib import Path
 import shutil
 import sys
@@ -11,14 +13,15 @@ from .native import read, run_tool, write
 from .paths import REPO
 
 
-def _references(value, dependencies):
+def _references(value, dependencies, sources):
     if isinstance(value, list):
         for item in value:
-            _references(item, dependencies)
+            _references(item, dependencies, sources)
     if not isinstance(value, dict):
         return
     if "TableId" in value:
         package = value["TableId"].split(".")[0]
+        sources.add(package)
         item = dependencies.setdefault(package, dict(type="StringTable", keys=[]))
         if value["Key"] not in item["keys"]:
             item["keys"].append(value["Key"])
@@ -26,9 +29,10 @@ def _references(value, dependencies):
         package = value["ObjectPath"].split(".")[0]
         kind, _, name = value["ObjectName"].partition("'")
         if name == package.rsplit("/", 1)[1] + "'":
+            sources.add(package)
             dependencies[package] = dict(type=kind)
     for child in value.values():
-        _references(child, dependencies)
+        _references(child, dependencies, sources)
 
 
 def _class_path(ref):
@@ -80,7 +84,7 @@ def _blueprint(asset, changes, stub):
 
 def plan_import(game, work, edits):
     assets = {}
-    plan = dict(blueprints={}, dependencies={})
+    plan = dict(steamBuildId=game.steam_build_id, blueprints={}, dependencies={})
 
     def collect(package):
         if package in assets:
@@ -90,10 +94,14 @@ def plan_import(game, work, edits):
         edit = edits.get(package)
         changes = edit._resolved(asset, collect)[2] if edit else []
         bp = _blueprint(asset, changes, edit is None)
+        sources = set()
         if bp["parent"].startswith("/Game/"):
-            collect(bp["parent"].split(".")[0])
+            parent = bp["parent"].split(".")[0]
+            collect(parent)
+            sources.add(parent)
+        _references(asset.objects, plan["dependencies"], sources)
+        bp["sources"] = sorted(sources)
         plan["blueprints"][package] = bp
-        _references(asset.objects, plan["dependencies"])
         return asset
 
     for package in edits:
@@ -165,60 +173,68 @@ def _asset_file(project, package):
     return path
 
 
-def _state(project):
-    marker = project.parent / "BlueprintSources.json"
-    _check_path(project.parent, marker)
-    if not marker.exists():
+def source_packages(project):
+    content = project.parent / "Content"
+    return sorted("/Game/" + path.relative_to(content).with_suffix("").as_posix()
+                  for path in content.rglob("*.uasset"))
+
+
+def catalog(project, engine, work, *, prepared=False):
+    """Read editor tags from the disposable project, including imported stubs."""
+    from tools.UnrealEditorSupport.project_support import prepare_project
+
+    packages = source_packages(project)
+    if not packages:
         return {}
-    state = read(marker)
-    if (not isinstance(state, dict) or state.get("schema") != 1
-            or not isinstance(state.get("steamBuildId"), str) or not state["steamBuildId"].isdecimal()
-            or not isinstance(state.get("assets"), list) or not state["assets"]
-            or not isinstance(state.get("stubs"), list)):
-        raise ValueError(f"Invalid Blueprint provenance: {marker}")
-    packages = state["assets"] + state["stubs"]
-    if (not all(isinstance(p, str) for p in packages)
-            or len({p.casefold() for p in packages}) != len(packages)):
-        raise ValueError(f"Invalid Blueprint ownership: {marker}")
-    for package in packages:
-        virtual_path(package)
-    return state
+    if not prepared:
+        prepare_project(project, engine, work / "catalog-support")
+    editor_step(project, engine, work, dict(packages=packages), "catalog")
+    return read(project.parent / "catalog.json")
 
 
-def pending(project, game, edits):
-    state = _state(project)
-    if state and set(state["assets"]) != set(edits):
-        raise ValueError("Project Blueprint ownership differs from the import declarations")
-    if not state or state["steamBuildId"] != game.steam_build_id:
-        return True
-    return any(not _asset_file(project, p).is_file() for p in state["assets"] + state["stubs"])
-
-
-def verify_roles(project, packages):
-    state = _state(project)
-    missing = set(state["assets"]) - set(packages)
-    included = set(state["stubs"]) & set(packages)
-    if missing or included:
-        raise ValueError(f"Unexpected Blueprint roles: missing {sorted(missing)}, included stubs {sorted(included)}")
-    return dict(importedBlueprints=state["assets"])
-
-
-def _accept(project, generated, state, before, work, *, current):
-    marker = project.parent / "BlueprintSources.json"
-    updates = {}
-    for package in state["assets"] + state["stubs"]:
-        target = _asset_file(project, package)
-        if current and before.get(target) is not None:
+def pending(rows, steam_build_id, edits):
+    """Only the importer owns stamped inputs. Never claim an existing unmarked file."""
+    required = set(edits)
+    outdated = set()
+    for package, row in rows.items():
+        build = row["build"]
+        if not build:
             continue
+        virtual_path(package)
+        if not build.isdecimal():
+            raise ValueError(f"Invalid VoyageTools.SteamBuildId on {package}")
+        expected = "unclassified" if package in edits else "stub"
+        if row["role"] != expected or (package in edits and not row["blueprint"]):
+            raise ValueError(f"Unexpected imported asset role or changed ownership: {package}")
+        if row["blueprint"]:
+            # Stock soft references include game-only assets. Only track dependencies
+            # actually created by the importer, including string tables.
+            try:
+                sources = json.loads(row["dependencies"] or "null")
+            except json.JSONDecodeError as error:
+                raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}") from error
+            if not isinstance(sources, list) or not all(isinstance(p, str) for p in sources):
+                raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}")
+            for source in sources:
+                virtual_path(source)
+                required.add(source)
+        if build != steam_build_id:
+            outdated.add(package)
+    for package in required & rows.keys():
+        if not rows[package]["build"]:
+            raise ValueError(f"Unmanaged asset lacks VoyageTools.SteamBuildId: {package}")
+    return outdated | (required - rows.keys())
+
+
+def _accept(project, generated, packages, before, work):
+    updates = {}
+    for package in sorted(packages):
+        target = _asset_file(project, package)
         updates[target] = _asset_file(generated, package).read_bytes()
         if not updates[target]:
             raise ValueError(f"Empty imported asset: {package}")
-    if not current:
-        write(work / marker.name, state)
-        updates[marker] = (work / marker.name).read_bytes()
 
-    # Replace only owned inputs. Keep the previous version until the last file
-    # (the build marker) is in place, including on a failed partial update.
+    # Keep the previous files until the whole selection has been accepted.
     def replace(path, data):
         _check_path(project.parent, path)
         path.parent.mkdir(parents=True, exist_ok=True)
@@ -256,7 +272,6 @@ def _accept(project, generated, state, before, work, *, current):
 
 def refresh(mod, edits, options):
     from tools.unreal_coordination import engine_slot
-    from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
     from .game import Game
     from .paths import ToolPaths
     from .project import copy_project
@@ -267,54 +282,69 @@ def refresh(mod, edits, options):
         raise RuntimeError("Blueprint import currently requires the Windows editor support and bounded tool runner")
     paths = ToolPaths.load()
     project = mod.project_file
-    game = Game.open(paths, game_root=options.game_root)
-    if not pending(project, game, edits):
-        return []
     engine = paths.require("engine_root", override=options.engine_root)
     with engine_slot(f"Refresh {mod.name} Blueprints"):
         game = Game.open(paths, game_root=options.game_root)
         game.check_version(mod.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
-        if not pending(project, game, edits):
-            return []
-        state = _state(project)
-        owned = set(state.get("assets", []) + state.get("stubs", []))
-        marker = project.parent / "BlueprintSources.json"
-        current = state.get("steamBuildId") == game.steam_build_id
-        before = {marker: marker.read_bytes() if state else None}
-        for package in owned:
-            path = _asset_file(project, package)
-            before[path] = path.read_bytes() if path.exists() else None
+        with refresh_workspace(mod) as work:
+            source = copy_project(mod.mod, work / "source/Project", project_file=project,
+                                  empty_content=not (project.parent / "Content").exists())
+            rows = catalog(source, engine, work / "source")
+            needed = pending(rows, game.steam_build_id, edits)
+            if not needed:
+                return []
+            return refresh_inputs(mod, source, engine, game, edits, rows, needed, work)
 
-        work = REPO / "Tmp" / mod.name / ("refresh-" + uuid4().hex[:12])
-        _check_path(REPO, work)
-        work.mkdir(parents=True)
-        try:
-            plan, assets = plan_import(game, work, edits)
-            packages = set(plan["blueprints"]) | set(plan["dependencies"])
-            if owned - packages or (current and packages != owned):
-                raise ValueError("Stock dependency set changed. Review the maintained project before refresh")
-            generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True)
-            prepare_project(generated, engine, work / "support")
-            prepare_provider(generated, engine, work / "import-support",
-                             REPO / "tools/UnrealStockBlueprint/UnrealStockBlueprint.uplugin")
-            reconstruct(generated, engine, work, plan, assets)
-            _verify_import(mod, game, generated, engine, work, edits, assets)
-            if Game.open(paths, game_root=options.game_root).steam_build_id != game.steam_build_id:
-                raise RuntimeError("Game changed during Blueprint import")
-            new_state = dict(schema=1, steamBuildId=game.steam_build_id, engine="UE5_8",
-                             method="Data-only Blueprint import via Unreal reflection",
-                             assets=sorted(edits), stubs=sorted(packages - set(edits)))
-            changed = _accept(project, generated, new_state, before, work, current=current)
-        except BaseException as error:
-            error.add_note(f"Blueprint refresh failed: {work}")
-            raise
-        _check_tree(work)
-        for entry in work.iterdir():
-            if entry.name != "previous":
-                if entry.is_dir():
-                    shutil.rmtree(entry)
-                else:
-                    entry.unlink()
-        if not (work / "previous").exists():
-            work.rmdir()
-    return changed
+
+@contextmanager
+def refresh_workspace(mod):
+    work = REPO / "Tmp" / mod.name / ("refresh-" + uuid4().hex[:12])
+    _check_path(REPO, work)
+    work.mkdir(parents=True)
+    try:
+        yield work
+    except BaseException as error:
+        error.add_note(f"Blueprint refresh failed: {work}")
+        raise
+    _check_tree(work)
+    for entry in work.iterdir():
+        if entry.name != "previous":
+            if entry.is_dir():
+                shutil.rmtree(entry)
+            else:
+                entry.unlink()
+    if not (work / "previous").exists():
+        work.rmdir()
+
+
+def refresh_inputs(mod, source, engine, game, edits, rows, needed, work):
+    from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
+    from .game import Game
+    from .paths import ToolPaths
+    from .project import copy_project
+
+    project = mod.project_file
+    plan, assets = plan_import(game, work, edits)
+    packages = set(plan["blueprints"]) | set(plan["dependencies"])
+    owned = {p for p, row in rows.items() if row["build"]}
+    if (needed | owned) - packages:
+        raise ValueError("Stock dependency set changed. Review the maintained project before refresh")
+    conflicts = (packages & rows.keys()) - owned
+    if conflicts:
+        raise ValueError(f"Unmanaged assets at import destinations: {sorted(conflicts)}")
+    updates = needed | (packages - rows.keys())
+    before = {_asset_file(project, p): _asset_file(source, p).read_bytes() for p in updates & owned}
+
+    generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True)
+    prepare_project(generated, engine, work / "support")
+    prepare_provider(generated, engine, work / "import-support",
+                     REPO / "tools/UnrealStockBlueprint/UnrealStockBlueprint.uplugin")
+    reconstruct(generated, engine, work, plan, assets)
+    imported = catalog(generated, engine, work, prepared=True)
+    if (imported.keys() != packages or pending(imported, game.steam_build_id, edits)
+            or any(not row["build"] for row in imported.values())):
+        raise ValueError("Incomplete source metadata on reconstructed editor assets")
+    _verify_import(mod, game, generated, engine, work, edits, assets)
+    if Game.open(ToolPaths.load(), game_root=game.root).steam_build_id != game.steam_build_id:
+        raise RuntimeError("Game changed during Blueprint import")
+    return _accept(project, generated, updates, before, work)

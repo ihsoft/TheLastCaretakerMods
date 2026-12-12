@@ -29,12 +29,12 @@ changes before publication and never include it in the Vortex ZIP.
 ## Shared mod pipeline
 
 Normal authoring, build and test work starts at the mod's indexed public
-command. When implementing or unifying those commands, import
-[`VoyageModPipeline.psm1`](VoyageModPipeline.psm1). Its functions provide the
-repeated mechanics; the mod supplies its inputs, assertions and packaging policy.
-Launch these entry points through the [shared PowerShell launcher](powershell-execution.md).
-Reserve the
-[Unreal queue](unreal-coordination.md) around the whole build or editor test.
+command. Python producers use [Voyage Tools](release-build.md#python-builds).
+PowerShell producers import [`VoyageModPipeline.psm1`](VoyageModPipeline.psm1)
+and supply mod-specific inputs, assertions and packaging policy. Run them
+through the [shared PowerShell launcher](powershell-execution.md).
+Both pipelines reserve the [Unreal queue](unreal-coordination.md) for the
+whole build or editor test.
 
 | Function | Interface and result |
 | --- | --- |
@@ -113,7 +113,10 @@ through a fresh BPT preview before committing; exported JSON stays temporary.
 
 ### Asset source-build markers
 
-For independently refreshed groups of game-derived assets, keep a small JSON
+For [editable stock Blueprints in Voyage Tools](release-build.md#importing-editable-stock-blueprints),
+the importer stores provenance on the individual assets.
+
+For independently refreshed groups in the PowerShell pipeline, keep a small JSON
 marker with `schemaVersion: 1` and a decimal-string `steamBuildId`. After the
 explicit refresh and its output validation, use `Set-VoyageModAssetSourceBuild`
 to write the marker in the run; accept it after the corresponding assets.
@@ -129,6 +132,9 @@ that pin does not make stale source inputs current. Recipe changes must be
 applied by their author through the owning updater.
 
 ### Cook and container stages
+
+The following stages describe the PowerShell pipeline. For Python asset
+discovery and cooking, see [maintained Unreal projects](release-build.md#maintained-unreal-projects).
 
 The mod supplies one explicit `/Game/` package inventory. Cook, staging and exact
 container verification consume that same inventory; do not maintain duplicate

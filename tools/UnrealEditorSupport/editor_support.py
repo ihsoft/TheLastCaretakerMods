@@ -199,7 +199,8 @@ def recover(project):
     return True
 
 
-def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_plugins=()):
+def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_plugins=(),
+          after_load=None, arguments=()):
     require(all(IDENTIFIER.fullmatch(name) for name in disabled_plugins),
             'Invalid plugin name in load-probe exclusions')
     require(not {name.casefold() for name in disabled_plugins}.intersection(
@@ -207,12 +208,14 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
         'Cannot exclude a plugin required by the load probe')
     report = output / 'loaded.json'
     script = output / 'load-plugin.py'
+    followup = f'import runpy\nrunpy.run_path({str(after_load)!r}, run_name="__main__")\n' if after_load else ''
     script.write_text('import unreal, json, ctypes\nfrom pathlib import Path\n' +
                      'kernel = ctypes.WinDLL("kernel32", use_last_error=True)\n' +
                      'kernel.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]\nkernel.GetModuleHandleW.restype = ctypes.c_void_p\n' +
                      f'for name in {names!r}:\n    unreal.load_module(name)\n' +
                      '    assert kernel.GetModuleHandleW("UnrealEditor-" + name + ".dll"), "Module DLL not loaded: " + name\n' +
-                     f'Path({str(report)!r}).write_text(json.dumps({{"status":"passed","modules":{names!r}}}))\n', encoding='utf-8')
+                     f'Path({str(report)!r}).write_text(json.dumps({{"status":"passed","modules":{names!r}}}))\n' +
+                     followup, encoding='utf-8')
     # Validate the plugin we just attached even when a previous UBT invocation
     # disabled it in a target receipt. attach has already checked the project's
     # explicit choice. The next ordinary project build replaces that stale receipt.
@@ -223,7 +226,7 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
     runner([engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', project,
             '-EnablePlugins=' + enabled, *excluded, '-run=pythonscript', '-script=' + str(script),
             '-unattended', '-nop4', '-nosplash', '-nullrhi', '-ddc=NoZenLocalFallback',
-            '-abslog=' + str(output / 'load-unreal.log')], output / 'load.log')
+            *arguments, '-abslog=' + str(output / 'load-unreal.log')], output / 'load.log')
     require(read(report) == {'status': 'passed', 'modules': names}, 'Editor did not confirm all support modules')
 
 

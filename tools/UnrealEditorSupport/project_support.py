@@ -34,10 +34,7 @@ def source_tree(source, overlays=()):
     return source, files
 
 
-def prepare_provider(project, engine, output, source, overlays=(), *, builder=None, loader=None, disabled_plugins=()):
-    builder = builder or support.build_package
-    loader = loader or support.probe
-    project, engine, output = map(support.unlinked, (project, engine, output))
+def _resolve_provider(project, engine, output, source, overlays, builder):
     support.require(not output.exists(), 'Provider output already exists')
     support.require(output.is_relative_to(support.ROOT / 'Tmp'), 'Provider output must be below repository Tmp')
     source, files = source_tree(source, overlays)
@@ -66,7 +63,18 @@ def prepare_provider(project, engine, output, source, overlays=(), *, builder=No
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(value)
         package = builder(composed / source.name, engine, output)
-    status = support.attach(project, package, engine, output, loader, disabled_plugins=disabled_plugins)
+    return snapshot, package, reuse
+
+
+def prepare_provider(project, engine, output, source, overlays=(), *, builder=None, loader=None, disabled_plugins=()):
+    project, engine, output = map(support.unlinked, (project, engine, output))
+    snapshot, package, reuse = _resolve_provider(project, engine, output, source, overlays, builder or support.build_package)
+    identity = snapshot['engineBuildId']
+    name = Path(source).stem
+    cache = project.parent / 'Saved/UnrealEditorSupport/inputs' / (name + '.json')
+    installed = project.parent / 'Plugins' / name
+    built = reuse is None
+    status = support.attach(project, package, engine, output, loader or support.probe, disabled_plugins=disabled_plugins)
     if built:
         provider_cache.publish(snapshot, installed, output)
     # Never mark changed sources current after a failed build, attach or load.
@@ -88,7 +96,7 @@ def prepare_provider(project, engine, output, source, overlays=(), *, builder=No
     return result
 
 
-def prepare_project(project, engine, output, *, disabled_plugins=()):
+def _project_entries(project):
     """An absent declaration means no owner-supplied native dependencies."""
     project = support.unlinked(project)
     declaration = support.unlinked(project.parent / 'EditorSupport.json')
@@ -108,6 +116,47 @@ def prepare_project(project, engine, output, *, disabled_plugins=()):
         support.require(not modules.intersection(n.casefold() for n in provided), 'Duplicate project support module')
         names.add(source.stem.casefold()); modules.update(n.casefold() for n in provided)
         entries.append((source, entry.get('overlays', [])))
+    return entries
+
+
+def prepare_project(project, engine, output, *, disabled_plugins=()):
+    entries = _project_entries(project)
     return [prepare_provider(project, engine, Path(output) / source.stem, source, overlays,
                              disabled_plugins=disabled_plugins)
             for source, overlays in entries]
+
+
+def run_in_fresh_project(project, engine, output, providers, script, arguments):
+    """Load all native modules and run the consumer in one disposable editor process."""
+    project, engine, output = map(support.unlinked, (project, engine, output))
+    plugins = project.parent / 'Plugins'
+    support.require(project.is_relative_to(support.ROOT / 'Tmp') and not plugins.exists()
+                    and not (project.parent / 'Saved').exists(), 'Expected a fresh temporary project')
+    entries = _project_entries(project) + [(source, ()) for source in providers]
+    original = project.read_bytes()
+    modules, installed = [], {}
+
+    def collect(project, engine, names, output):
+        modules.extend(names)
+
+    try:
+        for source, overlays in entries:
+            name = source.stem
+            folder = output / name
+            snapshot, package, reuse = _resolve_provider(project, engine, folder, source, overlays, support.build_package)
+            support.attach(project, package, engine, folder, collect)
+            installed[name] = snapshot, package, reuse
+        support.probe(project, engine, modules, output, plugin=','.join(installed),
+                      after_load=script, arguments=arguments)
+        for name, (snapshot, package, reuse) in installed.items():
+            support.require(support.tree(package) == support.tree(plugins / name),
+                            'Installed support changed during editor load')
+            if reuse is None:
+                provider_cache.publish(snapshot, package, output / name)
+        provider_cache.prune()
+    except BaseException:
+        if not support.recovery_path(project).exists():
+            project.write_bytes(original)
+            for name in installed:
+                support.remove_owned(plugins / name, plugins)
+        raise

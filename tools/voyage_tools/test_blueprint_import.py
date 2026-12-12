@@ -1,78 +1,64 @@
 from pathlib import Path
 from tempfile import TemporaryDirectory
-from types import SimpleNamespace
 import unittest
 
-from .blueprint_import import _accept, _asset_file, pending, verify_roles
-from .native import write
+from .blueprint_import import _accept, _asset_file, pending
 from .paths import REPO
 
 
 class BlueprintImportTests(unittest.TestCase):
     def setUp(self):
-        tmp = TemporaryDirectory(dir=REPO / "Tmp")
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name)
-        self.project = self.root / "Project/Voyage.uproject"
-        self.generated = self.root / "New/Voyage.uproject"
-        self.marker = self.project.parent / "BlueprintSources.json"
-        self.game = SimpleNamespace(steam_build_id="10")
+        self.build = "10"
         self.edits = ["/Game/A", "/Game/B"]
-        self.state = dict(schema=1, steamBuildId="10", assets=self.edits, stubs=["/Game/Parent"])
-        for package in self.edits + self.state["stubs"]:
-            path = _asset_file(self.generated, package)
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(b"import")
-        self.a, self.b = [_asset_file(self.project, p) for p in self.edits]
-        self.assertTrue(pending(self.project, self.game, self.edits))
-        _accept(self.project, self.generated, self.state, {}, self.root, current=False)
+        self.rows = {
+            "/Game/A": dict(build="10", role="unclassified", blueprint=True, dependencies='["/Game/Parent"]'),
+            "/Game/B": dict(build="10", role="unclassified", blueprint=True, dependencies="[]"),
+            "/Game/Parent": dict(build="10", role="stub", blueprint=True, dependencies='["/Game/Table"]'),
+            "/Game/Table": dict(build="10", role="stub", blueprint=False),
+            "/Game/Extra": dict(build="", role="unclassified", blueprint=True),
+        }
 
-    def snapshot(self):
-        return {p: p.read_bytes() for p in self.project.parent.rglob("*") if p.is_file()}
+    def test_updates_only_missing_or_outdated_sources(self):
+        self.assertEqual(pending({}, self.build, self.edits), set(self.edits))
+        self.assertFalse(pending(self.rows, self.build, self.edits))
+        del self.rows["/Game/Table"]
+        self.rows["/Game/B"]["build"] = "9"
+        self.assertEqual(pending(self.rows, self.build, self.edits), {"/Game/B", "/Game/Table"})
+        self.build = "11"
+        self.assertEqual(pending(self.rows, self.build, self.edits), {*self.edits, "/Game/Parent", "/Game/Table"})
 
-    def test_repair_preserves_existing_edits_and_version_change_refreshes(self):
-        self.a.write_bytes(b"edited")
-        self.assertFalse(pending(self.project, self.game, self.edits))
-        self.b.unlink()
-        self.assertTrue(pending(self.project, self.game, self.edits))
-        changed = _accept(self.project, self.generated, self.state, self.snapshot(), self.root, current=True)
-        self.assertEqual(changed, ["Content/B.uasset"])
-        self.assertEqual(self.a.read_bytes(), b"edited")
-        write(self.marker, dict(self.state, steamBuildId="9"))
-        self.assertTrue(pending(self.project, self.game, self.edits))
-        _accept(self.project, self.generated, self.state, self.snapshot(), self.root, current=False)
-        self.assertFalse(pending(self.project, self.game, self.edits))
-        self.assertEqual(self.a.read_bytes(), b"import")
-        self.assertEqual((self.root / "previous/Content/A.uasset").read_bytes(), b"edited")
+    def test_unmarked_inputs_cannot_be_claimed_on_game_update(self):
+        self.build = "11"
+        for package in ["/Game/A", "/Game/Parent", "/Game/Table"]:
+            rows = dict(self.rows)
+            rows[package] = dict(rows[package], build="")
+            with self.assertRaisesRegex(ValueError, "Unmanaged"):
+                pending(rows, self.build, self.edits)
 
-    def test_concurrent_edit_rolls_back_earlier_replacements(self):
-        self.a.write_bytes(b"original")
-        before = self.snapshot()
-        self.b.write_bytes(b"concurrent")
-        with self.assertRaisesRegex(RuntimeError, "Concurrent"):
-            _accept(self.project, self.generated, self.state, before, self.root, current=False)
-        self.assertEqual(self.a.read_bytes(), b"original")
-        self.assertEqual(self.b.read_bytes(), b"concurrent")
-        self.assertEqual(self.marker.read_bytes(), before[self.marker])
-
-    def test_release_may_add_authored_assets_but_never_import_stubs(self):
-        verify_roles(self.project, self.edits + ["/Game/Extra"])
-        for packages in [self.edits[:1], self.edits + self.state["stubs"]]:
-            with self.assertRaisesRegex(ValueError, "roles"):
-                verify_roles(self.project, packages)
-
-    def test_missing_marker_cannot_overwrite_existing_project_assets(self):
-        self.marker.unlink()
-        self.a.write_bytes(b"edited")
-        before = self.snapshot()
-        with self.assertRaisesRegex(RuntimeError, "unmanaged"):
-            _accept(self.project, self.generated, self.state, {}, self.root, current=False)
-        self.assertEqual(self.snapshot(), before)
-
-    def test_stale_marker_cannot_change_ownership(self):
-        self.game.steam_build_id = "11"
+    def test_imported_stubs_cannot_ship_and_overrides_cannot_become_stubs(self):
         with self.assertRaisesRegex(ValueError, "ownership"):
-            pending(self.project, self.game, self.edits[:1])
-        write(self.marker, dict(self.state, stubs=["/Game/a"]))
-        with self.assertRaisesRegex(ValueError, "ownership"):
-            pending(self.project, self.game, self.edits)
+            pending(self.rows, self.build, self.edits[:1])
+        self.rows["/Game/Table"]["role"] = "unclassified"
+        with self.assertRaisesRegex(ValueError, "role"):
+            pending(self.rows, self.build, self.edits)
+
+    def test_partial_refresh_preserves_edits_and_rolls_back_on_conflict(self):
+        with TemporaryDirectory(dir=REPO / "Tmp") as tmp:
+            root = Path(tmp)
+            project, generated = root / "Project/Voyage.uproject", root / "New/Voyage.uproject"
+            for package in self.edits:
+                path = _asset_file(generated, package)
+                path.parent.mkdir(parents=True, exist_ok=True)
+                path.write_bytes(b"import")
+            a, b = [_asset_file(project, p) for p in self.edits]
+            a.parent.mkdir(parents=True)
+            a.write_bytes(b"edited")
+            _accept(project, generated, {"/Game/B"}, {}, root)
+            self.assertEqual(a.read_bytes(), b"edited")
+            before = {a: a.read_bytes(), b: b.read_bytes()}
+            b.write_bytes(b"concurrent")
+            with self.assertRaisesRegex(RuntimeError, "Concurrent"):
+                _accept(project, generated, self.edits, before, root)
+            self.assertEqual(a.read_bytes(), b"edited")
+            self.assertEqual(b.read_bytes(), b"concurrent")
+            self.assertEqual((root / "previous/Content/A.uasset").read_bytes(), b"edited")

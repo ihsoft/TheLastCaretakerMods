@@ -292,6 +292,18 @@ class ProjectSupportTests(unittest.TestCase):
             self.prepare(loader=fail, disabled_plugins=('PendingProvider',))
         self.assertEqual(support.tree(self.project.parent), before)
 
+    def test_fresh_project_load_failure_cannot_publish_or_keep_unverified_provider(self):
+        original = self.project.read_bytes()
+        with patch.object(support, 'build_package', self.build), \
+                patch.object(support, 'probe', side_effect=RuntimeError('load failed')) as load:
+            with self.assertRaisesRegex(RuntimeError, 'load failed'):
+                projects.run_in_fresh_project(self.project, self.engine, self.root / 'combined',
+                                              [self.source], self.root / 'consumer.py', [])
+        self.assertEqual(load.call_args.args[2], ['Native'])
+        self.assertEqual(self.project.read_bytes(), original)
+        self.assertFalse((self.project.parent / 'Plugins/Support').exists())
+        self.assertFalse(self.cache_root.exists())
+
     def test_project_declaration_resolves_owners_and_rejects_duplicate_modules(self):
         support.write(self.project.parent / 'EditorSupport.json', {'schema': 1, 'plugins': [{'source': str(self.source)}]})
         with patch.object(projects, 'prepare_provider', return_value={'status': 'prepared'}) as call:

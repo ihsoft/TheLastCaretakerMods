@@ -148,6 +148,13 @@ and load check. A damaged shared entry is discarded and rebuilt; a consumer's
 load failure still fails the call and rolls back its installation. Cache reuse
 does not suppress that failure or authorize replacing unmanaged project files.
 
+For a fresh disposable copy under `Tmp/`, `run_in_fresh_project` can check
+all declared modules and tool providers in the same editor process that runs
+the consumer's Python operation. It requires a copy without `Plugins/` or
+`Saved/`. The operation runs only after the module checks pass. New shared
+packages are published after the process succeeds. Existing editor projects
+continue to use individual transactional preparation.
+
 After successful preparation, the tool retains at most 32 entries and 2 GiB of
 cache files, evicting the least recently used entries first. A package exceeding
 the byte limit is usable but is not retained. Eviction does not remove installed
