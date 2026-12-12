@@ -108,6 +108,7 @@ namespace AssetText
 using Json = TSharedRef<FJsonObject>;
 using Values = TArray<TSharedPtr<FJsonValue>>;
 constexpr TCHAR Dependencies[] = TEXT("dependencies");
+constexpr TCHAR AssetMetadata[] = TEXT("assetMetadata");
 constexpr TCHAR RootState[] = TEXT("root");
 constexpr TCHAR RootNodeState[] = TEXT("node");
 constexpr TCHAR RootTemplateState[] = TEXT("template");
@@ -469,6 +470,35 @@ bool CheckCallArguments(UBlueprint* BP)
         }
     return true;
 }
+// The editor tag API addresses the asset object in package metadata, not its
+// class, CDO, subobjects or the package's own metadata.
+void ExportAssetMetadata(UObject* Asset, Json Root)
+{
+    const auto* Tags=FMetaData::GetMapForObject(Asset);
+    if(!Tags)return;
+    auto ValuesByName=MakeShared<FJsonObject>();
+    for(const auto& Tag:*Tags)
+    {
+        if(Asset->IsA<UBlueprint>() && Tag.Key==BlueprintPreviewNames::RoleMetadata)continue;
+        ValuesByName->SetStringField(Tag.Key.ToString(),Tag.Value);
+    }
+    if(!ValuesByName->Values.IsEmpty())Root->SetObjectField(AssetMetadata,ValuesByName);
+}
+bool RestoreAssetMetadata(UBlueprint* BP,const FJsonObject& Root)
+{
+    if(!Root.HasField(AssetMetadata))return true;
+    if(!Root.HasTypedField<EJson::Object>(AssetMetadata))return false;
+    TSet<FName> Seen={BlueprintPreviewNames::RoleMetadata};
+    for(const auto& Tag:Root.GetObjectField(AssetMetadata)->Values)
+    {
+        if(Tag.Key.IsEmpty() || Tag.Key.Len()>=NAME_SIZE || Tag.Value->Type!=EJson::String)return false;
+        const FName Key(*Tag.Key);
+        if(Seen.Contains(Key))return false;
+        Seen.Add(Key);
+        BP->GetPackage()->GetMetaData().SetValue(BP,Key,*Tag.Value->AsString());
+    }
+    return true;
+}
 bool Export(const FString& Asset, const FString& Path, const FString& PreviewResources=FString())
 {
     UPackage* Package=LoadPackage(nullptr,*Asset,LOAD_None);
@@ -491,6 +521,7 @@ bool Export(const FString& Asset, const FString& Path, const FString& PreviewRes
     if(!ExportComponentClassOverrides(BP,Root))return false;
     const FString Role=BP->GetOutermost()->GetMetaData().GetValue(BP,BlueprintPreviewNames::RoleMetadata);
     if(!Role.IsEmpty())Root->SetStringField(BlueprintPreviewNames::EditorRole,Role);
+    ExportAssetMetadata(BP,Root);
     if(BP->GetName()!=FPackageName::GetLongPackageAssetName(Asset))
         Root->SetStringField(ATNames::ValueobjectName,BP->GetName());
     Root->SetObjectField(ATNames::Valueproperties,Properties(BP,BP->GetClass()->GetDefaultObject(),BlueprintOwned));
@@ -626,7 +657,7 @@ struct GraphFactory final : FCustomizableTextObjectFactory
 };
 UBlueprint* CreateImport(const FJsonObject& Root)
 {
-    if(!Keys(Root,{ATNames::Valueschema,ATNames::Valueformat,ATNames::Valueasset,ATNames::ValueobjectName,ATNames::Valueparent,ATNames::Valueproperties,ATNames::Valuevariables,ATNames::Valuedefaults,ATNames::Valuegraphs,Dependencies,RootState,Components,Interfaces,WidgetState,NativeDefaults,ComponentClassOverrides,BlueprintPreviewNames::EditorRole}) ||
+    if(!Keys(Root,{ATNames::Valueschema,ATNames::Valueformat,ATNames::Valueasset,ATNames::ValueobjectName,ATNames::Valueparent,ATNames::Valueproperties,ATNames::Valuevariables,ATNames::Valuedefaults,ATNames::Valuegraphs,Dependencies,RootState,Components,Interfaces,WidgetState,NativeDefaults,ComponentClassOverrides,BlueprintPreviewNames::EditorRole,AssetMetadata}) ||
        Root.GetIntegerField(ATNames::Valueschema)!=2 || Root.GetStringField(ATNames::Valueformat)!=ATNames::Valuenative_asset)return nullptr;
     const FString Asset=Root.GetStringField(ATNames::Valueasset);
     if(!Asset.StartsWith(ATNames::Value_Game_) || !FPackageName::IsValidLongPackageName(Asset))return nullptr;
@@ -655,6 +686,8 @@ UBlueprint* CreateImport(const FJsonObject& Root)
         IsWidget?UWidgetBlueprint::StaticClass():UBlueprint::StaticClass(),
         IsWidget?UWidgetBlueprintGeneratedClass::StaticClass():UBlueprintGeneratedClass::StaticClass(),ATNames::ValueBlueprintAssetText);
     if(BP && !Role.IsEmpty())Package->GetMetaData().SetValue(BP,BlueprintPreviewNames::RoleMetadata,*Role);
+    if(BP && !RestoreAssetMetadata(BP,Root))
+    {UE_LOG(LogTemp,Error,TEXT("Invalid or reserved asset metadata on %s"),*Asset);return nullptr;}
     return BP;
 }
 bool PopulateImport(UBlueprint* BP,const TSharedPtr<FJsonObject>& Root,const TSet<UClass*>& PendingClasses)

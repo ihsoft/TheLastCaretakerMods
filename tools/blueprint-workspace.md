@@ -392,6 +392,13 @@ Inheritance ordering and compatible batches are tool-owned. Unsupported
 dependency arrangements produce a diagnostic rather than requiring an agent to
 invent a per-mod build procedure.
 
+Keep exported [asset metadata](blueprint-text.md#editor-asset-tags) unchanged.
+Apply preserves the Blueprint's editor tags and verifies them on fresh export,
+including tags on unchanged peers. A mismatch rolls back the batch. For a
+workspace created before tag capture, the first changed Apply reads the tags
+from the intact packages before rebuilding them. To change tags, use the
+editor and start a fresh export.
+
 Older custom-parent sources without `nativeDefaults` are checked before the
 selected-package write phase. If the asset has native default subobjects, Apply
 requires a fresh export of the intact asset into a new workspace; reapply the
@@ -515,9 +522,9 @@ native property text for scalars, structures and collections.
 It preserves the owned-object tree rather than reconstructing it from text.
 The tool checks the accepted saved package and native snapshot before editing,
 backs up selected packages, then checks the result in fresh Unreal processes.
-Named-object and per-property serialization capture protected state, including
-owned-object identity, untouched localized-text histories and custom serialized
-payloads. Unchanged fields are not reimported; equal subvalues within edited
+The protected snapshot includes the DataAsset's editor tags, owned-object
+identity, untouched localized-text histories and custom serialized payloads.
+Unchanged fields are not reimported; equal subvalues within edited
 structures and collections retain their native state. The freshly reopened result
 must match the native state prepared before saving. Unsupported
 or unstable serialization is a failure; it is not accepted by weakening the

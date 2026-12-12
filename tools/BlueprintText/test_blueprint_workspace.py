@@ -67,7 +67,7 @@ class WorkspaceTests(unittest.TestCase):
         self.backup.parent.mkdir(parents=True, exist_ok=True)
         self.backup.write_bytes(b'original')
         bw.write(self.ws.internal / 'before.json', self.document)
-        bw.write(self.ws.internal / 'baseline.json', {self.document['asset']: dict(source='blueprints/BP_Test.json', bytes='original.uasset', before='before.json', accepted='before.json')})
+        bw.write(self.ws.internal / 'baseline.json', {self.document['asset']: dict(source='blueprints/BP_Test.json', bytes='original.uasset', before='before.json', accepted='before.json', metadataCaptured=True)})
         bw.write(self.ws.manifest, dict(schema=1, project=str(self.project), assets=[dict(source='blueprints/BP_Test.json')]))
 
     def tearDown(self):
@@ -449,6 +449,51 @@ class WorkspaceTests(unittest.TestCase):
                 self.ws.apply()
         self.assertEqual(b'original', self.file.read_bytes())
 
+    def test_asset_metadata_loss_rejected_before_import_and_after_reopen(self):
+        self.document['assetMetadata'] = {'Example.Id': '007', 'Empty': ''}
+        bw.write(self.ws.internal / 'before.json', self.document)
+        changed = self.changed()
+        del changed['assetMetadata']['Empty']
+        bw.write(self.source, changed)
+        with patch.object(self.ws, 'engine_run') as run, self.assertRaisesRegex(ValueError, 'assetMetadata'):
+            self.ws.apply()
+        run.assert_not_called()
+        self.changed()
+        def engine(mode, name, **fields):
+            if mode == 'ImportBatch':
+                self.assertEqual(self.document['assetMetadata'], bw.read(fields['Input'])['assets'][0]['assetMetadata'])
+                self.file.write_bytes(b'rebuilt')
+            elif mode == 'ExportBatch':
+                bw.write(fields['Output'] / '0.native.json', bw.codec.native(changed))
+        with patch.object(self.ws, 'engine_run', side_effect=engine), self.assertRaisesRegex(ValueError, 'fields differ'):
+            self.ws.apply()
+        self.assertEqual(b'original', self.file.read_bytes())
+        self.assertFalse((self.ws.internal / 'recovery.json').exists())
+
+    def test_legacy_baseline_captures_tags_once_before_rebuild(self):
+        baseline = self.ws.baseline()
+        del baseline[self.document['asset']]['metadataCaptured']
+        bw.write(self.ws.internal / 'baseline.json', baseline)
+        changed = self.changed()
+        tags = {'Test.Id': '007'}
+        calls = []
+        def engine(mode, name, **fields):
+            calls.append(name)
+            if name == 'capture':
+                self.assertEqual(b'original', self.file.read_bytes())
+                bw.write(fields['Output'] / '0.native.json', bw.codec.native(dict(self.document, assetMetadata=tags)))
+            elif mode == 'ImportBatch':
+                self.assertEqual(tags, bw.read(fields['Input'])['assets'][0]['assetMetadata'])
+                self.file.write_bytes(b'rebuilt')
+            elif name == 'reopen':
+                bw.write(fields['Output'] / '0.native.json', bw.codec.native(dict(changed, assetMetadata=tags)))
+        with patch.object(self.ws, 'engine_run', side_effect=engine):
+            self.assertEqual('applied', self.ws.apply()['status'])
+            self.assertEqual('unchanged', self.ws.apply()['status'])
+        self.assertEqual(['capture', 'import-0', 'reopen'], calls)
+        self.assertTrue(self.ws.baseline()[self.document['asset']]['metadataCaptured'])
+        self.assertEqual(tags, bw.read(self.source)['assetMetadata'])
+
     def test_success_and_second_noop(self):
         changed = self.changed()
         def engine(mode, name, **fields):
@@ -466,7 +511,7 @@ class WorkspaceTests(unittest.TestCase):
             with self.subTest(fail_commit=fail_commit):
                 self.ws=bw.Workspace(self.ws.root,self.ws.engine);self.ws.project=self.project
                 self.file.write_bytes(b'original')
-                bw.write(self.ws.internal/'baseline.json',{self.document['asset']:dict(source='blueprints/BP_Test.json',bytes='original.uasset',before='before.json',accepted='before.json')})
+                bw.write(self.ws.internal/'baseline.json',{self.document['asset']:dict(source='blueprints/BP_Test.json',bytes='original.uasset',before='before.json',accepted='before.json',metadataCaptured=True)})
                 proposed=bw.codec.add_call(self.document,catalog(),OPERATION,'Call','Calculate')
                 bw.write(self.source,proposed);original=self.source.read_bytes()
                 actual=copy.deepcopy(proposed)
@@ -549,7 +594,7 @@ class WorkspaceTests(unittest.TestCase):
         bw.write(self.ws.internal / 'child.json', child)
         baseline = self.ws.baseline()
         baseline[child['asset']] = dict(source='blueprints/Child.json', bytes='child.uasset',
-                                       before='child.json', accepted='child.json')
+                                       before='child.json', accepted='child.json', metadataCaptured=True)
         bw.write(self.ws.internal / 'baseline.json', baseline)
         new = copy.deepcopy(self.document)
         new['asset'] = '/Game/BP_New'
@@ -714,6 +759,7 @@ class WorkspaceTests(unittest.TestCase):
 
     def test_inheritance_groups_and_forward_reference_diagnostic(self):
         parent = dict(asset='/Game/Parent', parent='/Script/Engine.Actor')
+        parent['assetMetadata'] = {'Note': '/Game/Child.Child_C'}
         child = dict(asset='/Game/Child', parent='/Game/Parent.Parent_C')
         peer = dict(asset='/Game/Peer', parent='/Script/Engine.Actor')
         self.assertEqual([['/Game/Parent', '/Game/Peer'], ['/Game/Child']], [[d['asset'] for d in group] for group in bw.groups([child, parent, peer])])

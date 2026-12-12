@@ -150,6 +150,14 @@ class AssetTextTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, 'editorRole'):
                 compact(document)
 
+    def test_asset_tags_are_opaque_strings_separate_from_stub_role(self):
+        tags = {'A.Id': '0001', 'B.Note': 'line\n"Привет"', 'Empty': ''}
+        source = dict(fixture(), assetMetadata=tags, editorRole='stub')
+        self.assertEqual(native(compact(source))['assetMetadata'], tags)
+        for invalid in (None, [], {'A': 1}, {'x': '', 'X': ''}, {'blueprintTEXT.role': 'stub'}):
+            with self.subTest(tags=invalid), self.assertRaisesRegex(ValueError, 'assetMetadata'):
+                native(dict(compact(source), assetMetadata=invalid))
+
     def test_object_name_independent_of_package_is_preserved(self):
         source = fixture()
         source['asset'] = '/Game/RelocatedPackage'

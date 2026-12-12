@@ -35,6 +35,7 @@ def run(output, engine):
         _, entries = workspace.load()
         for _, source, document in entries:
             assert not {'root', 'components', 'widget'}.intersection(document)
+            assert (document.get('editorRole') == 'stub') == (document['asset'] == assets[0])
             assert document['defaults']['RootComponent'] == 'component value'
             assert any(g['name'] == 'InspectComponent' for g in document['graphs'])
             document['defaults']['RootComponent'] = 'edited component value'
@@ -68,7 +69,7 @@ def run(output, engine):
             assert not (workspace.internal / 'recovery.json').exists()
         finally:
             source.write_bytes(original)
-        result = dict(status='passed', componentFamilies=3, independentDefaults=True,
+        result = dict(status='passed', componentFamilies=3, independentDefaults=True, assetMetadataPreserved=True,
                       actorRootRejected=True, rejectedBatchRestored=True, evidence=str(output))
         write(output / 'result.json', result)
         return result

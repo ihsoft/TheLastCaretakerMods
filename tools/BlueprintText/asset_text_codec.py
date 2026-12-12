@@ -25,7 +25,7 @@ KINDS = {'K2Node_CallFunction': 'call', 'K2Node_Event': 'event',
          'K2Node_Self': 'self', 'K2Node_DynamicCast': 'cast'}
 PIN_SEPARATE = {'PinId', 'PinName', 'Direction', 'LinkedTo',
                 'DefaultValue', 'DefaultObject', 'DefaultTextValue'}
-FIELDS = {'schema', 'format', 'asset', 'objectName', 'parent', 'properties', 'variables', 'defaults', 'graphs', 'dependencies', 'root', 'components', 'interfaces', 'widget', 'editorRole', 'nativeDefaults', 'componentClassOverrides'}
+FIELDS = {'schema', 'format', 'asset', 'objectName', 'parent', 'properties', 'variables', 'defaults', 'graphs', 'dependencies', 'root', 'components', 'interfaces', 'widget', 'editorRole', 'assetMetadata', 'nativeDefaults', 'componentClassOverrides'}
 
 
 def check_keys(obj, allowed, context):
@@ -287,10 +287,23 @@ def pin_alias(node, pin):
     return ('out:' if output else 'in:') + alias
 
 
-def compact(document):
-    check_keys(document, FIELDS, 'native envelope')
+def validate_editor_metadata(document):
     if 'editorRole' in document and document['editorRole'] != 'stub':
         raise ValueError('editorRole must be stub when present')
+    tags = document.get('assetMetadata', {})
+    if not isinstance(tags, dict):
+        raise ValueError('assetMetadata must be a string map')
+    seen = {'blueprinttext.role'}
+    for key, value in tags.items():
+        if (not isinstance(key, str) or not key or not isinstance(value, str)
+                or '\0' in key or '\0' in value or key.lower() in seen):
+            raise ValueError('Invalid, duplicate or reserved assetMetadata tag: ' + str(key))
+        seen.add(key.lower())
+
+
+def compact(document):
+    check_keys(document, FIELDS, 'native envelope')
+    validate_editor_metadata(document)
     validate_components(document)
     validate_interfaces(document)
     if document['schema'] != 2 or document['format'] != 'native-asset':
@@ -407,8 +420,7 @@ def compact(document):
 
 def native(document):
     check_keys(document, FIELDS | {'classes', 'pinTemplates'}, 'compact envelope')
-    if 'editorRole' in document and document['editorRole'] != 'stub':
-        raise ValueError('editorRole must be stub when present')
+    validate_editor_metadata(document)
     validate_components(document)
     validate_interfaces(document)
     if document['schema'] != 2 or document['format'] != 'compact-asset':

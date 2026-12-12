@@ -176,11 +176,23 @@ preserves that name; import recreates it without renaming the package. Omit
 `objectName` when both names match. This also preserves generated-class identities
 used by dependent Blueprints.
 
+### Editor asset tags
+
+Schema 2 carries the Blueprint object's editor metadata in the optional
+`assetMetadata` string map. Keys follow Unreal name semantics. Values are
+opaque strings, including empty strings, leading zeros and literal asset paths.
+Preserve the map as exported. It covers tags returned by
+`EditorAssetLibrary.get_metadata_tag_values` on the asset itself. Package,
+generated-class, CDO and subobject metadata are outside this contract.
+`BlueprintText.Role` is reserved and has a separate representation.
+
 Optional `editorRole: "stub"` preserves the asset's `BlueprintText.Role` editor
 metadata through export/import. No other role value is currently supported;
 absence means unclassified. This is a declaration by the asset creator, not an
 inference about the asset's completeness or release ownership. See the
 [workspace stub workflow](blueprint-workspace.md#editor-stub-identity).
+
+### Supported Blueprint families
 
 The import/export boundary is an ordinary Actor-derived, ActorComponent-derived
 or Widget Blueprint with

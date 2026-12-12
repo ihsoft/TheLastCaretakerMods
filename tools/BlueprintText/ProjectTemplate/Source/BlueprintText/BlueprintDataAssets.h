@@ -190,6 +190,7 @@ TSharedPtr<FJsonObject> Snapshot(UDataAsset* Root)
         Object->Serialize(Archive);Ok&=!Archive.IsError();
         auto Row=MakeShared<FJsonObject>();Row->SetStringField(Class,Object->GetClass()->GetPathName());
         Row->SetNumberField(Flags,uint32(Object->GetFlags()&(RF_Public|RF_Standalone|RF_ArchetypeObject|RF_DefaultSubObject)));
+        if(Object==Root)AssetText::ExportAssetMetadata(Root,Row);
         Row->SetStringField(Bytes,FBase64::Encode(Data));Protected->SetObjectField(Object==Root?Self:Object->GetPathName(Root),Row);
     }
     for(const auto& V:Values){V.P->CopyCompleteValue(V.P->ContainerPtrToValuePtr<void>(V.Owner),V.Data);V.P->DestroyAndFreeValue(V.Data);}

@@ -170,7 +170,8 @@ def groups(sources):
     for index, level in enumerate(result):
         later = [s['asset'] for group in result[index + 1:] for s in group]
         for source in level:
-            text = json.dumps(source)
+            # An editor tag can contain a package path without creating a reference.
+            text = json.dumps({k: v for k, v in source.items() if k != 'assetMetadata'})
             if any(re.search(re.escape(asset) + r'[.\\"]', text) for asset in later):
                 raise ValueError('Selected parent references a later child; this inheritance/reference cycle is unsupported: ' + source['asset'])
     return result
@@ -459,26 +460,48 @@ class Workspace:
         journal_path.unlink()
         return True
 
+    def export_batch(self, documents, name):
+        request = self.run / f'{name}-request.json'
+        write(request, dict(assets=[dict(asset=d['asset']) for d in documents]))
+        output = self.run / ('reopened-native' if name == 'reopen' else f'{name}-native')
+        output.mkdir()
+        self.engine_run('ExportBatch', name, Input=request, Output=output)
+        for i, document in enumerate(documents):
+            native = read(output / f'{i}.native.json')
+            if native['asset'] != document['asset']:
+                raise ValueError('Batch export returned a different asset: ' + document['asset'])
+            yield document, native
+
     def apply(self):
         _, entries = self.load()
         baseline = self.check(entries)
-        changed = sum(1 for _, _, d in entries if d['asset'] in baseline and
-                      codec.compare(read(inside(self.internal, baseline[d['asset']]['accepted'])), d))
+        changed = 0
+        for _, _, document in entries:
+            old = baseline.get(document['asset'])
+            if old:
+                accepted = read(inside(self.internal, old['accepted']))
+                if document.get('assetMetadata', {}) != accepted.get('assetMetadata', {}):
+                    raise ValueError('Preserve exported assetMetadata unchanged: ' + document['asset'])
+                changed += bool(codec.compare(accepted, document))
         added = sum(1 for _, _, d in entries if d['asset'] not in baseline)
         if not changed and not added:
             return dict(status='unchanged', assets=len(entries), changed=0, added=0)
-        levels = groups([d for _, _, d in entries])
+        desired = [dict(d) for _, _, d in entries]
+        levels = groups(desired)
+        self.prepare(self.project)
+        # Older workspaces omitted tags even on tagged assets. Read them from
+        # the still-intact packages once, including unchanged selected peers.
+        uncaptured = [d for d in desired if d['asset'] in baseline and not baseline[d['asset']].get('metadataCaptured')]
+        if uncaptured:
+            for document, original in self.export_batch(uncaptured, 'capture'):
+                if 'assetMetadata' in original:
+                    document['assetMetadata'] = original['assetMetadata']
         # Convert and validate all desired sources before touching any package.
         inputs = []
         for i, level in enumerate(levels):
             path = self.run / f'group-{i}.native.json'
             write(path, {'assets': [codec.native(d) for d in level]})
             inputs.append(path)
-        reopen_request = self.run / 'reopen-request.json'
-        write(reopen_request, dict(assets=[dict(asset=d['asset']) for _, _, d in entries]))
-        reopened = self.run / 'reopened-native'
-        reopened.mkdir()
-        self.prepare(self.project)
         records = []
         legacy = [doc for _, _, doc in entries if 'nativeDefaults' not in doc and doc['parent'] not in
                   ('/Script/Engine.Actor', '/Script/CoreUObject.Object', '/Script/UMG.UserWidget', '/Script/Engine.BlueprintFunctionLibrary')]
@@ -510,9 +533,8 @@ class Workspace:
             for i, path in enumerate(inputs):
                 self.engine_run('ImportBatch', f'import-{i}', Input=path)
             # Reopen all saved packages in one new process, after all import levels.
-            self.engine_run('ExportBatch', 'reopen', Input=reopen_request, Output=reopened)
-            for i, (_, _, document) in enumerate(entries):
-                actual = codec.compact(read(reopened / f'{i}.native.json'))
+            for i, (document, native) in enumerate(self.export_batch(desired, 'reopen')):
+                actual = codec.compact(native)
                 write(self.run / f'reopened-{i}.json', actual)
                 differences = codec.compare_materialized(document, actual)
                 if differences:
@@ -526,7 +548,7 @@ class Workspace:
                 byte_path = self.run / 'accepted' / f'{i}.uasset'
                 byte_path.parent.mkdir(parents=True, exist_ok=True)
                 shutil.copyfile(target(self.project, asset), byte_path)
-                updated[asset] = dict(source=str(source.relative_to(self.root)), bytes=str(byte_path.relative_to(self.internal)),
+                updated[asset] = dict(source=str(source.relative_to(self.root)), bytes=str(byte_path.relative_to(self.internal)), metadataCaptured=True,
                                       before=baseline.get(asset, {}).get('before'), accepted=str((self.run / f'reopened-{i}.json').relative_to(self.internal)))
                 if document != read(self.run / f'reopened-{i}.json'):
                     if source.read_bytes() != proposal_bytes[str(source)]:
@@ -573,7 +595,8 @@ class Workspace:
             resources = source.with_suffix('.resources')
             if resources.exists():
                 shutil.copytree(resources, before.with_suffix('.resources'))
-            baseline[asset] = dict(source=str(source.relative_to(self.root)), bytes=str(byte_path.relative_to(self.internal)), before=str(before.relative_to(self.internal)), accepted=str(before.relative_to(self.internal)))
+            baseline[asset] = dict(source=str(source.relative_to(self.root)), bytes=str(byte_path.relative_to(self.internal)), metadataCaptured=True,
+                                   before=str(before.relative_to(self.internal)), accepted=str(before.relative_to(self.internal)))
             records.append(dict(source=str(source.relative_to(self.root))))
         write(self.internal / 'baseline.json', baseline)
         write(self.manifest, dict(schema=1, project=str(self.project), assets=records))

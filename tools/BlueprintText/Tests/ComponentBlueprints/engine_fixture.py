@@ -10,6 +10,12 @@ tools = unreal.AssetToolsHelpers.get_asset_tools()
 for parent in parents:
     name = 'BP_' + parent.__name__
     path = '/Game/ComponentBlueprintTests/' + name
+    tags = {}
+    if parent == unreal.ActorComponent:
+        tags = {'BlueprintText.Role': 'stub', 'Example.Id': '00073',
+                'Other.Note': 'line 1\n"Привет" /Game/Other.Asset', 'Other.Empty': ''}
+    elif parent == unreal.SceneComponent:
+        tags = {'Example.Id': 'different'}
     if request['stage'] == 'create':
         factory = unreal.BlueprintFactory()
         factory.set_editor_property('parent_class', parent.static_class())
@@ -28,9 +34,12 @@ for parent in parents:
         if parent == unreal.WidgetComponent:
             cdo.set_editor_property('draw_size', unreal.IntPoint(640, 160))
             cdo.set_editor_property('widget_class', unreal.UserWidget.static_class())
+        for key, value in tags.items():
+            unreal.EditorAssetLibrary.set_metadata_tag(bp, key, value)
         assert unreal.EditorAssetLibrary.save_loaded_asset(bp)
     else:
         bp = unreal.load_asset(path)
+        assert {str(k): v for k, v in unreal.EditorAssetLibrary.get_metadata_tag_values(bp).items()} == tags
         cdo = unreal.get_default_object(bp.generated_class())
         assert isinstance(cdo, parent)
         assert cdo.get_editor_property('RootComponent') == 'edited component value'
