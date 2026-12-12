@@ -1,0 +1,10 @@
+# Changelog
+
+## Next
+
+- Research a compact Lazarus Rack at tier 21 for four skill points. Build,
+  repair and dismantle it at your base.
+- Preserve a Human Seed inside a removable Lazarus Pod. The rack draws
+  2.5 kW and needs 100 L/h of fresh water for cooling. It cannot grow humans.
+- Check the pod screen for refrigeration status. If either supply fails,
+  the seed's countdown resumes. Cooling returns automatically with supply.

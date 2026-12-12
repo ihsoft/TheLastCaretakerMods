@@ -28,6 +28,21 @@ A working recipe requires more than a visible entry in the fabricator:
 - Inventory ammunition consumption and weapon ballistics are separate
   consumers. Fabrication/pickup tests do not establish firing compatibility.
 
+## Dismantling a fabricated module
+
+Check both directions of the reference. The item's `DroppedActor` selects
+the class to build. The spawned actor's `VoyageModuleComponent.ItemAsset`
+identifies the item to the maintenance system. Inspect the cooked component
+and verify that its reference resolves to the actual dismantlable item,
+including when an editor placeholder occupies that path during authoring.
+
+On Steam 27024100 a custom module with `bIsDismantlable` set and working
+simple collision had no dismantle prompt until its missing `ItemAsset`
+reference was supplied. The prompt and removal then worked without a new
+collider. Check simple trace hits and maintenance eligibility separately.
+When testing a newly loaded mesh in the editor, wait for mesh compilation
+before spawning the trace target so it can create its physics state.
+
 ## Ammo item does not require a complete weapon object graph
 
 One authored `VoyageItemAmmo` export with valid primary registration, working

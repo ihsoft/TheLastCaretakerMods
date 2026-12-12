@@ -46,6 +46,29 @@ requires an actual consumer on the controlled cable; neither a colored rim,
 cable glow nor total battery discharge proves that this particular port is
 passing or blocking power. Other ports may still supply energy.
 
+## Continuous power with optional resource use
+
+For a module that must stay powered while a secondary input is unavailable,
+`VoyageCustomModuleComponent` can own both costs. Put the continuous
+electrical load in `ConsumptionsOn`. Put the secondary input in a named
+process recipe with `bRequired=false`, `bRequiresPower=true` and `RunIn=On`.
+Request On and switch that process with `SetProcessEnabled` when work starts
+or ends. Keep the process enabled during a temporary shortage so it can
+resume when supply returns. Voyage handles the debits and automatic buffers.
+If an idle inlet must also stop accepting deliveries, control its bandwidth
+and notify the network as described above.
+
+Use `HasPower()` for effects that need electricity alone. For work requiring
+full throughput, read `GetProcessState(ID)`. Check `bEnabled` and positive
+`CapCycles` before comparing `Cycles` with `CapCycles` for that interval.
+These are cycle counts. Comparing them directly to the hourly recipe rate
+mixes units. Allow for floating-point error near full throughput.
+
+In-game checks on Steam 27024100 confirmed that a powered module can stay
+lit through a water shortage and resume work without reconnecting anything.
+Test both a stopped source with its hose attached and a disconnected hose.
+Socket connectivity alone cannot distinguish sufficient flow from a dry line.
+
 ## Resource groups and diagnostic values
 
 `VoyageModuleComponent.GetModuleSecondaryGroups() -> TMap<FName, int32>` exposes
