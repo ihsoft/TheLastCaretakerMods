@@ -9,6 +9,7 @@ including when a guide shows an older direct `.ps1` invocation.
 
 | Task | Guide |
 | --- | --- |
+| Explore relationships across shared tool source files | [Graphify for shared tools](graphify.md) |
 | Queue shared Unreal builds, commandlets or editor sessions | [Unreal coordination](unreal-coordination.md) |
 | Build or attach ready native support to an Unreal project | [Unreal editor support](unreal-editor-support.md) |
 | Inspect/export project images or audio, or explicitly import their replacements | [Project resources](unreal-resources.md) |

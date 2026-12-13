@@ -112,6 +112,9 @@ do not load every document just because it is indexed here.
   host selection and module-path isolation are owned by the tool.
 - [Tool index](tools/tool-index.md): choose a public script by intent and read its
   supported interface before inspecting implementations.
+- [Shared tool dependency map](tools/graphify.md): before replacing or removing
+  a shared tool API or mechanism, check direct and indirect consumers in the
+  current graph when available; continue from source if the graph cannot answer.
 - [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
   `.sav`, compare records and replacement links, or unpack GVAS.
 - [Git coordination](tools/repository-git-coordination.md): required semaphore
