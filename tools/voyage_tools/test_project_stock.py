@@ -20,7 +20,7 @@ class ProjectStockTests(unittest.TestCase):
         self.project.parent.mkdir(parents=True)
         self.project.touch()
         self.game = SimpleNamespace(steam_build_id="100")
-        self.edit = Mock(package="/Game/Cable", destination="/Game/Original", child=None)
+        self.edit = Mock(package="/Game/Cable", destination="/Game/Original")
         self.edit.source_recipe.return_value = {"source": "/Game/Cable", "destination": "/Game/Original"}
         self.edit.write.side_effect = self.write_stock
         self.runs = 0

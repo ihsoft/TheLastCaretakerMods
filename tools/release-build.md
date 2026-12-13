@@ -58,10 +58,34 @@ details with the owning producer or its mod documentation.
 
 ## Python builds
 
-Run the module shown in the mod README from the repository root with
-Python 3.11 or later. [Voyage Tools](voyage_tools/__init__.py) reads one
-ignored file, `voyage.local.toml`, at the repository root. Set local paths
-once per checkout. Relative paths start at that root.
+Use the same Python interpreter for setup and builds. Choose CPython 3.12
+or 3.13 for all three workflows below. Project tools use Python 3.12's
+`Path.is_junction()`. Stock-only patches can also use Python 3.11.
+
+| Producer | Source | Required local paths |
+| --- | --- | --- |
+| [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root` |
+| [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
+| [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
+
+### Prepare a checkout
+
+From the repository root, run the following command once per environment.
+First setup needs pip, Git, Rust with Cargo and a native linker, the .NET 10
+SDK and network access to fetch sources and dependencies. Put the command-line
+tools on `PATH`. Setup can run before installing Voyage or Unreal.
+
+```text
+python -m tools.voyage_tools.prepare
+```
+
+This prepares the Python dependencies, retoc and CUE4Parse. Repeat the command
+to check or repair them. See [toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup)
+for selective rebuilds. Producers never download tools. Missing dependencies
+stop the build before the Unreal queue and print the setup command.
+
+Create the ignored file `voyage.local.toml` at the repository root. Replace
+the example paths with local directories. Relative paths start at that root.
 
 ```toml
 [paths]
@@ -69,12 +93,58 @@ game_root = 'D:/SteamLibrary/steamapps/common/Voyage'
 engine_root = 'D:/UnrealEngine/UE_5.8'
 ```
 
-Only engine operations need `engine_root`. Build arguments are reserved for
-choices specific to the mod.
+Use the Steam game directory containing `Voyage/Content/Paks`. Keep Steam's
+`appmanifest_1783560.acf` in the corresponding `steamapps` directory.
+For project builds, point `engine_root` at the directory containing
+`Engine/Binaries` and install the UE 5.8 C++ toolchain for the editor host.
+If settings are missing, the producer prints the file path and required keys.
+
+### Build a candidate
+
+Run the module shown in the mod README from the repository root. Build
+arguments are reserved for choices specific to the mod. The three producers
+above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
+the Inspector executable or UAssetGUI. Git and retoc run as external tools.
+Project builds also run the engine's own build tools and editor.
+
+The game files and cook target are **Windows**. Python selects the editor,
+UnrealPak, build scripts and [editor support modules](unreal-editor-support.md#shared-provider-cache)
+for the host. Win64 has been verified end to end. Linux host selection has
+test coverage only. A project build checks the editor's `UnrealEditor.modules`
+and libraries for `WindowsTargetPlatform`, `WindowsTargetPlatformControls`
+and `WindowsTargetPlatformSettings` before cooking. Passing this check alone
+does not establish that a Linux editor can cook the game.
+
 The API allocates a fresh directory below `Tmp/<Mod>/` and records local
 source changes in the manifest. Installation has its own dirty-source policy.
 Use the returned `releaseManifestPath` under the run's `output/` directory
 for the [Python installer](release-installation.md#python-candidates). Building never installs.
+
+### Read game and candidate assets
+
+Use one reader across related queries. [Game.open()](voyage_tools/game.py)
+reads the installed Steam build. `game.reflection` exposes the reviewed
+mapping's classes and enums. For a known build without a game installation,
+use `Mappings.for_build(steam_build_id)`.
+
+```python
+from tools.voyage_tools import Game
+
+game = Game.open()
+with game.open_assets() as reader:
+    cable = reader.load("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+    exports = cable.objects
+```
+
+For candidate checks pass the path to one `.utoc` to `game.open_assets(path)`.
+`reader.inventory()` lists that container's package files. `reader.load()`
+requires the requested package in that container, even if the game contains
+the same path. Stock assets remain available to resolve dependencies.
+[The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
+process through pythonnet and .NET 10. It has no separate process limits.
+Voyage Tools uses the retoc CLI for extraction, packing and verification.
+Each retoc call has a timeout and records `result.json`, `stdout.log` and
+`stderr.log` in its working directory.
 
 ### Stock patches
 
@@ -109,8 +179,13 @@ nested values such as `IntegratedCable.ObjectPath`. The two-argument form
 
 When a recipe needs the stock Blueprint at a second identity, use
 `mod.relocate(package, as_name="NewName")`. It stages the Blueprint under
-the new name and frees the original path for a replacement class. Ordinary
-property overrides keep the original package path.
+the new name. Supply any replacement class in a maintained project.
+Ordinary property overrides keep the original package path.
+
+Direct edits of unique, locally serialized vectors use Python. Direct cooked
+scalar edits, inherited overrides and relocation use the separately published
+[UAssetGUI](toolchain-maintenance.md#repair-a-published-binary) on Windows.
+Editable Blueprint imports below use the editor for those property changes.
 
 ### Maintained Unreal projects
 
@@ -173,16 +248,27 @@ cable.replace("MaxLengthBase", 6000)
 candidate = mod.build(refresh_blueprints=True)
 ```
 
-Declare all imported packages before refreshing. The project must supply
-compatible native declarations through `EditorSupport.json` and the required
-engine configuration. Import currently requires Windows and UE 5.8. It supports
-a default scene root with direct component children and native subobjects.
-It cannot recover executable Blueprint graphs.
+Declare all imported packages before refreshing. The project supplies its
+`EditorSupport.json`, module rules and engine configuration. The importer
+supports data-only Actors with a default scene root, direct component children
+and native subobjects. It cannot recover executable Blueprint graphs.
+
+For an empty `EditorSupport/Source/Voyage/` module with `Voyage.Build.cs`,
+the importer generates `VoyageStubs.h` and `Voyage.cpp` from the reviewed
+mapping and stock exports before compiling editor support. Keep both files
+in the project. Their markers record the generator schema, Steam build and
+import list. A missing file or changed marker inputs trigger regeneration
+of the pair. Review the generated sources alongside refreshed assets.
+Handwritten modules remain owner-maintained. Mixing a marked file with a
+handwritten counterpart stops refresh. To inspect generated declarations
+without writing project files, call `reader.native_stubs(*packages)` in a
+[stock reader](#read-game-and-candidate-assets). The result contains
+`header` and `source` strings. Mod producers need only declare the imports.
 
 - On first import the API reconstructs editable assets and editor stubs in a
   disposable project. It cooks and reopens the imported overrides for comparison
   with the requested stock edits before accepting source files.
-- On the same Steam build, only missing files are restored. Existing assets
+- On the same Steam build, only missing assets are restored. Existing assets
   keep their edits, even if the Python recipe changed. Use
   [BlueprintText](blueprint-workspace.md) to edit current values.
 - The API reapplies the recipe to inputs from a different Steam build.

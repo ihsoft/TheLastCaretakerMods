@@ -14,12 +14,14 @@ import time
 
 if __package__:
     from . import asset_text_codec as codec
-    from ..unreal_coordination import engine_slot
+    from ..unreal_coordination import engine_slot, running_editors
+    from ..UnrealEditorSupport.host import current_host
     from ..UnrealEditorSupport.project_support import prepare_project, prepare_provider
 else:
     import asset_text_codec as codec
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from unreal_coordination import engine_slot
+    from unreal_coordination import engine_slot, running_editors
+    from UnrealEditorSupport.host import current_host
     from UnrealEditorSupport.project_support import prepare_project, prepare_provider
 
 HERE = Path(__file__).resolve().parent
@@ -116,10 +118,8 @@ def lock(path, *, wait=False):
 
 
 def closed():
-    if os.name == 'nt':
-        process = subprocess.run(['tasklist.exe', '/FO', 'CSV', '/NH'], capture_output=True, text=True, check=True)
-        if re.search(r'"UnrealEditor(?:-Cmd)?\.exe"', process.stdout, re.I):
-            raise ValueError('Close Unreal Editor and UnrealEditor-Cmd before this operation')
+    if running_editors():
+        raise ValueError('Close Unreal Editor and UnrealEditor-Cmd before this operation')
 
 
 def shared_module_providers(project):
@@ -229,7 +229,7 @@ class Workspace:
 
     def engine_run(self, mode, name, **fields):
         closed()
-        self.command([self.engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', self.project,
+        self.command([current_host().editor(self.engine), self.project,
                       '-run=BlueprintAssetText', '-Mode=' + mode, '-unattended', '-nop4', '-nosplash', '-nullrhi',
                       '-abslog=' + str(self.run / (name + '-unreal.log')),
                       *['-' + key + '=' + str(value) for key, value in fields.items()]], name)
@@ -253,7 +253,7 @@ class Workspace:
         script.write_bytes((HERE / 'model_export.py').read_bytes())
         closed()
         try:
-            self.command([self.engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', self.project,
+            self.command([current_host().editor(self.engine), self.project,
                           '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities,GLTFExporter',
                           '-run=pythonscript', '-script=' + str(script), '-unattended', '-nop4',
                           '-nosplash', '-nullrhi', '-ddc=NoZenLocalFallback',
@@ -891,8 +891,7 @@ class Workspace:
         selected = preferred if preferred in editor_targets else editor_targets[0] if len(editor_targets) == 1 else 'UnrealEditor' if not editor_targets else None
         if not selected:
             raise ValueError('Ambiguous Editor target; use the project convention <Project>Editor')
-        self.command(['cmd.exe', '/d', '/c', str(self.engine / 'Engine/Build/BatchFiles/Build.bat'), selected,
-                      'Win64', 'Development', '-Project=' + str(self.project), '-WaitMutex', '-NoHotReloadFromIDE'], 'prepare-build')
+        self.command(current_host().build_editor(self.engine, selected, self.project), 'prepare-build')
         return dict(status='prepared', project=str(self.project), reusedModule=bool(providers),
                     refreshedModule=module_backup is not None, moduleBackup=str(module_backup) if module_backup else None, moduleIdentity=module.name)
 

@@ -3,9 +3,11 @@
 import os
 from pathlib import Path
 import tempfile
+import tomllib
 import unittest
+from unittest.mock import patch
 
-from . import BuildRun, ToolPaths
+from . import BuildOptions, BuildRun, ToolPaths
 from .paths import CONFIG, REPO
 from .project import copy_project
 
@@ -25,6 +27,27 @@ class BuildTests(unittest.TestCase):
 
     def build(self, root=None):
         return BuildRun.create(self.mod, repo=self.repo, output_root=root)
+
+    def test_linux_editor_still_needs_windows_cook_modules(self):
+        import json
+        from tools.UnrealEditorSupport.host import EditorHost
+        from .project import COOK_TARGET
+        from .project_mod import _cook_flags
+
+        host = EditorHost.LINUX
+        binary = self.repo / "Engine/Binaries/Linux"
+        binary.mkdir(parents=True)
+        (binary / "UnrealEditor").touch()
+        modules = {name: f"libUnrealEditor-{name}.so" for name in (
+            "WindowsTargetPlatform", "WindowsTargetPlatformControls", "WindowsTargetPlatformSettings")}
+        (binary / "UnrealEditor.modules").write_text(json.dumps({"Modules": modules}))
+        with self.assertRaisesRegex(RuntimeError, "cannot cook for Windows"):
+            host.require_cook_target(self.repo, COOK_TARGET)
+        for filename in modules.values():
+            (binary / filename).touch()
+        host.require_cook_target(self.repo, COOK_TARGET)
+        self.assertIn("-targetplatform=Windows", _cook_flags("tagged"))
+        self.assertIn("Linux", host.build_editor(self.repo, "VoyageEditor", self.repo / "Voyage.uproject"))
 
     def test_project_copy_preserves_sources_and_rebases_only_owned_dependencies(self):
         import json
@@ -52,6 +75,30 @@ class BuildTests(unittest.TestCase):
         (project / "Saved").mkdir()
         with self.assertRaisesRegex(ValueError, "Unexpected maintained"):
             copy_project(self.mod, self.owner / "another")
+
+    def test_missing_path_examples_are_usable_and_specific_to_the_build(self):
+        config = self.repo / CONFIG
+        for engine in (False, True):
+            with patch.object(ToolPaths, "load", return_value=ToolPaths.load(self.repo)):
+                with self.assertRaises(ValueError) as failure:
+                    BuildOptions().load_paths(needs_engine=engine)
+            message = str(failure.exception)
+            self.assertIn(str(config), message)
+            example = message[message.index("[paths]"):]
+            expected = {"game_root", "engine_root"} if engine else {"game_root"}
+            self.assertEqual(set(tomllib.loads(example)["paths"]), expected)
+            self.assertFalse(config.exists())
+
+        config.write_text("[paths]\ngame_root = 'My Game'\n", encoding="utf-8")
+        with patch.object(ToolPaths, "load", return_value=ToolPaths.load(self.repo)):
+            with self.assertRaises(ValueError) as failure:
+                BuildOptions().load_paths(needs_engine=True)
+            message = str(failure.exception)
+            self.assertNotIn("game_root", message)
+            self.assertNotIn("[paths]", message.splitlines())
+            self.assertIn("engine_root =", message)
+            paths = BuildOptions(engine_root=Path("UE")).load_paths(needs_engine=True)
+            self.assertEqual(paths.require("game_root"), self.repo / "My Game")
 
     def test_paths_are_local_to_each_checkout_and_override_is_per_call(self):
         config = self.repo / CONFIG

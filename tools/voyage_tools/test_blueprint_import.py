@@ -1,9 +1,13 @@
 import json
 from pathlib import Path
 from tempfile import TemporaryDirectory
+from types import SimpleNamespace
 import unittest
+from unittest.mock import patch
 
-from .blueprint_import import _accept, _asset_file, _import_edits, pending
+from . import blueprint_import
+from .blueprint_import import _NativeRefresh, _accept, _asset_file, _import_edits, pending
+from .native_stubs import NativeStubs
 from .paths import REPO
 from .properties import Replacement
 
@@ -26,6 +30,88 @@ class ImportEditTests(unittest.TestCase):
             dict(owner=dict(kind="native", name="Cable"), property="Offset", before=[1, 2, 3], after=[4, 5, 6]),
         ]))
         self.assertFalse(_import_edits([], objects, nodes))
+
+
+class NativeRefreshTests(unittest.TestCase):
+    def setUp(self):
+        temp = TemporaryDirectory(dir=REPO / "Tmp")
+        self.addCleanup(temp.cleanup)
+        self.work = Path(temp.name)
+        self.project = self.work / "Project/Voyage.uproject"
+        self.module = self.project.parent / "EditorSupport/Source/Voyage"
+        self.module.mkdir(parents=True)
+        (self.module / "Voyage.Build.cs").touch()
+        self.header = self.module / "VoyageStubs.h"
+        self.source = self.module / "Voyage.cpp"
+        self.edits = ["/Game/A", "/Game/B"]
+
+    def stage(self, build):
+        update = _NativeRefresh.pending(self.project, build, self.edits)
+        with patch.object(NativeStubs, "from_import", return_value=NativeStubs("header", "source")):
+            update.stage(self.project, SimpleNamespace(reflection=None), {}, {})
+        return update
+
+    def test_current_pair_survives_checkout_and_only_depends_on_import_identities_and_build(self):
+        self.stage("10")
+        self.header.write_bytes(self.header.read_bytes().replace(b"\n", b"\r\n"))
+        self.assertIsNone(_NativeRefresh.pending(self.project, "10", self.edits[::-1]))
+        self.assertIsNotNone(_NativeRefresh.pending(self.project, "11", self.edits))
+        self.assertIsNotNone(_NativeRefresh.pending(self.project, "10", ["/Game/B"]))
+        self.source.unlink()
+        self.assertIsNotNone(_NativeRefresh.pending(self.project, "10", self.edits))
+
+    def test_author_sources_are_not_adopted_even_if_one_generated_file_survives(self):
+        self.stage("10")
+        self.source.write_text("authored", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "handwritten"):
+            _NativeRefresh.pending(self.project, "11", self.edits)
+        self.header.unlink()
+        self.assertIsNone(_NativeRefresh.pending(self.project, "11", self.edits))
+        self.assertEqual(self.source.read_bytes(), b"authored")
+
+    def test_repair_precedes_first_editor_load_and_failure_leaves_project_intact(self):
+        self.stage("10")
+        original = self.header.read_bytes()
+        copy = self.work / "Copy/Voyage.uproject"
+        for path in self.module.iterdir():
+            target = copy.parent / path.relative_to(self.project.parent)
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(path.read_bytes())
+        native = _NativeRefresh.pending(copy, "11", self.edits)
+
+        def load(project, engine, work):
+            staged = project.parent / self.header.relative_to(self.project.parent)
+            self.assertTrue(staged.read_bytes().endswith(b"updated"))
+            raise RuntimeError("editor refused module")
+
+        mod = SimpleNamespace(project_file=self.project)
+        game = SimpleNamespace(steam_build_id="11", reflection=None)
+        with patch.object(blueprint_import, "plan_import", return_value=({}, {})), \
+                patch.object(NativeStubs, "from_import", return_value=NativeStubs("updated", "source")), \
+                patch.object(blueprint_import, "catalog", side_effect=load), \
+                self.assertRaisesRegex(RuntimeError, "editor refused"):
+            blueprint_import.refresh_inputs(mod, copy, None, game, self.edits, self.work, native=native)
+        self.assertEqual(self.header.read_bytes(), original)
+
+    def test_native_files_roll_back_with_assets_on_a_concurrent_edit(self):
+        self.stage("10")
+        original = self.header.read_bytes()
+        self.source.unlink()
+        update = _NativeRefresh.pending(self.project, "11", self.edits)
+        generated = self.work / "New/Voyage.uproject"
+        for relative in update.previous:
+            target = generated.parent / relative
+            target.parent.mkdir(parents=True, exist_ok=True)
+            target.write_bytes(b"new")
+        for project in (self.project, generated):
+            path = _asset_file(project, "/Game/A")
+            path.parent.mkdir(parents=True)
+            path.write_bytes(b"concurrent" if project == self.project else b"generated")
+        with self.assertRaisesRegex(RuntimeError, "Concurrent"):
+            _accept(self.project, generated, ["/Game/A"], {}, self.work, update)
+        self.assertEqual(self.header.read_bytes(), original)
+        self.assertFalse(self.source.exists())
+        self.assertEqual(_asset_file(self.project, "/Game/A").read_bytes(), b"concurrent")
 
 
 class BlueprintImportTests(unittest.TestCase):

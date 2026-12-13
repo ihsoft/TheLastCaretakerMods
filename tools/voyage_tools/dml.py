@@ -3,7 +3,6 @@
 from dataclasses import dataclass
 import re
 
-from .container import reopen
 from .project_mod import ProjectMod
 
 
@@ -31,10 +30,11 @@ class DmlMod(ProjectMod):
         if self.entry not in packages:
             raise ValueError(f"Missing DML entry: {self.entry}")
 
-        def read_package(package):
-            return reopen(run, game, container, package)
+        with game.open_assets(container) as reader:
+            def read_package(package):
+                return reader.load(package).objects
 
-        self._check_actor(read_package(self.entry), packages, read_package)
+            self._check_actor(read_package(self.entry), packages, read_package)
         return dict(entryClass=self.entry_class)
 
     def _check_actor(self, objects, packages=(), read_package=None):

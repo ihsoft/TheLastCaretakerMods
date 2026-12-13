@@ -2,12 +2,14 @@
 
 from dataclasses import dataclass
 from datetime import UTC, datetime
+from functools import cached_property
 import json
 from pathlib import Path
 import re
 import sys
 
 from .paths import ToolPaths
+from .reflection import Mappings, Schema
 
 
 def _build_id(value: object) -> bool:
@@ -72,7 +74,8 @@ class Game:
     captured_at_utc: datetime
 
     @classmethod
-    def open(cls, paths: ToolPaths, *, game_root: Path | None = None) -> "Game":
+    def open(cls, paths: ToolPaths | None = None, *, game_root: Path | None = None) -> "Game":
+        paths = paths or ToolPaths.load()
         root = paths.require("game_root", override=game_root)
         exe = root / "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe"
         paks = root / "Voyage/Content/Paks"
@@ -81,6 +84,23 @@ class Game:
         if not paks.is_dir():
             raise FileNotFoundError(f"Voyage Paks directory not found: {paks}")
         return cls(root, _installed_build(root), datetime.now(UTC))
+
+    @cached_property
+    def reflection(self) -> Mappings:
+        return Mappings.for_build(self.steam_build_id)
+
+    @property
+    def classes(self) -> dict[str, Schema]:
+        return self.reflection.classes
+
+    @property
+    def enums(self) -> dict[str, dict[int, str]]:
+        return self.reflection.enums
+
+    def open_assets(self, container: Path | None = None):
+        """Read stock packages or only the named mod's packages with stock dependencies."""
+        from .inspection import open_assets
+        return open_assets(self, container)
 
     def check_version(self, mod: Path, *, ignore_pinned_game_version: bool = False) -> BuildCheck:
         manifest = mod / "game-build.json"

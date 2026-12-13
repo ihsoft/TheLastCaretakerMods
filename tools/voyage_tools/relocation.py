@@ -48,7 +48,7 @@ class Relocation:
             obj["ObjectName"] = self.exports.get(obj["ObjectName"], obj["ObjectName"])
 
     def expected_exports(self, objects: list[dict]) -> None:
-        """Describe the destination in the independent inspector's object model."""
+        """Describe the destination in CUE4Parse's export format."""
         names = self.exports
         old_class = f"BlueprintGeneratedClass'{self.source}.{self.name}_C'"
         new_class = f"BlueprintGeneratedClass'{self.destination}.{self.new_name}_C'"

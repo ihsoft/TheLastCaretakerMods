@@ -8,10 +8,10 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 from uuid import uuid4
 
 from tools.unreal_coordination import engine_slot
+from tools.UnrealEditorSupport.host import current_host
 
 from .archive import Layout
 from .assets import virtual_path
@@ -20,9 +20,10 @@ from .container import pack
 from .game import Game
 from .installation import InstallOptions, ValidatedRelease
 from .native import read, write
-from .paths import REPO, ToolPaths
+from .paths import REPO
 from .plugin import ContentPlugin
-from .project import CookedProject, copy_project, run_editor_tests
+from .project import COOK_TARGET, CookedProject, copy_project, run_editor_tests
+from .toolchain import require_build_tools
 from .release import Candidate, package_release
 from .settings import IniSettings, ini_source, stage_ini
 from .stock_build import StockEdits, StockMod
@@ -63,7 +64,7 @@ def cook_assets(run, project, engine, packages, tagged):
 
 
 def _cook_flags(kind):
-    flags = ["-RunAsCookCommandlet", "-targetplatform=Windows", "-SkipZenStore", "-CookSinglePackageNoRefs"]
+    flags = ["-RunAsCookCommandlet", f"-targetplatform={COOK_TARGET}", "-SkipZenStore", "-CookSinglePackageNoRefs"]
     if kind == "unversioned":
         flags.append("-unversioned")
     return flags
@@ -73,7 +74,7 @@ def _cook_group(run, project, engine, work, packages, kind):
     manifest = work / f"{kind}.txt"
     manifest.write_text("\n".join(packages) + "\n", encoding="utf-8")
     log = work / f"{kind}.log"
-    args = [engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", project,
+    args = [current_host().editor(engine), project,
             "-run=CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(kind),
             "-unattended", "-nop4", "-nosplash", "-nullrhi", "-ddc=NoZenLocalFallback",
             f"-abslog={log}"]
@@ -92,7 +93,7 @@ def _stage_cooked(run, project, packages, log):
     for package in packages:
         for ext in (".uasset", ".uexp", ".ubulk", ".uptnl", ".m.ubulk"):
             relative = package[6:] + ext
-            source = project.parent / "Saved/Cooked/Windows/Voyage/Content" / relative
+            source = project.parent / "Saved/Cooked" / COOK_TARGET / "Voyage/Content" / relative
             if ext not in (".uasset", ".uexp") and not source.exists():
                 continue
             target = run.stage / "Voyage/Content" / relative
@@ -187,8 +188,10 @@ class ProjectMod:
 
     @contextmanager
     def _prepare(self, options, *, refresh_blueprints=False):
-        paths = ToolPaths.load()
+        require_build_tools()
+        paths = options.load_paths(needs_engine=True)
         engine = paths.require("engine_root", override=options.engine_root)
+        current_host().require_cook_target(engine, COOK_TARGET)
         with engine_slot(f"Build {self.name}"), BuildRun.create(
                 self.mod, output_root=options.output_root) as run:
             game = Game.open(paths, game_root=options.game_root)
@@ -199,8 +202,6 @@ class ProjectMod:
             stock_packages = list(stock.expected) if stock else []
             if {p.casefold() for p in packages} & {p.casefold() for p in stock_packages}:
                 raise ValueError("A stock destination is also an authored project package")
-            if stock and not stock.children.keys() <= set(packages):
-                raise ValueError(f"Missing saved project children: {stock.children.keys() - set(packages)}")
             tagged = self._tagged_packages(packages)
             if cook_log:
                 _stage_cooked(run, project, packages, cook_log)
@@ -273,22 +274,25 @@ class PatchMod(ProjectMod, StockEdits):
     def _project_inputs(self, run, engine, game, refresh_blueprints):
         if not self._imports:
             return super()._project_inputs(run, engine, game, refresh_blueprints)
-        from .blueprint_import import pending, refresh_inputs, refresh_workspace
+        from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
 
-        if sys.platform != "win32":
-            raise RuntimeError("Blueprint import currently requires Windows editor support")
         for phase in ("cook", "after-refresh"):
             work = run.scratch / phase
             project = copy_project(self.mod, work / "Project", project_file=self.project_file,
                                    empty_content=not (self.project_file.parent / "Content").exists())
-            rows, log = self._inspect_and_cook(project, engine, game, work)
-            needed = pending(rows, game.steam_build_id, self._imports)
-            if not needed:
-                return project, rows, log
+            native = _NativeRefresh.pending(project, game.steam_build_id, self._imports)
+            rows = None
+            if not native:
+                rows, log = self._inspect_and_cook(project, engine, game, work)
+                needed = pending(rows, game.steam_build_id, self._imports)
+                if not needed:
+                    return project, rows, log
             if not refresh_blueprints or phase == "after-refresh":
+                if native:
+                    raise ValueError("Missing or outdated native Blueprint declarations")
                 raise ValueError(f"Missing or outdated Blueprint inputs: {sorted(needed)}")
             with refresh_workspace(self) as update:
-                refresh_inputs(self, project, engine, game, self._imports, rows, needed, update)
+                refresh_inputs(self, project, engine, game, self._imports, update, native=native, rows=rows)
 
     def _inspect_and_cook(self, project, engine, game, work):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project

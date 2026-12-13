@@ -1,8 +1,41 @@
 # Toolchain maintenance
 
+## Voyage Tools setup
+
+Use the [Python build setup](release-build.md#prepare-a-checkout) to prepare
+or repair a checkout for Python producers. Run from the repository root.
+
+```text
+python -m tools.voyage_tools.prepare
+python -m tools.voyage_tools.prepare retoc
+python -m tools.voyage_tools.prepare cue4parse --rebuild
+```
+
+The first command selects both tools. Specify one name to limit the selection.
+`--rebuild` forces compilation of the selected binaries. The equivalent Python
+API is `from tools.voyage_tools import prepare_tools` followed by
+`prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
+The result reports `built` or `reused` for each tool.
+
+- Setup reuses matching pythonnet and psutil versions or installs the
+  [pinned dependencies](voyage_tools/requirements-inspection.txt) under
+  `.tools/voyage-python/` for the interpreter and platform.
+- [The preparer](voyage_tools/toolchain.py) checks the published retoc
+  executable and managed CUE4Parse bundle under `.tools/bin/`. It runs
+  retoc's version check and reads .NET assembly metadata. Reuse needs the
+  .NET 10 runtime. Valid tools can be reused offline.
+- A rebuild fetches pinned fork revisions into private working directories.
+  It leaves development checkouts alone. Optional `cargo_home` and
+  `rustup_home` entries in the root `voyage.local.toml` under `[paths]`
+  override the corresponding Rust environment settings.
+- If validation after publication fails, setup restores the previous binaries
+  for the selection. Python packages are installed separately. On failure,
+  check the reported directory under `Tmp/VoyageTools/prepare-*/`.
+
 ## Repair a published binary
 
-Canonical binaries live below ignored `.tools/bin/`. If a public wrapper reports
+The Windows PowerShell publishers below serve standalone tools and PowerShell
+producers. Canonical binaries live below ignored `.tools/bin/`. If a wrapper reports
 one missing or invalid, run the publisher it names. Publishers own source
 identity, clean-tree, dependency, and output checks; use their compact result
 and diagnostic path before inspecting a checkout under ignored `.tools/`.

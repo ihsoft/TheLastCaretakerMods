@@ -21,7 +21,9 @@ class ReleaseTests(unittest.TestCase):
             container = str(run.output / "Example_P.utoc")
             expected = {"/Game/Example": [dict(Properties=dict(Length=20, Keep=2))]}
             with patch("tools.voyage_tools.release.pack", return_value=({}, Path(container))), \
-                    patch("tools.voyage_tools.release.reopen", return_value=[dict(Properties=dict(Length=20, Keep=3))]):
+                    patch.object(Game, "open_assets") as opened:
+                reader = opened.return_value.__enter__.return_value
+                reader.load.return_value.objects = [dict(Properties=dict(Length=20, Keep=3))]
                 with self.assertRaisesRegex(ValueError, "Packed properties differ"):
                     pack_stage(run, game, list(expected), expected=expected, script_objects=False)
 

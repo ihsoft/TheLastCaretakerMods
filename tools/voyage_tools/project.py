@@ -9,9 +9,13 @@ import subprocess
 from uuid import uuid4
 
 from tools.unreal_coordination import engine_slot
+from tools.UnrealEditorSupport.host import current_host
 
 from .build import BuildRun, _check_path, _check_tree
 from .paths import REPO, ToolPaths
+
+# Voyage ships Windows content even when a different host runs the editor.
+COOK_TARGET = "Windows"
 
 
 @dataclass(frozen=True)
@@ -23,7 +27,7 @@ class CookedProject:
 
     @property
     def registry(self):
-        return self.project.parent / "Saved/Cooked/Windows/Voyage/AssetRegistry.bin"
+        return self.project.parent / "Saved/Cooked" / COOK_TARGET / "Voyage/AssetRegistry.bin"
 
 
 def _target(mod: Path, destination: Path) -> Path:
@@ -109,7 +113,7 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
             prepared = prepare_blueprints(project, engine, workspace)
             (root / "prepare.json").write_text(json.dumps(prepared, indent=2), encoding="utf-8")
             report = root / "editor-validation.json"
-            args = [engine / "Engine/Binaries/Win64/UnrealEditor.exe", project,
+            args = [current_host().editor(engine, commandlet=False), project,
                     f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash",
                     "-nullrhi", "-RenderOffscreen", "-ddc=NoZenLocalFallback", f"-abslog={root / 'editor.log'}"]
             with (root / "test-console.log").open("xb") as log:

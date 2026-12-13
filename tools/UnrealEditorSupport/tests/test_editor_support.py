@@ -15,6 +15,7 @@ import editor_support as support
 
 class SupportTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(support, 'current_host', return_value=support.EditorHost.WINDOWS))
         scratch = support.ROOT / 'Tmp/UnrealEditorSupport/tests'
         scratch.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=scratch)

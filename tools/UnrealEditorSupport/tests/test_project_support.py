@@ -16,6 +16,7 @@ from UnrealEditorSupport import provider_cache
 
 class ProjectSupportTests(unittest.TestCase):
     def setUp(self):
+        self.enterContext(patch.object(support, 'current_host', return_value=support.EditorHost.WINDOWS))
         scratch = support.ROOT / 'Tmp/UnrealEditorSupport/tests'
         scratch.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=scratch)
@@ -57,6 +58,35 @@ class ProjectSupportTests(unittest.TestCase):
         self.sequence += 1
         return projects.prepare_provider(self.project, self.engine, self.root / ('run-' + str(self.sequence)),
                                          self.source, builder=self.build, loader=kwargs.pop('loader', lambda *args: None), **kwargs)
+
+    def test_same_engine_id_separates_hosts_and_can_reuse_both(self):
+        self.prepare()
+        installed = self.project.parent / 'Plugins/Support'
+        engine_modules = self.engine / 'Engine/Binaries/Linux/UnrealEditor.modules'
+        support.write(engine_modules, {'BuildId': 'one'})
+
+        def linux_uat(command, log):
+            self.assertEqual(command[:2], ['bash', self.engine / 'Engine/Build/BatchFiles/RunUAT.sh'])
+            output = Path(next(s[9:] for s in command[2:] if s.startswith('-Package=')))
+            support.write(output / 'Binaries/Linux/UnrealEditor.modules',
+                          {'BuildId': 'one', 'Modules': {'Native': 'libUnrealEditor-Native.so'}})
+            (output / 'Binaries/Linux/libUnrealEditor-Native.so').write_bytes(b'linux')
+            shutil.copyfile(self.source, output / self.source.name)
+
+        def build(source, engine, output):
+            return support.build_package(source, engine, output, runner=linux_uat)
+
+        with patch.object(support, 'current_host', return_value=support.EditorHost.LINUX):
+            with self.assertRaisesRegex(ValueError, 'another editor platform'):
+                support.package_info(installed, 'one')
+            result = projects.prepare_provider(self.project, self.engine, self.root / 'linux', self.source,
+                                               builder=build, loader=lambda *args: None)
+            self.assertTrue(result['built'])
+            self.assertIn('UnrealTargetPlatform.Linux', (installed / 'Source/Native/Native.Build.cs').read_text())
+            self.assertTrue((installed / 'Binaries/Linux/libUnrealEditor-Native.so').is_file())
+            self.assertFalse((installed / 'Binaries/Win64').exists())
+        self.assertEqual(self.prepare()['reuse'], 'shared')
+        self.assertTrue((installed / 'Binaries/Win64/UnrealEditor-Native.dll').is_file())
 
     def test_first_clean_attach_repeat_and_changed_source(self):
         self.assertTrue(self.prepare()['built'])

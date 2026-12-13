@@ -1,8 +1,11 @@
 # Unreal execution queue
 
 Use the queue for engine builds, commandlets, cooks and editor sessions. It
-serializes cooperating tools across repository copies and projects in the same
-Windows user account. It does not coordinate other Windows accounts.
+serializes cooperating tools across repository copies and projects sharing
+the same queue directory. Python project builds and editor tests enter it
+automatically. Process checks use psutil, included in the
+[Python build setup](release-build.md#prepare-a-checkout). For standalone
+queue use, install it with `python -m pip install -r tools/requirements-processes.txt`.
 
 ```powershell
 python -B tools/unreal_coordination.py --operation 'Build Example' -- `
@@ -30,7 +33,8 @@ wrapped command's failure is still a failure; contention itself is not.
 
 Tickets are ordered by admission under an OS-held scheduler lock. Each request
 holds its own OS lease, so a dead owner/waiter is removed without age guesses
-or PID-based ownership assumptions. State lives in `%TEMP%/Codex-Unreal-Queue`.
+or PID-based ownership assumptions. State lives in `Codex-Unreal-Queue` under
+Python's temporary directory (`tempfile.gettempdir()`).
 Do not manually delete a live queue or its locks. Editor processes left after
 a producer crash continue to block the next engine launch. Recovery of the
 producer's asset transaction remains its own responsibility.

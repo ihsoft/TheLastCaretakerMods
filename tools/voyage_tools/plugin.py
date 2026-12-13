@@ -8,6 +8,7 @@ import shutil
 import subprocess
 
 from tools.AssetPackaging import pak_files
+from tools.UnrealEditorSupport.host import current_host
 
 from .native import run_tool, write
 from .project import CookedProject
@@ -17,7 +18,7 @@ def registry_packages(cook: CookedProject, registry: Path) -> set[str]:
     """Read the selected binary before mounting it as a plugin registry."""
     dump = cook.run.scratch / "registry-dump"
     with (cook.run.output / "registry-dump.log").open("xb") as log:
-        subprocess.run([cook.engine / "Engine/Binaries/Win64/UnrealEditor-Cmd.exe", cook.project,
+        subprocess.run([current_host().editor(cook.engine), cook.project,
                         "-run=DumpAssetRegistry", f"-Path={registry}", f"-OutDir={dump}",
                         "-PackageName", "-Tag", "-unattended", "-nop4", "-nullrhi"],
                        stdout=log, stderr=subprocess.STDOUT, check=True)
@@ -63,9 +64,9 @@ class ContentPlugin:
         write(manifest, dict(schemaVersion=1, files=[dict(source=str(registry), mountPath=mount)]))
         request = pak_files.prepare(manifest, root)
         pak = Path(request["pakPath"])
-        exe = cook.engine / "Engine/Binaries/Win64/UnrealPak.exe"
+        exe = current_host().unreal_pak(cook.engine)
         run_tool(root / "create", exe, pak, "-Create=" + str(root / "response.txt"), "-Dest=../../../",
-                 timeout=120, memory=2048)
+                 timeout=120)
         run_tool(root / "list", exe, "-List", pak)
         listing = root / "list/stdout.log"
         pak_files.check_list(root, listing)

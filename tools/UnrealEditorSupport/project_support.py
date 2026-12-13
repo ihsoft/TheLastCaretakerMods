@@ -42,6 +42,7 @@ def _resolve_provider(project, engine, output, source, overlays, builder):
     support.require(not support.recovery_path(project).exists(), 'Interrupted preparation requires -Recover')
     identity = support.engine_identity(engine)
     snapshot = dict(schema=1, packageSchema=support.PACKAGE_SCHEMA, buildRecipe=support.BUILD_RECIPE, engineBuildId=identity,
+                    editorPlatform=support.current_host().value,
                     files={key: base64.b64encode(value).decode('ascii') for key, value in files.items()})
     cache = support.unlinked(project.parent / 'Saved/UnrealEditorSupport/inputs' / (name + '.json'))
     installed = project.parent / 'Plugins' / name

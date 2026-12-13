@@ -4,15 +4,43 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import patch
 from zipfile import ZipFile
 
-from . import BuildRun, ContentPlugin, DmlMod, PatchMod, UPluginMod
+from tools.UnrealEditorSupport.host import EditorHost
+
+from . import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, plugin
 from .archive import Layout, publish_candidate
 from .paths import REPO
 from .settings import stage_ini
 
 
 class ProjectReleaseTests(unittest.TestCase):
+    def test_linux_tools_package_the_windows_registry(self):
+        parent = REPO / "Tmp/VoyageTools"
+        parent.mkdir(parents=True, exist_ok=True)
+        with tempfile.TemporaryDirectory(dir=parent) as directory:
+            root = Path(directory)
+            run = BuildRun(root / "Example", "V1", root)
+            run.output.mkdir()
+            cook = CookedProject(run, root / "Voyage.uproject", root / "UE", ("/Game/A",))
+            registry = root / "Saved/Cooked/Windows/Voyage/AssetRegistry.bin"
+            registry.parent.mkdir(parents=True)
+            registry.write_bytes(b"registry")
+            dump = run.scratch / "registry-dump"
+            dump.mkdir(parents=True)
+            (dump / "packages.txt").write_text("/Game/A : 1 item(s)")
+            binaries = cook.engine / "Engine/Binaries/Linux"
+            with (patch.object(plugin, "current_host", return_value=EditorHost.LINUX),
+                  patch.object(plugin.subprocess, "run") as editor,
+                  patch.object(plugin, "run_tool", side_effect=InterruptedError) as pak):
+                with self.assertRaises(InterruptedError):
+                    ContentPlugin("ExampleCatalogue").stage(cook, run.output / "Example.utoc")
+            command = editor.call_args.args[0]
+            self.assertEqual(command[0], binaries / "UnrealEditor")
+            self.assertIn(f"-Path={registry}", command)
+            self.assertEqual(pak.call_args.args[1], binaries / "UnrealPak")
+
     def test_layouts_with_and_without_flat_or_sectioned_ini(self):
         for cls in (PatchMod, DmlMod, UPluginMod):
             for mode in ("none", "flat", "sectioned"):

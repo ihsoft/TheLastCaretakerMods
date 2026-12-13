@@ -10,7 +10,6 @@ import struct
 
 from .native import published_binary, read, run_tool, write
 from .assets import StockAsset, extract_packages, inventory, virtual_path
-from .child import BlueprintChild
 from .game import Game
 from .relocation import Relocation
 
@@ -157,7 +156,6 @@ class AssetOverride(PropertyEdits):
     package: str
     export: str | None = None
     relocation: Relocation | None = None
-    child: BlueprintChild | None = field(default=None, init=False)
     _components: dict[str, PropertyEdits] = field(default_factory=dict, init=False)
 
     @property
@@ -180,20 +178,6 @@ class AssetOverride(PropertyEdits):
             recipe["components"] = {name: dict(preconditions=edit._preconditions, replace=edit._fields)
                                     for name, edit in self._components.items()}
         return recipe
-
-    def require_project_child(self, *, functions: tuple[str, ...] = (), defaults: dict | None = None) -> None:
-        """Verify the saved project Blueprint occupying the original package path."""
-        if not self.relocation or self.child:
-            raise ValueError(f"Expected one child per relocated Blueprint: {self.package}")
-        self.child = BlueprintChild(self.relocation, None, functions, deepcopy(defaults or {}))
-
-    def create_child(self, *, generator: str, project: Path | None = None, require_functions: tuple[str, ...] = (),
-                     require_defaults: dict | None = None) -> None:
-        """Occupy the original identity with a child of this relocated Blueprint."""
-        if not self.relocation or self.child:
-            raise ValueError(f"Expected one child per relocated Blueprint: {self.package}")
-        self.child = BlueprintChild(self.relocation, generator, require_functions,
-                                    deepcopy(require_defaults or {}), project)
 
     def _asset_owner(self, expected):
         if self.export is not None:
@@ -290,7 +274,7 @@ class AssetOverride(PropertyEdits):
         gui = published_binary("UAssetGUI")
 
         def convert(name, *args):
-            run_tool(workspace / name, gui, "--portable", *args, memory=2048)
+            run_tool(workspace / name, gui, "--portable", *args)
 
         def decode(name, source):
             path = workspace / f"{name}.json"
@@ -318,7 +302,7 @@ class AssetOverride(PropertyEdits):
             if game is None:
                 raise ValueError("An installed game is required to check the destination")
             virtual = virtual_path(self.destination).rsplit(".", 1)[0].casefold()
-            if any(p.rsplit(".", 1)[0].casefold() == virtual for p in inventory(game, workspace / "inventory")):
+            if any(p.rsplit(".", 1)[0].casefold() == virtual for p in inventory(game)):
                 raise ValueError(f"Relocation would overwrite stock package {self.destination}")
         exports = document["Exports"]
         changes = []

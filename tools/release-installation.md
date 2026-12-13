@@ -17,6 +17,9 @@ unexpected result.
 
 For a [Voyage Tools](release-build.md#python-builds) candidate, run the shared
 installer from the repository root with the producer's returned manifest path.
+The running-game check uses psutil from the [Python setup](release-build.md#prepare-a-checkout).
+For installation alone, `python -m pip install -r tools/requirements-processes.txt`
+provides the process dependency.
 
 ```text
 python -B -m tools.voyage_tools.install --release-manifest Tmp/ScopeFix/example/output/release-manifest.json

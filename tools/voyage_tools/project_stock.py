@@ -16,7 +16,6 @@ class ProjectStock:
         self.game = game
         self.project = project
         self.expected = {}
-        self.children = {}
         self.changes = []
         self.refreshed = []
         self.pending = []
@@ -28,10 +27,6 @@ class ProjectStock:
         for index, edit in enumerate(edits):
             virtual_path(edit.package)
             virtual = virtual_path(edit.destination)
-            if edit.child is not None:
-                if edit.child.generator:
-                    raise ValueError("A maintained project must supply its saved child Blueprint")
-                self.children[edit.package] = edit.child
             recipe = json.loads(json.dumps(edit.source_recipe(), allow_nan=False))
             self.state["assets"].append(recipe)
             key = dict(schema=1, steamBuildId=game.steam_build_id, recipe=recipe)
@@ -80,7 +75,7 @@ class ProjectStock:
         return result
 
     def verify(self, container):
-        return dict(verify_stock(self.run, self.game, container, self.expected, self.children),
+        return dict(verify_stock(self.game, container, self.expected),
                     refreshedStockPackages=self.refreshed)
 
     def accept(self):

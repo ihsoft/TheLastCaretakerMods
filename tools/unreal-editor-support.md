@@ -89,10 +89,10 @@ The tool uses Unreal's `BuildPlugin -NoTargetPlatforms` in a shallow private bui
 directory below `Tmp/UnrealEditorSupport/`, independent of the evidence path's
 depth. This keeps compiler paths short enough for the covered providers under
 UBT's action-path length limit. The returned `package` contains the plugin
-descriptor, Win64 editor DLLs, `UnrealEditor.modules`, `editor-support.json`, and
+descriptor, host editor libraries, `UnrealEditor.modules`, `editor-support.json`, and
 generated `Source/<Module>/<Module>.Build.cs` rules for precompiled modules.
-These rules let an ordinary Win64 Development Editor C++ project build reuse the
-DLLs without rebuilding them or disabling the plugin. The package contains no
+These rules let a Development Editor C++ project build on the same host platform
+reuse the libraries without rebuilding them or disabling the plugin. The package contains no
 C++ implementation, headers, project targets, PDBs, import libraries or game assets. The private UAT build
 tree is removed after successful packaging; build and load diagnostics remain.
 
@@ -134,12 +134,18 @@ copies; it contains native packages and the input records needed for reuse,
 not authored assets, logs or compiler scratch.
 
 Reuse requires identical effective input paths and bytes after applying overlays,
-including the plugin descriptor, the selected editor's `BuildId`, package format
+including the plugin descriptor, editor platform, editor `BuildId`, package format
 and build recipe. Moving a project or its source tree does not itself invalidate
 reuse. Changed inputs select another variant; an earlier variant can be reused
 when those inputs return. Supply all non-engine compilation inputs in the source
 tree or overlays. Undeclared external build inputs are outside this contract.
-The supported build profile remains Win64 Development Editor.
+
+The [Python host adapter](UnrealEditorSupport/host.py) selects Win64 or Linux
+Development Editor tools and libraries. The package manifest records
+`editorPlatform`. Older manifests without this field identify Win64 packages.
+Packages cannot cross host platforms even with matching editor build IDs.
+The [game cook target](release-build.md#build-a-candidate) is independent
+of the editor platform. End-to-end verification covers Win64 only.
 
 Only a complete package that passed installation and loading is published.
 Cache publication uses private staging under the run's `Tmp/` directory; failed
@@ -169,7 +175,7 @@ later cleanup. Build intermediates and diagnostics stay under `Tmp/`.
   The tested configuration is the local Win64 UE 5.8 editor. Binary packages
   must match the selected editor's own module `BuildId`. A mismatch requires
   rebuilding from source; version labels alone are not accepted as compatibility.
-- Ready packages support modular Win64 Development Editor builds and editor
+- Ready packages support modular Development Editor builds on their host and editor
   loading/cooking. Their generated rules reject other target types, platforms
   and configurations. They provide reflected editor support, not a C++ SDK:
   consumer C++ code cannot include their omitted headers or link directly to
@@ -187,8 +193,8 @@ later cleanup. Build intermediates and diagnostics stay under `Tmp/`.
   as editor-only can make their functions illegal in gameplay Blueprints.
   Commandlets and editing utilities can remain in `Editor` modules. Custom K2
   authoring nodes belong in `UncookedOnly`, so they can compile gameplay
-  Blueprints and be stripped by cook. Ready rules still target Win64 Development
-  Editor; this does not add game-target native binaries. Plugin
+  Blueprints and be stripped by cook. Ready rules target Development Editor
+  only. The package excludes game-target native binaries. Plugin
   sources must satisfy Unreal's plugin compilation rules, including explicit
   categories for exposed properties/functions. Plugin modules use ordinary
   module registration, not primary-game registration.

@@ -1,15 +1,18 @@
 """FIFO lease for Unreal work across projects/repository copies on this user account."""
 import argparse
 from contextlib import contextmanager
-import csv
 import json
 import os
 from pathlib import Path
-import subprocess
 import sys
 import tempfile
 import time
 import uuid
+
+if __package__:
+    from .processes import running_processes
+else:
+    from processes import running_processes
 
 ROOT = Path(tempfile.gettempdir()) / 'Codex-Unreal-Queue'
 TOKEN = 'CODEX_UNREAL_QUEUE_LEASE'
@@ -46,11 +49,7 @@ def mutex(path):
 
 
 def running_editors():
-    if os.name != 'nt':
-        raise RuntimeError('Unreal process detection is supported on Windows only')
-    result = subprocess.run(['tasklist.exe','/FO','CSV','/NH'], capture_output=True, text=True, check=True)
-    return [dict(name=row[0],pid=int(row[1])) for row in csv.reader(result.stdout.splitlines())
-            if len(row)>1 and row[0].lower() in ('unrealeditor.exe','unrealeditor-cmd.exe')]
+    return running_processes('UnrealEditor.exe', 'UnrealEditor-Cmd.exe', 'UnrealEditor', 'UnrealEditor-Cmd')
 
 
 def live_tickets(root):

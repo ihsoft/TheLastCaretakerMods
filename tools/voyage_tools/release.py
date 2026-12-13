@@ -5,9 +5,8 @@ import json
 from pathlib import Path
 
 from .archive import Layout, publish_candidate
-from .container import pack, reopen
+from .container import pack
 from .build import BuildRun
-from .child import BlueprintChild
 from .game import BuildCheck, Game
 from .installation import installation_target
 from .paths import REPO, ToolPaths
@@ -27,23 +26,17 @@ class Candidate:
 
 
 def pack_stage(run: BuildRun, game: Game, packages: list[str], *,
-               expected: dict[str, list[dict]], script_objects: bool,
-               children: dict[str, BlueprintChild] | None = None) -> dict:
-    children = children or {}
+               expected: dict[str, list[dict]], script_objects: bool) -> dict:
     validation, container = pack(run, game, packages, script_objects=script_objects)
-    return dict(validation, **verify_stock(run, game, container, expected, children))
+    return dict(validation, **verify_stock(game, container, expected))
 
 
-def verify_stock(run, game, container, expected, children):
-    verified = []
-    for package in [*expected, *children]:
-        actual = reopen(run, game, container, package)
-        if package in children:
-            child = children[package]
-            verified.append(child.verify(actual, expected[child.parent.destination]))
-        elif actual != expected[package]:
-            raise ValueError(f"Packed properties differ from declared changes for {package}: {container}")
-    return dict(verifiedOverrides=list(expected), verifiedChildren=verified)
+def verify_stock(game, container, expected):
+    with game.open_assets(container) as reader:
+        for package, objects in expected.items():
+            if reader.load(package).objects != objects:
+                raise ValueError(f"Packed properties differ from declared changes for {package}: {container}")
+    return dict(verifiedOverrides=list(expected))
 
 
 def package_release(
@@ -58,7 +51,8 @@ def package_release(
         raise ValueError(f"Release inputs no longer match Steam build {game.steam_build_id}")
     archive = run.output / f"{name}-{run.version}.zip"
     manifest = run.output / "release-manifest.json"
-    sources = [run.mod, REPO / "tools/voyage_tools", REPO / "tools/BoundedProcess"]
+    sources = [run.mod, REPO / "tools/voyage_tools", REPO / "tools/python_packages.py",
+               REPO / "tools/processes.py", REPO / "tools/requirements-processes.txt"]
     if "taggedPackages" in validation:
         sources.extend(REPO / "tools" / item for item in (
             "unreal_coordination.py", "UnrealCookSupport", "UnrealEditorSupport", "BlueprintText"))
@@ -66,10 +60,6 @@ def package_release(
         sources.append(REPO / "tools/UnrealStockBlueprint")
     if layout.plugin:
         sources.append(REPO / "tools/AssetPackaging")
-    if any(child.get("generator") for child in validation.get("verifiedChildren", [])):
-        sources.append(REPO / "tools/UnrealEditorGeneratorCommon/Public")
-        if REPO / "tools/unreal_coordination.py" not in sources:
-            sources.append(REPO / "tools/unreal_coordination.py")
     if producer is not None and not producer.is_relative_to(run.mod):
         sources.append(producer)
     installation_target(layout, current)

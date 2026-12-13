@@ -46,8 +46,11 @@ explains this layout.
 ## Operations
 
 For [Python producers](../tools/release-build.md#python-builds), the shared
-Voyage Tools API owns game identity, reviewed mappings, extraction, bounded
-tool execution, cook, container verification and schema 4 candidate creation.
+Voyage Tools API owns game identity, reviewed mappings, extraction, cook,
+container verification and candidate creation. Patch and DML candidates use
+manifest schema 4. A content plugin selects schema 5. Use the
+[Python setup](../tools/release-build.md#prepare-a-checkout) for dependencies.
+Voyage Tools reads cooked exports in process and runs retoc through its CLI.
 Use the [Python installer](../tools/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.

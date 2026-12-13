@@ -1,0 +1,87 @@
+"""Publication safety without a network, .NET SDK or Rust toolchain."""
+
+from pathlib import Path
+import tempfile
+import unittest
+from unittest.mock import patch
+
+from . import DmlMod, PatchMod, toolchain
+from .native import executable_name, write
+from .paths import REPO, ToolPaths
+
+
+class ToolchainTests(unittest.TestCase):
+    def setUp(self):
+        owner = REPO / "Tmp/VoyageTools"
+        owner.mkdir(parents=True, exist_ok=True)
+        self.root = Path(self.enterContext(tempfile.TemporaryDirectory(dir=owner)))
+        self.bin = self.root / "installed"
+        self.bin.mkdir()
+
+    def test_unprepared_build_reports_one_command_before_paths_or_unreal(self):
+        with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "find_spec", return_value=None),
+              patch.object(ToolPaths, "load", side_effect=AssertionError("configuration read too soon"))):
+            for mod in (PatchMod.from_stock("Example"), PatchMod("Example"), DmlMod("Example")):
+                with self.subTest(mod=type(mod).__name__), self.assertRaises(RuntimeError) as failure:
+                    mod.build()
+                message = str(failure.exception)
+                for dependency in ("psutil", "pythonnet", "retoc", "CUE4Parse"):
+                    self.assertIn(dependency, message)
+                self.assertEqual(message.splitlines().count("python -m tools.voyage_tools.prepare"), 1)
+
+    def test_failed_publish_restores_executable_manifest_and_bundle(self):
+        stage = self.root / "new"
+        for where, version in ((stage, "new"), (self.bin, "old")):
+            (where / "CUE4Parse").mkdir(parents=True)
+            for rel in ("retoc", "CUE4Parse/CUE4Parse.dll"):
+                (where / rel).write_text(version)
+        (stage / "retoc.manifest.json").write_text("new")
+        entries = [(p, self.bin / p.name) for p in stage.iterdir()]
+        with self.assertRaisesRegex(RuntimeError, "invalid bundle"):
+            with toolchain._replace(entries, self.root / "backup"):
+                self.assertEqual((self.bin / "retoc").read_text(), "new")
+                raise RuntimeError("invalid bundle")
+        self.assertEqual((self.bin / "retoc").read_text(), "old")
+        self.assertEqual((self.bin / "CUE4Parse/CUE4Parse.dll").read_text(), "old")
+        self.assertFalse((self.bin / "retoc.manifest.json").exists())
+
+    def test_reuse_without_compilers_and_repair_only_invalid_selection(self):
+        version = "retoc_cli 0.1.5"
+        def build(work, stage, paths):
+            exe = stage / executable_name("retoc")
+            exe.write_bytes(b"retoc")
+            write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+                  versionOutput=version, executableFile=exe.name, executableLength=5))
+
+        with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
+              patch.object(toolchain, "_run", return_value=version) as run,
+              patch.object(toolchain, "_build_retoc", side_effect=build) as compiler,
+              patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {}))):
+            for i, expected in enumerate(("built", "reused", "built")):
+                work = self.root / f"work{i}"
+                work.mkdir()
+                if i == 2:
+                    (self.bin / executable_name("retoc")).write_bytes(b"bad")
+                self.assertEqual(toolchain._prepare(work, ("retoc",), False), {"retoc": expected})
+            self.assertEqual(compiler.call_count, 2)
+            self.assertTrue(all(c.args[-1] == "--version" for c in run.call_args_list))
+
+    def test_inherited_cargo_home_and_local_rustup_override(self):
+        paths = ToolPaths(self.root, {"rustup_home": self.root / "rustup"})
+        cargo = self.root / "cargo-home"
+        stage = self.root / "stage"
+        stage.mkdir()
+        def run(work, *args, env):
+            self.assertIn("--locked", args)
+            self.assertEqual(env["RUSTUP_HOME"], str(paths.require("rustup_home")))
+            self.assertEqual(env["PATH"].split(toolchain.os.pathsep)[0], str(cargo / "bin"))
+            exe = Path(args[-1]) / "release" / executable_name("retoc")
+            exe.parent.mkdir(parents=True)
+            exe.write_bytes(b"test")
+
+        with (patch.dict(toolchain.os.environ, CARGO_HOME=str(cargo)),
+              patch.object(toolchain.shutil, "which", return_value="cargo"),
+              patch.object(toolchain, "_checkout"), patch.object(toolchain, "_run", side_effect=run),
+              patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
+            toolchain._build_retoc(self.root, stage, paths)
+        self.assertTrue((stage / executable_name("retoc")).exists())

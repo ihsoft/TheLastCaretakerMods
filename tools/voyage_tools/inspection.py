@@ -1,0 +1,154 @@
+"""In-process CUE4Parse sessions for stock assets and isolated mod readback."""
+
+from contextlib import contextmanager
+from dataclasses import dataclass
+import json
+from pathlib import Path
+
+from tools.python_packages import use_local_packages
+
+from .assets import cue_bundle, mappings, stock_containers, virtual_path
+from .blueprint_import import _class_path, plan_blueprints
+from .native_stubs import NativeStubs
+
+
+@dataclass(frozen=True)
+class InspectedAsset:
+    package: str
+    objects: list[dict]
+
+    @property
+    def parent(self) -> str:
+        cls, = (o for o in self.objects if o["Type"] == "BlueprintGeneratedClass")
+        return _class_path(cls.get("Super") or cls["SuperStruct"])
+
+    @property
+    def defaults(self) -> dict:
+        """Only the serialized CDO overrides, without inherited values."""
+        cdo, = (o for o in self.objects if "RF_ClassDefaultObject" in o.get("Flags", ""))
+        return cdo.get("Properties", {})
+
+
+class AssetReader:
+    def __init__(self, game, provider, sources, mapping, containers):
+        self._game = game
+        self.steam_build_id = game.steam_build_id
+        self._provider = provider
+        self._sources = sources
+        self.mapping = mapping
+        self.containers = containers
+
+    def inventory(self) -> set[str]:
+        """Enumerate just the requested containers, excluding dependency mounts."""
+        if self._provider is None:
+            raise RuntimeError("Asset reader is closed")
+        paths = {f.Path for source in self._sources for f in source.Files.Values if f.IsUePackage}
+        if not paths:
+            raise ValueError(f"Empty package inventory: {self.containers}")
+        return paths
+
+    def _file(self, path):
+        # Never fall back to a stock package with the same name as a missing patch.
+        matches = [s.Files[path] for s in self._sources if s.Files.ContainsKey(path)]
+        if len(matches) != 1 or matches[0].Path != path or not matches[0].IsUePackage:
+            raise ValueError(f"Expected exactly one {path} in {self.containers}")
+        return matches[0]
+
+    def load(self, package: str) -> InspectedAsset:
+        if self._provider is None:
+            raise RuntimeError("Asset reader is closed")
+        if self.mapping is None:
+            raise RuntimeError("Cannot load exports in a catalog-only session")
+        path = virtual_path(package)
+        file = self._file(path)
+        from Newtonsoft.Json import JsonConvert
+
+        try:
+            exports = self._provider.LoadPackage(file).GetExports()
+            objects = json.loads(JsonConvert.SerializeObject(exports))
+        except Exception as error:
+            raise RuntimeError(f"Cannot read {path} from {file.Vfs.Path}: {error}") from error
+        if not isinstance(objects, list) or not objects or not all(isinstance(o, dict) for o in objects):
+            raise ValueError(f"Expected inspected export objects for {package}")
+        return InspectedAsset(package, objects)
+
+    def native_stubs(self, *packages: str, name="VoyageStubs") -> NativeStubs:
+        """Return C++ sources in memory. Resolve game parents from the same container set."""
+        plan, assets = plan_blueprints(self._game, dict.fromkeys(packages), lambda package, _: self.load(package))
+        return NativeStubs.from_import(self._game.reflection, plan, assets, name)
+
+
+def load_coreclr():
+    use_local_packages()
+    try:
+        from pythonnet import load
+    except ModuleNotFoundError as error:
+        if error.name != "pythonnet":
+            raise
+        raise RuntimeError("Asset inspection requires .NET 10 and pythonnet. "
+                           "Run python -m tools.voyage_tools.prepare") from error
+
+    try:
+        load("coreclr", runtime_config=str(Path(__file__).with_suffix(".runtimeconfig.json")))
+    except RuntimeError as error:
+        raise RuntimeError(f"Could not start .NET 10 for CUE4Parse: {error}") from error
+    from System import Environment
+
+    if Environment.Version.Major != 10:
+        raise RuntimeError(f"Expected .NET 10, loaded {Environment.Version}")
+
+
+def _load_runtime():
+    folder = cue_bundle()
+    load_coreclr()
+    from System.Reflection import Assembly
+    for filename in ("CUE4Parse.dll", "Newtonsoft.Json.dll"):
+        path = folder / filename
+        assembly = Assembly.LoadFrom(str(path))
+        if Path(assembly.Location) != path:
+            raise RuntimeError(f"Unexpected assembly location: {assembly.Location}")
+
+
+@contextmanager
+def open_assets(game, container: Path | None = None, *, catalog_only=False):
+    if container is not None:
+        container = container.resolve(strict=True)
+        if not container.is_file() or container.suffix.lower() != ".utoc":
+            raise ValueError(f"Expected one mod .utoc: {container}")
+    stock = [] if catalog_only and container else sorted(stock_containers(game))
+    if container in stock:
+        raise ValueError(f"Expected a mod container, got stock: {container}")
+    selected = [container] if container else stock
+    mounted = stock + ([container] if container else [])
+    mapping = None if catalog_only else mappings(game.steam_build_id)
+    _load_runtime()
+    from System import StringComparer
+    from System.IO import DirectoryInfo, FileInfo, SearchOption
+    from CUE4Parse.FileProvider import DefaultFileProvider
+    from CUE4Parse.MappingsProvider.Usmap import FileUsmapTypeMappingsProvider
+    from CUE4Parse.UE4.Versions import EGame, VersionContainer
+
+    provider = DefaultFileProvider(DirectoryInfo(str(mounted[0].parent)), SearchOption.TopDirectoryOnly,
+                                   VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase)
+    reader = AssetReader(game, provider, [], mapping, selected)
+    try:
+        provider.ReadScriptData = True
+        if mapping:
+            provider.MappingsContainer = FileUsmapTypeMappingsProvider(str(mapping))
+        # Initialize() would also discover unrelated installed mods.
+        for path in mounted:
+            provider.RegisterVfs(FileInfo(str(path)))
+        provider.Mount()
+        provider.PostMount()
+        # global.utoc provides script objects, not a package mount.
+        expected = {p for p in mounted if p.name != "global.utoc"}
+        actual = {Path(v.Path): v for v in provider.MountedVfs}
+        if actual.keys() != expected:
+            raise RuntimeError(f"Unexpected container mounts: {sorted(actual.keys() ^ expected)}")
+        reader._sources = [actual[p] for p in selected if p.name != "global.utoc"]
+        provider.LoadVirtualPaths()
+        yield reader
+    finally:
+        reader._provider = None
+        reader._sources.clear()
+        provider.Dispose()

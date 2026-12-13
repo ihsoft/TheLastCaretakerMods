@@ -1,4 +1,4 @@
-"""Native-only Win64 editor plugin preparation; no game or BPT knowledge."""
+"""Native-only editor plugin preparation; no game or BPT knowledge."""
 import argparse
 import json
 from pathlib import Path
@@ -8,12 +8,17 @@ import subprocess
 import sys
 import uuid
 
+if __package__:
+    from .host import EditorHost, current_host
+else:
+    from host import EditorHost, current_host
+
 ROOT = Path(__file__).resolve().parents[2]
 KIND = 'Unreal editor support binaries'
 MANIFEST = 'editor-support.json'
 PACKAGE_SCHEMA = 2
-# Increment when the fixed Win64 Development Editor build recipe changes.
-BUILD_RECIPE = 1
+# Increment when the fixed Development Editor build recipe changes.
+BUILD_RECIPE = 2
 IDENTIFIER = re.compile(r'[A-Za-z][A-Za-z0-9_]*\Z')
 
 
@@ -60,7 +65,7 @@ def remove_owned(path, owner):
 
 
 def engine_identity(engine):
-    value = read(engine / 'Engine/Binaries/Win64/UnrealEditor.modules').get('BuildId')
+    value = read(engine / 'Engine' / current_host().binaries / 'UnrealEditor.modules').get('BuildId')
     require(isinstance(value, str) and value, 'Editor module build identity is unavailable')
     return value
 
@@ -78,18 +83,19 @@ def descriptor(path):
     return value, names
 
 
-def precompiled_rules(name):
-    """UBT discovery for load-only editor support; never compile an empty replacement DLL."""
+def precompiled_rules(name, *, host=None):
+    """UBT discovery for load-only editor support; never compile an empty replacement module."""
     require(IDENTIFIER.fullmatch(name), 'Invalid module name')
+    platform = (host or current_host()).value
     return (f'using UnrealBuildTool;\npublic class {name} : ModuleRules\n{{\n'
             f'    public {name}(ReadOnlyTargetRules Target) : base(Target)\n    {{\n'
-            '        if (Target.Type != TargetType.Editor || Target.Platform != UnrealTargetPlatform.Win64 ||\n'
+            f'        if (Target.Type != TargetType.Editor || Target.Platform != UnrealTargetPlatform.{platform} ||\n'
             '            Target.Configuration != UnrealTargetConfiguration.Development)\n'
-            '            throw new BuildException("Editor support requires Win64 Development Editor.");\n'
+            f'            throw new BuildException("Editor support requires {platform} Development Editor.");\n'
             '        bUsePrecompiled = true;\n        bPrecompile = false;\n    }\n}\n')
 
 
-def package_info(package, build_id):
+def package_info(package, build_id, *, host=None):
     files = tree(package)
     require(MANIFEST in files, 'Not a published editor-support package')
     info = read(package / MANIFEST)
@@ -98,22 +104,27 @@ def package_info(package, build_id):
     require(isinstance(name, str) and IDENTIFIER.fullmatch(name), 'Invalid package plugin name')
     require(info.get('engineBuildId') == build_id, 'Support plugin belongs to another editor build; rebuild it with the selected engine')
     desc, names = descriptor(package / (name + '.uplugin'))
-    native = read(package / 'Binaries/Win64/UnrealEditor.modules')
+    host = host or current_host()
+    require(info.get('editorPlatform', 'Win64') == host.value, 'Support plugin belongs to another editor platform')
+    binary = host.binaries.as_posix()
+    native = read(package / binary / 'UnrealEditor.modules')
     require(native.get('BuildId') == build_id and set(native.get('Modules', {})) == set(names), 'Native module manifest disagrees with the package')
     require(info.get('modules') == names, 'Descriptor module list changed')
     expected = info.get('files', {})
-    rules = {f'Source/{n}/{n}.Build.cs': precompiled_rules(n).encode('utf-8') for n in names}
+    rules = {f'Source/{n}/{n}.Build.cs': precompiled_rules(n, host=host).encode('utf-8') for n in names}
     if info['schema'] == PACKAGE_SCHEMA:
         require(all(files.get(path) == value for path, value in rules.items()), 'Missing or modified precompiled module rules')
     require(isinstance(expected, dict) and set(files) == set(expected) | {MANIFEST}, 'Unexpected or missing package files')
+    allowed = {name + '.uplugin', f'{binary}/UnrealEditor.modules'}
+    for module, filename in native['Modules'].items():
+        require(filename == host.module(module) and f'{binary}/{filename}' in expected,
+                'Expected a clean editor module, not a hot-reload binary')
+    if info['schema'] == PACKAGE_SCHEMA:
+        allowed.update(rules)
     for relative, length in expected.items():
-        require(relative == name + '.uplugin' or relative == 'Binaries/Win64/UnrealEditor.modules' or
-                re.fullmatch(r'Binaries/Win64/[A-Za-z0-9_.-]+\.dll', relative) or
-                (info['schema'] == PACKAGE_SCHEMA and relative in rules), 'Package contains unsupported source, resource or path')
+        library = re.fullmatch(rf'{binary}/[A-Za-z0-9_.-]+{re.escape(host.library_suffix)}', relative)
+        require(relative in allowed or library, 'Package contains unsupported source, resource or path')
         require(type(length) is int and len(files[relative]) == length, f'Package file size changed: {relative}')
-    for module, dll in native['Modules'].items():
-        require(dll == 'UnrealEditor-' + module + '.dll' and 'Binaries/Win64/' + dll in expected,
-                'Expected a clean editor module DLL, not a hot-reload binary')
     return info, desc, files
 
 
@@ -142,24 +153,22 @@ def build_package(source, engine, output, runner=run):
     shutil.copytree(source.parent, private, ignore=shutil.ignore_patterns('Binaries', 'Intermediate', 'Saved', '.git'))
     build_source = private / source.name
     built = scratch / 'package'
-    batch = engine / 'Engine/Build/BatchFiles/RunUAT.bat'
-    for path in (build_source, batch, built):
-        require(not any(c in str(path) for c in '&|<>^%!"\r\n'), 'Unsupported command-shell characters in build path')
-    runner(['cmd.exe', '/d', '/c', batch, 'BuildPlugin', '-Plugin=' + str(build_source), '-Package=' + str(built),
-            '-NoTargetPlatforms', '-NoP4', '-UTF8Output'], output / 'build.log')
+    host = current_host()
+    runner(host.build_plugin(engine, build_source, built), output / 'build.log')
     package = output / 'package'
     package.mkdir()
     shutil.copy2(built / source.name, package / source.name)
-    binary = package / 'Binaries/Win64'
+    binary = package / host.binaries
     binary.mkdir(parents=True)
-    for file in (built / 'Binaries/Win64').iterdir():
-        if file.is_file() and (file.suffix == '.dll' or file.name == 'UnrealEditor.modules'):
+    for file in (built / host.binaries).iterdir():
+        if file.is_file() and (file.suffix == host.library_suffix or file.name == 'UnrealEditor.modules'):
             shutil.copy2(file, binary / file.name)
     for name in names:
         rule = package / f'Source/{name}/{name}.Build.cs'
         rule.parent.mkdir(parents=True)
         rule.write_text(precompiled_rules(name), encoding='utf-8', newline='\n')
-    info = dict(kind=KIND, schema=PACKAGE_SCHEMA, plugin=source.stem, modules=names, engineBuildId=engine_identity(engine),
+    info = dict(kind=KIND, schema=PACKAGE_SCHEMA, plugin=source.stem, modules=names,
+                editorPlatform=host.value, engineBuildId=engine_identity(engine),
                 files={name: len(data) for name, data in tree(package).items()})
     write(package / MANIFEST, info)
     package_info(package, engine_identity(engine))
@@ -209,13 +218,22 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
     report = output / 'loaded.json'
     script = output / 'load-plugin.py'
     followup = f'import runpy\nrunpy.run_path({str(after_load)!r}, run_name="__main__")\n' if after_load else ''
-    script.write_text('import unreal, json, ctypes\nfrom pathlib import Path\n' +
-                     'kernel = ctypes.WinDLL("kernel32", use_last_error=True)\n' +
-                     'kernel.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]\nkernel.GetModuleHandleW.restype = ctypes.c_void_p\n' +
-                     f'for name in {names!r}:\n    unreal.load_module(name)\n' +
-                     '    assert kernel.GetModuleHandleW("UnrealEditor-" + name + ".dll"), "Module DLL not loaded: " + name\n' +
-                     f'Path({str(report)!r}).write_text(json.dumps({{"status":"passed","modules":{names!r}}}))\n' +
-                     followup, encoding='utf-8')
+    host = current_host()
+    if host is EditorHost.WINDOWS:
+        check = ('import ctypes\nkernel = ctypes.WinDLL("kernel32", use_last_error=True)\n'
+                 'kernel.GetModuleHandleW.argtypes = [ctypes.c_wchar_p]\n'
+                 'kernel.GetModuleHandleW.restype = ctypes.c_void_p\n'
+                 'loaded = kernel.GetModuleHandleW\n')
+    else:
+        check = ('def loaded(filename):\n'
+                 '    with open("/proc/self/maps", errors="replace") as maps:\n'
+                 '        return any(row.rstrip().endswith("/" + filename) for row in maps)\n')
+    modules = {name: host.module(name) for name in names}
+    script.write_text('import unreal, json\nfrom pathlib import Path\n' + check +
+                      f'for name, filename in {modules!r}.items():\n    unreal.load_module(name)\n' +
+                      '    if not loaded(filename): raise RuntimeError("Module not loaded: " + filename)\n' +
+                      f'Path({str(report)!r}).write_text(json.dumps({{"status":"passed","modules":{names!r}}}))\n' +
+                      followup, encoding='utf-8')
     # Validate the plugin we just attached even when a previous UBT invocation
     # disabled it in a target receipt. attach has already checked the project's
     # explicit choice. The next ordinary project build replaces that stale receipt.
@@ -223,7 +241,7 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
     # A caller preparing another missing provider may exclude it from this
     # intermediate process only; that caller must finish with an unexcluded load.
     excluded = ['-DisablePlugins=' + ','.join(disabled_plugins)] if disabled_plugins else []
-    runner([engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', project,
+    runner([host.editor(engine), project,
             '-EnablePlugins=' + enabled, *excluded, '-run=pythonscript', '-script=' + str(script),
             '-unattended', '-nop4', '-nosplash', '-nullrhi', '-ddc=NoZenLocalFallback',
             *arguments, '-abslog=' + str(output / 'load-unreal.log')], output / 'load.log')
@@ -256,7 +274,9 @@ def attach(project, package, engine, output, loader=probe, *, disabled_plugins=(
     if existed:
         require(old and MANIFEST in old and read(destination / MANIFEST).get('kind') == KIND and
                 read(destination / MANIFEST).get('plugin') == name, 'Refuse replacing an unmanaged plugin directory')
-        package_info(destination, read(destination / MANIFEST)['engineBuildId'])
+        # Validate the existing installation against its own host before replacing it.
+        previous = read(destination / MANIFEST)
+        package_info(destination, previous['engineBuildId'], host=EditorHost(previous.get('editorPlatform', 'Win64')))
     references = data.setdefault('Plugins', [])
     matched = [p for p in references if p.get('Name', '').casefold() == name.casefold()]
     require(len(matched) <= 1, 'Duplicate plugin references in project descriptor')

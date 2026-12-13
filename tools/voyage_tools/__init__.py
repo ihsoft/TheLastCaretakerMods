@@ -7,12 +7,16 @@ from .project_mod import PatchMod, UPluginMod
 from .plugin import ContentPlugin
 from .project import CookedProject
 from .game import BuildCheck, BuildMismatch, Game
+from .reflection import Mappings
+from .native_stubs import NativeStubs
 from .paths import ToolPaths
 from .release import Candidate
 from .stock_build import StockBuild, StockMod
 from .installation import InstallOptions, ValidatedRelease
+from .toolchain import prepare_tools
 from . import cli
 
 __all__ = ["BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
-           "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
-           "InstallOptions", "ValidatedRelease", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject"]
+           "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
+           "InstallOptions", "ValidatedRelease", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
+           "prepare_tools"]

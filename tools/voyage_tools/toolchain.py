@@ -1,0 +1,283 @@
+"""Prepare the two external tools used by Voyage builds, independently of a game or editor."""
+
+from contextlib import contextmanager
+from datetime import UTC, datetime
+from importlib import metadata
+from importlib.util import find_spec
+import os
+from pathlib import Path
+import shutil
+import stat
+import subprocess
+import sys
+import tempfile
+from xml.etree import ElementTree as ET
+
+from tools.python_packages import local_packages, use_local_packages
+from tools.unreal_coordination import try_lock
+
+from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
+from .build import _check_path, _check_tree
+from .inspection import load_coreclr
+from .native import BIN, executable_name, published_binary, read, write
+from .paths import REPO, ToolPaths
+
+
+# Input revisions for Git. Never build a moving default branch or patch a developer checkout.
+RETOC_ORIGIN = "https://github.com/ihsoft/retoc.git"
+RETOC_UPSTREAM = "https://github.com/trumank/retoc.git"
+RETOC_REF = "refs/tags/v0.1.5-rc4"
+# The reviewed ray-tracing fix in the CUE4Parse fork has no release tag.
+CUE_REF = "c38cf24676514773ac106d7b51640f09f4590c61"
+
+
+def require_build_tools() -> None:
+    """Report incomplete setup before allocating a build or waiting for Unreal."""
+    use_local_packages()
+    missing = [name for name in ("psutil", "pythonnet") if find_spec(name) is None]
+    for name, check in (("retoc", lambda: published_binary("retoc", folder=BIN)),
+                        ("CUE4Parse", lambda: cue_bundle(BIN / "CUE4Parse"))):
+        try:
+            check()
+        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+            missing.append(name)
+    if missing:
+        raise RuntimeError(
+            f"Missing or invalid build dependencies: {', '.join(missing)}.\n"
+            "From the repository root, run the following command, then retry the build.\n"
+            "python -m tools.voyage_tools.prepare")
+
+
+def _run(work: Path, *args, env=None, timeout=None) -> str:
+    try:
+        result = subprocess.run(args, cwd=work, env=env, timeout=timeout, stdout=subprocess.PIPE,
+                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
+    except FileNotFoundError as error:
+        raise RuntimeError(f"Required program not found: {args[0]}") from error
+    except subprocess.TimeoutExpired as error:
+        raise RuntimeError(f"{args[0]} {args[1]} did not finish in {timeout}s") from error
+    if result.returncode:
+        log = work / "failure.log"
+        log.write_text(result.stdout, encoding="utf-8")
+        raise RuntimeError(f"{args[0]} {args[1]} failed ({result.returncode}). See {log}\n{result.stdout.strip()[-900:]}")
+    return result.stdout.strip()
+
+
+def _checkout(folder: Path, origin: str, upstream: str, revision: str):
+    """Use a private checkout so updates never disturb local fork work or consume untracked files."""
+    folder.mkdir()
+    _run(folder, "git", "init", "--quiet")
+    _run(folder, "git", "remote", "add", "origin", origin)
+    _run(folder, "git", "remote", "add", "upstream", upstream)
+    for name, url in (("origin", origin), ("upstream", upstream)):
+        if _run(folder, "git", "remote", "get-url", name) != url:
+            raise RuntimeError(f"Unexpected {name} URL for {folder.name}")
+    _run(folder, "git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", revision)
+    _run(folder, "git", "checkout", "--quiet", "--detach", "FETCH_HEAD")
+    if _run(folder, "git", "status", "--porcelain"):
+        raise RuntimeError(f"Unexpected changes in fresh {folder.name} checkout")
+
+
+@contextmanager
+def _replace(pairs, backup: Path):
+    """Publish only staged entries, restoring the entire selection if validation fails."""
+    backup.mkdir()
+    saved, installed = [], []
+    try:
+        for source, target in pairs:
+            target.parent.mkdir(parents=True, exist_ok=True)
+            if target.exists():
+                old = backup / target.name
+                target.rename(old)
+                saved.append((old, target))
+            source.rename(target)
+            installed.append((target, source))
+        yield
+    except BaseException:
+        for target, source in reversed(installed):
+            target.rename(source)
+        for old, target in reversed(saved):
+            old.rename(target)
+        raise
+    else:
+        shutil.rmtree(backup)
+
+
+def _python_packages(work: Path):
+    folder = local_packages()
+    _check_path(REPO, folder)
+    use_local_packages()
+    requirements = Path(__file__).with_name("requirements-inspection.txt")
+    pins = [line.split("==") for path in (requirements, requirements.parents[1] / "requirements-processes.txt")
+            for line in path.read_text(encoding="utf-8").splitlines() if "==" in line]
+    try:
+        if all(find_spec(name) is not None and metadata.version(name) == version for name, version in pins):
+            return
+    except metadata.PackageNotFoundError:
+        pass
+    candidate = work / "python"
+    print("Installing local Python dependencies", file=sys.stderr, flush=True)
+    _run(work, sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary=:all:",
+         "--target", candidate, "-r", requirements)
+    installed = {dist.name.lower(): dist.version for dist in metadata.distributions(path=[str(candidate)])}
+    if any(installed.get(name.lower()) != version for name, version in pins):
+        raise RuntimeError("pip did not install the requested Voyage Python dependencies")
+    _check_tree(folder)
+    with _replace([(candidate, folder)], work / "previous-python"):
+        use_local_packages()
+
+
+def _retoc_version(exe, work):
+    version = _run(work, exe, "--version", timeout=30)
+    if not version.startswith("retoc_cli "):
+        raise RuntimeError(f"Unexpected retoc version output: {version}")
+    return version
+
+
+def _build_retoc(work: Path, stage: Path, paths: ToolPaths):
+    source = work / "retoc"
+    env = os.environ.copy()
+    for variable in ("CARGO_HOME", "RUSTUP_HOME"):
+        override = paths.optional(variable.lower())
+        if override:
+            env[variable] = str(override)
+    if env.get("CARGO_HOME"):
+        env["PATH"] = str(Path(env["CARGO_HOME"]) / "bin") + os.pathsep + env.get("PATH", "")
+    cargo = shutil.which("cargo", path=env.get("PATH"))
+    if not cargo:
+        raise RuntimeError("Install Rust with Cargo on PATH or set [paths].cargo_home in voyage.local.toml")
+    print(f"Building retoc from {RETOC_REF}", file=sys.stderr, flush=True)
+    _checkout(source, RETOC_ORIGIN, RETOC_UPSTREAM, RETOC_REF)
+    target = work / "target"
+    _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
+         "--target-dir", target, env=env)
+    exe = stage / executable_name("retoc")
+    shutil.copy2(target / "release" / exe.name, exe)
+    write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+          versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size,
+          publishedAtUtc=datetime.now(UTC).isoformat()))
+
+
+def _assembly_version(folder: Path):
+    from System.Diagnostics import FileVersionInfo
+    from System.Reflection import AssemblyName
+
+    try:
+        assembly = AssemblyName.GetAssemblyName(str(folder / "CUE4Parse.dll"))
+        memory = FileVersionInfo.GetVersionInfo(str(folder / "Microsoft.Bcl.Memory.dll"))
+    except Exception as error:
+        raise ValueError(f"Cannot read published .NET metadata in {folder}: {error}") from error
+    if assembly.Name != "CUE4Parse" or not str(memory.ProductVersion).startswith(BCL_MEMORY + "+"):
+        raise ValueError(f"Expected CUE4Parse with Microsoft.Bcl.Memory {BCL_MEMORY} in {folder}")
+    return str(assembly.Version)
+
+
+def _build_cue(work: Path, stage: Path):
+    if not shutil.which("dotnet"):
+        raise RuntimeError("Install the .NET 10 SDK and make dotnet available on PATH")
+    print("Building managed CUE4Parse for .NET 10", file=sys.stderr, flush=True)
+    source = work / "CUE4Parse"
+    _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, CUE_REF)
+    project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
+    ET.SubElement(ET.SubElement(project, "PropertyGroup"), "TargetFramework").text = "net10.0"
+    references = ET.SubElement(project, "ItemGroup")
+    ET.SubElement(references, "ProjectReference", Include=str(source / "CUE4Parse/CUE4Parse.csproj"))
+    ET.SubElement(references, "PackageReference", Include="Microsoft.Bcl.Memory", Version=BCL_MEMORY)
+    # The host's default compile glob must not include the dependency sources.
+    host = work / "host/Cue4ParsePublishHost.csproj"
+    host.parent.mkdir()
+    ET.ElementTree(project).write(host, encoding="utf-8")
+    output = work / "publish"
+    _run(host.parent, "dotnet", "publish", host, "-c", "Release", "--no-self-contained",
+         "-p:CUE4PARSE_SKIP_NATIVE=true", "-p:GeneratePackageOnBuild=false", "-o", output)
+    folder = stage / "CUE4Parse"
+    folder.mkdir()
+    for path in output.iterdir():
+        if path.is_file() and not path.name.startswith(host.stem + "."):
+            shutil.copy2(path, folder / path.name)
+    write(folder / "publish-manifest.json", dict(
+        kind="Voyage canonical CUE4Parse bundle", sourceRepository=CUE_ORIGIN, upstreamRepository=CUE_UPSTREAM,
+        targetFramework="net10.0", assemblyVersion=_assembly_version(folder), nativeBackend=False,
+        microsoftBclMemoryVersion=BCL_MEMORY, publishedAtUtc=datetime.now(UTC).isoformat(),
+        files=[dict(path=p.name, length=p.stat().st_size) for p in sorted(folder.iterdir())]))
+    cue_bundle(folder)
+
+
+def _validate(name: str, folder: Path, work: Path):
+    if name == "retoc":
+        exe = published_binary("retoc", folder=folder)
+        if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
+            raise ValueError(f"Wrong retoc version: {exe}")
+    else:
+        bundle = cue_bundle(folder / "CUE4Parse")
+        if _assembly_version(bundle) != read(bundle / "publish-manifest.json")["assemblyVersion"]:
+            raise ValueError(f"Wrong CUE4Parse assembly version: {bundle}")
+
+
+def _prepare(work, requested, rebuild):
+    paths = ToolPaths.load()
+    _python_packages(work)
+    if "cue4parse" in requested:
+        load_coreclr()
+    stage = work / "bin"
+    stage.mkdir()
+    result = {}
+    for name in requested:
+        targets = (executable_name("retoc"), "retoc.manifest.json") if name == "retoc" else ("CUE4Parse",)
+        for filename in targets:
+            target = BIN / filename
+            _check_tree(target)
+            if target.exists() and target.is_dir() != (name == "cue4parse"):
+                raise ValueError(f"Unexpected installation target: {target}")
+        if not rebuild:
+            try:
+                _validate(name, BIN, work)
+            except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
+                pass
+            else:
+                result[name] = "reused"
+                continue
+        if name == "retoc":
+            _build_retoc(work, stage, paths)
+        else:
+            _build_cue(work, stage)
+        result[name] = "built"
+    entries = [(path, BIN / path.name) for path in stage.iterdir()]
+    if entries:
+        with _replace(entries, work / "previous-tools"):
+            for name in requested:
+                _validate(name, BIN, work)
+    return result
+
+
+def _remove_readonly(function, path, error):
+    # Git pack files may be read-only. Python 3.11 has no TemporaryDirectory(delete=False).
+    if os.name != "nt" or not isinstance(error[1], PermissionError) or not Path(path).is_file():
+        raise error[1]
+    os.chmod(path, stat.S_IWRITE)
+    function(path)
+
+
+def prepare_tools(*names: str, rebuild: bool = False) -> dict[str, str]:
+    """Prepare both tools by default. This is explicit, never part of a mod build."""
+    requested = tuple(dict.fromkeys(names or ("retoc", "cue4parse")))
+    if set(requested) - {"retoc", "cue4parse"}:
+        raise ValueError(f"Unknown Voyage tools: {requested}")
+    owner = REPO / "Tmp/VoyageTools"
+    _check_path(REPO, owner)
+    _check_path(REPO, BIN)
+    owner.mkdir(parents=True, exist_ok=True)
+    lock_path = owner / "prepare.lock"
+    _check_path(REPO, lock_path)
+    lock = try_lock(lock_path)
+    if lock is None:
+        raise RuntimeError("Another Voyage tool preparation is running")
+    with lock:
+        work = Path(tempfile.mkdtemp(prefix="prepare-", dir=owner))
+        try:
+            result = _prepare(work, requested, rebuild)
+        except BaseException as error:
+            error.add_note(f"Tool preparation failed: {work}")
+            raise
+        shutil.rmtree(work, onerror=_remove_readonly)
+        return result

@@ -90,7 +90,7 @@ def dependencies():
 
 
 def read_stock():
-    # The Inspector selects serialized fields. UE transfers structs in binary
+    # CUE4Parse identifies serialized fields. UE transfers structs in binary
     # and preserves FText identities and soft paths in its native text format.
     for package, bp in plan["blueprints"].items():
         cls = unreal.load_class(None, package + "." + package.rsplit("/", 1)[1] + "_C")

@@ -9,7 +9,7 @@ import stat
 from typing import Iterator
 from uuid import uuid4
 
-from .paths import REPO
+from .paths import REPO, ToolPaths
 
 
 @dataclass(frozen=True)
@@ -22,6 +22,16 @@ class BuildOptions:
     allow_dirty_source: bool = True
     producer: Path | None = None
     engine_root: Path | None = None
+
+    def load_paths(self, *, needs_engine: bool) -> ToolPaths:
+        paths = ToolPaths.load()
+        required = []
+        if self.game_root is None:
+            required.append("game_root")
+        if needs_engine and self.engine_root is None:
+            required.append("engine_root")
+        paths.require_settings(*required)
+        return paths
 
 
 def _unlinked(path: Path) -> None:

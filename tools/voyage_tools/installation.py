@@ -1,12 +1,12 @@
 """Install a validated patch or LogicMods candidate as one recoverable operation."""
 
-import csv
 from dataclasses import dataclass
 import os
 from pathlib import Path
 import shutil
-import subprocess
 from uuid import uuid4
+
+from tools.processes import running_processes
 
 from .archive import ArchiveLayoutMismatch, Layout
 from .build import _check_path, _unlinked
@@ -16,12 +16,7 @@ from .paths import REPO, ToolPaths
 
 
 def _require_closed():
-    command = Path(os.environ["SystemRoot"]) / "System32/tasklist.exe"
-    result = subprocess.run([command, "/FO", "CSV", "/NH"], capture_output=True)
-    rows = list(csv.reader(result.stdout.decode(errors="replace").splitlines()))
-    if result.returncode or not rows or any(len(row) < 2 or not row[1].isdigit() for row in rows):
-        raise RuntimeError("Could not check running game processes")
-    if any(row[0].lower() in {"voyage.exe", "voyagesteam-win64-shipping.exe"} for row in rows):
+    if running_processes("Voyage.exe", "VoyageSteam-Win64-Shipping.exe", "Voyage", "VoyageSteam-Linux-Shipping"):
         raise RuntimeError("Close Voyage before installing")
 
 
