@@ -42,11 +42,15 @@ struct FModuleConfigData
     UPROPERTY() bool bAcceptResourceOfferOff = false;
     UPROPERTY() bool bAcceptResourceOfferProduction = false;
 };
+class UVoyageModuleComponent;
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoyageModuleCompPowerStateChanged,
+    UVoyageModuleComponent*, SourceModule, bool, bHasPower);
 UCLASS(BlueprintType)
 class VOYAGE_API UVoyageModuleComponent : public UActorComponent
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(BlueprintAssignable, Category="Module") FVoyageModuleCompPowerStateChanged OnModulePowerStateChanged;
     UPROPERTY(EditAnywhere, Category="Module") TObjectPtr<UVoyageItem> ItemAsset;
     UPROPERTY(EditAnywhere, Category="Module") FModuleConfigData ConfigData;
     UFUNCTION(BlueprintCallable, Category="Module") void BroadcastConnectionsChanged() {}
@@ -175,11 +179,17 @@ public:
     UPROPERTY(BlueprintReadOnly, Category="Pod") bool bHasHumanCurrent = false;
     UPROPERTY(BlueprintReadWrite, Category="Pod") bool bIsSeedRefrigeratedCurrent = false;
 };
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoyagePersistentSubsystemActorAttached,
+    AActor*, Child, USceneComponent*, ParentComponent);
+DECLARE_DYNAMIC_MULTICAST_DELEGATE_TwoParams(FVoyagePersistentSubsystemActorDetached,
+    AActor*, Child, USceneComponent*, ParentComponent);
 UCLASS(BlueprintType)
 class VOYAGE_API UVoyagePersistentSubsystem : public UTickableWorldSubsystem
 {
     GENERATED_BODY()
 public:
+    UPROPERTY(BlueprintAssignable, Category="Attachment") FVoyagePersistentSubsystemActorAttached OnActorAttached;
+    UPROPERTY(BlueprintAssignable, Category="Attachment") FVoyagePersistentSubsystemActorDetached OnActorDetached;
     UFUNCTION(BlueprintCallable, Category="Attachment") bool AttachActor(AActor* Actor, USceneComponent* Parent, bool bWeld) { return false; }
     UFUNCTION(BlueprintCallable, Category="Attachment") void DetachActor(AActor* Actor, bool bEnablePhysics) {}
 };

@@ -25,6 +25,14 @@ pod supplies the seed refrigeration calls. These declarations are authoring
 dependencies. Shipping Blueprints referencing this partial mirror require
 tagged serialization and the game's native Voyage module.
 
+When updating [RackContracts.h](Project/EditorSupport/Source/Voyage/RackContracts.h),
+check the native multicast signatures against Voyage reflection metadata.
+`VoyageModuleComponent.OnModulePowerStateChanged` passes the source module
+and a power flag. `VoyagePersistentSubsystem.OnActorAttached` and
+`OnActorDetached` both pass the child actor and parent scene component.
+The latter events are world-wide. Preserve the [owner filters and initial
+child check](ARCHITECTURE.md#update-schedule) regardless of load order.
+
 `RackItemReference.h` declares only the editor identity of the external
 `VoyageItem` class and its data-asset parents. The reference-only asset at
 `/Game/Data/Assets/Modules/DA_Item_Module_LazarusRack_Location_Only` lets the

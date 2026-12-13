@@ -17,6 +17,10 @@ meet the collision feet at floor level. No switch, growth console or feed
 containers are needed. The mod leaves the facility Blueprint and its growth
 logic intact.
 
+Keep the compact chamber outside the `VoyageLazarusRack` hierarchy. The
+stock pod recognizes that parent and can refrigerate or feed a human on
+power alone. That would bypass this chamber's water requirement.
+
 ## Power and water
 
 The actor overrides the native `ModuleComponent` class with
@@ -37,17 +41,57 @@ enables or disables the optional `PodSupport` process. It broadcasts the
 routing change once. The process requires power and consumes 100 L/h of
 fresh water at full rate. A docked pod keeps the inlet open through outages.
 
-`HasPower()` controls electrical effects and capture. Full support also
-requires an enabled process with positive capacity and completed cycles
-within 0.1% of capacity or higher for two continuous seconds. Losing either
-resource ends support immediately once the native readings change. No cable
-event or second docking is needed for recovery.
+`OnModulePowerStateChanged` updates the light, steam and mist even while
+the actor sleeps. `RefreshSupply` reconciles power with `HasPower()`.
+Support also requires an enabled process with positive capacity and
+completed cycles at or above capacity, allowing a 0.1% shortfall.
+The first covered sample starts the clock at zero. Subsequent covered
+samples must account for two seconds before refrigeration starts. The
+first failed sample ends support. A short water interruption between
+samples can go unnoticed. Recovery requires no cable event or redocking.
+
+## Update schedule
+
+The chamber uses one actor tick. Voyage owns the separate module update
+and resource accounting. `UpdateChamber` configures demand on the first
+check and on occupancy changes.
+
+| State | Actor work |
+| --- | --- |
+| Empty, player away | Stop ticking after initialization, recovery and any release cleanup. |
+| Empty, player nearby | Check every 0.2 s. Only a powered chamber searches within 105 cm of the lower mount. |
+| Saved pod awaiting seed data | Retry recovery every second even when the player is away. |
+| Occupied, settled | Check attachment, supply, seed and presentation once per second at any distance. |
+| Lifting, filling or draining | Check pickup and advance motion each frame. Keep regular supply and seed checks at one second. |
+| Empty after pickup | Check for late stock effects every 0.2 s for four seconds, even after the player leaves. |
+
+`PlayerTrigger` starts disabled and uses the parent bounds so it does
+not enlarge the placement footprint. At BeginPlay the chamber enables
+a 3 m Pawn overlap query and checks for the local player already inside.
+Entry wakes an empty chamber. Exit stops new searches. Neither event
+gates recovery of an attached pod.
+
+The initial check finds existing children. `OnActorAttached` wakes the
+chamber for a stock pod attached to its root, covering later restoration
+without interrupting a live catch. `OnActorDetached` schedules a next-frame
+check for the current pod only. The chamber verifies physical separation or
+pickup before release. The periodic check also covers a missed notification.
+EndPlay removes the subscriptions.
+
+`PlanSupplyCheck` counts a scheduled occupied tick as a sample even if its
+delta is just under one second. During motion it accumulates frame time.
+Choose the next occupied interval on a service pass so the last animation
+frame cannot postpone a pending sample. `ChangeCheckInterval` restarts the
+tick only when the interval changes. Detach forces a restart to clear any
+remaining wait.
 
 ## Pod lifecycle
 
 - The lower Lazarus socket accepts a loose pod with a living Human Seed.
   A refrigerated seed qualifies even when there is no active countdown.
   An empty pod, a dead seed or a developed human does not qualify.
+  Check eligibility before opening the socket, again at capture and
+  when restoring a saved child. A physical latch alone cannot establish it.
 - A matching physical latch starts persistent attachment and a one-second
   lift. A saved attachment returns to the upper mount without replaying the
   lift. Grabbing a released pod or moving it clear of the cradle rearms capture.

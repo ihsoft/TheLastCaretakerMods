@@ -35,7 +35,9 @@ python -B tools/run_powershell.py tools/Install-VoyageRelease.ps1 -ReleaseManife
 ## In-game check
 
 Use a separate save. Check the [operating states](ARCHITECTURE.md#power-and-water)
-on the installed candidate.
+on the installed candidate. Compare flow on a newly built, fully intact
+chamber. A saved chamber built with an older recipe can have low structural
+integrity and reduced water throughput even with a nominal pod display.
 
 1. Research the tier 21 skill. Compare the icon and description with the
    fabricator. Check the parts, floor contact, ten-second build, maintenance
@@ -50,7 +52,14 @@ on the installed candidate.
    midway through a drain and check for smooth reversal without redocking.
 4. Interrupt power. Check the light and mist go out once native power
    runs out. The pod stays attached. Restore power and check recovery.
-5. Reload with a cooled pod attached. Take it and check for a fresh
-   two-hour timer, the original screen and no lingering mist. Redock it.
-   Also try pickup during a dry countdown and dismantling while occupied.
+5. Load inside the 3 m trigger of an empty chamber. Leave the area, switch
+   power off and on from outside, then return and drop a live pod. Check
+   the lamp responds while away and capture resumes on return.
+6. Reload with a cooled pod attached and the player away. Check the pod
+   returns to the upper mount without replaying the lift. Take it and
+   check for a fresh two-hour timer, the original screen and no lingering
+   mist. Redock immediately. Repeat pickup during the lift and during a
+   dry countdown. The latter must preserve the remaining time. Watch for
+   late flashes on both the released pod and a pod moved to another rack.
+7. Dismantle an occupied chamber and check that the pod is released.
    Check an ordinary facility rack still has its growth interface.

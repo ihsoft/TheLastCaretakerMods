@@ -40,6 +40,16 @@ that reference. Likewise, an SCS template and the runtime member can have
 different names. Check the actual consumer and identity before treating a
 successful write as the requested behavior.
 
+In UE 5.8, `AActor::SetActorTickInterval` assigns the new interval without
+rescheduling a pending tick. For a Blueprint actor that must wake on the
+next frame during a cooldown, disable the actor tick, set the interval to
+zero and re-enable it. In `TickTaskManager.cpp`, disabling a registered
+tick clears `LastIntervalTickSeconds` and changing its enabled state moves
+it between scheduling lists. Avoid restarting on every check. Verify the
+first tick after a transition as well as steady intervals in PIE. A
+scheduled tick can report slightly less elapsed time than its nominal
+interval, so a second strict elapsed-time gate can skip an update.
+
 For a relocated game-derived asset, Git eligibility and refresh requirements
 follow the [game-derived data rule](game-derived-data-rule.md). Relocation does
 not make the asset inherit future stock changes.
