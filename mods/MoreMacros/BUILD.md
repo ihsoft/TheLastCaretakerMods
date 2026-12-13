@@ -36,15 +36,18 @@ then press again to check that no excess transfers. Check a direct item,
 an empty task list and a container with nearby access disabled. Rebind the
 action and check that the hint, old slot and new slot follow the assignment.
 For changes to discovery, also try the [independent example](../HelloMacro/BUILD.md).
-For Harvest Pears, start with a known pear count and ripe fruit count, press
-once within 20 m, then press again before new fruit ripens. The backpack gain
-must match the first card's picked count, and the second press must neither
-add the same fruit again nor leave extra pear pickups on the ground. Repeat
-with a full backpack to confirm that fruit remains on the tree.
+For Harvest Pears, start with a known backpack pear count and nearby orchard
+tree count. With only unripe or absent fruit, the card must report
+`Picked/trees: 0/<tree count>`. Press once with ripe fruit, then press again
+before new fruit ripens. The backpack gain must match the first card's picked
+count, and the second press must neither add the same fruit again nor leave
+extra pear pickups on the ground. Check that non-orchard plants are excluded
+from the tree count. Repeat with a full backpack to confirm that fruit remains
+on the tree.
 
 ## Editor declarations
 
-The source of the game-specific editor declarations is Steam build 27024100,
+Most game-specific editor declarations come from Steam build 27024100,
 Unreal Engine 5.8. The reviewed mapping and native registration tables provide
 the repair task layout, inventory types and inventory operation signatures.
 BP_Base_Character supplies the personal VoyageFabricatorComponent. The
@@ -52,4 +55,12 @@ native Gather raw materials handler supplies the inventory exclusions.
 The macro catalogue supplies the Inventory action. The eight editor input
 assets reference the game's macro slots. MessageContent and the player
 controller use the [stock HUD card contract](../../docs/voyage-hud-messages-knowledge.md).
+The `BP_FarmingSeed` and `FarmingSeedFruitSocket` editor stubs are independent
+copies of PearFix's reconstruction from inspected stock identities on Steam
+build `25982825` with Unreal Engine 5.8.2. The seed and fruit editor declarations
+mirror the types those assets need to load. Their `SeedInfo` and fruit-socket
+identities compiled in the More Macros project and the tree counter was checked
+in game on Steam build `27024100`; the stubs are excluded from its release
+container. Revalidate these inputs when the affected stock identities or layouts
+change.
 Recheck these declarations when the game changes.

@@ -16,7 +16,7 @@ and accounts for what you already carry. A HUD card shows the result.
 
 Choose **Inventory → Harvest Pears** and assign a macro input slot. Press its
 key to put ripe pears from trees within 20 m into your backpack. The HUD shows
-the number picked and the number ripe in range.
+the number picked and the number of pear trees checked in range.
 
 ## Building
 

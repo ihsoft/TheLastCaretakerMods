@@ -69,10 +69,16 @@ Harvest Pears is an Inventory action with primary ID
 2,000 cm of the player. It accepts an attached, unmarked pear whose scale is
 at least 1 and whose item is `DA_Item_TreeFruit_Pear`.
 
+The result counter separately scans `BP_FarmingSeed` actors within the same
+radius and counts those whose `SeedInfo` is `DA_Seed_Coffee`. It includes trees
+without ripe or attached fruit. The editor project contains stock tree and
+fruit-socket stubs for the `SeedInfo` reference; neither is packaged.
+
 The action adds one pear to the player's `WeightInventory`. Only a positive
 `AddItem` result permits removal of the fruit through
 `VoyagePersistentSubsystem.DestroyActor` and increments the picked count.
 `CollectActor` is not used on the fruit: its detachment path creates a separate
 pickup. The HUD title is `Harvest Pears`; the detail is
-`Picked/ripe: <picked>/<ripe>`. Eligibility and the one-pear transaction are
-separate graphs beneath `ExecuteMacro`.
+`Picked/trees: <picked>/<trees>`. Eligibility and the one-pear transaction are
+separate graphs beneath `ExecuteMacro`. The tree count was verified in Voyage
+on Steam build `27024100`.

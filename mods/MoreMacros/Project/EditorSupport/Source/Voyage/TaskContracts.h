@@ -1,6 +1,7 @@
 #pragma once
 // Editor declarations for Steam 27024100, UE 5.8. See BUILD.md for provenance.
 #include "Components/SceneComponent.h"
+#include "Components/ActorComponent.h"
 #include "Engine/DataAsset.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/Character.h"
@@ -17,6 +18,40 @@ public:
     UPROPERTY(EditAnywhere, Category="Item") FText Name;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item") TObjectPtr<UTexture2D> Icon;
     UPROPERTY(BlueprintReadOnly, Category="Tasks") TMap<UVoyageItem*, int32> Components;
+};
+
+// Editor-only declarations for the stock orchard Blueprint used by Harvest Pears.
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyageItemSeed : public UVoyageItem
+{
+    GENERATED_BODY()
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyageSeedFruitInfo : public UObject
+{
+    GENERATED_BODY()
+};
+
+USTRUCT(BlueprintType)
+struct VOYAGE_API FVoyageSeedFruitGrowInfo
+{
+    GENERATED_BODY()
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fruit") TSoftObjectPtr<UObject> ActorReference;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fruit") float GrowTimer = 0;
+    UPROPERTY(EditAnywhere, BlueprintReadWrite, Category="Fruit") UVoyageSeedFruitInfo* FruitReference = nullptr;
+};
+
+UCLASS(BlueprintType, Blueprintable)
+class VOYAGE_API AVoyageFarmingSeedActor : public AActor
+{
+    GENERATED_BODY()
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyageOctreeComponent : public UActorComponent
+{
+    GENERATED_BODY()
 };
 
 USTRUCT(BlueprintType)
