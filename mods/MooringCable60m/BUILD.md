@@ -1,8 +1,8 @@
 # Building and editing MooringCable60m
 
-Set `game_root` and `engine_root` in the [shared Python configuration](../../tools/release-build.md#python-builds).
-Use Unreal Editor 5.8 on Windows with its C++ build tools. The editor support
-modules compile on first use. This producer does not require UAssetGUI.
+Follow the [Python build setup](../../tools/release-build.md#python-builds)
+and set `game_root` and `engine_root`. The UE 5.8 editor support modules
+compile on first use.
 
 From the repository root, run
 
@@ -14,7 +14,9 @@ The [producer](build_mooring_cable_60m.py) checks and cooks a copy of
 [the project](Project/Voyage.uproject) in one editor process when the inputs
 are current. If it needs to [refresh stock Blueprints](../../tools/release-build.md#importing-editable-stock-blueprints),
 it updates the maintained project before taking a fresh copy for cook.
-On a Steam build change, review the resulting project diff before committing.
+On a Steam build change, review both the imported assets and the
+[generated Voyage module](ARCHITECTURE.md#editor-input-provenance) before
+committing. Keep the generated header and source together.
 Keep any edits you want to carry forward in the import recipe or reapply them
 after refresh. The importer does not merge manual edits across game versions.
 

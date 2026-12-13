@@ -41,15 +41,16 @@ The base cable supplies inherited defaults in the editor. Placeholder meshes,
 materials, sounds, items and string tables preserve reference identities.
 Only the two overrides ship. The game supplies their actual dependencies.
 
-The [Voyage declarations](Project/EditorSupport/Source/Voyage/ModulesConnectCable.h)
-mirror property order from the reviewed game mappings. The
-[constructors](Project/EditorSupport/Source/Voyage/Voyage.cpp) reproduce
-native component names and attachments. The [collision channels](Project/Config/DefaultEngine.ini)
+The importer generates the [Voyage declarations](Project/EditorSupport/Source/Voyage/VoyageStubs.h)
+in game mapping order and the [constructors](Project/EditorSupport/Source/Voyage/Voyage.cpp)
+with stock component names and attachments. The two imports in the recipe
+determine which declarations the editor needs. The project owns the module
+rules and [collision channels](Project/Config/DefaultEngine.ini). These channels
 preserve the socket's collision responses. Recheck these contracts if a game
 update changes the reflected types, component hierarchy or channel assignments.
 
 For the child cable, the reconstructed class lacks bit `0x100` of the stock
-class flags. UE 5.8 calls this bit `CLASS_Partial`, while the Inspector reports
+class flags. UE 5.8 calls this bit `CLASS_Partial`, while CUE4Parse reports
 `CLASS_NoExport`. The import comparison allows this difference. Any other
 export difference outside the declared edits stops the import.
 
