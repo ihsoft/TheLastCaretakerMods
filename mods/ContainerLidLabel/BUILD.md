@@ -1,7 +1,7 @@
 # ContainerLidLabel build entry points
 
-Run commands from the repository root with the
-[Python build setup](../../tools/release-build.md#python-builds). Build and test
+Follow the [Python build setup](../../tools/release-build.md#python-builds)
+and set `game_root` and `engine_root`. Run from the repository root. Build and test
 commands enter the Unreal queue automatically. Follow the shared
 [project layout rule](../../docs/unreal-project-rule.md#project-layout-and-temporary-data),
 [Unreal queue guide](../../tools/unreal-coordination.md) and
@@ -9,7 +9,7 @@ commands enter the Unreal queue automatically. Follow the shared
 
 ## Build
 
-```powershell
+```text
 python -B -m mods.ContainerLidLabel.build_container_lid_label
 ```
 
@@ -25,7 +25,7 @@ is defined in architecture. Building does not install the candidate.
 
 ## Editor checks
 
-```powershell
+```text
 python -B -m tools.voyage_tools.editor_tests mods/ContainerLidLabel/Project/Voyage.uproject
 ```
 
@@ -58,16 +58,13 @@ The copy helper is also used automatically by the build and test entry points.
 
 ## Install and upgrade
 
-DML must already be installed. Use the shared installer for both the LogicMods
-payload and user settings:
+DML must already be installed. Replace the example path with the
+`releaseManifestPath` returned by the build.
 
-```powershell
-python -B -m tools.voyage_tools.install `
-  --release-manifest $releaseManifestPath `
-  --allow-dirty-source
+```text
+python -B -m tools.voyage_tools.install --release-manifest Tmp/ContainerLidLabel/example/output/release-manifest.json --allow-dirty-source
 ```
 
-Set `$releaseManifestPath` to the path returned by the build.
 Omit `--allow-dirty-source` for a candidate built from clean source.
 The installer replaces the complete INI from the selected ZIP, together with
 its containers, through the [shared installer](../../tools/release-installation.md#python-candidates).
