@@ -119,9 +119,11 @@ incomplete parsing even when serialization succeeded.
 ## AssetNav
 
 Use [AssetNav](asset-nav.md) for cross-package dependencies, property
-search, template chains, instance overrides and Blueprint logic. If the catalog cannot
-answer the question, continue with [strict inspection](#strict-python-inspection)
-and relevant code.
+search, template chains, instance overrides, [widget access paths](asset-nav.md#instance-access-paths),
+Blueprint logic and
+[reflected declarations](asset-nav.md#reflected-classes-and-functions).
+If the catalog cannot answer the question, continue with
+[strict inspection](#strict-python-inspection) and relevant code.
 
 ## Extract an exact cooked package
 

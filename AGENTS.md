@@ -120,8 +120,11 @@ do not load every document just because it is indexed here.
   a shared asset. Check [indexed properties](tools/asset-nav.md#stock-asset-properties)
   to distinguish class defaults from instance overrides before choosing a
   field to change. Use [Blueprint logic](tools/asset-nav.md#blueprint-logic)
-  to look for callers, property accesses and event bindings. Verify dynamic
-  dispatch and native behavior separately.
+  to look for callers, property accesses and event bindings. Check
+  [reflected declarations](tools/asset-nav.md#reflected-classes-and-functions)
+  for base classes, fields and callback signatures. Trace
+  [native calls and subscription sites](tools/asset-nav.md#native-calls-and-subscriptions)
+  even with zero Blueprint matches. Verify live subscriptions separately.
   If the index is missing, stale or inconclusive, including
   zero matches, continue with focused asset inspection and relevant code.
   A missing link does not rule out a dependency.

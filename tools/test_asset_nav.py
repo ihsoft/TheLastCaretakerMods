@@ -149,6 +149,7 @@ class PublicationTests(unittest.TestCase):
         self.enterContext(patch.object(asset_nav.Game, "open", return_value=self.game))
         self.enterContext(patch.object(asset_nav, "stock_source", return_value=self.reader))
         self.enterContext(patch.object(asset_nav, "location", return_value=self.folder))
+        self.enterContext(patch.object(asset_nav.asset_native, "index", return_value=({"status": "indexed"}, False)))
         self.build()
 
     def build(self, limit=None, rebuild=False):
@@ -156,6 +157,13 @@ class PublicationTests(unittest.TestCase):
 
     def names(self):
         return [r["name"] for r in asset_nav.query(asset_nav.arguments(["find", "Game"]))["results"]]
+
+    def test_registration_refresh_without_package_work_updates_the_report(self):
+        with patch.object(asset_nav.asset_native, "index", return_value=({"status": "mapping-only"}, True)):
+            self.assertEqual(self.build()["invocation"]["processed"], 0)
+        report = json.loads((self.folder / "report.json").read_text())
+        self.assertEqual(report["state"], "partial")
+        self.assertEqual(report["reflection"]["status"], "mapping-only")
 
     def test_rebuild_only_replaces_the_live_database_after_validation(self):
         self.reader.inspect = lambda path: complete("New" + path)

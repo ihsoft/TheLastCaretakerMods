@@ -22,7 +22,10 @@ including when a guide shows an older direct `.ps1` invocation.
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
 | Find stock asset dependencies, consumers, paths and exact reference fields | [AssetNav graph](asset-nav.md#stock-asset-graph) |
 | Find serialized properties, inherited values and instance overrides | [AssetNav properties](asset-nav.md#stock-asset-properties) |
+| Trace possible access to a widget instance | [AssetNav instance access](asset-nav.md#instance-access-paths) |
 | Trace Blueprint callers, property access and event handlers | [AssetNav logic](asset-nav.md#blueprint-logic) |
+| Find base classes, USMAP fields and reflected callback signatures | [AssetNav reflection](asset-nav.md#reflected-classes-and-functions) |
+| Trace native callbacks, direct calls and delegate sites | [AssetNav native evidence](asset-nav.md#native-calls-and-subscriptions) |
 | Build the stock graph or measure export coverage | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |

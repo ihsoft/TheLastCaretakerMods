@@ -1,7 +1,9 @@
 # AssetNav
 
-AssetNav indexes serialized references, properties and Blueprint logic in the installed
-game's stock containers, including maps and plugin mounts. Use the
+AssetNav indexes serialized references, properties and Blueprint logic in the
+installed game's stock containers, including maps and plugin mounts. It links
+Blueprint classes to USMAP fields, Unreal function registrations and
+static evidence of native calls and delegate operations. Use the
 [Voyage Tools Python environment](release-build.md#python-builds) from the
 repository root. Run `python -m tools.asset_nav --help` for commands or add
 `--help` after a command for its options.
@@ -11,7 +13,10 @@ repository root. Run `python -m tools.asset_nav --help` for commands or add
 | Which packages use this asset? | [Graph and field evidence](#stock-asset-graph) |
 | Where does this value come from? | [Properties and templates](#stock-asset-properties) |
 | Why does the HUD show a different row? | [Nested widget overrides](#check-nested-widget-overrides) |
+| Which fields could reach a widget instance? | [Instance access paths](#instance-access-paths) |
 | Which Blueprints call this function, read a field or bind an event? | [Blueprint logic](#blueprint-logic) |
+| Where is a field or reflected callback declared? | [Reflected classes and functions](#reflected-classes-and-functions) |
+| What does a native callback call, and where might it be bound? | [Native calls and subscriptions](#native-calls-and-subscriptions) |
 | How do I resume or replace an index? | [Catalog maintenance](#stock-package-catalog) |
 
 ## Stock asset graph
@@ -197,6 +202,222 @@ python -m tools.asset_nav bindings OnClicked --limit 5
   target name remain visible in `logic` but cannot match by target.
   Missing handlers and unreadable exports also limit negative results.
 
+### When a Blueprint search returns no bindings
+
+**Zero Blueprint matches leave native subscriptions unknown.** A private
+reflected callback can exist without a serialized Blueprint caller or
+binding. Check [registered functions](#reflected-classes-and-functions)
+for its owner, flags and signature. Then check [native calls and subscriptions](#native-calls-and-subscriptions).
+A declaration alone cannot establish that a live instance receives notifications.
+
+## Instance access paths
+
+Use `access` when you know the owning Blueprint and the widget class but
+need a path to an instance. Supply two package names or full package paths.
+Results are static candidates in order of increasing field count.
+
+```powershell
+python -m tools.asset_nav access BP_VoyageHUD BP_VoyageTaskListWidget
+python -m tools.asset_nav access BP_VoyageCentralWidget BP_VoyageTaskListWidget
+python -m tools.asset_nav methods PlayerController --name GetHUD
+```
+
+The first query starts with an existing HUD. `GetHUD` returns the base
+`HUD` type. Check the actual player controller, HUD validity and subclass
+before using the following steps.
+
+1. The HUD class default selects `BP_PlayingWidget` through
+   `GameStateTopWidgetClasses["Playing"]`. Its key is a string.
+   The candidate **instance** lookup is `GameStateTopWidgets["Playing"]`,
+   keyed by name. Both declarations constrain the same widget base type.
+   Verify that the game populated the entry under that key and that the
+   object is valid and of the expected class.
+2. On that object, check `TaskListWidget`. The declared field on
+   `VoyageGameStateWidget` and the [nested widget](#check-nested-widget-overrides)
+   in the Playing tree agree on the type. The second query instead goes
+   through `BP_VoyageTaskViewWidget.TaskListWidget_1` on the Tasks screen.
+   Both paths end at the same class. Check the bound widget on the right owner.
+
+Read `steps` to evaluate each match. `requires` lists runtime checks still open.
+
+- `paired-fields` links a class selector to a possible object field by
+  owner, naming convention (`XClass` and `X`, or `XClasses` and `Xs`),
+  compatible shape and matching registered value class. `selection.source`
+  identifies the effective serialized default. `selection.entry` is the
+  zero-based map entry. Only string and name keys are supported.
+- `tree-and-name` requires a unique widget name matching an object field.
+  `template.treeExports` follows the generated class, widget tree, root and
+  panel slot/content links to the template export. `tree-name-and-type`
+  also checks the registered field type against the child class hierarchy.
+
+`--depth` defaults to four field accesses. `--limit` defaults to 20 paths.
+The search skips cycles and cannot follow arbitrary assignments, factory
+calls or dynamically added children. With mapping-only coverage, paired
+fields are unavailable. For an older catalog run plain `build` to add
+field types without rescanning packages. Empty results leave access open.
+
+**A path cannot establish live state or subscriptions.** The
+[Fill Tasks example](../mods/MoreMacros/ARCHITECTURE.md#fill-tasks) records
+the separate in-game verification. A successful direct refresh does not
+explain a missed notification.
+
+## Reflected classes and functions
+
+Use these queries even when the Blueprint has no visible call site.
+
+```powershell
+python -m tools.asset_nav method PlayerInventoryChanged
+python -m tools.asset_nav methods BP_VoyageTaskListWidget --name PlayerInventoryChanged
+python -m tools.asset_nav lineage BP_VoyageTaskListWidget
+python -m tools.asset_nav fields BP_VoyageHUD --name GameStateTopWidgets
+python -m tools.asset_nav fields BP_PlayingWidget --name TaskListWidget
+```
+
+- `method` finds an exact function name across owners. In the HUD example,
+  `UVoyageBaseBadgeWidget` takes an `InPlayerState` argument. The registration
+  on `UVoyageTaskListWidget` is private, native, returns `void`, takes no
+  arguments and lacks `BlueprintCallable`. Check the stock flags even when
+  [editor declarations](../mods/MoreMacros/BUILD.md#editor-declarations)
+  expose more access.
+- `lineage` follows exported Blueprint parents, then the USMAP hierarchy.
+  Supply a full Blueprint package, unique leaf or generated class name,
+  USMAP class name or registered C++ class name. Check `stoppedAt`. A
+  generated class needs a unique export name and matching USMAP parent to
+  contribute local declarations. When `mapped` is false, known ancestors
+  can still supply declarations.
+- `fields` and `methods` list declarations on the selected class and its
+  ancestors, nearest first. Use `--local` for just the selected class,
+  `--name` for an exact case-insensitive member name and `--limit` to
+  change the default of 20 results. Private declarations on a base class
+  retain their original access.
+- `fields` reports USMAP types and serialization slots. For example,
+  `VoyageHUD` declares `GameStateTopWidgets` as `Map<Name, Object>`.
+  When the shipping registration also identifies the target,
+  `valueKind` distinguishes a class from an object and `valueClass`
+  supplies its type constraint. For maps these describe the value.
+  [Property queries](#stock-asset-properties) can return no serialized
+  value for this field. Neither query shows the contents of a live map.
+- `methods` reads reflected functions from the shipping image. Use
+  [`functions`](#blueprint-logic) for Blueprint scripts. The `native` flag
+  is independent of registration. `dataSectionOffset` identifies the
+  registration record relative to the start of `.data`. It gives no
+  location for the function body.
+
+Read `signature` before relying on parameters. `decoded` reports Unreal
+property types and flags. For example, `out` records `CPF_OutParm` and may
+also appear on a const reference. Exact C++ spelling can differ. `partial`
+keeps available details when a type target is unknown (`?`) or a delegate
+or field path lacks a full description. `unavailable` provides a reason.
+An unknown signature gives no evidence about the number of arguments.
+
+Check `reflection` for sources, counts and signature coverage. The Win64 UE 5.8
+reader requires a mapped owner and matching class link and function registration.
+`unmatchedLinks` counts gaps among the links recognized on those owners.
+Unreflected C++ functions and unsupported layouts can escape the index.
+With `mapping-only` status, `lineage` and `fields` remain available. Function
+queries report the diagnostic. Continue with [focused inspection](executable-inspection.md)
+when coverage is insufficient.
+
+## Native calls and subscriptions
+
+Use `native` with a class or Blueprint package and an exact callback name.
+Use `native-sites` to search all owners by callback name. Add `--event`
+to search resolved event fields. Use `--candidate-event` separately to
+investigate tentative matches. These queries read SQLite.
+
+```powershell
+python -m tools.asset_nav native BP_VoyageTaskListWidget PlayerInventoryChanged
+python -m tools.asset_nav native-sites PlayerInventoryChanged
+python -m tools.asset_nav native-sites OnInventoryChanged --event
+python -m tools.asset_nav native-sites OnInventoryChanged --candidate-event
+python -m tools.asset_nav native-sites PlayerTaskAdded --event
+python -m tools.asset_nav native-sites OnProgress
+python -m tools.asset_nav native-sites BuildUI
+python -m tools.asset_nav native-sites OnInventoryRemove
+```
+
+In the HUD example, `PlayerInventoryChanged` has direct call matches for
+`GetTasks`, `PlayerTaskChanged` and `PlayerRepairTaskChanged`. The binding
+site checks the result of `GetInventory(PlayerInventory)`. A null result
+skips both the add and the immediate call on that path. The event search
+also finds a separate callback for `GetInventory(PlayerVault)`. Always
+check the source argument before choosing the inventory to investigate.
+For `PlayerTaskAdded`, the earlier `GetTotalNumTasks` call on the same
+object identifies `VoyagePlayerState` as the source type. Several task
+events share this source in the same function.
+
+### Read the evidence
+
+- `dispatch.thunkRva` identifies the Unreal dispatch wrapper. A recognized
+  direct call or jump after argument processing supplies a candidate
+  `targetRva`. A wrapper can contain inlined logic or indirect dispatch.
+  A missing target leaves the implementation unresolved.
+- `callMatches` identifies direct calls in the target's code range whose
+  destination matches a single indexed wrapper transfer. Inlining, shared
+  compiler helpers and unrecognized wrappers limit attribution. Check
+  `scan`, `directCalls` and `indirectCalls`. Even a complete range can
+  contain mutually exclusive branches. These matches do not establish
+  execution order, reachability or every effect.
+- `delegateSites` lists recognized attempts to add a callback unless already
+  present (`addUnique`) or remove a matching pair (`remove`). `name-only`
+  can belong to another class, including in a class-scoped query.
+  `same-receiver-call` means an immediate direct call matches the callback
+  on the same receiver register. The call is separate from event delivery.
+- `form` distinguishes a direct helper call from an inline removal. For
+  the latter, `comparisonRva` locates the receiver lookup and `siteRva`
+  locates the count decrement on the matched path. A search for a pair
+  alone cannot establish removal.
+- `source.kind` identifies a returned object (`return`) or a prior call on
+  the same object (`receiver`). `eventOwner` declares the matching multicast
+  field, which may be inherited. Only rely on a local null check when
+  `condition` is present. Earlier conditions and caller behavior remain
+  open. Local tracing stops at register clobbers and control flow joins.
+  A branch to the field load itself still executes that load. A branch
+  that can bypass the load breaks the trace.
+- `eventCandidate` uses a possible callback owner's object field and that
+  field's declared type to interpret the two member offsets. The assumed
+  receiver class still needs independent verification. These results are
+  excluded from `--event`. Neither search covers sites whose event remains
+  unknown. Try the callback name and inspect the source when in doubt.
+- `weakReference` records a recognized weak pointer lookup. Its optional
+  `receiverFieldOffset` identifies the field address passed to the lookup.
+  To get an `eventCandidate` with `fieldKind: WeakObject`, the field's
+  declared type must also lead to a unique matching multicast field.
+  For example, inspect `SourceInventory` in the `BuildUI` results.
+- `counterpartHint` links a possible add/remove pair by `siteRva`. It
+  requires one indexed native callback owner, one add and one removal at
+  the same member offset, and no conflicting local evidence. Its nested
+  `event` belongs to the **other** site. For example, the removal for
+  `OnInventoryRemove` points to an add with a known event. This link
+  cannot establish that both operations use the same inventory instance.
+  Neither event filter uses the hint.
+- `--limit` bounds each list independently, default 20.
+- RVAs are relative to this build's image base. For a specific instruction
+  question use [executable inspection](executable-inspection.md) on the
+  same build. The declaration's `dataSectionOffset` uses a different origin.
+
+**Active subscriptions remain unknown.** These patterns cover a subset of
+Win64 UE 5.8 code generation. In particular, removals, bulk cleanup, sparse
+delegates and indirect calls can be missed. Zero matches leave native
+behavior open. Check focused evidence and, when needed, the live instance.
+
+### Build native evidence
+
+Plain `build` adds the native index to a matching completed catalog without
+revisiting packages. The optional decoder uses `pefile` and `capstone` from
+the Python environment or `.tools/energy-inspection-python/`. See
+`reflection.behavior` in the report and `nativeCoverage` in query results.
+Compare `directHelperCalls` with `delegateSites` to identify calls with
+unresolved arguments. Subtract `inlineRemovals` from the removal count for
+that comparison. `namedEvents` and `candidateEvents` count separate sets
+of sites. `weakReferences` counts lookups, including `weakFieldOffsets`
+with a traced receiver field. `counterpartPairs` counts pairs once.
+`counterpartEventHints` counts sites without a resolved event whose
+counterpart has one. These diagnostics overlap the site counts.
+An unavailable decoder leaves
+the rest of the catalog usable and reports the reason. Restore the
+dependencies and rerun `build`, or continue with focused inspection.
+
 ## Stock package catalog
 
 ```powershell
@@ -212,7 +433,7 @@ python -m tools.asset_nav find Mooring --run sample
   Pass the same name to every command for that catalog.
 - `--limit` bounds package attempts for this invocation. Progress commits in
   batches of 50. Resume with `build` to finish pending work. Graph queries
-  see committed batches. Blueprint logic requires the completed pass.
+  see committed batches. Blueprint logic and reflection require the completed pass.
   Property queries also require template resolution.
 - `--retry` adds previously partial and failed packages after pending work.
   Each is attempted at most once per invocation, fewest attempts first.
@@ -224,12 +445,17 @@ python -m tools.asset_nav find Mooring --run sample
 Queries check the installed Steam build, schema, engine, strict mode,
 mapping path, published CUE4Parse revision, ACL mode and stock container
 paths before returning data. This checks metadata only. Builds also compare the package
-inventory on resume. Plain `build` upgrades matching catalogs to schema 6
-in place. Schema 5 needs a new pass over packages with subscriptions or
-unsubscriptions. Schema 4 needs packages with Function or supported
-delegate binding exports. Schema 3 needs all packages. Changing the
-reader revision requires `--rebuild` even during a schema upgrade.
-A changed Steam build gets its own directory.
+inventory on resume. Plain `build` upgrades matching catalogs to schema 7
+in place. From schema 6 it revisits packages with direct native class parents.
+Schema 5 additionally needs packages with subscriptions or unsubscriptions.
+Schema 4 also needs packages with Function or supported delegate binding
+exports. Schema 3 needs all packages.
+
+The reflection index records the path, size and modification time of the
+mapping and shipping executable. If only the executable changed, verify the
+installed build and run `build` to refresh registrations. Use `--rebuild`
+after replacing a mapping or changing the reader revision, even during a
+schema upgrade. A changed Steam build gets its own directory.
 
 ```powershell
 python -m tools.asset_nav build --rebuild
@@ -287,13 +513,20 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 | Local fields, template resolution, effective values and search | [asset_properties.py](asset_properties.py) |
 | Kismet expressions and binding declarations | [asset_kismet.py](asset_kismet.py) |
 | Blueprint operation storage and lookup | [asset_logic.py](asset_logic.py) |
+| Class hierarchy, declaration storage and queries | [asset_native.py](asset_native.py) |
+| Instance field candidates and UMG tree traversal | [asset_access.py](asset_access.py) |
+| Win64 UE 5.8 registration tables and signatures | [asset_registration.py](asset_registration.py) |
+| Native evidence, storage and queries | [asset_behavior.py](asset_behavior.py) |
+| Dispatch wrappers, direct transfers and calls | [asset_dispatch.py](asset_dispatch.py) |
+| Native delegate sites, event fields and guards | [asset_delegates.py](asset_delegates.py) |
+| Local register tracing for delegate arguments | [asset_flow.py](asset_flow.py) |
 
 Keep game-specific behavior in the repository. Follow the
 [toolchain maintenance guide](toolchain-maintenance.md) for reader updates.
 Run the focused tests from the repository root.
 
 ```powershell
-python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.voyage_tools.test_inspection
+python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.voyage_tools.test_inspection
 ```
 
 After a change to stored data, compare an isolated `--run` with the active

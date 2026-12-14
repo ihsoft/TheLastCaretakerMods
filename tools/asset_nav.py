@@ -7,7 +7,7 @@ import sqlite3
 import sys
 from time import monotonic
 
-from tools import asset_graph, asset_logic, asset_properties
+from tools import asset_access, asset_graph, asset_logic, asset_native, asset_properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -17,8 +17,8 @@ from tools.voyage_tools.paths import REPO
 
 BATCH = 50
 ROOT = REPO / "artifacts/asset-nav"
-SCHEMA = 6
-UPGRADABLE = (3, 4, 5)
+SCHEMA = 7
+UPGRADABLE = (3, 4, 5, 6)
 PROPERTY_ACTIONS = ("objects", "props", "get", "search")
 
 
@@ -44,6 +44,7 @@ def check_source(db, game):
     if changes:
         raise ValueError(f"Stale catalog ({', '.join(changes)}). Run python -m tools.asset_nav build "
                          "--rebuild or continue with focused inspection.")
+    asset_native.check_mapping(db, current)
     return saved
 
 
@@ -66,10 +67,13 @@ def prepare(db, source, paths):
                 dict(previous, schema=SCHEMA) == source)
             if (previous != source and not upgrade) or {r[0] for r in db.execute("SELECT path FROM packages")} != paths:
                 raise ValueError("Index source or schema changed. Use build --rebuild or a new --run name.")
+            asset_native.check_mapping(db, source)
             if upgrade:
                 if previous["schema"] == 3:
                     asset_properties.create(db)
-                asset_logic.upgrade(db, previous["schema"])
+                if previous["schema"] < 6:
+                    asset_logic.upgrade(db, previous["schema"])
+                asset_native.upgrade(db)
                 db.execute("UPDATE source SET identity=?", (json.dumps(source),))
             _attempts(db)
             return upgrade
@@ -206,6 +210,12 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
             report_file.unlink(missing_ok=True)
         processed, peak = scan(db, reader, limit, retry)
         report = summary(db)
+        if not report["properties"]["pending"]:
+            report["reflection"], refreshed = asset_native.index(db, game, source)
+            upgraded |= refreshed
+            reflection = report["reflection"]
+            if reflection["status"] == "mapping-only" or reflection.get("behavior", {}).get("status") == "unavailable":
+                report["state"] = "partial"
         if replacing:
             _validate_replacement(db, report)
         check_source(db, Game.open())
@@ -220,7 +230,7 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
     report.update(source=source, database=str(index), databaseBytes=index.stat().st_size,
                   invocation=dict(processed=processed, peakRssBytes=peak or None,
                                   seconds=round(monotonic() - started, 3)))
-    if not publish and not processed and report_file.exists():
+    if not publish and not processed and not upgraded and report_file.exists():
         return report
     temp = report_file.with_suffix(".tmp")
     temp.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
@@ -237,6 +247,11 @@ def query(args):
         db.execute("BEGIN")
         source = check_source(db, game)
         coverage = dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status"))
+        if args.action in asset_native.ACTIONS or args.action == "access":
+            module = asset_access if args.action == "access" else asset_native
+            result = module.query(db, args, game, source)
+            return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
+                        coverage=coverage, **result)
         if args.action in PROPERTY_ACTIONS or args.action in asset_logic.ACTIONS:
             module = asset_properties if args.action in PROPERTY_ACTIONS else asset_logic
             result = module.query(db, args)
@@ -311,6 +326,10 @@ def arguments(argv):
             selector.add_argument("--cdo", action="store_true", help="select the class default object")
 
     asset_logic.arguments(command)
+    asset_native.arguments(command)
+    access = command("access", "Find candidate instance paths from a Blueprint to a nested widget",
+                     "root-package target-package")
+    access.add_argument("--depth", type=positive, default=4, help="maximum field accesses (default 4)")
     # Preserve the original commandless build and leading --run/--limit options.
     prefix = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     prefix.add_argument("--run")

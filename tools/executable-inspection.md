@@ -1,5 +1,11 @@
 # Executable inspection
 
+For a reflected callback's owner, flags or signature, start with
+[AssetNav reflection](asset-nav.md#reflected-classes-and-functions)
+when available. For direct calls and delegate operations, check
+[native evidence](asset-nav.md#native-calls-and-subscriptions) first.
+Continue here when coverage is missing or inconclusive.
+
 Use the read-only public inspector for native strings, references, and member
 offset correlations:
 

@@ -12,7 +12,7 @@ def create(db):
     db.execute("""CREATE TABLE objects(
         id INTEGER PRIMARY KEY, src INTEGER NOT NULL, ordinal INTEGER NOT NULL,
         name TEXT, type TEXT, is_default INTEGER, template TEXT, class_path TEXT,
-        super_path TEXT, default_path TEXT, UNIQUE(src,ordinal))""")
+        super_path TEXT, default_path TEXT, super_name TEXT, UNIQUE(src,ordinal))""")
     db.execute("""CREATE TABLE properties(
         owner INTEGER NOT NULL, key TEXT COLLATE NOCASE NOT NULL, value TEXT NOT NULL,
         PRIMARY KEY(owner,key)) WITHOUT ROWID""")
@@ -42,13 +42,14 @@ def store(db, src, package):
             fields = {}
         if not isinstance(fields, dict):
             raise ValueError(f"Unexpected Properties in {package.name} export {ordinal}")
+        parent = obj.get("Super") or obj.get("SuperStruct")
         key = db.execute("""INSERT INTO objects(src,ordinal,name,type,is_default,template,
-                            class_path,super_path,default_path) VALUES (?,?,?,?,?,?,?,?,?)""",
+                            class_path,super_path,default_path,super_name) VALUES (?,?,?,?,?,?,?,?,?,?)""",
                          (src, ordinal, obj.get("Name"), obj.get("Type"),
                           "RF_ClassDefaultObject" in (obj.get("Flags") or ""),
                           _path(obj.get("Template")), _class_path(obj.get("Class")),
-                          _path(obj.get("Super") or obj.get("SuperStruct")),
-                          _path(obj.get("ClassDefaultObject")))).lastrowid
+                          _path(parent), _path(obj.get("ClassDefaultObject")),
+                          parent.get("ObjectName") if isinstance(parent, dict) else None)).lastrowid
         if fields:
             db.executemany("INSERT INTO properties VALUES (?,?,?)",
                            ((key, field, json.dumps(value, separators=(",", ":")))
