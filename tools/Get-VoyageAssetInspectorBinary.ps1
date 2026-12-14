@@ -19,8 +19,9 @@ $cue = Get-Content -LiteralPath $cueManifestPath -Raw | ConvertFrom-Json
 if ($cue.kind -cne 'Voyage canonical CUE4Parse bundle' -or
     $cue.sourceRepository -cne 'https://github.com/ihsoft/CUE4Parse.git' -or
     $cue.upstreamRepository -cne 'https://github.com/FabianFG/CUE4Parse.git' -or
-    $cue.microsoftBclMemoryVersion -cne '10.0.11' -or [bool]$cue.nativeBackend) {
-    throw 'CUE4Parse does not match the accepted managed-only checkpoint.'
+    $cue.microsoftBclMemoryVersion -cne '11.0.0' -or
+    [bool]$cue.nativeBackend -ne (Test-Path -LiteralPath (Join-Path $bundle 'CUE4Parse-Natives.dll') -PathType Leaf)) {
+    throw 'CUE4Parse does not match the accepted reader bundle.'
 }
 $inputs = @()
 foreach ($file in @($cue.files | Sort-Object path)) {

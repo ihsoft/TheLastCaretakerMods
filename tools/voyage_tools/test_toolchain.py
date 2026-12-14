@@ -45,6 +45,59 @@ class ToolchainTests(unittest.TestCase):
         self.assertEqual((self.bin / "CUE4Parse/CUE4Parse.dll").read_text(), "old")
         self.assertFalse((self.bin / "retoc.manifest.json").exists())
 
+    def test_rejected_reader_restores_previous_bundle(self):
+        bundle = self.bin / "CUE4Parse"
+        bundle.mkdir()
+        (bundle / "marker").write_text("old")
+
+        def build(work, stage, *, acl):
+            self.assertFalse(acl)
+            (stage / "CUE4Parse").mkdir()
+            (stage / "CUE4Parse/marker").write_text("new")
+
+        def reject(work, paths):
+            self.assertEqual((bundle / "marker").read_text(), "new")
+            raise ValueError("hidden export error")
+
+        work = self.root / "work"
+        work.mkdir()
+        with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
+              patch.object(toolchain, "load_coreclr"), patch.object(toolchain, "_validate"),
+              patch.object(toolchain, "_build_cue", side_effect=build),
+              patch.object(toolchain, "_check_inspection", side_effect=reject),
+              self.assertRaisesRegex(ValueError, "hidden export error")):
+            toolchain._prepare(work, ("cue4parse",), True)
+        self.assertEqual((bundle / "marker").read_text(), "old")
+
+    def test_reuse_checks_fork_revision_even_if_assembly_version_is_unchanged(self):
+        folder = self.bin / "CUE4Parse"
+        folder.mkdir()
+        with (patch.object(toolchain, "cue_bundle", return_value=folder),
+              patch.object(toolchain, "_assembly_version", return_value="1.2.2.0")):
+            write(folder / "publish-manifest.json", dict(sourceCommit="previous",
+                  upstreamBaseCommit=toolchain.CUE_BASE, assemblyVersion="1.2.2.0"))
+            with self.assertRaisesRegex(ValueError, "revision"):
+                toolchain._validate("cue4parse", self.bin, self.root)
+
+    def test_requesting_acl_upgrades_managed_only_and_reuses_an_acl_bundle(self):
+        def build(work, stage, *, acl):
+            self.assertTrue(acl)
+            (stage / "CUE4Parse").mkdir()
+            write(stage / "CUE4Parse/publish-manifest.json", {"nativeBackend": True})
+
+        (self.bin / "CUE4Parse").mkdir()
+        write(self.bin / "CUE4Parse/publish-manifest.json", {"nativeBackend": False})
+        with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
+              patch.object(toolchain, "load_coreclr"), patch.object(toolchain, "_validate"),
+              patch.object(toolchain, "_build_cue", side_effect=build) as compile_reader,
+              patch.object(toolchain, "_check_inspection") as check):
+            for i, (acl, status) in enumerate(((True, "built"), (True, "reused"), (False, "reused"))):
+                work = self.root / str(i)
+                work.mkdir()
+                self.assertEqual(toolchain._prepare(work, ("cue4parse",), False, acl=acl), {"cue4parse": status})
+            compile_reader.assert_called_once()
+            check.assert_called_once()
+
     def test_reuse_without_compilers_and_repair_only_invalid_selection(self):
         version = "retoc_cli 0.1.5"
         def build(work, stage, paths):

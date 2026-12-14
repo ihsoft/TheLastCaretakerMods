@@ -140,6 +140,8 @@ For candidate checks pass the path to one `.utoc` to `game.open_assets(path)`.
 `reader.inventory()` lists that container's package files. `reader.load()`
 requires the requested package in that container, even if the game contains
 the same path. Stock assets remain available to resolve dependencies.
+For explicit per-export diagnostics, maps and plugins, use
+[reader.inspect(path)](asset-inspection.md#strict-python-inspection).
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
 Voyage Tools uses the retoc CLI for extraction, packing and verification.

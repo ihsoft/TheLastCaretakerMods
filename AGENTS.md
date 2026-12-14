@@ -115,6 +115,13 @@ do not load every document just because it is indexed here.
 - [Shared tool dependency map](tools/graphify.md): before replacing or removing
   a shared tool API or mechanism, check direct and indirect consumers in the
   current graph when available; continue from source if the graph cannot answer.
+- Use [AssetNav](tools/asset-nav.md#stock-asset-graph) to trace stock
+  asset dependencies and check direct and indirect consumers before overriding
+  a shared asset. Check [indexed properties](tools/asset-nav.md#stock-asset-properties)
+  to distinguish class defaults from instance overrides before choosing a
+  field to change. If the index is missing, stale or inconclusive, including
+  zero matches, continue with focused asset inspection and relevant code.
+  A missing link does not rule out a dependency.
 - [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
   `.sav`, compare records and replacement links, or unpack GVAS.
 - [Git coordination](tools/repository-git-coordination.md): required semaphore

@@ -56,6 +56,10 @@ failure handling.
 | Unpack a compressed Voyage world slot to GVAS | `voyage_save.py unpack` | [Unpack](voyage-save.md#unpack) |
 | Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
 | Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
+| Search stock dependencies and consumers, trace a path or inspect a link | `python -m tools.asset_nav find/refs/users/path/evidence/unresolved` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
+| Inspect stock exports, resolve properties or search for overrides | `python -m tools.asset_nav objects/props/get/search` | [AssetNav properties](asset-nav.md#stock-asset-properties) |
+| Browse an offline snapshot of the stock graph | `python -m tools.asset_nav view <package>` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
+| Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav` | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |
 | Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |
@@ -82,6 +86,8 @@ failure handling.
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
+| Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |
+| Verify CUE4Parse against installed stock samples | `python -m tools.voyage_tools.check_inspection` | [Reader controls](toolchain-maintenance.md#reader-controls) |
 | Build and package a mod candidate | [Mod producers](release-build.md#release-producers) | [Release build](release-build.md) |
 | Refresh editable stock Blueprints and build the saved project | `PatchMod.build(refresh_blueprints=True)` | [Importing editable stock Blueprints](release-build.md#importing-editable-stock-blueprints) |
 | Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Maintained Unreal projects](release-build.md#maintained-unreal-projects) |

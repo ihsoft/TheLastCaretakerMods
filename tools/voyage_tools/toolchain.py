@@ -27,8 +27,9 @@ from .paths import REPO, ToolPaths
 RETOC_ORIGIN = "https://github.com/ihsoft/retoc.git"
 RETOC_UPSTREAM = "https://github.com/trumank/retoc.git"
 RETOC_REF = "refs/tags/v0.1.5-rc4"
-# The reviewed ray-tracing fix in the CUE4Parse fork has no release tag.
-CUE_REF = "c38cf24676514773ac106d7b51640f09f4590c61"
+# UE 5.8 FastGeo and retained ray-tracing fields on the reviewed upstream base.
+CUE_REF = "d43c88d2de730930c4b558b3fe0bf1f10719b691"
+CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 
 def require_build_tools() -> None:
@@ -172,12 +173,30 @@ def _assembly_version(folder: Path):
     return str(assembly.Version)
 
 
-def _build_cue(work: Path, stage: Path):
+def _acl_environment(source: Path):
+    if os.name != "nt":
+        raise RuntimeError("The optional ACL backend currently requires Windows x64")
+    cmake = shutil.which("cmake")
+    if not cmake:
+        vs = Path(os.environ["ProgramFiles"]) / "Microsoft Visual Studio"
+        cmake = next(vs.glob("*/*/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"), None)
+    if not cmake:
+        raise RuntimeError("Install CMake and Visual Studio C++ tools to build the ACL backend")
+    # The native project detects optional codecs by their populated submodules.
+    # Select only the two gitlinks needed for ACL, at the revisions recorded by their parents.
+    acl = "CUE4Parse-Natives/ACL/external/acl"
+    for parent, child in ((source, acl), (source / acl, "external/rtm")):
+        _run(parent, "git", "submodule", "update", "--init", "--depth=1", "--", child)
+    return dict(os.environ, PATH=str(Path(cmake).parent) + os.pathsep + os.environ["PATH"])
+
+
+def _build_cue(work: Path, stage: Path, *, acl=False):
     if not shutil.which("dotnet"):
         raise RuntimeError("Install the .NET 10 SDK and make dotnet available on PATH")
-    print("Building managed CUE4Parse for .NET 10", file=sys.stderr, flush=True)
+    print("Building CUE4Parse for .NET 10" + (" with ACL" if acl else ""), file=sys.stderr, flush=True)
     source = work / "CUE4Parse"
     _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, CUE_REF)
+    env = _acl_environment(source) if acl else None
     project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
     ET.SubElement(ET.SubElement(project, "PropertyGroup"), "TargetFramework").text = "net10.0"
     references = ET.SubElement(project, "ItemGroup")
@@ -189,7 +208,16 @@ def _build_cue(work: Path, stage: Path):
     ET.ElementTree(project).write(host, encoding="utf-8")
     output = work / "publish"
     _run(host.parent, "dotnet", "publish", host, "-c", "Release", "--no-self-contained",
-         "-p:CUE4PARSE_SKIP_NATIVE=true", "-p:GeneratePackageOnBuild=false", "-o", output)
+         f"-p:CUE4PARSE_SKIP_NATIVE={'false' if acl else 'true'}",
+         "-p:GeneratePackageOnBuild=false", "-o", output, env=env)
+    if acl:
+        # The upstream build can succeed even if CMake failed. Probe the staged
+        # library out of process to avoid locking it during publication.
+        _run(work, sys.executable, "-B", "-c",
+             "import ctypes, sys; lib = ctypes.CDLL(sys.argv[1]); "
+             "lib.IsFeatureAvailable.restype = ctypes.c_bool; "
+             "sys.exit(0 if lib.IsFeatureAvailable(b'ACL') else 'CUE4Parse was built without ACL')",
+             output / "CUE4Parse-Natives.dll", timeout=30)
     folder = stage / "CUE4Parse"
     folder.mkdir()
     for path in output.iterdir():
@@ -197,7 +225,8 @@ def _build_cue(work: Path, stage: Path):
             shutil.copy2(path, folder / path.name)
     write(folder / "publish-manifest.json", dict(
         kind="Voyage canonical CUE4Parse bundle", sourceRepository=CUE_ORIGIN, upstreamRepository=CUE_UPSTREAM,
-        targetFramework="net10.0", assemblyVersion=_assembly_version(folder), nativeBackend=False,
+        sourceCommit=CUE_REF, upstreamBaseCommit=CUE_BASE,
+        targetFramework="net10.0", assemblyVersion=_assembly_version(folder), nativeBackend=acl,
         microsoftBclMemoryVersion=BCL_MEMORY, publishedAtUtc=datetime.now(UTC).isoformat(),
         files=[dict(path=p.name, length=p.stat().st_size) for p in sorted(folder.iterdir())]))
     cue_bundle(folder)
@@ -210,11 +239,36 @@ def _validate(name: str, folder: Path, work: Path):
             raise ValueError(f"Wrong retoc version: {exe}")
     else:
         bundle = cue_bundle(folder / "CUE4Parse")
-        if _assembly_version(bundle) != read(bundle / "publish-manifest.json")["assemblyVersion"]:
+        manifest = read(bundle / "publish-manifest.json")
+        if manifest["sourceCommit"] != CUE_REF or manifest["upstreamBaseCommit"] != CUE_BASE:
+            raise ValueError(f"CUE4Parse revision differs from the selected fork or upstream base: {bundle}")
+        if _assembly_version(bundle) != manifest["assemblyVersion"]:
             raise ValueError(f"Wrong CUE4Parse assembly version: {bundle}")
 
 
-def _prepare(work, requested, rebuild):
+def _check_inspection(work, paths):
+    from .check_inspection import STEAM_BUILD
+    from .game import Game
+
+    if paths.optional("game_root") is None:
+        print("Skipping inspection controls: no configured game installation", file=sys.stderr)
+        return
+    try:
+        build = Game.open(paths).steam_build_id
+    except FileNotFoundError as error:
+        print(f"Skipping inspection controls: {error}", file=sys.stderr)
+        return
+    if build != STEAM_BUILD:
+        print(f"Skipping inspection controls: review sample for Steam build {build}", file=sys.stderr)
+        return
+    # An in-process assembly load would lock the new DLL during rollback on Windows.
+    # Exclude work/CUE4Parse from Python's namespace packages. It shadows the CLR namespace.
+    output = _run(work, sys.executable, "-P", "-B", "-m", "tools.voyage_tools.check_inspection",
+                  env=dict(os.environ, PYTHONPATH=str(REPO)), timeout=60)
+    print(output, file=sys.stderr)
+
+
+def _prepare(work, requested, rebuild, *, acl=False):
     paths = ToolPaths.load()
     _python_packages(work)
     if "cue4parse" in requested:
@@ -232,6 +286,9 @@ def _prepare(work, requested, rebuild):
         if not rebuild:
             try:
                 _validate(name, BIN, work)
+                if name == "cue4parse" and acl:
+                    if not read(BIN / "CUE4Parse/publish-manifest.json")["nativeBackend"]:
+                        raise ValueError("ACL backend requested")
             except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
                 pass
             else:
@@ -240,13 +297,15 @@ def _prepare(work, requested, rebuild):
         if name == "retoc":
             _build_retoc(work, stage, paths)
         else:
-            _build_cue(work, stage)
+            _build_cue(work, stage, acl=acl)
         result[name] = "built"
     entries = [(path, BIN / path.name) for path in stage.iterdir()]
     if entries:
         with _replace(entries, work / "previous-tools"):
             for name in requested:
                 _validate(name, BIN, work)
+            if result.get("cue4parse") == "built":
+                _check_inspection(work, paths)
     return result
 
 
@@ -258,9 +317,11 @@ def _remove_readonly(function, path, error):
     function(path)
 
 
-def prepare_tools(*names: str, rebuild: bool = False) -> dict[str, str]:
+def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False) -> dict[str, str]:
     """Prepare both tools by default. This is explicit, never part of a mod build."""
     requested = tuple(dict.fromkeys(names or ("retoc", "cue4parse")))
+    if acl and "cue4parse" not in requested:
+        raise ValueError("The ACL backend requires cue4parse in the requested tools")
     if set(requested) - {"retoc", "cue4parse"}:
         raise ValueError(f"Unknown Voyage tools: {requested}")
     owner = REPO / "Tmp/VoyageTools"
@@ -275,7 +336,7 @@ def prepare_tools(*names: str, rebuild: bool = False) -> dict[str, str]:
     with lock:
         work = Path(tempfile.mkdtemp(prefix="prepare-", dir=owner))
         try:
-            result = _prepare(work, requested, rebuild)
+            result = _prepare(work, requested, rebuild, acl=acl)
         except BaseException as error:
             error.add_note(f"Tool preparation failed: {work}")
             raise

@@ -13,9 +13,10 @@ def main():
     parser.add_argument("tools", nargs="*", metavar="TOOL", type=str.lower,
                         help="retoc or cue4parse (default: both)")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild even if already installed")
+    parser.add_argument("--acl", action="store_true", help="Include the Windows ACL animation decoder in CUE4Parse")
     args = parser.parse_args()
     with cli.report_errors():
-        cli.print_result(prepare_tools(*args.tools, rebuild=args.rebuild))
+        cli.print_result(prepare_tools(*args.tools, rebuild=args.rebuild, acl=args.acl))
 
 
 if __name__ == "__main__":

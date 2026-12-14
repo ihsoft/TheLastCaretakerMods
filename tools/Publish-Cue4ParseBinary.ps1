@@ -9,7 +9,7 @@ Set-StrictMode -Version Latest
 
 $sourceRepository = 'https://github.com/ihsoft/CUE4Parse.git'
 $upstreamRepository = 'https://github.com/FabianFG/CUE4Parse.git'
-$microsoftBclMemoryVersion = '10.0.11'
+$microsoftBclMemoryVersion = '11.0.0'
 $source = (Resolve-Path -LiteralPath $SourceRoot).Path
 $sourceGitPath = $source.Replace('\', '/')
 $project = (Resolve-Path -LiteralPath (Join-Path $source 'CUE4Parse\CUE4Parse.csproj')).Path
@@ -28,6 +28,12 @@ if ($LASTEXITCODE -ne 0 -or $sourceChanges.Count -ne 0) {
     throw 'Refusing to publish CUE4Parse from tracked source changes.'
 }
 
+$sourceCommit = (& git -c "safe.directory=$sourceGitPath" -C $source rev-parse HEAD).Trim()
+$upstreamBase = (& git -c "safe.directory=$sourceGitPath" -C $source merge-base HEAD upstream/master).Trim()
+if ($LASTEXITCODE -ne 0 -or -not $upstreamBase) {
+    throw 'Fetch upstream/master with enough history to resolve the fork base.'
+}
+
 function Test-PublishedBundle {
     if (-not (Test-Path -LiteralPath $manifestPath -PathType Leaf)) {
         return $false
@@ -36,6 +42,8 @@ function Test-PublishedBundle {
         $manifest = Get-Content -Raw -LiteralPath $manifestPath | ConvertFrom-Json
         if ([string]$manifest.kind -cne 'Voyage canonical CUE4Parse bundle' -or
             [string]$manifest.sourceRepository -cne $sourceRepository -or
+            [string]$manifest.sourceCommit -cne $sourceCommit -or
+            [string]$manifest.upstreamBaseCommit -cne $upstreamBase -or
             [string]$manifest.upstreamRepository -cne $upstreamRepository -or
             [string]$manifest.microsoftBclMemoryVersion -cne $microsoftBclMemoryVersion -or
             [bool]$manifest.nativeBackend) {
@@ -140,6 +148,8 @@ try {
     $stableManifest = [ordered]@{
         kind = 'Voyage canonical CUE4Parse bundle'
         sourceRepository = $sourceRepository
+        sourceCommit = $sourceCommit
+        upstreamBaseCommit = $upstreamBase
         upstreamRepository = $upstreamRepository
         targetFramework = 'net10.0'
         assemblyVersion = $assemblyName.Version.ToString()

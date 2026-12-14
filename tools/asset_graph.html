@@ -1,0 +1,161 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Voyage · AssetNav</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#101a22;color:#ecf2f4;font:15px/1.45 "Segoe UI",sans-serif}
+main{max-width:1550px;margin:auto;padding:24px 4vw}
+header,.bar,.row{display:flex;align-items:center;gap:12px}
+header{flex-wrap:wrap;justify-content:space-between;border-bottom:1px solid #334653;padding-bottom:20px}
+header b{font-size:21px;letter-spacing:-.5px}
+em{font-style:normal;color:#6fe2c4}
+small,footer,#stats{color:#a6b9c6;font-size:13px}
+input,button{font:inherit;color:inherit;border:1px solid #3a505e;border-radius:8px;background:#192b38;padding:10px 14px}
+input{width:100%;outline-color:#72dfc4}
+button{cursor:pointer}
+button:hover,button:focus-visible{border-color:#72dfc4;background:#243f4c}
+.search{position:relative;flex:1;max-width:630px;min-width:230px}
+#matches{position:absolute;width:100%;max-height:50vh;overflow:auto;background:#101a22;box-shadow:0 14px 22px #0a1015;z-index:2}
+#matches button{width:100%;text-align:left;overflow-wrap:anywhere}
+#matches:empty{display:none}
+.bar{margin:20px 0;flex-wrap:wrap}
+.bar button{padding:6px 12px}
+.grid{display:grid;grid-template-columns:1fr .95fr 1fr;gap:2%;align-items:start}
+section,article{min-width:0}
+h2{color:#8dbffc;font-size:16px;display:flex;justify-content:space-between;gap:4px}
+#out h2{color:#70e3c5}
+article{margin-top:53px;border:1px solid #468c80;border-radius:14px;background:#153630;padding:20px;overflow-wrap:anywhere}
+h1{font-size:clamp(20px,1.7vw,30px);letter-spacing:-.6px;line-height:1.2;margin:15px 0 10px}
+small{display:block;overflow-wrap:anywhere}
+article p{margin-bottom:0;color:#c4dad8}
+.row{gap:6px;align-items:stretch;margin-bottom:7px}
+.node{text-align:left;flex:1;min-width:0;overflow-wrap:anywhere;font-weight:600}
+.node small{font-weight:400;font-family:Consolas,monospace;margin-top:5px}
+.count{min-width:58px;font:14px Consolas,monospace;color:#8dbffc}
+#out .count{color:#70e3c5}
+#proof{margin-top:15px;border-top:1px solid #468c80;max-height:52vh;overflow:auto}
+code{display:block;font:13px/1.5 Consolas,monospace;color:#cbf6eb;overflow-wrap:anywhere;margin:8px 0 16px}
+footer{margin-top:26px;border-top:1px solid #334653;padding-top:16px}
+@media(max-width:850px){.grid{display:flex;flex-direction:column;gap:12px}section,article{width:100%}article{order:-1;margin:0}}
+</style>
+<main>
+<header><b>Voyage <em>AssetNav</em></b>
+<div class="search"><input id="search" aria-label="Search assets" placeholder="Search assets by name or path" autocomplete="off"><div id="matches"></div></div>
+<span id="stats">Loading graph…</span></header>
+<div class="bar"><button id="home">Home</button><small>Click a name to open a package or a count to see the fields. Use your browser’s Back button to return.</small></div>
+<div class="grid"><section id="incoming"></section>
+<article><em id="state"></em><h1 id="name"></h1><small id="full"></small><div id="proof"></div></article>
+<section id="out"></section></div>
+<footer id="notes"></footer>
+</main>
+<script>
+const $ = id => document.getElementById(id);
+function el(tag, text, cls="") {
+  const element=document.createElement(tag);
+  element.textContent=text;
+  element.className=cls;
+  return element;
+}
+async function openGraph() {
+  const binary=Uint8Array.from(atob("__GRAPH_DATA__"), c=>c.charCodeAt(0));
+  const stream=new Blob([binary]).stream().pipeThrough(new DecompressionStream("gzip"));
+  const data=await new Response(stream).json();
+  const nodes=new Map();
+  for (const [id,path,status] of data.nodes) {
+    nodes.set(id,{id,path,status,name:path.split("/").pop(),input:[],output:[]});
+  }
+  for (const link of data.links) {
+    nodes.get(link[0]).output.push(link);
+    nodes.get(link[1]).input.push(link);
+  }
+  const number=n=>n.toLocaleString("en-US");
+  const label=n=>n.name+(n.status==="ok"?"":" · "+n.status);
+  $("stats").textContent=number(nodes.size)+" packages  /  "+number(data.links.length)+" links";
+  $("notes").textContent="Steam build "+data.build+" · Only links between indexed packages are shown. "+
+    number(data.coverage.partial||0)+" packages were partially read and "+number(data.coverage.failed||0)+" could not be read. Dynamic links may be missing.";
+  function go(id) {
+    $("matches").replaceChildren();
+    $("search").value="";
+    location.hash=String(id);
+    window.scrollTo(0,0);
+  }
+  function evidence([a,b,refs]) {
+    const panel=$("proof");
+    panel.replaceChildren(el("p",nodes.get(a).name+" → "+nodes.get(b).name));
+    for (const [ordinal,field,kind,selector] of refs) {
+      panel.append(el("small","Export "+ordinal+" · "+kind),el("code",field+" → "+nodes.get(b).path+selector));
+    }
+    panel.scrollTop=0;
+    panel.scrollIntoView({block:"nearest"});
+  }
+  function column(root,links,reverse) {
+    const other=link=>nodes.get(link[reverse?0:1]);
+    const title=el("h2",reverse?"Referenced by →":"→ References");
+    title.append(el("span",number(links.length)));
+    root.replaceChildren(title);
+    links.sort((a,b)=>b[2].length-a[2].length||other(a).name.localeCompare(other(b).name));
+    let shown=0;
+    function more(){
+      for(const link of links.slice(shown,shown+25)) {
+        const target=other(link);
+        const row=el("div","","row");
+        const button=el("button",label(target),"node");
+        button.title=target.path;
+        button.onclick=()=>go(target.id);
+        const proof=el("button","×"+link[2].length,"count");
+        proof.title="Show fields · "+target.path;
+        proof.onclick=()=>evidence(link);
+        button.append(el("small",link[2][0][1].replace(/^\/Properties\//,"").replace(/\/(ObjectPath|AssetPathName)$/,"")));
+        row.append(button,proof);
+        root.append(row);
+      }
+      shown+=25;
+      if(shown<links.length){
+        const next=el("button","Show more");
+        next.onclick=()=>{next.remove();more()};
+        root.append(next);
+      }
+    }
+    more();
+  }
+  function render(){
+    const n=nodes.get(Number(location.hash.slice(1)))||nodes.get(data.start);
+    $("state").textContent="Selected package · "+n.status;
+    $("name").textContent=n.name;
+    $("full").textContent=n.path;
+    $("proof").replaceChildren();
+    column($("incoming"),n.input,true);
+    column($("out"),n.output,false);
+  }
+  $("home").onclick=()=>go(data.start);
+  $("search").oninput=()=>{
+    const q=$("search").value.trim().toLowerCase();
+    const list=$("matches");
+    list.replaceChildren();
+    if(!q)return;
+    const hits=[...nodes.values()].filter(n=>n.path.toLowerCase().includes(q));
+    hits.sort((a,b)=>a.name.length-b.name.length);
+    for(const n of hits.slice(0,50)){
+      const option=el("button",label(n));
+      option.append(el("small",n.path));
+      option.onclick=()=>go(n.id);
+      list.append(option);
+    }
+    if(!hits.length)list.append(el("p","No matches"));
+    if(hits.length>50)list.append(el("small","Showing 50 of "+number(hits.length)+" matches. Refine your search."));
+  };
+  $("search").onkeydown=e=>{
+    if(e.key==="Escape")$("matches").replaceChildren();
+    if(e.key==="Enter")$("matches").querySelector("button")?.click();
+  };
+  window.onhashchange=render;
+  render();
+}
+openGraph().catch(error=>{
+  $("stats").textContent="Could not load the graph. Check the browser console for details.";
+  console.error(error);
+});
+</script>
+</html>

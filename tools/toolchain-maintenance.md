@@ -9,9 +9,10 @@ or repair a checkout for Python producers. Run from the repository root.
 python -m tools.voyage_tools.prepare
 python -m tools.voyage_tools.prepare retoc
 python -m tools.voyage_tools.prepare cue4parse --rebuild
+python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
-The first command selects both tools. Specify one name to limit the selection.
+The first command selects the default tools. Specify one name to limit the selection.
 `--rebuild` forces compilation of the selected binaries. The equivalent Python
 API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
@@ -21,7 +22,7 @@ The result reports `built` or `reused` for each tool.
   [pinned dependencies](voyage_tools/requirements-inspection.txt) under
   `.tools/voyage-python/` for the interpreter and platform.
 - [The preparer](voyage_tools/toolchain.py) checks the published retoc
-  executable and managed CUE4Parse bundle under `.tools/bin/`. It runs
+  executable and CUE4Parse bundle under `.tools/bin/`. It runs
   retoc's version check and reads .NET assembly metadata. Reuse needs the
   .NET 10 runtime. Valid tools can be reused offline.
 - A rebuild fetches pinned fork revisions into private working directories.
@@ -31,6 +32,44 @@ The result reports `built` or `reused` for each tool.
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.
+
+### CUE4Parse and ACL
+
+Use `--acl` or `prepare_tools("cue4parse", acl=True)` to read ACL-compressed
+animation curves on Windows x64. A first ACL build also needs Visual Studio
+C++ tools and CMake on PATH or in the Visual Studio installation. Setup
+fetches only the ACL and RTM submodules at the revisions in their parents
+and checks that the resulting native library actually exposes ACL.
+
+An ordinary setup reuses a valid ACL bundle. A fresh build without `--acl`
+and the standalone PowerShell publisher produce a managed-only reader.
+Use `--rebuild --acl` to force a rebuild with the decoder. Changing the
+reader revision or ACL mode requires a fresh [AssetNav catalog](asset-nav.md#replace-a-catalog).
+Start a new Python process after replacing loaded assemblies.
+
+## Reader controls
+
+After building a new CUE4Parse bundle, Python setup runs the
+[stock controls](voyage_tools/check_inspection.py) in a separate process
+inside the publication transaction. A failed check restores the previous
+selection. Reuse skips this check. Setup reports a skip when the configured
+game directory is unavailable or its Steam build differs from the sample.
+Run the controls directly after a standalone publication or to investigate
+an update with the installed game and its reviewed mapping.
+
+```text
+python -m tools.voyage_tools.check_inspection
+```
+
+The direct check requires the sample's Steam build. It compares ordinary
+and strict Blueprint reads, verifies a plugin mount and checks FastGeo
+geometry, lighting, vegetation and, when enabled, ACL curves. A map with
+unreadable scatter tiles exercises recovery by original export index. If
+those exports start returning JSON, verify the decoded data before changing
+the expected gaps.
+Review the controls on a game update and retain a genuine failure case when
+available. Keep these checks in Voyage Tools so upstream CUE4Parse remains
+independent of Voyage samples.
 
 ## Repair a published binary
 
@@ -71,13 +110,21 @@ owned fork and keep the original project as `upstream`:
 ```powershell
 git clone https://github.com/ihsoft/CUE4Parse.git .tools/CUE4Parse
 git -C .tools/CUE4Parse remote add upstream https://github.com/FabianFG/CUE4Parse.git
+git -C .tools/CUE4Parse fetch upstream master
+git -C .tools/CUE4Parse switch --track origin/codex/ue58-fastgeo
 ```
 
-Then run `Publish-Cue4ParseBinary.ps1`. If it reports a checkpoint mismatch,
-fetch `origin`, check out the exact commit named by that error, and rerun the
-publisher. The publisher owns the accepted commit and verifies both remotes,
-the clean checkout, upstream base, and resulting bundle. Do not recreate fork
-changes as local edits or publication-time patches.
+Check the desired revision against `CUE_REF` in the
+[preparer](voyage_tools/toolchain.py) before publication. The standalone
+publisher checks the remotes and tracked changes and records the merge base
+with `upstream/master`. A shallow checkout needs enough history to resolve it.
+Do not recreate fork changes as local edits or publication-time patches.
+
+When updating the fork, check upstream's handling of UE 5.8 FastGeo bulk
+strides, HLOD identifiers and shadow enums. Check that StaticMesh render data
+retains the ray tracing proxy and its rendering LOD flag. Rebuild and test
+the private StaticMesh validator and single-file AssetInspector separately
+after changing the shared bundle. They carry their own copies of the reader.
 
 `Prepare-UAssetApiVoyageUe58.ps1` copies the publisher-approved UAssetAPI
 source to a new ignored directory for deliberate tool development. It is not

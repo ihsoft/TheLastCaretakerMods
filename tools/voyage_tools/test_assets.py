@@ -83,6 +83,8 @@ class StockTests(unittest.TestCase):
         self.assertEqual(reader.inventory(), {other})
         with self.assertRaisesRegex(ValueError, "exactly"):
             reader.load("/Game/A")
+        with self.assertRaisesRegex(ValueError, "exactly"):
+            reader.inspect(path)
         duplicate = AssetReader(self.game, stock, [stock, stock], reader.mapping, ["A", "B"])
         with self.assertRaisesRegex(ValueError, "exactly"):
             duplicate.load("/Game/A")

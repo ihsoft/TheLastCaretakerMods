@@ -4,12 +4,108 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 from pathlib import Path
+from threading import Lock
 
 from tools.python_packages import use_local_packages
 
 from .assets import cue_bundle, mappings, stock_containers, virtual_path
 from .blueprint_import import _class_path, plan_blueprints
 from .native_stubs import NativeStubs
+from .native import read
+
+
+# CUE4Parse's serialization policy is process-wide, even across providers.
+_read_lock = Lock()
+
+
+@dataclass(frozen=True)
+class StockSource:
+    steam_build_id: str
+    mapping: Path
+    containers: list[Path]
+    cue_commit: str
+    acl: bool
+
+
+def stock_source(game) -> StockSource:
+    """Check the published reader and inputs without loading .NET or mounting packages."""
+    manifest = read(cue_bundle() / "publish-manifest.json")
+    return StockSource(game.steam_build_id, mappings(game.steam_build_id),
+                       sorted(stock_containers(game)), manifest["sourceCommit"], manifest["nativeBackend"])
+
+
+@dataclass(frozen=True)
+class ExportIssue:
+    ordinal: int | None
+    error: str
+    detail: str
+
+
+@dataclass(frozen=True)
+class PackageInspection:
+    """Detached JSON exports keyed by original zero-based index, including gaps."""
+
+    name: str | None
+    declared_exports: int | None
+    exports: dict[int, dict]
+    issues: tuple[ExportIssue, ...]
+    json_bytes: int
+
+    @property
+    def status(self) -> str:
+        if self.issues:
+            return "partial" if self.exports else "failed"
+        return "ok" if self.exports else "empty"
+
+
+def _issue(path, ordinal, exc):
+    cause = exc
+    while getattr(cause, "InnerException", None) is not None:
+        cause = cause.InnerException
+    if type(cause).__name__ == "OutOfMemoryException":
+        raise MemoryError(path) from exc
+    message = getattr(exc, "Message", None) or str(exc) or type(exc).__name__
+    detail = message.splitlines()[0][:350]
+    if cause is not exc:
+        detail += " | " + str(cause.Message)[:350]
+    return ExportIssue(ordinal, type(cause).__name__, detail)
+
+
+def _decode(payload, count):
+    objects = json.loads(payload)
+    if not isinstance(objects, list) or len(objects) != count or not all(isinstance(o, dict) for o in objects):
+        raise ValueError(f"Expected {count} export records")
+    return objects, len(payload.encode("utf-8"))
+
+
+def _inspect(provider, file, serialize, errors):
+    try:
+        package = provider.LoadPackage(file)
+        name, count = package.Name, package.ExportMapLength
+        if not name or not name.startswith("/"):
+            raise ValueError(f"Missing virtual package name: {name!r}")
+    except errors as exc:
+        return PackageInspection(None, None, {}, (_issue(file.Path, None, exc),), 0)
+
+    try:
+        objects, size = _decode(serialize(package.GetExports()), count)
+        return PackageInspection(name, count, dict(enumerate(objects)), (), size)
+    except errors as exc:
+        bulk_issue = _issue(file.Path, None, exc)
+
+    # Enumeration stops at the first bad lazy export. Read each slot under
+    # the same strict policy, preserving indices used by object references.
+    exports = {}
+    issues = []
+    size = 0
+    for ordinal in range(count):
+        try:
+            objects, length = _decode(serialize(package.GetExports(ordinal, 1)), 1)
+            exports[ordinal] = objects[0]
+            size += length
+        except errors as exc:
+            issues.append(_issue(file.Path, ordinal, exc))
+    return PackageInspection(name, count, exports, tuple(issues) or (bulk_issue,), size)
 
 
 @dataclass(frozen=True)
@@ -30,13 +126,15 @@ class InspectedAsset:
 
 
 class AssetReader:
-    def __init__(self, game, provider, sources, mapping, containers):
+    def __init__(self, game, provider, sources, mapping, containers, *, cue_commit=None, acl=False):
         self._game = game
         self.steam_build_id = game.steam_build_id
         self._provider = provider
         self._sources = sources
         self.mapping = mapping
         self.containers = containers
+        self.cue_commit = cue_commit
+        self.acl = acl
 
     def inventory(self) -> set[str]:
         """Enumerate just the requested containers, excluding dependency mounts."""
@@ -54,18 +152,37 @@ class AssetReader:
             raise ValueError(f"Expected exactly one {path} in {self.containers}")
         return matches[0]
 
-    def load(self, package: str) -> InspectedAsset:
+    def _export_file(self, path):
         if self._provider is None:
             raise RuntimeError("Asset reader is closed")
         if self.mapping is None:
             raise RuntimeError("Cannot load exports in a catalog-only session")
+        return self._file(path)
+
+    def inspect(self, path: str) -> PackageInspection:
+        """Strictly read an exact inventory path, including maps and plugins."""
+        file = self._export_file(path)
+        from CUE4Parse import Globals
+        from Newtonsoft.Json import JsonConvert
+        from System import Exception as ClrError
+
+        with _read_lock:
+            old = Globals.FatalObjectSerializationErrors
+            try:
+                Globals.FatalObjectSerializationErrors = True
+                return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
+            finally:
+                Globals.FatalObjectSerializationErrors = old
+
+    def load(self, package: str) -> InspectedAsset:
         path = virtual_path(package)
-        file = self._file(path)
+        file = self._export_file(path)
         from Newtonsoft.Json import JsonConvert
 
         try:
-            exports = self._provider.LoadPackage(file).GetExports()
-            objects = json.loads(JsonConvert.SerializeObject(exports))
+            with _read_lock:
+                exports = self._provider.LoadPackage(file).GetExports()
+                objects = json.loads(JsonConvert.SerializeObject(exports))
         except Exception as error:
             raise RuntimeError(f"Cannot read {path} from {file.Vfs.Path}: {error}") from error
         if not isinstance(objects, list) or not objects or not all(isinstance(o, dict) for o in objects):
@@ -107,6 +224,7 @@ def _load_runtime():
         assembly = Assembly.LoadFrom(str(path))
         if Path(assembly.Location) != path:
             raise RuntimeError(f"Unexpected assembly location: {assembly.Location}")
+    return read(folder / "publish-manifest.json")
 
 
 @contextmanager
@@ -121,7 +239,7 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False):
     selected = [container] if container else stock
     mounted = stock + ([container] if container else [])
     mapping = None if catalog_only else mappings(game.steam_build_id)
-    _load_runtime()
+    manifest = _load_runtime()
     from System import StringComparer
     from System.IO import DirectoryInfo, FileInfo, SearchOption
     from CUE4Parse.FileProvider import DefaultFileProvider
@@ -130,7 +248,8 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False):
 
     provider = DefaultFileProvider(DirectoryInfo(str(mounted[0].parent)), SearchOption.TopDirectoryOnly,
                                    VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase)
-    reader = AssetReader(game, provider, [], mapping, selected)
+    reader = AssetReader(game, provider, [], mapping, selected, cue_commit=manifest["sourceCommit"],
+                         acl=manifest["nativeBackend"])
     try:
         provider.ReadScriptData = True
         if mapping:

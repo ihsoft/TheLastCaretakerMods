@@ -73,6 +73,56 @@ the JSON result alone does not establish runtime override priority. If asset
 loading or validation fails, inspect the reported failure before touching the
 cache or trying a manual extraction.
 
+## Strict Python inspection
+
+For a known Blueprint, [reader.load()](release-build.md#read-game-and-candidate-assets)
+provides the existing convenience API with the parser's normal error policy.
+It can return JSON for a partially read object. Use `reader.inspect(path)`
+when you need explicit gaps, original export indices, maps or plugin content.
+Pass an exact path from `reader.inventory()` in the same session.
+
+```python
+from tools.voyage_tools import Game
+
+with Game.open().open_assets() as reader:
+    for path in sorted(reader.inventory()):
+        if path.endswith("/BP_ModuleCable_Mooring.uasset"):
+            result = reader.inspect(path)
+            print(result.name, result.status, result.declared_exports)
+            for ordinal, obj in result.exports.items():
+                print(ordinal, obj.get("Type"))
+            for issue in result.issues:
+                print(issue.ordinal, issue.error, issue.detail)
+```
+
+The Python result remains usable after the session closes. `name` is the
+virtual package name from the header. `exports` maps original zero-based
+indices to JSON objects. Keep those keys when following references. A null
+issue ordinal means a package-level failure. Header failure can leave both
+`name` and `declared_exports` unknown. `json_bytes` counts the successful
+UTF-8 JSON arrays, including individual arrays during recovery.
+
+| Status | Meaning |
+| --- | --- |
+| `ok` | All declared objects serialized without a reported error. |
+| `empty` | The header declares zero exports and the empty array was read. |
+| `partial` | Some objects are available and at least one issue was recorded. |
+| `failed` | No usable objects were recovered after an error. |
+
+The reader enables strict object errors while loading and serializing,
+retries failed enumeration by original slot and restores the prior policy.
+It serializes access to that process-wide setting across Voyage readers.
+Missing or ambiguous inventory paths and closed sessions raise exceptions.
+Keep diagnostics with results. A missing property or reference may reflect
+incomplete parsing even when serialization succeeded.
+
+## AssetNav
+
+Use [AssetNav](asset-nav.md) for cross-package dependencies, property
+search, template chains and instance overrides. If the catalog cannot
+answer the question, continue with [strict inspection](#strict-python-inspection)
+and relevant code.
+
 ## Extract an exact cooked package
 
 Use `Extract-VoyagePackage.ps1` when another tool requires actual legacy

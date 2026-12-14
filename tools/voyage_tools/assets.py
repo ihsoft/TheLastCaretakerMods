@@ -59,7 +59,7 @@ def mappings(build: str, registry: Path = REPO / "mappings/Voyage") -> Path:
 
 CUE_ORIGIN = "https://github.com/ihsoft/CUE4Parse.git"
 CUE_UPSTREAM = "https://github.com/FabianFG/CUE4Parse.git"
-BCL_MEMORY = "10.0.11"
+BCL_MEMORY = "11.0.0"
 
 
 def cue_bundle(folder: Path = BIN / "CUE4Parse") -> Path:
@@ -67,11 +67,13 @@ def cue_bundle(folder: Path = BIN / "CUE4Parse") -> Path:
         raise FileNotFoundError(f"Missing CUE4Parse in {folder}. Run python -m tools.voyage_tools.prepare")
     cue = read(folder / "publish-manifest.json")
     actual = {p.name: p.stat().st_size for p in folder.iterdir() if p.is_file() and p.name != "publish-manifest.json"}
-    if (cue["kind"] != "Voyage canonical CUE4Parse bundle" or cue["nativeBackend"] is not False
+    native = {name for name in actual if "cue4parse-natives" in name.lower()}
+    if (cue["kind"] != "Voyage canonical CUE4Parse bundle" or type(cue["nativeBackend"]) is not bool
+            or not cue.get("sourceCommit") or not cue.get("upstreamBaseCommit")
             or cue["sourceRepository"] != CUE_ORIGIN or cue["upstreamRepository"] != CUE_UPSTREAM
             or cue["microsoftBclMemoryVersion"] != BCL_MEMORY or cue["targetFramework"] != "net10.0"
             or not {"CUE4Parse.dll", "Newtonsoft.Json.dll", "Microsoft.Bcl.Memory.dll"} <= actual.keys()
-            or any("cue4parse-natives" in name.lower() for name in actual)
+            or native != ({"CUE4Parse-Natives.dll"} if cue["nativeBackend"] else set())
             or len(actual) != len(cue["files"]) or actual != {f["path"]: f["length"] for f in cue["files"]}):
         raise ValueError(f"Invalid CUE4Parse publication: {folder}")
     return folder
