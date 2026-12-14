@@ -2,7 +2,7 @@
 // Editor declarations for Steam 27024100, UE 5.8. See BUILD.md for provenance.
 #include "Components/SceneComponent.h"
 #include "Components/ActorComponent.h"
-#include "Engine/DataAsset.h"
+#include "VoyagePrimaryAsset.h"
 #include "GameFramework/PlayerState.h"
 #include "GameFramework/Character.h"
 #include "Subsystems/WorldSubsystem.h"
@@ -11,11 +11,10 @@
 #include "TaskContracts.generated.h"
 
 UCLASS(BlueprintType)
-class VOYAGE_API UVoyageItem : public UPrimaryDataAsset
+class VOYAGE_API UVoyageItem : public UVoyageBaseDataAsset
 {
     GENERATED_BODY()
 public:
-    UPROPERTY(EditAnywhere, Category="Item") FText Name;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item") TObjectPtr<UTexture2D> Icon;
     UPROPERTY(BlueprintReadOnly, Category="Tasks") TMap<UVoyageItem*, int32> Components;
 };
@@ -195,7 +194,6 @@ class VOYAGE_API UVoyageItemMacro : public UVoyageItem
 public:
     UPROPERTY(EditAnywhere, Category="Macro") EVoyageMacroArchetype Archetype = EVoyageMacroArchetype::Craft;
     UPROPERTY(EditAnywhere, Category="Macro", meta=(AllowAbstract="true")) TSubclassOf<UVoyageMacroAction> ActionClass;
-    virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("Macro"), GetFName()); }
 };
 
 UCLASS(BlueprintType)

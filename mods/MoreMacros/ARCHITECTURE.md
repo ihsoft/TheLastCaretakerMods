@@ -1,15 +1,16 @@
 # More Macros architecture
 
 More Macros routes actions from the game's macro editor to Blueprint
-components. Both the bundled Fill Tasks and the independently packaged
-[HelloMacro](../HelloMacro/ARCHITECTURE.md) use the same `BP_MacroAction`
-parent. Both actions were verified together in Voyage.
+components. Fill Tasks, Harvest Pears and the independently packaged
+[HelloMacro](../HelloMacro/ARCHITECTURE.md) share the `BP_MacroAction` parent.
 
 ## Action discovery and dispatch
 
 The [stock macro editor](../../docs/voyage-macros-knowledge.md) owns the
 picker, bindings and hints. Each provider publishes its definitions and
-component metadata in its content plugin registry. DML loads
+component metadata in its content plugin registry. The picker finds a
+definition by its `Macro` primary ID. The host finds the implementation
+by its Blueprint's `GeneratedClass` tag. DML loads
 `/Game/Mods/MoreMacros/ModActor` from the host container.
 
 ModActor inherits BP_MacroCore. It waits two seconds after BeginPlay and

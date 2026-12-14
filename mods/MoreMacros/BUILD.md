@@ -2,7 +2,7 @@
 
 Configure the game and engine paths for the checkout as described in the
 [Python build guide](../../tools/release-build.md#python-builds).
-From the repository root, run the producer with Python 3.11 or later.
+From the repository root, run the producer with the configured project interpreter.
 
 ```powershell
 python -B mods/MoreMacros/build_more_macros.py
@@ -10,8 +10,8 @@ python -B mods/MoreMacros/build_more_macros.py
 
 The producer uses `DmlMod` to select assets from a temporary copy of the
 maintained project. It cooks ModActor, BP_MacroCore, BP_MacroAction,
-BP_FillTasks, BP_HarvestPears, both macro definitions and their icons with
-tagged serialization. The eight
+BP_FillTasks, BP_HarvestPears, both macro definitions and their icons in
+one [project cook](../../tools/release-build.md#maintained-unreal-projects). The eight
 `IA_Macro` input actions are editor stand-ins marked `BlueprintText.Role=stub`.
 The host ships the shared parent once for all extensions. Keep its package path
 stable and [rebuild HelloMacro](../HelloMacro/BUILD.md)
@@ -48,6 +48,14 @@ from the tree count. Repeat with a full backpack to confirm that fruit remains
 on the tree.
 
 ## Editor declarations
+
+Create editor and BPT copies through `DmlMod.copy_project()` using the
+[producer's project](build_more_macros.py). The [Voyage module](Project/EditorSupport/Source/Voyage/TaskContracts.h)
+uses the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
+Keep new `VoyageItemMacro` definitions under `/Game/Data/Assets/Macros/`.
+The class supplies the default `Macro` type. The producer needs no per-action
+ID table. When changing discovery, check both the definition and its
+[component registration](ARCHITECTURE.md#action-discovery-and-dispatch).
 
 Most game-specific editor declarations come from Steam build 27024100,
 Unreal Engine 5.8. The reviewed mapping and native registration tables provide

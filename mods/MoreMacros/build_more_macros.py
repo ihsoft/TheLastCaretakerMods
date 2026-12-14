@@ -10,7 +10,7 @@ from tools.voyage_tools import ContentPlugin, DmlMod, cli
 
 
 def main():
-    mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject", tagged=True,
+    mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
                  plugin=ContentPlugin("MoreMacrosCatalogue"))
     cli.print_result(mod.build().summary())
 
