@@ -45,8 +45,8 @@ Fill Tasks uses the primary ID `Macro:DA_Macro_FillTasks` and the icon
 `/Game/Mods/FillTheTasks/T_FillTasks`.
 
 BP_FillTasks sums positive repair part `NeedAmount` values across targets.
-It also reads `VoyagePlayerState.GetTasks` once, including entries hidden
-from the HUD. Only item tasks with a positive amount contribute. For a
+It calls `VoyagePlayerState.GetTasks` once to count item requirements,
+including tasks hidden from the HUD. Only positive amounts contribute. For a
 recipe, multiply each immediate ingredient by the task amount. An item
 without ingredients contributes itself. Non-item objectives are skipped.
 
@@ -61,6 +61,14 @@ fabricator or empty cache supplies no sources. TransferFromStorage snapshots
 matching slot indices for traversal and rechecks membership and the current
 shortfall as transfers mutate the inventories. The HUD reports units moved
 and units still missing across all materials.
+
+After each collection pass, even if nothing moved, `RefreshTaskTracker`
+gets the player controller's `VoyageHUD` and follows
+`GameStateTopWidgets["Playing"].TaskListWidget`. It calls
+`PlayerInventoryChanged()` once on that live list to refresh the visible
+task rows. The full Tasks screen owns a separate list. If the HUD, Playing
+entry or task list is unavailable, execution continues to `ShowResult`.
+The direct refresh was verified in Voyage on Steam build `27024100`.
 
 ## Harvest Pears
 

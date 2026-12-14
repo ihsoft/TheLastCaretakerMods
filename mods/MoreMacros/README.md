@@ -10,7 +10,9 @@ missing materials from nearby inventories into your backpack.
 
 Fill Tasks adds up materials across tracked repairs and item tasks, including
 tasks hidden from the HUD. It collects the immediate ingredients of recipes
-and accounts for what you already carry. A HUD card shows the result.
+and accounts for what you already carry. Each use refreshes the task counts
+on the HUD. A separate card shows how much you collected and how much
+you still need.
 
 ## Harvest Pears
 

@@ -3,7 +3,35 @@
 #include "CoreMinimal.h"
 #include "Blueprint/UserWidget.h"
 #include "GameFramework/PlayerController.h"
+#include "GameFramework/HUD.h"
 #include "HudMessageContracts.generated.h"
+
+// Steam 27024100. The stock task list exposes this private native callback
+// through reflection. Only the editor mirror makes it callable in the graph.
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyageTaskListWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    UFUNCTION(BlueprintCallable, Category="Tasks")
+    void PlayerInventoryChanged() {}
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API UVoyageGameStateWidget : public UUserWidget
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintReadOnly, Category="Tasks") TObjectPtr<UVoyageTaskListWidget> TaskListWidget;
+};
+
+UCLASS(BlueprintType)
+class VOYAGE_API AVoyageHUD : public AHUD
+{
+    GENERATED_BODY()
+public:
+    UPROPERTY(BlueprintReadOnly, Category="Tasks") TMap<FName, TObjectPtr<UVoyageGameStateWidget>> GameStateTopWidgets;
+};
 
 // Preserve the native field order, including the three byte-backed group enums.
 UENUM(BlueprintType)

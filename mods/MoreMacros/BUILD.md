@@ -31,8 +31,10 @@ For a clean candidate, omit `--allow-dirty-source`.
 ## Gameplay check
 
 Bind Fill Tasks, track a repair and a multi-unit recipe sharing a material,
-and put part of the total in the backpack. Verify the combined shortfall,
-then press again to check that no excess transfers. Check a direct item,
+and put part of the total in the backpack. Verify the combined shortfall.
+Before opening Tasks, check the HUD counts for both a fully supplied
+component and a partially supplied one. Compare them with the Tasks screen.
+Press again to check that no excess transfers. Check a direct item,
 an empty task list and a container with nearby access disabled. Rebind the
 action and check that the hint, old slot and new slot follow the assignment.
 For changes to discovery, also try the [independent example](../HelloMacro/BUILD.md).
@@ -55,6 +57,12 @@ native Gather raw materials handler supplies the inventory exclusions.
 The macro catalogue supplies the Inventory action. The eight editor input
 assets reference the game's macro slots. MessageContent and the player
 controller use the [stock HUD card contract](../../docs/voyage-hud-messages-knowledge.md).
+The stock HUD and Playing widget supply the `GameStateTopWidgets` and
+`TaskListWidget` references. Native registration tables identify
+`UVoyageTaskListWidget::PlayerInventoryChanged()` as a private reflected
+callback with no arguments or return value. Only the editor declaration
+in `HudMessageContracts.h` marks it Blueprint-callable.
+
 The `BP_FarmingSeed` and `FarmingSeedFruitSocket` editor stubs are independent
 copies of PearFix's reconstruction from inspected stock identities on Steam
 build `25982825` with Unreal Engine 5.8.2. The seed and fruit editor declarations
