@@ -63,6 +63,7 @@ failure handling.
 | Trace base classes, inspect USMAP fields or find reflected functions | `python -m tools.asset_nav lineage/fields/methods/method` | [AssetNav reflection](asset-nav.md#reflected-classes-and-functions) |
 | Inspect native dispatch and find subscription sites by callback or event | `python -m tools.asset_nav native/native-sites` | [AssetNav native evidence](asset-nav.md#native-calls-and-subscriptions) |
 | Browse an offline snapshot of the stock graph | `python -m tools.asset_nav view <package>` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
+| Compare stock catalogs and locate mod evidence for review | `python -m tools.asset_nav compare <before> [after]` | [AssetNav comparisons](asset-nav.md#compare-steam-builds) |
 | Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav` | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |

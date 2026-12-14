@@ -17,6 +17,7 @@ repository root. Run `python -m tools.asset_nav --help` for commands or add
 | Which Blueprints call this function, read a field or bind an event? | [Blueprint logic](#blueprint-logic) |
 | Where is a field or reflected callback declared? | [Reflected classes and functions](#reflected-classes-and-functions) |
 | What does a native callback call, and where might it be bound? | [Native calls and subscriptions](#native-calls-and-subscriptions) |
+| What changed after an update and which mods need review? | [Compare Steam builds](#compare-steam-builds) |
 | How do I resume or replace an index? | [Catalog maintenance](#stock-package-catalog) |
 
 ## Stock asset graph
@@ -418,6 +419,82 @@ An unavailable decoder leaves
 the rest of the catalog usable and reports the reason. Restore the
 dependencies and rerun `build`, or continue with focused inspection.
 
+## Compare Steam builds
+
+Keep the last known stock catalog until the update review is complete.
+After updating the game and selecting its reviewed mapping, build the new
+catalog. Use the previous Steam build ID as the baseline. For example,
+with a retained `27024100` baseline, run from the repository root:
+
+```powershell
+python -m tools.asset_nav build
+python -m tools.asset_nav compare 27024100
+python -m tools.asset_nav compare 27024100 --package BP_VoyageTaskListWidget --depth 2
+```
+
+With one ID, AssetNav checks the target against the installed game.
+With two IDs, `compare <before> <after>` reads both retained catalogs
+offline. Equal IDs provide a self-check. `--run` selects a temporary
+**target** only. Both inputs must have the current schema, matching
+embedded build IDs and no pending packages. Comparison opens read-only
+transactions and never upgrades or rebuilds either input. A missing
+baseline leaves the historical comparison unavailable.
+
+### Interpret the comparison
+
+- `summary` counts added, removed, changed, unchanged and inconclusive
+  packages by full virtual name. A rename can appear as removal and
+  addition. Use `--package` with a full name or a unique leaf across
+  both inventories. The filter applies to totals and mod review.
+- Check `readerChanges`, both source records and `mappingPathChanged`
+  first. Differences in engine, CUE4Parse, strict mode or ACL mark the
+  observations `reader-dependent`. Mappings normally differ across
+  builds. A matching reader still cannot prove that a difference came
+  from game behavior.
+- `inconclusive` covers partial or failed reads, missing names and
+  unavailable function bytecode. A lost header can match by container
+  path. `coverageChanges` counts differences in these packages' recorded
+  coverage. Check them separately, especially for mods replacing those
+  packages. They do not contribute content changes or mod matches.
+- `packagesByCategory` counts affected packages per category, with overlap.
+  `differences` compares export metadata, local serialized properties,
+  cross-package reference sites, function states and statement counts,
+  and indexed Blueprint operations. Locations use export ordinals and
+  field paths. Reordering exports can move many sites. Check object
+  identity before attributing a field change. JSON object key order
+  is ignored. Array order matters.
+- Unchanged means equal **indexed evidence**. Unindexed bytecode operands,
+  bulk data, native implementations and runtime behavior can change.
+  Inherited values can change through a modified template even when the
+  child has no local edits. Check [properties](#stock-asset-properties)
+  and [consumers](#stock-asset-graph) for the affected package.
+- `--limit` defaults to 20 packages, examples per category and evidence
+  paths per mod. Counts and mod review include changes beyond the displayed
+  packages. Long strings in examples are previews.
+
+### Review mod candidates
+
+`modReview` checks the current local `mods/` tree against differences,
+including uncommitted sources. It skips the scan when there are no content
+changes. Check `scanned`, `noSources` and `unreadable` for coverage.
+
+1. `project-path` matches a project asset under `Project/Content` or
+   `Project/Plugins/<plugin>/Content` to a stock virtual package.
+   Check whether it is an editor stub or part of the release.
+2. `package-string` finds a stock path in project assets or source files
+   in the mod root, Build, Scripts, Project/Source or Project/EditorSupport.
+   Paths follow references within one catalog at a time. `--depth` sets
+   the maximum number of stock hops from either kind of evidence
+   (default 1, range 0 to 3). Each changed package gets one example path.
+3. `parent-name` is a weaker hint. A local string names a changed
+   Blueprint's direct native Voyage parent. Multiple classes may share
+   that parent. This hint never seeds a dependency walk.
+
+String matches use ASCII spellings and can include unused code. Dynamic
+paths, generated edits, nonstandard layouts and native interactions can
+be missed. Verify each candidate in its own build workflow. No match
+establishes compatibility or rules out an impact.
+
 ## Stock package catalog
 
 ```powershell
@@ -509,6 +586,7 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 | --- | --- |
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](voyage_tools/inspection.py) |
 | CLI, source checks, schema upgrades, batches and publication | [asset_nav.py](asset_nav.py) |
+| Cross-build evidence and local mod review | [asset_compare.py](asset_compare.py) and [asset_impact.py](asset_impact.py) |
 | Reference extraction, traversal and offline snapshots | [asset_graph.py](asset_graph.py) and [HTML template](asset_graph.html) |
 | Local fields, template resolution, effective values and search | [asset_properties.py](asset_properties.py) |
 | Kismet expressions and binding declarations | [asset_kismet.py](asset_kismet.py) |
@@ -526,7 +604,7 @@ Keep game-specific behavior in the repository. Follow the
 Run the focused tests from the repository root.
 
 ```powershell
-python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.voyage_tools.test_inspection
+python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.test_asset_compare tools.voyage_tools.test_inspection
 ```
 
 After a change to stored data, compare an isolated `--run` with the active

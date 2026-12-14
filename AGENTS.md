@@ -125,6 +125,8 @@ do not load every document just because it is indexed here.
   for base classes, fields and callback signatures. Trace
   [native calls and subscription sites](tools/asset-nav.md#native-calls-and-subscriptions)
   even with zero Blueprint matches. Verify live subscriptions separately.
+  After a game update, [compare retained catalogs](tools/asset-nav.md#compare-steam-builds)
+  when available to identify mods for review. Confirm impact in each mod's sources.
   If the index is missing, stale or inconclusive, including
   zero matches, continue with focused asset inspection and relevant code.
   A missing link does not rule out a dependency.

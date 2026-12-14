@@ -1,13 +1,13 @@
 """Build or query the installed Voyage package graph."""
 
 import argparse
-from contextlib import closing
+from contextlib import closing, ExitStack
 import json
 import sqlite3
 import sys
 from time import monotonic
 
-from tools import asset_access, asset_graph, asset_logic, asset_native, asset_properties
+from tools import asset_access, asset_compare, asset_graph, asset_logic, asset_native, asset_properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -238,7 +238,28 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
     return report
 
 
+def compare(args):
+    game = Game.open() if args.after is None else None
+    after = args.after or game.steam_build_id
+    with ExitStack() as stack:
+        def catalog(build_id, run=None):
+            path = location(build_id, run) / "catalog.sqlite"
+            if not path.is_file():
+                raise ValueError(f"Missing comparison catalog {path}")
+            db = stack.enter_context(closing(sqlite3.connect(path.as_uri() + "?mode=ro", uri=True)))
+            db.execute("BEGIN")
+            return asset_compare.Catalog(db, build_id, SCHEMA)
+
+        previous = catalog(args.before)
+        current = catalog(after, args.run)
+        if game:
+            check_source(current.db, game)
+        return asset_compare.compare(previous, current, REPO / "mods", args)
+
+
 def query(args):
+    if args.action == "compare":
+        return compare(args)
     game = Game.open()
     index = location(game.steam_build_id, args.run) / "catalog.sqlite"
     if not index.is_file():
@@ -296,6 +317,12 @@ def arguments(argv):
     mode.add_argument("--rebuild", action="store_true", help="start a fresh replacement, discarding any staged pass")
 
     command("find", "Find packages by name or path fragment", "fragment")
+    diff = command("compare", "Compare retained Steam builds and identify mod review candidates")
+    diff.add_argument("before", type=asset_compare.build_id, help="baseline Steam build ID")
+    diff.add_argument("after", nargs="?", type=asset_compare.build_id, help="target Steam build ID (default installed)")
+    diff.add_argument("--package", help="restrict to one package in either catalog")
+    diff.add_argument("--depth", type=int, choices=range(4), default=1,
+                      help="stock dependency hops from mod references (0 to 3, default 1)")
     command("view", "Write a standalone English HTML snapshot", "package", bounded=False)
     command("unresolved", "List references to missing targets", "package")
     command("evidence", "Show the fields behind a direct link", "source destination")

@@ -26,6 +26,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Trace Blueprint callers, property access and event handlers | [AssetNav logic](asset-nav.md#blueprint-logic) |
 | Find base classes, USMAP fields and reflected callback signatures | [AssetNav reflection](asset-nav.md#reflected-classes-and-functions) |
 | Trace native callbacks, direct calls and delegate sites | [AssetNav native evidence](asset-nav.md#native-calls-and-subscriptions) |
+| Compare Steam builds and identify mods to check after an update | [AssetNav comparisons](asset-nav.md#compare-steam-builds) |
 | Build the stock graph or measure export coverage | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
