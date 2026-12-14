@@ -1,0 +1,56 @@
+# AssetNav query index
+
+From the repository root use the [Voyage Tools Python environment](../release-build.md#python-builds).
+Run `python -m tools.asset_nav` followed by one query below. Replace uppercase
+arguments and append `--help` for options. **Omitting the command starts a build.**
+Queries cover the installed game's stock assets. Use a full virtual package
+path if a short name is ambiguous. Open a linked example only as needed.
+
+Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
+stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
+and relevant code. No rebuild is required for research. Verify runtime behavior separately.
+
+## Assets and instances
+
+| Question | Query | Example |
+| --- | --- | --- |
+| Which package is it? | `find FRAGMENT`, then `view PACKAGE` for offline browsing | [Graph](examples/assets.md#stock-asset-graph) |
+| Who could be affected by an override? | `users PACKAGE --depth 2` for consumers, `refs PACKAGE` for dependencies | [Consumers](examples/assets.md#stock-asset-graph) |
+| Which field links two packages? | `path FROM TO`, then `evidence FROM TO` per hop. Check `unresolved PACKAGE` for missing targets. | [References](examples/assets.md#stock-asset-graph) |
+| Which exports and properties exist? | `objects PACKAGE`, `props PACKAGE --object NAME` | [Exports](examples/assets.md#stock-asset-properties) |
+| Where does a stored value come from? | `get PACKAGE FIELD --cdo` for defaults, `get PACKAGE FIELD --object NAME` on the owner for instance overrides | [HUD vs full screen](examples/widgets.md#check-nested-widget-overrides) |
+| Which assets use or override a value? | `search FIELD --value VALUE` or `search FIELD --overrides` | [Templates](examples/assets.md#stock-asset-properties) |
+| How might I reach a widget instance? | `access ROOT_PACKAGE WIDGET_PACKAGE` | [Instance paths](examples/widgets.md#instance-access-paths) |
+
+## Blueprint behavior
+
+| Question | Query | Example |
+| --- | --- | --- |
+| What runs in an event or function? | `functions PACKAGE`, `logic PACKAGE FUNCTION`, `calls PACKAGE FUNCTION` | [Operations](examples/blueprints.md#blueprint-logic) |
+| Who calls it or uses a field? | `callers FUNCTION`, `reads FIELD`, `writes FIELD`. Narrow by source with `--package PACKAGE`. | [Callers](examples/blueprints.md#blueprint-logic) |
+| Is a handler passed through a helper? | `bindings EVENT_OR_HANDLER`. Check `propagation.routes` even when `handler` is null. | [Delegates](examples/blueprints.md#blueprint-delegate-arguments) |
+| Can this event reach a target? | `calltree PACKAGE FUNCTION`, `callpath PACKAGE FUNCTION TARGET`. Select `--entry OFFSET` in shared event graphs. | [Call paths](examples/blueprints.md#blueprint-call-paths) |
+| Why do callers get different results? | `arguments PACKAGE FUNCTION` on the callee for inputs and output destinations, then `origins PACKAGE FUNCTION SLOT` | [Arguments](examples/values.md#blueprint-arguments-and-local-values) |
+| Which writes and branches reach a use? | `flow PACKAGE FUNCTION --at OFFSET`, `origins PACKAGE FUNCTION SLOT --at OFFSET` at the use site | [Branches](examples/values.md#blueprint-control-flow) |
+| Where does a helper's result come from? | `origins PACKAGE FUNCTION SLOT --hops 2` | [Return values](examples/values.md#blueprint-values-and-effects-across-calls) |
+| What else can the entry function change? | `effects PACKAGE FUNCTION`. Add `--target FIELD` to narrow indirect writes or delegate operations. | [Effects](examples/values.md#blueprint-values-and-effects-across-calls) |
+
+## Reflection and native code
+
+Empty Blueprint results do not rule out [native subscriptions](examples/native.md#when-a-blueprint-search-returns-no-bindings).
+
+| Question | Query | Example |
+| --- | --- | --- |
+| Which class declares a field? | `lineage CLASS`, `fields CLASS --name FIELD` | [Inheritance](examples/native.md#reflected-classes-and-functions) |
+| Who owns a callback and what is its signature? | `method CALLBACK`, `methods CLASS --name CALLBACK` | [Reflection](examples/native.md#reflected-classes-and-functions) |
+| What does a callback call and where is it registered? | `native CLASS CALLBACK`, `native-sites CALLBACK` | [Dispatch](examples/native.md#native-calls-and-subscriptions) |
+| Which callbacks subscribe to an event? | `native-sites EVENT --event`. Review weaker matches separately with `--candidate-event`. | [Evidence](examples/native.md#read-the-evidence) |
+
+## Updates and maintenance
+
+- Retain the previous catalog for `compare BEFORE [AFTER]` using Steam build IDs.
+  Confirm [mod impact](examples/updates.md#compare-steam-builds) in the affected sources.
+- Use [`build`](catalog.md#stock-package-catalog) to create or resume a catalog.
+  Check [coverage](catalog.md#read-coverage-and-diagnostics) and [native diagnostics](catalog.md#build-native-evidence)
+  before retrying or [replacing it](catalog.md#replace-a-catalog).
+- For changes to AssetNav itself, see [implementation and tests](maintenance.md).

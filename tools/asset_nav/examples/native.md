@@ -1,0 +1,152 @@
+# Reflection and native callbacks
+
+[AssetNav query index](../AGENTS.md)
+
+## When a Blueprint search returns no bindings
+
+**Zero Blueprint matches leave native subscriptions unknown.** A private
+reflected callback can exist without a serialized Blueprint caller or
+binding. Check [registered functions](#reflected-classes-and-functions)
+for its owner, flags and signature. Then check [native calls and subscriptions](#native-calls-and-subscriptions).
+A declaration alone cannot establish that a live instance receives notifications.
+
+## Reflected classes and functions
+
+Use these queries even when the Blueprint has no visible call site.
+
+```powershell
+python -m tools.asset_nav method PlayerInventoryChanged
+python -m tools.asset_nav methods BP_VoyageTaskListWidget --name PlayerInventoryChanged
+python -m tools.asset_nav lineage BP_VoyageTaskListWidget
+python -m tools.asset_nav fields BP_VoyageHUD --name GameStateTopWidgets
+python -m tools.asset_nav fields BP_PlayingWidget --name TaskListWidget
+```
+
+- `method` finds an exact function name across owners. In the
+  [HUD example](widgets.md#instance-access-paths),
+  `UVoyageBaseBadgeWidget` takes an `InPlayerState` argument. The registration
+  on `UVoyageTaskListWidget` is private, native, returns `void`, takes no
+  arguments and lacks `BlueprintCallable`. Check the stock flags even when
+  [editor declarations](../../../mods/MoreMacros/BUILD.md#editor-declarations)
+  expose more access.
+- `lineage` follows exported Blueprint parents, then the USMAP hierarchy.
+  Supply a full Blueprint package, unique leaf or generated class name,
+  USMAP class name or registered C++ class name. Check `stoppedAt`. A
+  generated class needs a unique export name and matching USMAP parent to
+  contribute local declarations. When `mapped` is false, known ancestors
+  can still supply declarations.
+- `fields` and `methods` list declarations on the selected class and its
+  ancestors, nearest first. Use `--local` for just the selected class,
+  `--name` for an exact case-insensitive member name and `--limit` to
+  change the default of 20 results. Private declarations on a base class
+  retain their original access.
+- `fields` reports USMAP types and serialization slots. For example,
+  `VoyageHUD` declares `GameStateTopWidgets` as `Map<Name, Object>`.
+  When the shipping registration also identifies the target,
+  `valueKind` distinguishes a class from an object and `valueClass`
+  supplies its type constraint. For maps these describe the value.
+  [Property queries](assets.md#stock-asset-properties) can return no serialized
+  value for this field. Neither query shows the contents of a live map.
+- `methods` reads reflected functions from the shipping image. Use
+  [`functions`](blueprints.md#blueprint-logic) for Blueprint scripts. The `native` flag
+  is independent of registration. `dataSectionOffset` identifies the
+  registration record relative to the start of `.data`. It gives no
+  location for the function body.
+
+Read `signature` before relying on parameters. `decoded` reports Unreal
+property types and flags. For example, `out` records `CPF_OutParm` and may
+also appear on a const reference. Exact C++ spelling can differ. `partial`
+keeps available details when a type target is unknown (`?`) or a delegate
+or field path lacks a full description. `unavailable` provides a reason.
+An unknown signature gives no evidence about the number of arguments.
+
+Check `reflection` for sources, counts and signature coverage. The Win64 UE 5.8
+reader requires a mapped owner and matching class link and function registration.
+`unmatchedLinks` counts gaps among the links recognized on those owners.
+Unreflected C++ functions and unsupported layouts can escape the index.
+With `mapping-only` status, `lineage` and `fields` remain available. Function
+queries report the diagnostic. Continue with [focused inspection](../../executable-inspection.md)
+when coverage is insufficient.
+
+## Native calls and subscriptions
+
+Use `native` with a class or Blueprint package and an exact callback name.
+Use `native-sites` to search all owners by callback name. Add `--event`
+to search resolved event fields. Use `--candidate-event` separately to
+investigate tentative matches. These queries read SQLite.
+
+```powershell
+python -m tools.asset_nav native BP_VoyageTaskListWidget PlayerInventoryChanged
+python -m tools.asset_nav native-sites PlayerInventoryChanged
+python -m tools.asset_nav native-sites OnInventoryChanged --event
+python -m tools.asset_nav native-sites OnInventoryChanged --candidate-event
+python -m tools.asset_nav native-sites PlayerTaskAdded --event
+python -m tools.asset_nav native-sites OnProgress
+python -m tools.asset_nav native-sites BuildUI
+python -m tools.asset_nav native-sites OnInventoryRemove
+```
+
+In the HUD example, `PlayerInventoryChanged` has direct call matches for
+`GetTasks`, `PlayerTaskChanged` and `PlayerRepairTaskChanged`. The binding
+site checks the result of `GetInventory(PlayerInventory)`. A null result
+skips both the add and the immediate call on that path. The event search
+also finds a separate callback for `GetInventory(PlayerVault)`. Always
+check the source argument before choosing the inventory to investigate.
+For `PlayerTaskAdded`, the earlier `GetTotalNumTasks` call on the same
+object identifies `VoyagePlayerState` as the source type. Several task
+events share this source in the same function.
+
+## Read the evidence
+
+- `dispatch.thunkRva` identifies the Unreal dispatch wrapper. A recognized
+  direct call or jump after argument processing supplies a candidate
+  `targetRva`. A wrapper can contain inlined logic or indirect dispatch.
+  A missing target leaves the implementation unresolved.
+- `callMatches` identifies direct calls in the target's code range whose
+  destination matches a single indexed wrapper transfer. Inlining, shared
+  compiler helpers and unrecognized wrappers limit attribution. Check
+  `scan`, `directCalls` and `indirectCalls`. Even a complete range can
+  contain mutually exclusive branches. These matches do not establish
+  execution order, reachability or every effect.
+- `delegateSites` lists recognized attempts to add a callback unless already
+  present (`addUnique`) or remove a matching pair (`remove`). `name-only`
+  can belong to another class, including in a class-scoped query.
+  `same-receiver-call` means an immediate direct call matches the callback
+  on the same receiver register. The call is separate from event delivery.
+- `form` distinguishes a direct helper call from an inline removal. For
+  the latter, `comparisonRva` locates the receiver lookup and `siteRva`
+  locates the count decrement on the matched path. A search for a pair
+  alone cannot establish removal.
+- `source.kind` identifies a returned object (`return`) or a prior call on
+  the same object (`receiver`). `eventOwner` declares the matching multicast
+  field, which may be inherited. Only rely on a local null check when
+  `condition` is present. Earlier conditions and caller behavior remain
+  open. Local tracing stops at register clobbers and control flow joins.
+  A branch to the field load itself still executes that load. A branch
+  that can bypass the load breaks the trace.
+- `eventCandidate` uses a possible callback owner's object field and that
+  field's declared type to interpret the two member offsets. The assumed
+  receiver class still needs independent verification. These results are
+  excluded from `--event`. Neither search covers sites whose event remains
+  unknown. Try the callback name and inspect the source when in doubt.
+- `weakReference` records a recognized weak pointer lookup. Its optional
+  `receiverFieldOffset` identifies the field address passed to the lookup.
+  To get an `eventCandidate` with `fieldKind: WeakObject`, the field's
+  declared type must also lead to a unique matching multicast field.
+  For example, inspect `SourceInventory` in the `BuildUI` results.
+- `counterpartHint` links a possible add/remove pair by `siteRva`. It
+  requires one indexed native callback owner, one add and one removal at
+  the same member offset, and no conflicting local evidence. Its nested
+  `event` belongs to the **other** site. For example, the removal for
+  `OnInventoryRemove` points to an add with a known event. This link
+  cannot establish that both operations use the same inventory instance.
+  Neither event filter uses the hint.
+- `--limit` bounds each list independently, default 20.
+- RVAs are relative to this build's image base. For a specific instruction
+  question use [executable inspection](../../executable-inspection.md) on the
+  same build. The declaration's `dataSectionOffset` uses a different origin.
+
+**Active subscriptions remain unknown.** These patterns cover a subset of
+Win64 UE 5.8 code generation. In particular, removals, bulk cleanup, sparse
+delegates and indirect calls can be missed. Zero matches leave native
+behavior open. Check focused evidence and, when needed, the live instance.

@@ -6,7 +6,7 @@ and uses only stock containers even when mods are installed. Pass `-GameRoot`
 only when the installation is outside the configured default location.
 
 For questions that cross stock packages or functions, start with the
-[AssetNav query guide](asset-nav.md#choose-a-query). Use the focused
+[AssetNav query index](asset_nav/AGENTS.md). Use the focused
 queries below to verify a particular export or continue without a catalog.
 
 ## Find an asset or query mappings
@@ -123,10 +123,10 @@ incomplete parsing even when serialization succeeded.
 ## AssetNav
 
 If a nested widget differs from its class default, check
-[overrides on the owner](asset-nav.md#check-nested-widget-overrides).
+[overrides on the owner](asset_nav/examples/widgets.md#check-nested-widget-overrides).
 If a summary or export shows a
-helper call, trace [its result and indirect writes](asset-nav.md#blueprint-values-and-effects-across-calls).
-For a callback with no Blueprint matches, check [native evidence](asset-nav.md#when-a-blueprint-search-returns-no-bindings).
+helper call, trace [its result and indirect writes](asset_nav/examples/values.md#blueprint-values-and-effects-across-calls).
+For a callback with no Blueprint matches, check [native evidence](asset_nav/examples/native.md#when-a-blueprint-search-returns-no-bindings).
 Verify the relevant export with [strict inspection](#strict-python-inspection).
 
 ## Extract an exact cooked package

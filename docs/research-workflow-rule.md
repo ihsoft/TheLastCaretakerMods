@@ -91,7 +91,7 @@ result. For the structure of one known Blueprint, a focused summary usually
 suffices. For one known package, prefer narrow extraction to a broad scan.
 
 When the question concerns stock behavior across assets, functions or
-instances, [choose an AssetNav query](../tools/asset-nav.md#choose-a-query)
+instances, [choose an AssetNav query](../tools/asset_nav/AGENTS.md)
 before expanding to full exports or a wide scan. Revisit that choice when
 you move from locating a symbol to explaining a result, checking side
 effects or choosing a callback. Check the relevant owner and source

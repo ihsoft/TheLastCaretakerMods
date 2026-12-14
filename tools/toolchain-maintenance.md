@@ -44,7 +44,7 @@ and checks that the resulting native library actually exposes ACL.
 An ordinary setup reuses a valid ACL bundle. A fresh build without `--acl`
 and the standalone PowerShell publisher produce a managed-only reader.
 Use `--rebuild --acl` to force a rebuild with the decoder. Changing the
-reader revision or ACL mode requires a fresh [AssetNav catalog](asset-nav.md#replace-a-catalog).
+reader revision or ACL mode requires a fresh [AssetNav catalog](asset_nav/catalog.md#replace-a-catalog).
 Start a new Python process after replacing loaded assemblies.
 
 ## Reader controls

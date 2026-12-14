@@ -20,20 +20,11 @@ including when a guide shows an older direct `.ps1` invocation.
 | Pack a plugin registry or other explicitly mapped extra files into a PAK | [Additional-file PAK](pak-files.md) |
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
-| Identify what owns a stock behavior or choose the next query after a partial match | [AssetNav query guide](asset-nav.md#choose-a-query) |
-| Find stock asset dependencies, consumers, paths and exact reference fields | [AssetNav graph](asset-nav.md#stock-asset-graph) |
-| Find serialized properties, inherited values and instance overrides | [AssetNav properties](asset-nav.md#stock-asset-properties) |
-| Trace possible access to a widget instance | [AssetNav instance access](asset-nav.md#instance-access-paths) |
-| Trace Blueprint callers, property access and event handlers | [AssetNav logic](asset-nav.md#blueprint-logic) |
-| Trace handlers supplied to Blueprint subscription helpers | [AssetNav delegate arguments](asset-nav.md#blueprint-delegate-arguments) |
-| Follow a Blueprint event across functions and parent classes | [AssetNav call paths](asset-nav.md#blueprint-call-paths) |
-| Find what a Blueprint caller passes or where an output comes from | [AssetNav arguments and local values](asset-nav.md#blueprint-arguments-and-local-values) |
-| Check conditions and possible assignments before a Blueprint statement | [AssetNav control flow](asset-nav.md#blueprint-control-flow) |
-| Trace a result or possible changes across Blueprint calls | [AssetNav values and effects](asset-nav.md#blueprint-values-and-effects-across-calls) |
-| Find base classes, USMAP fields and reflected callback signatures | [AssetNav reflection](asset-nav.md#reflected-classes-and-functions) |
-| Trace native callbacks, direct calls and delegate sites | [AssetNav native evidence](asset-nav.md#native-calls-and-subscriptions) |
-| Compare Steam builds and identify mods to check after an update | [AssetNav comparisons](asset-nav.md#compare-steam-builds) |
-| Build the stock graph or measure export coverage | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
+| Identify who owns a stock behavior or choose a follow-up query | [AssetNav query index](asset_nav/AGENTS.md) |
+| Find dependencies, consumers, stored values, overrides and widget instances | [AssetNav assets and instances](asset_nav/AGENTS.md#assets-and-instances) |
+| Trace Blueprint calls, delegates, arguments, branches, results and indirect writes | [AssetNav Blueprint behavior](asset_nav/AGENTS.md#blueprint-behavior) |
+| Find reflected signatures, native calls and subscription sites | [AssetNav reflection and native code](asset_nav/AGENTS.md#reflection-and-native-code) |
+| Compare Steam builds, build the stock graph or check coverage | [AssetNav updates and maintenance](asset_nav/AGENTS.md#updates-and-maintenance) |
 | Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |

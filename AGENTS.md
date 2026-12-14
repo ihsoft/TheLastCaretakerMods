@@ -18,24 +18,17 @@ do not load every document just because it is indexed here.
 
 ## Stock game research with AssetNav
 
-When a mod decision depends on how the installed game works, use the
-[AssetNav query guide](tools/asset-nav.md#choose-a-query) to pick the
-smallest relevant check. Return to it when the question changes.
+When a mod decision depends on the installed game, use the
+[AssetNav query index](tools/asset_nav/AGENTS.md) to choose a focused check.
 
-- Before overriding a shared asset, check [direct and indirect consumers](tools/asset-nav.md#stock-asset-graph).
-  Before changing a default, check [overrides on the owning instance](tools/asset-nav.md#check-nested-widget-overrides).
-- When locating behavior, check [Blueprint callers, field reads and writes](tools/asset-nav.md#blueprint-logic)
-  and [reflected owners and signatures](tools/asset-nav.md#reflected-classes-and-functions).
-- Before changing a stock Blueprint calculation or relying on a helper, check
-  [its arguments and output destinations](tools/asset-nav.md#blueprint-arguments-and-local-values). Trace
-  [where its result comes from and what else it can change](tools/asset-nav.md#blueprint-values-and-effects-across-calls).
-  Check the [event entry](tools/asset-nav.md#blueprint-call-paths) and
-  [branch conditions](tools/asset-nav.md#blueprint-control-flow) for the path in question.
-- When an event seems to be missing, check [delegate forwarding](tools/asset-nav.md#blueprint-delegate-arguments)
-  and [native callbacks and subscriptions](tools/asset-nav.md#native-calls-and-subscriptions)
-  even when Blueprint search is empty. For UI, identify the
-  [widget instance](tools/asset-nav.md#instance-access-paths). Verify live behavior separately.
-- After a game update, [compare retained catalogs](tools/asset-nav.md#compare-steam-builds)
+- Before overriding a shared asset, check [consumers and instance overrides](tools/asset_nav/AGENTS.md#assets-and-instances)
+  with `users` and `get`. For UI, identify the owning widget and instance.
+- To locate [Blueprint behavior](tools/asset_nav/AGENTS.md#blueprint-behavior),
+  trace callers, field reads and writes. Before relying on a helper, check
+  arguments, result `origins`, indirect `effects`, event entry and branches.
+- For missing events, check forwarded `bindings` and [reflected callbacks and native subscriptions](tools/asset_nav/AGENTS.md#reflection-and-native-code)
+  with `native-sites` even when Blueprint search is empty. Verify live behavior separately.
+- After a game update, [compare retained catalogs](tools/asset_nav/AGENTS.md#updates-and-maintenance)
   when available and confirm mod impact in the affected sources.
 
 If the catalog is missing, stale or inconclusive, including zero matches,
