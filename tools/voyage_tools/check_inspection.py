@@ -22,6 +22,18 @@ def check(game):
                 or result.exports[0].get("Type") != "UserDefinedEnum"):
             raise ValueError(f"Plugin mount or enum readback changed: {result.name}, {result.issues}")
 
+        # The cook kept a field name but stripped its owner. Losing the path
+        # during JSON serialization used to hide both reads and assignments.
+        result = reader.inspect("Engine/Plugins/Experimental/Landmass/Content/Landscape/"
+                                "BlueprintBrushes/Libraries/Landmass_FunctionLibrary.uasset")
+        if result.status != "ok":
+            raise ValueError(f"Review Landmass function library: {result.issues}")
+        script = result.exports[3]["ScriptBytecode"]
+        for expr in (script[0]["Expression"]["Parameters"][0], script[9]["Variable"]):
+            field = expr["ContextExpression"]["Variable"]
+            if not field or field.get("Path") != ["CopyRT_MID"] or field.get("ResolvedOwner") is not None:
+                raise ValueError(f"Review ownerless Kismet field path: {field}")
+
         maps = "Voyage/Content/Maps/VoyageWorld2/_Generated_/"
         result = reader.inspect(maps + "00FNNYFTVKYLZP1PB4REGKABO.umap")
         if (result.status != "ok" or result.declared_exports != 15 or

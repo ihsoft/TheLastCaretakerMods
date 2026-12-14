@@ -1,6 +1,6 @@
 # AssetNav
 
-AssetNav indexes serialized references and properties in the installed
+AssetNav indexes serialized references, properties and Blueprint logic in the installed
 game's stock containers, including maps and plugin mounts. Use the
 [Voyage Tools Python environment](release-build.md#python-builds) from the
 repository root. Run `python -m tools.asset_nav --help` for commands or add
@@ -11,6 +11,7 @@ repository root. Run `python -m tools.asset_nav --help` for commands or add
 | Which packages use this asset? | [Graph and field evidence](#stock-asset-graph) |
 | Where does this value come from? | [Properties and templates](#stock-asset-properties) |
 | Why does the HUD show a different row? | [Nested widget overrides](#check-nested-widget-overrides) |
+| Which Blueprints call this function, read a field or bind an event? | [Blueprint logic](#blueprint-logic) |
 | How do I resume or replace an index? | [Catalog maintenance](#stock-package-catalog) |
 
 ## Stock asset graph
@@ -129,6 +130,73 @@ with [strict inspection](asset-inspection.md#strict-python-inspection).
 Ordinals are local to a package. Serialized overrides alone cannot establish
 live widget state.
 
+## Blueprint logic
+
+Use the [stock catalog](#stock-package-catalog) for static Kismet bytecode
+and serialized bindings. Check the source export with
+[strict inspection](asset-inspection.md#strict-python-inspection) before
+relying on a match. If evidence is incomplete or absent, continue with
+the asset and relevant code. Native C++ bodies, runtime subscriptions,
+control flow and the active implementation of a virtual call require
+separate investigation.
+
+```powershell
+python -m tools.asset_nav functions BP_Steering
+python -m tools.asset_nav logic BP_Steering GetInteractText
+python -m tools.asset_nav calls BP_Steering GetInteractText
+python -m tools.asset_nav callers GetAttachParentActor --package BP_Steering
+python -m tools.asset_nav reads ModuleComponent --package BP_Steering
+python -m tools.asset_nav writes ArgumentName --package BP_Steering
+python -m tools.asset_nav reads CopyRT_MID --package Landmass_FunctionLibrary
+python -m tools.asset_nav bindings "State Change - Wind Intensity" --package BP_Deco_FlagPole
+python -m tools.asset_nav bindings OnInventoryAdd --package BP_Module_MasterRecycler
+python -m tools.asset_nav bindings OnClicked --limit 5
+```
+
+- `functions` lists readable Function exports. `decoded` means a nonempty
+  statement list. `empty` and `unavailable` distinguish an empty list from
+  absent or malformed bytecode. `logic` shows all indexed operations in a
+  function. `calls` selects its ordinary call sites. Each site keeps its
+  source export `ordinal`, enclosing `statement` (CUE4Parse StatementIndex),
+  token and JSON Pointer `field`. Sites are in serialization order.
+- `callers`, `reads`, `writes` and `bindings` search exact names across
+  packages. ASCII case is ignored. Limit the **source** with `--package`.
+  Check `owner` and `reference` for same-name matches. In
+  `BP_Steering.GetInteractText`, `GetAttachParentActor` identifies
+  `Actor` in `/Script/Engine`. The virtual call `GetItemName` carries
+  only a name. A native method may have no Blueprint callers at all.
+- Reads include instance and default fields plus struct members, including
+  fields on temporary structs. Writes follow assignment destinations
+  through contexts, members and indexed containers. A member assignment
+  can therefore appear for both the member and its enclosing field.
+  The receiver of an object access is read. Local slots are excluded.
+  Passing a field as an argument can appear as a read even when the callee
+  modifies it by reference. A cooked path can retain the field name while
+  losing the owner. For example, `CopyRT_MID` is searchable with a null
+  `owner` and `reference`. Check the receiver in the source expression.
+- `bindings` matches an event or handler. A `bind` creates a delegate.
+  A `subscribe` adds one to an event. In `BP_Deco_FlagPole`, the bind of
+  `OnWindIntensityChange` immediately precedes the subscription to
+  `State Change - Wind Intensity`. The two expressions use the same local
+  slot. `binding` points to the bind even when unrelated instructions
+  intervene or multiple subscriptions reuse that slot, as in
+  `BP_Module_MasterRecycler`. The index also distinguishes unsubscribe,
+  clear and broadcast operations.
+- Local tracking stops at branches, known entry offsets, unknown statements
+  and possible changes to the slot, including calls that receive it as an
+  argument. A new bind replaces the previous one. A null `handler` can also
+  indicate a delegate passed into the function. For example, inspect the
+  callers of `Bind Event to Runtime Tick` in `Ultra_Dynamic_Sky` to see
+  who supplies its `Event` parameter. AssetNav does not propagate arguments
+  between functions.
+- A `declaration` points into a binding export. For component events
+  such as `OnClicked`, `owner` is the component property. For animation
+  and input bindings, search by animation, action, key, touch event or
+  handler. Check the original entry for modifiers and trigger conditions.
+- Review `logicCoverage` for the entire catalog. Operations without a
+  target name remain visible in `logic` but cannot match by target.
+  Missing handlers and unreadable exports also limit negative results.
+
 ## Stock package catalog
 
 ```powershell
@@ -144,8 +212,8 @@ python -m tools.asset_nav find Mooring --run sample
   Pass the same name to every command for that catalog.
 - `--limit` bounds package attempts for this invocation. Progress commits in
   batches of 50. Resume with `build` to finish pending work. Graph queries
-  see committed batches. Property queries need the completed pass and
-  template resolution.
+  see committed batches. Blueprint logic requires the completed pass.
+  Property queries also require template resolution.
 - `--retry` adds previously partial and failed packages after pending work.
   Each is attempted at most once per invocation, fewest attempts first.
   Repeated bounded retries reach later packages even if earlier ones keep
@@ -156,8 +224,12 @@ python -m tools.asset_nav find Mooring --run sample
 Queries check the installed Steam build, schema, engine, strict mode,
 mapping path, published CUE4Parse revision, ACL mode and stock container
 paths before returning data. This checks metadata only. Builds also compare the package
-inventory on resume. A matching graph-only schema 3 catalog upgrades in
-place by rereading packages. A changed Steam build gets its own directory.
+inventory on resume. Plain `build` upgrades matching catalogs to schema 6
+in place. Schema 5 needs a new pass over packages with subscriptions or
+unsubscriptions. Schema 4 needs packages with Function or supported
+delegate binding exports. Schema 3 needs all packages. Changing the
+reader revision requires `--rebuild` even during a schema upgrade.
+A changed Steam build gets its own directory.
 
 ```powershell
 python -m tools.asset_nav build --rebuild
@@ -213,13 +285,15 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 | CLI, source checks, schema upgrades, batches and publication | [asset_nav.py](asset_nav.py) |
 | Reference extraction, traversal and offline snapshots | [asset_graph.py](asset_graph.py) and [HTML template](asset_graph.html) |
 | Local fields, template resolution, effective values and search | [asset_properties.py](asset_properties.py) |
+| Kismet expressions and binding declarations | [asset_kismet.py](asset_kismet.py) |
+| Blueprint operation storage and lookup | [asset_logic.py](asset_logic.py) |
 
 Keep game-specific behavior in the repository. Follow the
 [toolchain maintenance guide](toolchain-maintenance.md) for reader updates.
 Run the focused tests from the repository root.
 
 ```powershell
-python -m unittest tools.test_asset_nav tools.test_asset_properties tools.voyage_tools.test_inspection
+python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.voyage_tools.test_inspection
 ```
 
 After a change to stored data, compare an isolated `--run` with the active

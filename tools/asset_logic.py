@@ -1,0 +1,144 @@
+"""Index and query serialized Blueprint operations by source and target."""
+
+from tools import asset_kismet
+from tools.asset_graph import package_key
+
+
+ACTIONS = {"functions": "List Blueprint functions and bytecode coverage",
+           "logic": "List calls, property accesses and delegate operations in one function",
+           "calls": "List outgoing calls from one function",
+           "callers": "Find calls to a function by name",
+           "reads": "Find Blueprint property reads",
+           "writes": "Find Blueprint property assignment targets",
+           "bindings": "Find delegate operations by event or handler name"}
+KINDS = {"calls": "call", "callers": "call", "reads": "read", "writes": "write"}
+
+
+def create(db):
+    db.execute("""CREATE TABLE scripts(
+        object_id INTEGER PRIMARY KEY, state TEXT NOT NULL, statements INTEGER)""")
+    db.execute("""CREATE TABLE operations(
+        object_id INTEGER NOT NULL, statement INTEGER, field TEXT NOT NULL, token TEXT NOT NULL,
+        kind TEXT NOT NULL, target TEXT COLLATE NOCASE, owner TEXT COLLATE NOCASE, reference TEXT,
+        handler TEXT COLLATE NOCASE, binding TEXT)""")
+    db.execute("CREATE INDEX by_caller ON operations(object_id)")
+    db.execute("CREATE INDEX by_target ON operations(target,kind)")
+    db.execute("CREATE INDEX by_handler ON operations(handler) WHERE handler IS NOT NULL")
+
+
+def upgrade(db, previous):
+    if previous == 5:
+        # Only local delegate pairing changed. A different parser revision
+        # always requires a fresh catalog, even if the schema also changed.
+        db.execute("""UPDATE packages SET indexed=0 WHERE id IN (
+            SELECT o.src FROM operations a JOIN objects o ON a.object_id=o.id
+            WHERE a.kind IN ('subscribe','unsubscribe'))""")
+        return
+    create(db)
+    # Old catalogs have export types but no bytecode. Let the regular retry
+    # transaction replace just these packages, including the old object IDs.
+    types = ("Function", *asset_kismet.BINDINGS)
+    slots = ",".join("?" for _ in types)
+    db.execute(f"UPDATE packages SET indexed=0 WHERE id IN (SELECT src FROM objects WHERE type IN ({slots}))",
+               types)
+
+
+def remove(db, src):
+    for table in ("operations", "scripts"):
+        db.execute(f"DELETE FROM {table} WHERE object_id IN (SELECT id FROM objects WHERE src=?)", (src,))
+
+
+def store(db, src, package):
+    entries = asset_kismet.entry_points(package)
+    for ordinal, obj in package.exports.items():
+        typ = obj.get("Type")
+        if typ != "Function" and typ not in asset_kismet.BINDINGS:
+            continue
+        key, = db.execute("SELECT id FROM objects WHERE src=? AND ordinal=?", (src, ordinal)).fetchone()
+        if typ == "Function":
+            script = obj.get("ScriptBytecode")
+            if not isinstance(script, list) or any(not isinstance(n, dict) or not n.get("Token") for n in script):
+                state, count = "unavailable", None
+                script = []
+            else:
+                state, count = ("decoded" if script else "empty"), len(script)
+            db.execute("INSERT INTO scripts VALUES (?,?,?)", (key, state, count))
+            sites = asset_kismet.instructions(script, entries.get(ordinal, ()))
+        else:
+            sites = asset_kismet.declarations(obj)
+        db.executemany("INSERT INTO operations VALUES (?,?,?,?,?,?,?,?,?,?)",
+                       ((key, statement, field, token, s.kind, s.name, s.owner, s.reference, s.handler, s.binding)
+                        for statement, field, token, s in sites))
+
+
+def counts(db):
+    return dict(functions=dict(db.execute("SELECT state,count(*) FROM scripts GROUP BY state")),
+                operations=dict(db.execute("SELECT kind,count(*) FROM operations GROUP BY kind")),
+                unnamedByToken=dict(db.execute("SELECT token,count(*) FROM operations "
+                                               "WHERE target IS NULL GROUP BY token")),
+                subscriptionsWithoutHandler=db.execute("SELECT count(*) FROM operations "
+                                                       "WHERE kind='subscribe' AND handler IS NULL").fetchone()[0])
+
+
+def arguments(command):
+    for action, title in ACTIONS.items():
+        if action == "functions":
+            command(action, title, "package")
+        elif action in ("logic", "calls"):
+            command(action, title, "package function")
+        else:
+            cmd = command(action, title, "target")
+            cmd.add_argument("--package", help="restrict to a source package")
+
+
+def _results(cursor, limit):
+    keys = [c[0] for c in cursor.description]
+    rows = []
+    total = 0
+    for row in cursor:
+        total += 1
+        if total <= limit:
+            rows.append(dict(zip(keys, row)))
+    return dict(total=total, truncated=total > limit, results=rows)
+
+
+def query(db, args):
+    if db.execute("SELECT 1 FROM packages WHERE indexed=0 LIMIT 1").fetchone():
+        raise ValueError("Logic indexing is unfinished. Resume the build or inspect the export directly.")
+    action, limit = args.action, args.limit or 20
+    local = action in ("functions", "logic", "calls")
+    package = args.names[0] if local else args.package
+    filters, params = [], []
+    info = dict(logicCoverage=counts(db))
+    if package:
+        src, info["package"], info["status"] = package_key(db, package)
+        filters.append("o.src=?")
+        params.append(src)
+    if action == "functions":
+        rows = db.execute("""SELECT o.ordinal,o.name,s.state,s.statements,
+            (SELECT count(*) FROM operations WHERE object_id=o.id) AS operations
+            FROM objects o JOIN scripts s ON s.object_id=o.id WHERE o.src=? ORDER BY o.ordinal""", params)
+        return dict(**info, **_results(rows, limit))
+    if local:
+        functions = db.execute("""SELECT o.id,o.ordinal,s.state FROM objects o
+            JOIN scripts s ON s.object_id=o.id WHERE o.src=? AND o.name=? COLLATE NOCASE ORDER BY o.ordinal""",
+                               (src, args.names[1])).fetchall()
+        info["functions"] = [dict(ordinal=i, state=state) for _, i, state in functions]
+        if not functions:
+            return dict(**info, total=0, truncated=False, results=[])
+        filters.append("o.type='Function' AND o.name=? COLLATE NOCASE")
+        params.append(args.names[1])
+    elif action == "bindings":
+        filters.append("a.kind NOT IN ('call','read','write') AND (a.target=? OR a.handler=?)")
+        params.extend([args.names[0]] * 2)
+    else:
+        filters.append("a.target=?")
+        params.append(args.names[0])
+    if action in KINDS:
+        filters.append("a.kind=?")
+        params.append(KINDS[action])
+    rows = db.execute(f"""SELECT p.name AS package,p.status,o.ordinal,o.name AS source,o.type,
+        a.statement,a.field,a.token,a.kind,a.target,a.owner,a.reference,a.handler,a.binding
+        FROM operations a JOIN objects o ON o.id=a.object_id JOIN packages p ON p.id=o.src
+        WHERE {' AND '.join(filters)} ORDER BY p.name,o.ordinal,a.rowid""", params)
+    return dict(**info, **_results(rows, limit))

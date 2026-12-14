@@ -58,6 +58,7 @@ failure handling.
 | Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
 | Search stock dependencies and consumers, trace a path or inspect a link | `python -m tools.asset_nav find/refs/users/path/evidence/unresolved` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
 | Inspect stock exports, resolve properties or search for overrides | `python -m tools.asset_nav objects/props/get/search` | [AssetNav properties](asset-nav.md#stock-asset-properties) |
+| Trace Blueprint calls, property accesses and event bindings | `python -m tools.asset_nav functions/logic/calls/callers/reads/writes/bindings` | [AssetNav logic](asset-nav.md#blueprint-logic) |
 | Browse an offline snapshot of the stock graph | `python -m tools.asset_nav view <package>` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
 | Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav` | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |

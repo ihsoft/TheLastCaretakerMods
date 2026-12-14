@@ -119,7 +119,7 @@ incomplete parsing even when serialization succeeded.
 ## AssetNav
 
 Use [AssetNav](asset-nav.md) for cross-package dependencies, property
-search, template chains and instance overrides. If the catalog cannot
+search, template chains, instance overrides and Blueprint logic. If the catalog cannot
 answer the question, continue with [strict inspection](#strict-python-inspection)
 and relevant code.
 

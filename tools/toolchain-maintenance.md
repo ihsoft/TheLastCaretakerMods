@@ -62,8 +62,10 @@ python -m tools.voyage_tools.check_inspection
 ```
 
 The direct check requires the sample's Steam build. It compares ordinary
-and strict Blueprint reads, verifies a plugin mount and checks FastGeo
-geometry, lighting, vegetation and, when enabled, ACL curves. A map with
+and strict Blueprint reads, verifies a plugin mount and checks that
+ownerless Kismet field paths retain their names on reads and writes.
+It also checks FastGeo geometry, lighting, vegetation and, when enabled,
+ACL curves. A map with
 unreadable scatter tiles exercises recovery by original export index. If
 those exports start returning JSON, verify the decoded data before changing
 the expected gaps.
@@ -122,7 +124,9 @@ Do not recreate fork changes as local edits or publication-time patches.
 
 When updating the fork, check upstream's handling of UE 5.8 FastGeo bulk
 strides, HLOD identifiers and shadow enums. Check that StaticMesh render data
-retains the ray tracing proxy and its rendering LOD flag. Rebuild and test
+retains the ray tracing proxy and its rendering LOD flag. Check that
+`FFieldPath` preserves nonempty paths with null owners in JSON while
+empty ownerless paths still serialize as null. Rebuild and test
 the private StaticMesh validator and single-file AssetInspector separately
 after changing the shared bundle. They carry their own copies of the reader.
 

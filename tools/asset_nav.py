@@ -7,7 +7,7 @@ import sqlite3
 import sys
 from time import monotonic
 
-from tools import asset_graph, asset_properties
+from tools import asset_graph, asset_logic, asset_properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -17,7 +17,8 @@ from tools.voyage_tools.paths import REPO
 
 BATCH = 50
 ROOT = REPO / "artifacts/asset-nav"
-SCHEMA = 4
+SCHEMA = 6
+UPGRADABLE = (3, 4, 5)
 PROPERTY_ACTIONS = ("objects", "props", "get", "search")
 
 
@@ -25,7 +26,7 @@ def identity(reader):
     source = dict(schema=SCHEMA, steamBuildId=reader.steam_build_id, engine="UE5.8",
                   mapping=str(reader.mapping.relative_to(REPO)), cueCommit=reader.cue_commit,
                   containers=[str(p) for p in reader.containers], strict=True)
-    # Earlier schema 4 catalogs were always managed-only.
+    # Keep managed-only source metadata compatible with older catalogs.
     if reader.acl:
         source["acl"] = True
     return source
@@ -38,6 +39,8 @@ def check_source(db, game):
     saved = json.loads(row[0])
     current = identity(stock_source(game))
     changes = sorted(k for k in current.keys() | saved.keys() if current.get(k) != saved.get(k))
+    if changes == ["schema"] and saved.get("schema") in UPGRADABLE:
+        raise ValueError("Run python -m tools.asset_nav build to upgrade the catalog or use focused inspection.")
     if changes:
         raise ValueError(f"Stale catalog ({', '.join(changes)}). Run python -m tools.asset_nav build "
                          "--rebuild or continue with focused inspection.")
@@ -59,14 +62,17 @@ def prepare(db, source, paths):
         saved = db.execute("SELECT identity FROM source").fetchone()
         if saved:
             previous = json.loads(saved[0])
-            upgrade = source.get("schema") == 4 and previous == dict(source, schema=3)
+            upgrade = source.get("schema") == SCHEMA and previous.get("schema") in UPGRADABLE and (
+                dict(previous, schema=SCHEMA) == source)
             if (previous != source and not upgrade) or {r[0] for r in db.execute("SELECT path FROM packages")} != paths:
                 raise ValueError("Index source or schema changed. Use build --rebuild or a new --run name.")
             if upgrade:
-                asset_properties.create(db)
+                if previous["schema"] == 3:
+                    asset_properties.create(db)
+                asset_logic.upgrade(db, previous["schema"])
                 db.execute("UPDATE source SET identity=?", (json.dumps(source),))
             _attempts(db)
-            return
+            return upgrade
         db.execute("INSERT INTO source VALUES (?)", (json.dumps(source),))
         db.execute("""CREATE TABLE packages (
             id INTEGER PRIMARY KEY, path TEXT UNIQUE NOT NULL, name TEXT COLLATE NOCASE,
@@ -77,14 +83,17 @@ def prepare(db, source, paths):
         db.execute("CREATE INDEX issues_path ON issues(path)")
         asset_graph.create_graph(db)
         asset_properties.create(db)
+        asset_logic.create(db)
         _attempts(db)
         db.executemany("INSERT INTO packages(path) VALUES (?)", ((p,) for p in sorted(paths)))
+        return False
 
 
 def inspect_package(db, reader, key, path):
     started = monotonic()
     result = reader.inspect(path)
     asset_properties.store(db, key, result)
+    asset_logic.store(db, key, result)
     refs = list(asset_graph.references(result))
     row = (result.name, result.status, result.declared_exports, len(result.exports),
            result.json_bytes, monotonic() - started, path)
@@ -107,6 +116,7 @@ def scan(db, reader, limit=None, retry=False):
                 db.execute("DELETE FROM bases")
             for key, path, state in batch:
                 if state != "pending":
+                    asset_logic.remove(db, key)
                     asset_properties.remove(db, key)
                     db.execute("DELETE FROM issues WHERE path=?", (path,))
                     db.execute("DELETE FROM refs WHERE src=?", (key,))
@@ -136,7 +146,7 @@ def summary(db):
     props = asset_properties.counts(db)
     state = "incomplete" if props["pending"] else "partial" if errors else "complete"
     return dict(state=state, total=sum(counts.values()), counts=counts, errors=errors,
-                graph=asset_graph.graph_counts(db), properties=props,
+                graph=asset_graph.graph_counts(db), properties=props, logic=asset_logic.counts(db),
                 declaredExports=total or 0, readableExports=readable or 0,
                 jsonBytes=size or 0, packageSeconds=round(seconds or 0, 3))
 
@@ -164,6 +174,9 @@ def _validate_replacement(db, report):
     if report["state"] == "incomplete":
         return
     props = report["properties"]
+    functions = db.execute("SELECT count(*) FROM objects WHERE type='Function'").fetchone()[0]
+    if sum(report["logic"]["functions"].values()) != functions:
+        raise ValueError("Invalid function coverage. Keeping the previous catalog.")
     if (not report["readableExports"] or props["objects"] != report["readableExports"]
             or sum(props["ancestry"].values()) != props["objects"]):
         raise ValueError("Invalid export coverage. Keeping the previous catalog.")
@@ -187,9 +200,9 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
     with game.open_assets() as reader, closing(sqlite3.connect(index)) as db:
         db.execute("PRAGMA cache_size=-98304")
         source = identity(reader)
-        prepare(db, source, reader.inventory())
-        if db.execute("SELECT 1 FROM packages WHERE indexed=0 OR "
-                      "(? AND status IN ('failed','partial')) LIMIT 1", (retry,)).fetchone():
+        upgraded = prepare(db, source, reader.inventory())
+        if upgraded or db.execute("SELECT 1 FROM packages WHERE indexed=0 OR "
+                                  "(? AND status IN ('failed','partial')) LIMIT 1", (retry,)).fetchone():
             report_file.unlink(missing_ok=True)
         processed, peak = scan(db, reader, limit, retry)
         report = summary(db)
@@ -224,8 +237,9 @@ def query(args):
         db.execute("BEGIN")
         source = check_source(db, game)
         coverage = dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status"))
-        if args.action in PROPERTY_ACTIONS:
-            result = asset_properties.query(db, args)
+        if args.action in PROPERTY_ACTIONS or args.action in asset_logic.ACTIONS:
+            module = asset_properties if args.action in PROPERTY_ACTIONS else asset_logic
+            result = module.query(db, args)
             return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
                         coverage=coverage, **result)
         if args.action == "view":
@@ -296,6 +310,7 @@ def arguments(argv):
             selector.add_argument("--object", help="exact object name")
             selector.add_argument("--cdo", action="store_true", help="select the class default object")
 
+    asset_logic.arguments(command)
     # Preserve the original commandless build and leading --run/--limit options.
     prefix = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
     prefix.add_argument("--run")

@@ -27,8 +27,8 @@ from .paths import REPO, ToolPaths
 RETOC_ORIGIN = "https://github.com/ihsoft/retoc.git"
 RETOC_UPSTREAM = "https://github.com/trumank/retoc.git"
 RETOC_REF = "refs/tags/v0.1.5-rc4"
-# UE 5.8 FastGeo and retained ray-tracing fields on the reviewed upstream base.
-CUE_REF = "d43c88d2de730930c4b558b3fe0bf1f10719b691"
+# UE 5.8 FastGeo, retained ray-tracing fields and ownerless field paths.
+CUE_REF = "7fed47ddce947e9ed64a61c7efeb56bfdc68c432"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 

@@ -119,7 +119,10 @@ do not load every document just because it is indexed here.
   asset dependencies and check direct and indirect consumers before overriding
   a shared asset. Check [indexed properties](tools/asset-nav.md#stock-asset-properties)
   to distinguish class defaults from instance overrides before choosing a
-  field to change. If the index is missing, stale or inconclusive, including
+  field to change. Use [Blueprint logic](tools/asset-nav.md#blueprint-logic)
+  to look for callers, property accesses and event bindings. Verify dynamic
+  dispatch and native behavior separately.
+  If the index is missing, stale or inconclusive, including
   zero matches, continue with focused asset inspection and relevant code.
   A missing link does not rule out a dependency.
 - [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
