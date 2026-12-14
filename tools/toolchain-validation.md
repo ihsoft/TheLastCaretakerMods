@@ -1,5 +1,14 @@
 # Toolchain validation and bounded diagnostics
 
+## Voyage Tools regression tests
+
+Run the Python suite from the repository root. Keep the repository as the
+top-level directory so that `unittest` resolves the package imports.
+
+```text
+python -B -m unittest discover -s tools/voyage_tools/tests -t .
+```
+
 ## retoc import compatibility
 
 Run `Test-RetocImportCompatibility.ps1` only when changing or diagnosing the

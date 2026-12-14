@@ -2,9 +2,9 @@
 
 import unittest
 
-from . import Mappings, NativeStubs
-from .inspection import InspectedAsset
-from .reflection import Properties, Property, PropertyType, Schema
+from .. import Mappings, NativeStubs
+from ..inspection import InspectedAsset
+from ..reflection import Properties, Property, PropertyType, Schema
 
 
 class ReflectionTests(unittest.TestCase):

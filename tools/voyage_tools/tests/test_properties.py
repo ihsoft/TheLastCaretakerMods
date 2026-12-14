@@ -6,9 +6,9 @@ import struct
 import tempfile
 import unittest
 
-from . import StockAsset, StockMod
-from .paths import REPO
-from .properties import Replacement
+from .. import StockAsset, StockMod
+from ..paths import REPO
+from ..properties import Replacement
 
 
 class OverrideTests(unittest.TestCase):

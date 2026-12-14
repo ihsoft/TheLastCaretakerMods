@@ -5,9 +5,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from . import DmlMod, PatchMod, toolchain
-from .native import executable_name, write
-from .paths import REPO, ToolPaths
+from .. import DmlMod, PatchMod, toolchain
+from ..native import executable_name, write
+from ..paths import REPO, ToolPaths
 
 
 class ToolchainTests(unittest.TestCase):

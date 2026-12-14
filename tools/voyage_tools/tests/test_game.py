@@ -7,8 +7,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from . import BuildCheck, BuildMismatch, BuildOptions, Game, ToolPaths
-from .paths import CONFIG, REPO
+from .. import BuildCheck, BuildMismatch, BuildOptions, Game, ToolPaths
+from ..paths import CONFIG, REPO
 
 
 class GameTests(unittest.TestCase):

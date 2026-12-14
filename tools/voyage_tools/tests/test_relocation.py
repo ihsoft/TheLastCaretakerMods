@@ -3,7 +3,7 @@
 from pathlib import Path
 import unittest
 
-from . import StockAsset, StockMod
+from .. import StockAsset, StockMod
 
 
 class RelocationTests(unittest.TestCase):

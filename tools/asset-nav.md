@@ -604,7 +604,7 @@ Keep game-specific behavior in the repository. Follow the
 Run the focused tests from the repository root.
 
 ```powershell
-python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.test_asset_compare tools.voyage_tools.test_inspection
+python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.test_asset_compare tools.voyage_tools.tests.test_inspection
 ```
 
 After a change to stored data, compare an isolated `--run` with the active

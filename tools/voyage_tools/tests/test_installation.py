@@ -6,10 +6,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from . import DmlMod, InstallOptions, UPluginMod, installation
-from .archive import Layout, publish_candidate
-from .build import BuildRun
-from .paths import REPO
+from .. import DmlMod, InstallOptions, UPluginMod, installation
+from ..archive import Layout, publish_candidate
+from ..build import BuildRun
+from ..paths import REPO
 
 
 class InstallationTests(unittest.TestCase):

@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from . import BuildCheck, BuildRun, Game
-from .paths import REPO
-from .release import package_release, pack_stage
+from .. import BuildCheck, BuildRun, Game
+from ..paths import REPO
+from ..release import package_release, pack_stage
 
 
 class ReleaseTests(unittest.TestCase):

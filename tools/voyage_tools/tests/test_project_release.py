@@ -9,10 +9,10 @@ from zipfile import ZipFile
 
 from tools.UnrealEditorSupport.host import EditorHost
 
-from . import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, plugin
-from .archive import Layout, publish_candidate
-from .paths import REPO
-from .settings import stage_ini
+from .. import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, plugin
+from ..archive import Layout, publish_candidate
+from ..paths import REPO
+from ..settings import stage_ini
 
 
 class ProjectReleaseTests(unittest.TestCase):

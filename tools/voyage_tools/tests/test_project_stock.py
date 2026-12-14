@@ -4,10 +4,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from .build import BuildRun
-from .paths import REPO
-from .project_mod import PatchMod
-from .project_stock import ProjectStock
+from ..build import BuildRun
+from ..paths import REPO
+from ..project_mod import PatchMod
+from ..project_stock import ProjectStock
 
 
 class ProjectStockTests(unittest.TestCase):
@@ -24,7 +24,7 @@ class ProjectStockTests(unittest.TestCase):
         self.edit.source_recipe.return_value = {"source": "/Game/Cable", "destination": "/Game/Original"}
         self.edit.write.side_effect = self.write_stock
         self.runs = 0
-        extraction = patch(__package__ + ".project_stock.extract_packages",
+        extraction = patch("tools.voyage_tools.project_stock.extract_packages",
                            return_value={"/Game/Cable": object()})
         self.extract = extraction.start()
         self.addCleanup(extraction.stop)

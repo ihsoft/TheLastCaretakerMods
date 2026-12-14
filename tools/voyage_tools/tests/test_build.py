@@ -7,9 +7,9 @@ import tomllib
 import unittest
 from unittest.mock import patch
 
-from . import BuildOptions, BuildRun, ToolPaths
-from .paths import CONFIG, REPO
-from .project import copy_project
+from .. import BuildOptions, BuildRun, ToolPaths
+from ..paths import CONFIG, REPO
+from ..project import copy_project
 
 
 class BuildTests(unittest.TestCase):
@@ -31,8 +31,8 @@ class BuildTests(unittest.TestCase):
     def test_linux_editor_still_needs_windows_cook_modules(self):
         import json
         from tools.UnrealEditorSupport.host import EditorHost
-        from .project import COOK_TARGET
-        from .project_mod import _cook_flags
+        from ..project import COOK_TARGET
+        from ..project_mod import _cook_flags
 
         host = EditorHost.LINUX
         binary = self.repo / "Engine/Binaries/Linux"

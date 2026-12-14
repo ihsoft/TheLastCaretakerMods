@@ -8,10 +8,10 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from . import BuildRun, Game, extract_stock
-from . import assets
-from .inspection import AssetReader
-from .paths import REPO
+from .. import BuildRun, Game, extract_stock
+from .. import assets
+from ..inspection import AssetReader
+from ..paths import REPO
 
 
 class StockTests(unittest.TestCase):

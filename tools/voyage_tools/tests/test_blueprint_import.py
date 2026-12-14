@@ -5,11 +5,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from . import blueprint_import
-from .blueprint_import import _NativeRefresh, _accept, _asset_file, _import_edits, pending
-from .native_stubs import NativeStubs
-from .paths import REPO
-from .properties import Replacement
+from .. import blueprint_import
+from ..blueprint_import import _NativeRefresh, _accept, _asset_file, _import_edits, pending
+from ..native_stubs import NativeStubs
+from ..paths import REPO
+from ..properties import Replacement
 
 
 class ImportEditTests(unittest.TestCase):

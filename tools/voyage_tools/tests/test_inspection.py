@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from .inspection import AssetReader
+from ..inspection import AssetReader
 
 
 class StrictInspectionTests(unittest.TestCase):

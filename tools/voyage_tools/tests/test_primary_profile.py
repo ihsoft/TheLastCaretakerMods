@@ -3,8 +3,8 @@
 from unittest import TestCase
 from unittest.mock import patch
 
-from .primary_profile import editor_source, normalize, render
-from .reflection import Mappings, Schema, Properties
+from ..primary_profile import editor_source, normalize, render
+from ..reflection import Mappings, Schema, Properties
 
 
 class ProfileTests(TestCase):

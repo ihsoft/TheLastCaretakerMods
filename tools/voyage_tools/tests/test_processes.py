@@ -9,9 +9,9 @@ import unittest
 from unittest.mock import patch
 
 from tools.unreal_coordination import running_editors
-from .installation import _require_closed
-from .native import read, run_tool
-from .paths import REPO
+from ..installation import _require_closed
+from ..native import read, run_tool
+from ..paths import REPO
 
 
 class ProcessTests(unittest.TestCase):

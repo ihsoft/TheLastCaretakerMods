@@ -5,11 +5,11 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from . import BuildRun, DmlMod
-from .project_mod import project_packages
-from .paths import REPO
-from .archive import ArchiveLayoutMismatch, Layout, publish_candidate
-from .settings import IniSettings
+from .. import BuildRun, DmlMod
+from ..project_mod import project_packages
+from ..paths import REPO
+from ..archive import ArchiveLayoutMismatch, Layout, publish_candidate
+from ..settings import IniSettings
 
 
 class DmlTests(unittest.TestCase):
