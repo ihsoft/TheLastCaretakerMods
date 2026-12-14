@@ -132,7 +132,9 @@ class ToolchainTests(unittest.TestCase):
             exe.parent.mkdir(parents=True)
             exe.write_bytes(b"test")
 
-        with (patch.dict(toolchain.os.environ, CARGO_HOME=str(cargo)),
+        # Rewriting the real environment loses empty Git config values on Windows.
+        env = dict(toolchain.os.environ, CARGO_HOME=str(cargo))
+        with (patch.object(toolchain.os, "environ", env),
               patch.object(toolchain.shutil, "which", return_value="cargo"),
               patch.object(toolchain, "_checkout"), patch.object(toolchain, "_run", side_effect=run),
               patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
