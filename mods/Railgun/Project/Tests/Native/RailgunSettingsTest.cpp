@@ -1,10 +1,9 @@
-#include "TestRailgunSettingsCommandlet.h"
+#include "RailgunSettingsTest.h"
 
 #include "Dom/JsonObject.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
-#include "Misc/Parse.h"
 #include "Serialization/JsonReader.h"
 #include "Serialization/JsonSerializer.h"
 #include "UObject/Script.h"
@@ -24,24 +23,8 @@ struct FSettingCase
 };
 }
 
-UTestRailgunSettingsCommandlet::UTestRailgunSettingsCommandlet()
+int32 URailgunSettingsTest::ValidateSettings(const FString& SchemaPath, const FString& Output)
 {
-    IsClient = false;
-    IsServer = false;
-    IsEditor = true;
-    LogToConsole = true;
-}
-
-int32 UTestRailgunSettingsCommandlet::Main(const FString& Params)
-{
-    FString Output;
-    if (!FParse::Value(*Params, TEXT("Output="), Output)) return 1;
-    FString SchemaPath;
-    if (!FParse::Value(*Params, TEXT("Schema="), SchemaPath))
-    {
-        UE_LOG(LogTemp, Error, TEXT("Railgun settings test requires -Schema"));
-        return 1;
-    }
     UClass* Class = LoadObject<UClass>(nullptr,
         TEXT("/Game/Mods/Railgun/Station/BP_RailgunOperator.BP_RailgunOperator_C"));
     UObject* Owner = Class ? Class->GetDefaultObject() : nullptr;

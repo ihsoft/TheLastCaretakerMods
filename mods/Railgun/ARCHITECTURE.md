@@ -367,25 +367,34 @@ fully replenish the configured loss.
 - A tier-unlocked `Railgun` skill owns exactly two item references: the independent
   gun and the authored ammunition. The skill identity is
   `/Game/Data/Assets/Skill/Railgun/DA_Skill_Railgun`; its dedicated research
-  icon is under `/Game/Mods/Railgun`. Source paths for all three DataAssets are
-  listed in [data-assets-contract.json](Build/data-assets-contract.json).
-- The PAK carries an owned-entry registry with exactly the gun, ammunition and
-  skill records at `Voyage/Mods/RailgunCatalogue/AssetRegistry.bin`. A loose
-  content-only descriptor enables that plugin registry. The records are built
-  through the [build pipeline](BUILD.md#build-and-test).
-  `Voyage/AssetRegistry.bin` is neither read nor packaged or replaced.
-- The observed native Asset Manager settings scan `Skill` below
-  `/Game/Data/Assets/Skill` and `Item` below `/Game/Data/Assets`. Registry
-  membership alone is insufficient for discovery outside those roots.
-- Research unlocks both recipes; neither recipe is available before research.
+  icon is under `/Game/Mods/Railgun`.
+- The PAK mounts the project's cooked registry at
+  `Voyage/Mods/RailgunCatalogue/AssetRegistry.bin`. A loose content plugin
+  descriptor enables it. Among all cooked records exactly three have primary
+  IDs, the two items and the skill. The [shared editor base](../../tools/release-build.md#voyage-primary-assets)
+  supplies their IDs. The project adds [availability and item tags](Project/EditorSupport/Source/Voyage/VoyageCatalogue.cpp).
+  The input service's equipment under `/Game/Mods/Railgun/Inputs/` stays
+  outside the scanned directories and has no primary ID.
+  The game's own registry remains untouched.
+- `VoyageSkill` defaults to `Skill` and `VoyageItemAmmo` defaults to `Item`.
+  The skill can omit a serialized `Type` and still register as
+  `Skill:DA_Skill_Railgun`. Keep it under `/Game/Data/Assets/Skill/` and
+  the two items under `/Game/Data/Assets/`.
+- Research unlocks both recipes. Neither recipe is available before research.
 
 ## Authored ammunition contract
 
 `/Game/Data/Assets/Ammo/DA_Ammo_Railgun_FullRod` is the stable identity of the
 owned Railgun Kinetic Rounds item. Its complete state lives in the maintained
-`VoyageItemAmmo` DataAsset listed in
-[data-assets-contract.json](Build/data-assets-contract.json). Presentation,
+[`VoyageItemAmmo` DataAsset](Project/Content/Data/Assets/Ammo/DA_Ammo_Railgun_FullRod.uasset). Presentation,
 recipe and balance values are edited in that asset.
+
+Use the shared [unversioned header and tagged properties](../../docs/voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties).
+The loaded item's `DropVariations[0].RenderAsset` must retain
+`SM_Cassette_Case`. With native versions stored, that reference can become
+null even when the cooked export contains the correct path.
+If its serialization changes, drop a newly fabricated item and verify both
+the frame and gravity. Comparing decoded properties alone missed this failure.
 
 `CraftAmount=1` and `MaxDropCount=1` make each fabricated pickup represent one
 round. The primary icon is mod-owned. The drop RenderAsset and
@@ -405,7 +414,7 @@ decorative names and material/texture counts may change.
 
 Game consumer behavior belongs to [item fabrication and
 pickup](../../docs/voyage-item-fabrication-and-pickup-knowledge.md).
-Native-read, cook and converted-package comparison belong to [DataAsset
+The editor mirror and catalogue contract belong to [DataAsset
 serialization](BUILD.md#primary-dataasset-serialization).
 
 ## Magazine inventory

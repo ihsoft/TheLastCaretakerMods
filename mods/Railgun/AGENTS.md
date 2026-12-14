@@ -16,16 +16,13 @@ not alter GLB geometry unless explicitly requested.
 - [Images and audio](BUILD.md#images-and-audio): locate the saved resources and
   export or replace them through the shared authoring tool.
 - [Primary DataAsset authoring](BUILD.md#primary-dataasset-authoring):
-  BPT property editing, temporary previews and the native-read/cook boundary.
+  BPT property editing, temporary previews and catalogue ownership.
 - [Settings parser](ARCHITECTURE.md#settings-parser): the mod-owned shared INI
   component, reload policy and schema bindings.
-- [Candidate producer](Build-Railgun.ps1): use `-Install` for a routine game
-  candidate so the owned INI is installed with the container.
-- [Installer](Install-Railgun.ps1): install an existing candidate without rebuilding;
-  [installation details](BUILD.md#install-an-existing-candidate) cover complete INI replacement
-  and dirty-source policy.
-- [Settings integration test](Test-Railgun.ps1): execute the saved Blueprint
-  loader in a disposable project without cooking or installing a candidate.
+- [Candidate producer](build_railgun.py) and [editor checks](BUILD.md#build-and-test):
+  build from the maintained project or exercise the saved settings loader separately.
+- [Install an existing candidate](BUILD.md#install-an-existing-candidate):
+  shared Python installer, complete INI replacement and dirty-source policy.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
 - [Shared INI recipe](../../docs/runtime-configuration-patterns-knowledge.md):
   canonical defaults, entry reload, and complete INI distribution.

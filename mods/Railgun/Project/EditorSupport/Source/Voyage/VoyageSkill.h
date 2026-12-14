@@ -3,7 +3,7 @@
 // Only tagged properties used by the Railgun skill are declared here.
 // Revalidate against the reviewed mapping and stock skill on a game update.
 
-#include "VoyageBaseDataAsset.h"
+#include "VoyagePrimaryAsset.h"
 #include "Engine/Texture2D.h"
 #include "VoyageSkill.generated.h"
 
@@ -37,6 +37,7 @@ class VOYAGE_API UVoyageSkill : public UVoyageBaseDataAsset
     GENERATED_BODY()
 
 public:
+    virtual void GetAssetRegistryTags(FAssetRegistryTagsContext Context) const override;
     UPROPERTY(EditAnywhere, Category="Voyage") FVoyageSkillUnlock Unlock;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") TArray<TObjectPtr<UVoyageItem>> Items;
     UPROPERTY(EditAnywhere, Category="Voyage") TObjectPtr<UTexture2D> Icon;

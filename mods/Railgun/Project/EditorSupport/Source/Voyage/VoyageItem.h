@@ -4,7 +4,7 @@
 
 #pragma once
 
-#include "VoyageBaseDataAsset.h"
+#include "VoyagePrimaryAsset.h"
 #include "VoyageCombatSubsystem.h"
 #include "Engine/Texture2D.h"
 #include "Engine/StaticMesh.h"
@@ -105,6 +105,7 @@ class VOYAGE_API UVoyageItem : public UVoyageItemBase
 public:
     UVoyageItem();
     virtual void Serialize(FArchive& Ar) override;
+    virtual void GetAssetRegistryTags(FAssetRegistryTagsContext Context) const override;
     // Read by the pickup observer; native defaults/instances remain game-owned.
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") bool bIsInteractive = false;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") bool bSupportInventory = false;

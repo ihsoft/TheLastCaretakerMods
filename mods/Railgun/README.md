@@ -19,6 +19,6 @@ Settings: [Railgun.ini](Assets/Railgun.ini), installed at
 
 Build from the repository root (see [build details](BUILD.md)):
 
-```powershell
-python -B tools/run_powershell.py mods/Railgun/Build-Railgun.ps1
+```text
+python -B mods/Railgun/build_railgun.py
 ```
