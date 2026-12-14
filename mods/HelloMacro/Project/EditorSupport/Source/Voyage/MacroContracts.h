@@ -1,15 +1,14 @@
 #pragma once
 
-#include "Engine/DataAsset.h"
+#include "VoyagePrimaryAsset.h"
 #include "Engine/Texture2D.h"
 #include "MacroContracts.generated.h"
 
 UCLASS(BlueprintType)
-class VOYAGE_API UVoyageItem : public UPrimaryDataAsset
+class VOYAGE_API UVoyageItem : public UVoyageBaseDataAsset
 {
     GENERATED_BODY()
 public:
-    UPROPERTY(EditAnywhere, Category="Item") FText Name;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Item") TObjectPtr<UTexture2D> Icon;
 };
 
@@ -29,5 +28,4 @@ class VOYAGE_API UVoyageItemMacro : public UVoyageItem
 public:
     UPROPERTY(EditAnywhere, Category="Macro") EVoyageMacroArchetype Archetype = EVoyageMacroArchetype::Craft;
     UPROPERTY(EditAnywhere, Category="Macro", meta=(AllowAbstract="true")) TSubclassOf<UVoyageMacroAction> ActionClass;
-    virtual FPrimaryAssetId GetPrimaryAssetId() const override { return FPrimaryAssetId(TEXT("Macro"), GetFName()); }
 };

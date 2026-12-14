@@ -13,7 +13,7 @@ when implementing an external action.
 
 ## Quick path from the working example
 
-1. **Prepare an editor copy.** Use the repository build's `UPluginMod.copy_project()` with the same `editor_assets` as [the producer](build_hello_macro.py). The project declares its Voyage editor module in `Project/EditorSupport.json`. Prepare declared dependencies before opening the copy in Unreal.
+1. **Prepare an editor copy.** Use `UPluginMod.copy_project()` with the [producer's project](build_hello_macro.py). Keep the saved parent stand-in in the copy. Prepare the editor support declared in `Project/EditorSupport.json` before opening Unreal.
 2. **Define the picker entry.** Model `/Game/Data/Assets/Macros/DA_Macro_<Action>`
    on [DA_Macro_HelloWorld](Project/Content/Data/Assets/Macros/DA_Macro_HelloWorld.uasset).
    Set the display name, archetype, base `VoyageMacroAction` and a

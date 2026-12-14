@@ -1,5 +1,10 @@
 # Build the HelloMacro example
 
+For editing, create a working copy with `UPluginMod.copy_project()` as
+described in [Voyage primary assets](../../tools/release-build.md#voyage-primary-assets).
+This supplies the base class used by the example's macro declaration.
+Keep the definition under `/Game/Data/Assets/Macros/` when adapting it.
+
 Configure the engine and game paths in [Voyage Tools](../../tools/release-build.md#python-builds). From the repository root run
 
 ```powershell
