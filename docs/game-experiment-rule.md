@@ -3,6 +3,8 @@
 For selecting retained automated tests and avoiding duplicate coverage, use
 the [test scope rule](testing-rule.md). The scenarios below establish game
 acceptance; they do not automatically become permanent regression suites.
+The [release candidate handoff](release-and-installation-rule.md#finalize-a-release-locally)
+is independent of experiments and requires no gameplay test.
 
 - Install all new DML mods' container files together directly in
   `Voyage/Content/Paks/LogicMods` so DML can discover them. A virtual actor path
@@ -26,15 +28,14 @@ acceptance; they do not automatically become permanent regression suites.
   [release workflow](release-and-installation-rule.md#output-lifetime);
   do not search for separate gameplay-validation evidence for them.
 - A successful compile, cook, container verification, clean log, or load is
-  not gameplay/UI validation. Require a real-game test proportional to the
-  changed behavior. Save/load and removal compatibility are separate claims
-  and require their own tests.
-- Until that real-game test confirms the intended behavior, keep the candidate's
-  implementation, configuration, and build changes uncommitted. Keep proposed
+  not gameplay/UI validation. To claim an observed gameplay or UI result,
+  test the relevant behavior in game. Save/load and removal compatibility
+  are separate claims and require their own tests.
+- During a gameplay experiment, keep implementation, configuration and build
+  changes uncommitted until the test confirms the intended behavior. Keep proposed
   architecture, rules, knowledge, and other current-state documentation in an
-  ignored owning backlog. Lower validation gates authorize installation and
-  testing only. After the game test passes, prepare the exact tested change and
-  its durable conclusions for review without rebuilding the candidate merely
+  ignored owning backlog. After the game test passes, prepare the exact tested
+  change and its durable conclusions for review without rebuilding the candidate merely
   to obtain a clean-source package. Commit them only after explicit user
   authorization. An explicit user request for an unvalidated checkpoint is the
   only exception and must preserve the missing validation boundary.

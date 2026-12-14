@@ -185,8 +185,9 @@
   `Get-VoyageMappings.ps1` to confirm the gap, then ask the user whether to
   update mappings. Retry the producer after the mapping is ready.
   Investigate source and game contracts only when the normal build path still
-  fails or the game test reveals a problem. A successful build provides a
-  structurally checked candidate; offer a real-game test next. A successful
+  fails or a game test reveals a problem. Follow the
+  [local handoff](release-and-installation-rule.md#finalize-a-release-locally)
+  for a structurally checked release candidate. A successful
   game test accepts the tested behavior on that build. Then update the mod's
   pinned ID without changing the tested package bytes. Keep the actual build
   ID, mapping path, and the exact tested package in release evidence.

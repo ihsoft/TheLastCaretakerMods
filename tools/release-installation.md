@@ -137,10 +137,11 @@ rollback, and ownership decisions under the shared
 [hash rule](../docs/hash-usage-rule.md). It selects Paks or LogicMods from the ZIP layout.
 Add `-ValidateOnly` when a read-only plan is specifically
 needed. If it reports `recovery-failed`, stop and preserve the reported files
-under `Tmp/` for diagnosis. After the installed candidate passes its real-game
-test, keep the same ZIP and its original manifest under `Tmp/<Mod>/` until a
-release is requested. At local finalization, set the release number and retain
-the pair without another installation:
+under `Tmp/` for diagnosis.
+
+For a requested release candidate, update the release number and changelog
+as part of the [local handoff](../docs/release-and-installation-rule.md#finalize-a-release-locally).
+Retain the validated ZIP and original manifest without writing to the game:
 
 ```powershell
 .\tools\Install-VoyageRelease.ps1 `

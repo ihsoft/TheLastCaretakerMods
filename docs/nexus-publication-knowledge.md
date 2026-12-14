@@ -2,7 +2,7 @@
 
 Use this guide when the user explicitly asks for Nexus publication.
 The [release workflow](release-and-installation-rule.md) owns release-number
-selection, supported Updates, the exact tested ZIP, changelog, and local
+selection, supported Updates, the exact retained ZIP, changelog, and local
 retention. Complete those prerequisites before uploading; a local build or
 completed upload does not itself establish publication.
 

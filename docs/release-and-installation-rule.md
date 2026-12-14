@@ -9,18 +9,21 @@ leave the release number alone.
 
 ## Finalize a release locally
 
-A request to prepare or make a release ends with a local handoff:
+A request for a release candidate or a release includes the complete local
+handoff. Prepare it as soon as package validation succeeds. No gameplay
+test, separate finalization request or publication is required.
 
 1. Select the next release number after `version.txt` (V1 for the first
-   numbered release). Reuse the selected game-tested ZIP and its original
-   manifest if available. Otherwise build and validate the candidate through
-   the mod's public workflow and complete its game test.
+   numbered release). Reuse the selected ZIP and its original manifest if
+   available. Otherwise build and validate the candidate through the mod's
+   public workflow.
 2. Set `version.txt` to the selected number and finalize the player-facing
    [changelog](#changelog) for that exact ZIP.
 3. Use the [shared installer](../tools/release-installation.md#release-installation)
    to create `artifacts/installations/<Mod>-V<N>/` with the ZIP and its original
    manifest. Give the user the retained ZIP path and leave the release changes
-   uncommitted for review.
+   uncommitted for review. Local retention can run independently of installing
+   files in the game.
 
 If retention fails, resolve the failure or report the incomplete handoff.
 Retry with the same selected number. A Git commit requires a separate explicit
@@ -112,9 +115,9 @@ For a new final candidate that completes Blueprint graph changes, follow the
 [graph finalization pass](blueprint-graph-design-rule.md#optimize-when-finalizing)
 before building and validating that candidate.
 
-The normal path is: run the public builder, install its candidate through the
-owning documented entry point, test that exact ZIP in the game, keep that
-selected candidate under `Tmp/<Mod>/` until local finalization. Use the
+Run the public builder. For a requested release candidate, complete the
+[local handoff](#finalize-a-release-locally) in the same task. Install
+through the owning documented entry point. Use the
 documented producer and installer commands; do not add
 a separate game-version or installation-status preflight. The producer and
 installer own their game identification and installed-file checks. A running
@@ -128,25 +131,11 @@ Both paths record the actual build ID and require fresh inputs and package check
 mappings are a separate prerequisite; resolve them and retry. Analyze the
 specific failing contract only when these inexpensive paths fail.
 
-Offer an in-game test for a successful candidate. A passing build alone does
-not establish gameplay compatibility or authorize committing implementation
-and current-state documentation that still await that test. Keep such changes
-uncommitted and record proposed documentation in the ignored owning backlog.
-After the game test passes, prepare the exact tested implementation and its
-durable documentation for review; commit them only with explicit user
-authorization. Update the pin for future default builds and record the exact
-tested ZIP's existing `Tmp/` path in the active context or ignored backlog when
-it is selected for release preparation. Prefer a meaningful
-`release-candidate-V<N>` output name when the producer supports choosing it,
-but do not move or rebuild an existing candidate merely to rename it. Changing
-the pin is metadata work; it must not silently
-replace the tested package. Record the game-test result separately from build
-provenance: the candidate manifest must keep the game build ID and the one
-allowed final-ZIP digest from the original build under the shared
-[hash rule](hash-usage-rule.md). Do not rebuild or regenerate its manifest
-merely to update a tested-game version or other post-test metadata. Selection
-does not promote the candidate into `artifacts/`: keep the exact ZIP and its
-original manifest in `Tmp/` until the release is explicitly finalized or the candidate is rejected.
+Keep any gameplay observations separate from build provenance. The original
+manifest preserves the game build ID and final ZIP digest under the shared
+[hash rule](hash-usage-rule.md). Follow the [game-derived data rule](game-derived-data-rule.md)
+for compatibility claims and pin changes. Never rebuild the package or
+regenerate its manifest solely to change compatibility metadata.
 
 ## Output lifetime
 
@@ -205,5 +194,4 @@ installed file, and restore or stop with explicit recovery evidence on failure.
 Follow the [shared installer contract](../tools/release-installation.md#release-installation)
 and any owning mod's additional layout or settings contract.
 Do not silently change loader configuration. Report the installed package,
-physical destination, installation manifest and any unresolved recovery state
-before requesting its gameplay test.
+physical destination, installation manifest and any unresolved recovery state.
