@@ -30,7 +30,9 @@ including when a guide shows an older direct `.ps1` invocation.
 | Build the stock graph or measure export coverage | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
-| Build a native primary-asset registry | [Asset registry](asset-registry.md) |
+| Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |
+| Generate a standalone asset registry from cooked asset JSON | [Asset registry](asset-registry.md) |
+| Supply missing primary asset defaults for a reviewed game build | [Primary asset profile](mappings.md#primary-asset-profile) |
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |

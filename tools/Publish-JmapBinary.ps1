@@ -24,6 +24,7 @@ $buildParent = Join-Path $repositoryRoot 'artifacts\tools'
 $buildDirectory = Join-Path $buildParent ('jmap-publish-' + [Guid]::NewGuid().ToString('N'))
 $candidate = $destination + '.new'
 $candidateManifest = $manifestPath + '.new'
+$profileReader = Join-Path $destinationDirectory 'voyage_primary_assets.exe'
 
 try {
     & (Join-Path $PSScriptRoot 'Build-JmapVoyageMappingsDumper.ps1') `
@@ -34,6 +35,7 @@ try {
     }
 
     $builtExecutable = Join-Path $buildDirectory 'target\release\jmap_dumper.exe'
+    $builtReader = Join-Path $buildDirectory 'target\release\voyage_primary_assets.exe'
     $buildManifestPath = Join-Path $buildDirectory 'build-manifest.json'
     if (-not (Test-Path -LiteralPath $builtExecutable -PathType Leaf) -or
         -not (Test-Path -LiteralPath $buildManifestPath -PathType Leaf)) {
@@ -46,6 +48,7 @@ try {
     }
 
     [IO.Directory]::CreateDirectory($destinationDirectory) | Out-Null
+    Copy-Item -LiteralPath $builtReader -Destination "$profileReader.new" -Force
     Copy-Item -LiteralPath $builtExecutable -Destination $candidate -Force
     $candidateHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $candidate).Hash
     $buildManifest = Get-Content -Raw -LiteralPath $buildManifestPath | ConvertFrom-Json
@@ -59,12 +62,14 @@ try {
         versionOutput = $versionText
         executableFile = [IO.Path]::GetFileName($destination)
         executableLength = (Get-Item -LiteralPath $candidate).Length
+        primaryAssetReader = [IO.Path]::GetFileName($profileReader)
         publishedAtUtc = [DateTime]::UtcNow.ToString('o')
     }
     [IO.File]::WriteAllText(
         $candidateManifest,
         (($stableManifest | ConvertTo-Json -Depth 4) + [Environment]::NewLine))
 
+    Move-Item -LiteralPath "$profileReader.new" -Destination $profileReader -Force
     Move-Item -LiteralPath $candidate -Destination $destination -Force
     Move-Item -LiteralPath $candidateManifest -Destination $manifestPath -Force
     $installedHash = (Get-FileHash -Algorithm SHA256 -LiteralPath $destination).Hash
@@ -79,7 +84,7 @@ try {
     }
 }
 finally {
-    foreach ($temporaryFile in @($candidate, $candidateManifest)) {
+    foreach ($temporaryFile in @($candidate, $candidateManifest, "$profileReader.new")) {
         if (Test-Path -LiteralPath $temporaryFile -PathType Leaf) {
             Remove-Item -LiteralPath $temporaryFile -Force
         }

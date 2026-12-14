@@ -45,7 +45,9 @@
   Record the version and its source in the manifest as `gameVersion` and
   `gameVersionBasis`, and set `mappingFile` to the exact filename. The Steam
   build ID identifies the registry directory and lets the mapping resolver
-  select the entry for the installed game.
+  select the entry for the installed game. The same reviewed manifest owns
+  the [primary asset profile](../tools/mappings.md#primary-asset-profile)
+  for editor builds. Keep the raw settings and class default dump in `Tmp/`.
   Never overwrite an older mapping for a new game
   build. Keep a selected candidate and the evidence required to review it as a
   durable artifact; raw dumper output and logs are temporary unless retained
@@ -55,9 +57,11 @@
   the matching reviewed entry from `mappings/Voyage/`, validates it, and returns
   the path. Run `New-VoyageMappings.ps1` only after that resolver reports that
   no reviewed mapping matches a genuinely new Steam build ID, or to correct a
-  demonstrated defect in the entry for the installed build.
-- Capture registry mappings from a verified stock session. Before launching
-  Voyage, check the actual installation for active mod containers (including
+  demonstrated defect in the entry for the installed build. For a missing
+  or incorrect profile on an otherwise valid mapping, use
+  `-PrimaryAssetsOnly` to preserve the reviewed USMAP.
+- Capture registry mappings and primary asset profiles from a verified stock
+  session. Before launching Voyage, check the installation for active mod containers (including
   loose triplets in `Content/Paks`, `LogicMods`, and `~mods`), mod plugin
   descriptors and native mod loaders. A mod manager's disabled list alone
   does not establish this. If the game is already running, establish that it

@@ -52,36 +52,50 @@ def project_packages(content, rows, *, allow_empty=False):
     return result
 
 
-def cook_assets(run, project, engine, packages, tagged):
+@dataclass(frozen=True)
+class CookSettings:
+    """Cook options for the game's target format, independent of the host OS."""
+
+    embed_material_shaders: bool = False
+    target_d3d_shaders: bool = False
+
+    def arguments(self) -> tuple[str, ...]:
+        if type(self.embed_material_shaders) is not bool or type(self.target_d3d_shaders) is not bool:
+            raise ValueError("Cook settings must be booleans")
+        result = []
+        if self.embed_material_shaders:
+            result.append("-ini:Game:[/Script/UnrealEd.ProjectPackagingSettings]:bShareMaterialShaderCode=False")
+        if self.target_d3d_shaders:
+            result.append("-ini:Engine:[/Script/WindowsTargetPlatform.WindowsTargetSettings]:"
+                          "D3D12TargetedShaderFormats=PCD3D_SM6,D3D11TargetedShaderFormats=PCD3D_SM5")
+        return tuple(result)
+
+
+def _cook_flags():
+    """The editor omits native versions and keeps property tags for every project package."""
+    return ["-RunAsCookCommandlet", f"-targetplatform={COOK_TARGET}", "-SkipZenStore",
+            "-CookSinglePackageNoRefs", "-unversioned", "-VoyageProjectCook"]
+
+
+def cook_assets(run, project, engine, packages, settings=CookSettings()):
     from tools.UnrealEditorSupport.project_support import prepare_provider
 
     work = project.parent.parent
     prepare_provider(project, engine, work / "cook-support",
                      REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin")
-    for kind, group in (("unversioned", [p for p in packages if p not in tagged]), ("tagged", tagged)):
-        if group:
-            _cook_group(run, project, engine, work, group, kind)
-
-
-def _cook_flags(kind):
-    flags = ["-RunAsCookCommandlet", f"-targetplatform={COOK_TARGET}", "-SkipZenStore", "-CookSinglePackageNoRefs"]
-    if kind == "unversioned":
-        flags.append("-unversioned")
-    return flags
-
-
-def _cook_group(run, project, engine, work, packages, kind):
-    manifest = work / f"{kind}.txt"
+    manifest = work / "packages.txt"
     manifest.write_text("\n".join(packages) + "\n", encoding="utf-8")
-    log = work / f"{kind}.log"
+    log = work / "cook.log"
     args = [current_host().editor(engine), project,
-            "-run=CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(kind),
+            "-run=CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(),
             "-unattended", "-nop4", "-nosplash", "-nullrhi", "-ddc=NoZenLocalFallback",
+            *settings.arguments(),
             f"-abslog={log}"]
-    with (work / f"{kind}-console.log").open("xb") as console:
-        result = subprocess.run(args, stdout=console, stderr=subprocess.STDOUT)
+    # Unreal writes its own log. A separate redirected file can stay locked by
+    # an editor child process after cook, preventing import workspace cleanup.
+    result = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
     if result.returncode:
-        raise RuntimeError(f"Cook failed: {log}")
+        raise RuntimeError(f"Cook exited with code {result.returncode}: {log}")
     _stage_cooked(run, project, packages, log)
 
 
@@ -106,7 +120,7 @@ class ProjectMod:
     name: str | Path
     ini_schema: str | None = None
     ini: str | Path | None = None
-    tagged: bool | tuple[str, ...] = False
+    cook_settings: CookSettings = CookSettings()
     plugin: ContentPlugin | None = None
     prepare_cooked: Callable[[CookedProject], None] | None = None
     layout: Layout = field(init=False)
@@ -130,27 +144,12 @@ class ProjectMod:
             self.plugin.name if self.plugin else None))
         if self.ini_schema is not None:
             IniSettings(self.mod, self.ini_schema, self.ini)
-        if not isinstance(self.tagged, (bool, tuple)):
-            raise ValueError("Expected a serialization selection")
-        if isinstance(self.tagged, tuple):
-            for package in self.tagged:
-                virtual_path(self._tagged_path(package))
-            if len(set(self.tagged)) != len(self.tagged):
-                raise ValueError("Duplicate tagged packages")
-
-    def _tagged_path(self, package):
-        return package if package.startswith("/Game/") else f"/Game/Mods/{self.name}/{package}"
+        if not isinstance(self.cook_settings, CookSettings):
+            raise ValueError("Expected CookSettings")
+        self.cook_settings.arguments()
 
     def _default_plugin(self):
         return None
-
-    def _tagged_packages(self, packages):
-        if isinstance(self.tagged, bool):
-            return packages if self.tagged else []
-        tagged = [self._tagged_path(package) for package in self.tagged]
-        if len(set(tagged)) != len(tagged) or not set(tagged) <= set(packages):
-            raise ValueError(f"Tagged serialization selects duplicate or non-release packages: {tagged}")
-        return tagged
 
     @property
     def mod(self):
@@ -160,10 +159,10 @@ class ProjectMod:
     def settings(self):
         return IniSettings(self.mod, self.ini_schema, self.ini) if self.ini_schema is not None else None
 
-    def copy_project(self, destination: Path):
+    def copy_project(self, destination: Path, *, game: Game | None = None):
         if self.project_file is None:
             raise ValueError("Building a maintained project requires an explicit .uproject path")
-        return copy_project(self.mod, destination, project_file=self.project_file)
+        return copy_project(self.mod, destination, project_file=self.project_file, game=game)
 
     def run_editor_tests(self, *, engine_root=None, output_root=None):
         if self.project_file is None:
@@ -180,7 +179,7 @@ class ProjectMod:
     def _project_inputs(self, run, engine, game, refresh_blueprints):
         from tools.BlueprintText.blueprint_workspace import Workspace, project_operation
 
-        project = self.copy_project(run.scratch / "cook/Project")
+        project = self.copy_project(run.scratch / "cook/Project", game=game)
         workspace = Workspace(REPO / "Tmp/BlueprintText" / f"{self.name}-cook-{uuid4().hex}", engine)
         with project_operation(project):
             workspace.prepare(project)
@@ -202,18 +201,18 @@ class ProjectMod:
             stock_packages = list(stock.expected) if stock else []
             if {p.casefold() for p in packages} & {p.casefold() for p in stock_packages}:
                 raise ValueError("A stock destination is also an authored project package")
-            tagged = self._tagged_packages(packages)
             if cook_log:
                 _stage_cooked(run, project, packages, cook_log)
             elif packages:
-                cook_assets(run, project, engine, packages, tagged)
+                cook_assets(run, project, engine, packages, self.cook_settings)
+            cooked_packages = packages
             packages = packages + stock_packages
             cook = CookedProject(run, project, engine, tuple(packages))
             if self.prepare_cooked is not None:
                 self.prepare_cooked(cook)
             validation, container = pack(run, game, packages, layout=self.layout,
-                                         script_objects=bool(tagged) or bool(stock and stock.script_objects))
-            validation.update(packages=packages, taggedPackages=tagged)
+                                         script_objects=bool(cooked_packages) or bool(stock and stock.script_objects))
+            validation.update(packages=packages, taggedPackages=cooked_packages)
             validation.update(self._verify_entry(run, game, container, packages))
             if self.plugin:
                 validation["contentPlugin"] = self.plugin.stage(cook, container)
@@ -278,7 +277,7 @@ class PatchMod(ProjectMod, StockEdits):
 
         for phase in ("cook", "after-refresh"):
             work = run.scratch / phase
-            project = copy_project(self.mod, work / "Project", project_file=self.project_file,
+            project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
                                    empty_content=not (self.project_file.parent / "Content").exists())
             native = _NativeRefresh.pending(project, game.steam_build_id, self._imports)
             rows = None
@@ -296,11 +295,8 @@ class PatchMod(ProjectMod, StockEdits):
 
     def _inspect_and_cook(self, project, engine, game, work):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project
-        from .blueprint_import import catalog, source_packages
+        from .blueprint_import import source_packages
 
-        # Mixed serialization needs separate cooker processes with different flags.
-        if not isinstance(self.tagged, bool):
-            return catalog(project, engine, work), None
         packages = source_packages(project)
         if not packages:
             return {}, None
@@ -309,7 +305,7 @@ class PatchMod(ProjectMod, StockEdits):
         output = work / "support"
         run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
                              Path(__file__).with_name("_import_blueprints.py"),
-                             _cook_flags("tagged" if self.tagged else "unversioned"))
+                             [*_cook_flags(), *self.cook_settings.arguments()])
         if (project.parent / "completed.txt").read_text(encoding="utf-8") != "cook":
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
@@ -332,7 +328,6 @@ class PatchMod(ProjectMod, StockEdits):
 @dataclass(frozen=True)
 class UPluginMod(ProjectMod):
     """A standalone content plugin installed in Paks with its own asset registry."""
-    tagged: bool | tuple[str, ...] = True
 
     def _default_plugin(self):
         return ContentPlugin(self.name + "Catalogue")

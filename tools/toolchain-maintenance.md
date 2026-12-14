@@ -86,7 +86,7 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageAssetInspector.exe` | `Publish-VoyageAssetInspectorBinary.ps1` |
 | `VoyageExecutableInspector.exe` | `Publish-VoyageExecutableInspectorBinary.ps1` |
 | `retoc.exe` | `Publish-RetocBinary.ps1` |
-| `jmap_dumper.exe` | `Publish-JmapBinary.ps1` |
+| `jmap_dumper.exe` and `voyage_primary_assets.exe` | `Publish-JmapBinary.ps1` |
 | `UAssetAPI/` | `Publish-UAssetApiBinary.ps1` |
 | `CUE4Parse/` | `Publish-Cue4ParseBinary.ps1` |
 | `UAssetGUI.exe` | `Publish-UAssetGuiBinary.ps1` |
@@ -169,10 +169,15 @@ and inspect its failure report before opening source.
 
 ## Mapping dumper fallback
 
-If `New-VoyageMappings.ps1` reports a missing or invalid canonical jmap binary,
-run `Publish-JmapBinary.ps1` and retry the mapping producer. The publisher owns
-the source checkpoint and binary validation; the CLI version string alone does
-not establish identity.
+If `New-VoyageMappings.ps1` reports a missing dumper or primary asset reader,
+rebuild the pair and retry the [mapping producer](mappings.md).
+
+```powershell
+python -B tools/run_powershell.py tools/Publish-JmapBinary.ps1
+```
+
+The primary asset reader targets UE 5.8. Review the soft class reference
+layout and reflected settings when changing engine versions.
 
 If automatic `GUObjectArray` discovery fails, use
 `Find-VoyageUObjectArray.ps1`. Its address is valid only for the same game
@@ -186,7 +191,8 @@ temporary mod at
 inspect the UE4SS log for `Mappings.usmap`. Keep the candidate and diagnostic
 log below `Tmp/mappings/`, then disable the temporary mod. Run
 `Test-VoyageMappings.ps1` before promoting any candidate to the tracked mapping
-registry; a file's existence alone does not establish a valid map.
+registry. This fallback alone cannot provide the clean-session
+[primary asset profile](mappings.md#primary-asset-profile) required for registration.
 
 ## Shared generator helpers
 

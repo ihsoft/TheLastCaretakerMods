@@ -6,6 +6,7 @@ import re
 import shutil
 import struct
 import subprocess
+import sys
 from pathlib import Path
 from tempfile import TemporaryDirectory
 
@@ -14,6 +15,11 @@ from get_voyage_game_version import installed_version
 
 
 TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS.parent))
+from tools.voyage_tools.primary_profile import normalize
+from tools.voyage_tools.reflection import Mappings
+from tools.voyage_tools.assets import mappings
+
 REGISTRY = TOOLS.parent / "mappings" / "Voyage"
 MANIFEST = "mapping-manifest.json"
 
@@ -47,14 +53,35 @@ def registry_manifest(candidate, version, basis):
 
 def register(candidate_dir, version=None, basis=None):
     candidate = json.loads((candidate_dir / MANIFEST).read_text(encoding="utf-8-sig"))
+    fingerprint = json.loads((candidate_dir / "game-fingerprint.json").read_text(encoding="utf-8-sig"))
+    build = str(candidate["steamBuildId"])
+    if str(fingerprint["steam"]["buildId"]) != build or not build.isdecimal():
+        raise ValueError("Candidate and captured Steam build differ")
+    capture = json.loads((candidate_dir / "primary-assets.json").read_text(encoding="utf-8-sig"))
+    if capture["steamBuildId"] != build or capture["engineVersion"] != candidate["engineVersion"]:
+        raise ValueError("Primary asset capture and mapping candidate versions differ")
+    if candidate["kind"] == "Voyage primary asset profile":
+        if version is not None or basis is not None:
+            raise ValueError("A profile update cannot change the game version")
+        mapping = mappings(build, REGISTRY)
+        path = mapping.with_name(MANIFEST)
+        manifest = json.loads(path.read_text(encoding="utf-8-sig"))
+        if candidate["engineVersion"] != manifest["engineVersion"]:
+            raise ValueError("Profile and USMAP engine versions differ")
+        profile = normalize(capture, Mappings.read(mapping))
+        if manifest.get("primaryAssets") != profile:
+            manifest["primaryAssets"] = profile
+            with TemporaryDirectory(dir=REGISTRY.parent) as scratch:
+                staged = Path(scratch) / MANIFEST
+                staged.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8-sig")
+                staged.replace(path)
+        return path
     if version is None and basis is None:
-        fingerprint = json.loads((candidate_dir / "game-fingerprint.json").read_text(encoding="utf-8-sig"))
         detected = installed_version(fingerprint["gameRoot"], expected_build=str(candidate["steamBuildId"]))
         version, basis = detected["gameVersion"], detected["gameVersionBasis"]
     elif version is None or basis is None:
         raise ValueError("Supply --game-version and --game-version-basis together.")
     manifest = registry_manifest(candidate, version, basis)
-    build = manifest["steamBuildId"]
     entry = REGISTRY / f"steam-{build}-ue{manifest['engineVersion']}"
     if entry.exists():
         raise FileExistsError(f"Registry entry already exists: {entry}")
@@ -65,6 +92,7 @@ def register(candidate_dir, version=None, basis=None):
         stage.mkdir()
         mapping = stage / manifest["mappingFile"]
         shutil.copyfile(candidate_dir / candidate["mappingFile"], mapping)
+        manifest["primaryAssets"] = normalize(capture, Mappings.read(mapping))
         (stage / MANIFEST).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                       encoding="utf-8-sig")
         status = run_windows_powershell([

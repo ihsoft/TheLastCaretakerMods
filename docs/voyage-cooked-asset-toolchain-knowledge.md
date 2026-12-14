@@ -91,9 +91,17 @@ metadata, and the cooked containers must still supply the actual packages.
 
 A plugin-local registry can describe `/Game/...` packages. Its physical registry
 location does not relocate those assets into the plugin's virtual mount point.
-Voyage primary assets must still satisfy the independently configured Item and
-Skill scan roots and native class/primary-ID contracts; enabling a content
-plugin alone does not prove Asset Manager registration or recipe availability.
+Voyage checks each primary type against its class and scan paths. The
+directories for `Item` and `Macro` overlap, so the package path alone cannot
+determine the type. A native class default can also differ from a scan label.
+For example, `VoyageItemPart` defaults to `Item` even though it is the scan
+base for `Part`. An asset can explicitly set its own type.
+
+The [shared editor declaration](../tools/release-build.md#voyage-primary-assets)
+uses the installed build's [primary asset profile](../tools/mappings.md#primary-asset-profile)
+to apply these rules during cook. A missing serialized `Type` can mean the
+asset inherits the class default. Check the cooked registry for the resulting
+ID and the game for discovery and recipe availability.
 
 The observed layout uses a loose content-only
 descriptor, a plugin-local registry in its PAK, and Item/Skill packages under
@@ -149,6 +157,41 @@ equivalence. Package flags, property-stream encoding, object/legacy versions
 and resolved custom versions form a separate contract with the game reader.
 Successful registration, UI display or parser reopen alone does not prove
 that a gameplay consumer can use the reconstructed package.
+
+### Unversioned headers with tagged properties
+
+The [Python project builder](../tools/release-build.md#maintained-unreal-projects)
+uses one UE 5.8 cook for all owned packages. Two independent choices matter.
+
+| Dimension | Expected result in the final IoStore package | Reason |
+| --- | --- | --- |
+| Native package versions | `FZenPackageSummary.bHasVersioningInfo == 0` | The editor mirror cannot supply all game-specific custom versions. |
+| Property stream | `PKG_UnversionedProperties` clear | Names and types identify serialized fields. Partial editor mirrors need accurate reflected names and types but can omit unrelated fields. |
+
+The stock `-unversioned` switch requests both unversioned native data and
+positional properties. The Voyage project cooker keeps tags by configuring
+the cook target after editor startup. Keep the editor's own unversioned
+reader enabled. Disabling it globally can prevent the editor from loading
+its own resources. Cooked stock patches retain the source package contract.
+
+For `VoyageItem` and `VoyageItemAmmo`, a versioned package can yield one
+`DropVariations` entry derived from `DroppedMesh`, even with multiple
+explicitly authored entries. With versions omitted, the same tagged export
+retains both rows, soft object references and material overrides. Check the
+header before changing a default, duplicating legacy fields or reconstructing
+a positional class layout.
+
+To isolate a discrepancy, use the same project, package identity and game
+build. Compare the final header and export bytes independently. Read back
+the loaded object alongside a known-good control, checking its path and a
+non-default scalar. Put distinguishable values in separate array rows and
+in any legacy field. Compare a direct reference, structure, array and owning
+class to locate where results diverge. Distinguish an omitted observation
+from an explicit null. A sample at BeginPlay includes initialization and
+cannot identify the exact migration callback. Confirm the affected gameplay
+operation and remove isolated diagnostic assets and slots after testing.
+
+### Existing cooked conversions
 
 Maintained Unreal DataAssets own the item graph and gameplay values. When a
 consumer requires a bounded serialization conversion, use fresh cook as its

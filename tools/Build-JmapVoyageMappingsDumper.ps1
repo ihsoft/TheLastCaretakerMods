@@ -32,6 +32,10 @@ Get-ChildItem -LiteralPath $source -Force | Where-Object {
     Copy-Item -LiteralPath $_.FullName -Destination $output -Recurse
 }
 
+$binSource = Join-Path $output 'jmap_dumper\src\bin'
+[IO.Directory]::CreateDirectory($binSource) | Out-Null
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'voyage_primary_assets.rs') -Destination $binSource
+
 $previousCargoHome = $env:CARGO_HOME
 $previousRustupHome = $env:RUSTUP_HOME
 try {

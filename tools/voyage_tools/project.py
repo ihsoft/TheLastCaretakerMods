@@ -4,6 +4,7 @@ from dataclasses import dataclass
 import json
 import os
 from pathlib import Path
+import re
 import shutil
 import subprocess
 from uuid import uuid4
@@ -12,10 +13,27 @@ from tools.unreal_coordination import engine_slot
 from tools.UnrealEditorSupport.host import current_host
 
 from .build import BuildRun, _check_path, _check_tree
+from .game import Game
+from .primary_profile import editor_source
 from .paths import REPO, ToolPaths
 
 # Voyage ships Windows content even when a different host runs the editor.
 COOK_TARGET = "Windows"
+
+
+def _primary_asset_support(plugin: dict, origin: Path, target: Path, game: Game | None) -> None:
+    """Supply the shared Voyage declaration before editor support snapshots its inputs."""
+    module = origin.parent / "Source/Voyage"
+    include = re.compile(rb'^[ \t]*#[ \t]*include[ \t]*"VoyagePrimaryAsset.h"', re.MULTILINE)
+    if any(include.search(header.read_bytes()) for header in module.rglob("*.h")):
+        profile = editor_source((game or Game.open()).steam_build_id)
+        generated = target / "Intermediate/VoyagePrimaryAssets"
+        generated.mkdir(parents=True)
+        (generated / "VoyagePrimaryProfile.inl").write_text(profile, encoding="utf-8", newline="\n")
+        for folder in (Path(__file__).with_name("primary_assets"), generated):
+            plugin.setdefault("overlays", []).append({
+                "source": str(folder.resolve()), "destination": "Source/Voyage",
+            })
 
 
 @dataclass(frozen=True)
@@ -41,7 +59,7 @@ def _target(mod: Path, destination: Path) -> Path:
 
 
 def copy_project(mod: Path, destination: Path, *, project_file: Path | None = None,
-                 empty_content: bool = False) -> Path:
+                 empty_content: bool = False, game: Game | None = None) -> Path:
     target = _target(mod, destination)
     descriptor = project_file or mod / "Project/Voyage.uproject"
     if descriptor.name != "Voyage.uproject" or not descriptor.is_relative_to(mod):
@@ -63,6 +81,7 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
         return str(target / path.relative_to(source) if path.is_relative_to(source) else path)
 
     declaration = source / "EditorSupport.json"
+    target.mkdir(parents=True, exist_ok=False)
     if declaration.is_file():
         support = json.loads(declaration.read_text(encoding="utf-8-sig"))
         if support.get("schema") != 1:
@@ -72,8 +91,7 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
             plugin["source"] = copied(origin)
             for overlay in plugin.get("overlays", []):
                 overlay["source"] = copied(Path(os.path.abspath(origin.parent / overlay["source"])))
-
-    target.mkdir(parents=True, exist_ok=False)
+            _primary_asset_support(plugin, origin, target, game)
     if empty_content:
         (target / "Content").mkdir()
     for p in entries:
@@ -117,7 +135,7 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
                     f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash",
                     "-nullrhi", "-RenderOffscreen", "-ddc=NoZenLocalFallback", f"-abslog={root / 'editor.log'}"]
             with (root / "test-console.log").open("xb") as log:
-                env = dict(os.environ, VOYAGE_EDITOR_TEST_RUN=str(root))
+                env = dict(os.environ, VOYAGE_EDITOR_TEST_RUN=str(root), VOYAGE_EDITOR_TEST_MOD=str(mod))
                 result = subprocess.run(args, env=env, stdout=log, stderr=subprocess.STDOUT)
             if result.returncode or json.loads(report.read_text(encoding="utf-8-sig")).get("status") != "passed":
                 raise RuntimeError(f"Editor tests failed: {report}")

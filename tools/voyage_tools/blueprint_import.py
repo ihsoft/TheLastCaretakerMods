@@ -188,10 +188,27 @@ def _verify_import(mod, game, project, engine, work, edits, assets):
 
     run = BuildRun(mod.mod, "import", work / "check")
     run.stage.mkdir(parents=True)
-    cook_assets(run, project, engine, list(edits), [])
+    cook_assets(run, project, engine, list(edits))
     _, container = pack(run, game, list(edits), script_objects=True)
     with game.open_assets(container) as reader:
         _compare_import(reader, edits, assets, work)
+
+
+def _import_view(objects):
+    """Compare the same reflected fields from mapped stock and tagged editor packages."""
+    from copy import deepcopy
+
+    result = deepcopy(objects)
+    for obj in result:
+        props = obj.get("Properties", {})
+        if obj["Type"] == "SCS_Node" and "VariableGuid" in props and "VariableGUID" not in props:
+            props["VariableGUID"] = props.pop("VariableGuid")
+        responses = props.get("BodyInstance", {}).get("CollisionResponses", {})
+        for entry in responses.get("ResponseArray", []):
+            response = entry.get("Response")
+            if isinstance(response, str) and response.startswith("ECollisionResponse::ECR_"):
+                entry["Response"] = response.removeprefix("ECollisionResponse::")
+    return result
 
 
 def _compare_import(reader, edits, assets, work):
@@ -204,7 +221,7 @@ def _compare_import(reader, edits, assets, work):
         other, = (x for x in actual if x["Type"] == "BlueprintGeneratedClass")
         if "Super" in cls and "CLASS_NoExport" not in other["ClassFlags"]:
             cls["ClassFlags"] = cls["ClassFlags"].replace("CLASS_NoExport | ", "")
-        if expected != actual:
+        if _import_view(expected) != _import_view(actual):
             write(work / (package.rsplit("/", 1)[1] + "-expected.json"), expected)
             raise ValueError(f"Reconstructed Blueprint differs from the declared changes: {package}")
 
@@ -377,7 +394,7 @@ def refresh(mod, edits, options):
         game = Game.open(paths, game_root=options.game_root)
         game.check_version(mod.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
         with refresh_workspace(mod) as work:
-            source = copy_project(mod.mod, work / "source/Project", project_file=project,
+            source = copy_project(mod.mod, work / "source/Project", project_file=project, game=game,
                                   empty_content=not (project.parent / "Content").exists())
             native = _NativeRefresh.pending(source, game.steam_build_id, edits)
             return refresh_inputs(mod, source, engine, game, edits, work, native=native)
@@ -433,7 +450,7 @@ def refresh_inputs(mod, source, engine, game, edits, work, *, native=None, rows=
     updates = needed | (packages - rows.keys())
     before = {_asset_file(project, p): _asset_file(source, p).read_bytes() for p in updates & owned}
 
-    generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True)
+    generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True, game=game)
     if native:
         for relative in native.previous:
             shutil.copyfile(source.parent / relative, generated.parent / relative)

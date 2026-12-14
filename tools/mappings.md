@@ -2,10 +2,11 @@
 
 ## `Get-VoyageMappings.ps1`
 
-This is the only normal entry point for obtaining mappings:
+Voyage Tools builds resolve reviewed mappings directly in Python. To resolve
+the mapping from the command line, run
 
 ```powershell
-.\tools\Get-VoyageMappings.ps1
+python -B tools/run_powershell.py tools/Get-VoyageMappings.ps1
 ```
 
 It reads the installed Steam build ID, searches only the reviewed tracked
@@ -23,10 +24,11 @@ installation for active mods, then arrange a clean launch with the user.
 ## `New-VoyageMappings.ps1`
 
 Use this workflow after a confirmed game update or when repairing a demonstrated
-mapping defect on the same build:
+mapping defect on the same build. If only the profile is missing, use the
+[profile-only command](#primary-asset-profile) instead.
 
 ```powershell
-.\tools\New-VoyageMappings.ps1
+python -B tools/run_powershell.py tools/New-VoyageMappings.ps1
 ```
 
 Run this command outside the restricted sandbox from its first invocation.
@@ -43,10 +45,11 @@ known native loader filenames in `Voyage/Binaries/Win64`. It reports detected
 paths and stops before attaching to Voyage. The operator still verifies how
 the current process was launched and checks any other installed loader.
 Exactly one running shipping process is a precondition.
-The script never starts or stops the game. It returns a new candidate below
-`Tmp/mappings/` only after validation. If it reports a missing or invalid
-canonical dumper, run `Publish-JmapBinary.ps1` and retry; do not rebuild the
-dumper source as a prerequisite.
+The script never starts or stops the game. For a new build it captures both
+`Mappings.usmap` and the [primary asset profile](#primary-asset-profile) in
+the same session. Review the candidate under `Tmp/mappings/` before registration.
+If either reader is missing, use the [jmap publisher](toolchain-maintenance.md#mapping-dumper-fallback)
+and retry.
 
 Use `-InstallForUAssetGUI` to copy the validated result to
 `%LOCALAPPDATA%\UAssetGUI\Mappings\Voyage-<build>.usmap`. Partial runs and logs
@@ -65,6 +68,30 @@ For a standalone check of an old saved input, use
 recorded build. Do not add this call before a producer or resolver that already
 identifies the game during its run.
 
+## Primary asset profile
+
+The reviewed manifest's `primaryAssets` section supplies the
+[Voyage editor class](release-build.md#voyage-primary-assets). The USMAP
+describes reflected fields and inheritance. The profile adds Asset Manager
+scan rules, exclusions, redirects and native class default values for
+`Type` and `PrimaryAssetNameOverride`. A scan label can differ from the
+class default. Redirects describe existing references and do not assign new IDs.
+
+Capture uses the Windows mapping tools with Voyage running at the stock main
+menu. For a missing profile, first obtain the reviewed manifest for the exact
+Steam build if available. If the registry already has a valid USMAP for that
+build but needs a profile, follow the same [stock-session procedure](#new-voyagemappingsps1)
+and run
+
+```powershell
+python -B tools/run_powershell.py tools/New-VoyageMappings.ps1 -PrimaryAssetsOnly
+```
+
+This mode requires an existing reviewed mapping and cannot install a USMAP
+for UAssetGUI. Review the returned `candidateDirectory` and use the registration
+command below. Keep the raw `primary-assets.json`, fingerprint and logs in
+`Tmp/`. After the game exits, restore any temporarily isolated files.
+
 ## Read the installed game's display version
 
 `python -B tools/get_voyage_game_version.py` prints JSON with `gameVersion`,
@@ -80,19 +107,28 @@ in display order. An unrecognized formatter requires fresh evidence.
 
 ## `register_voyage_mappings.py`
 
-Pass the generation directory. Registration reads the installed executable
-at the game root recorded by the generator and checks the candidate's Steam
-build ID before using the detected version.
+Pass the generation directory. Registration checks the capture's Steam build
+and engine version against the candidate, verifies the native class set and
+shared base fields against the USMAP, and stores the normalized profile.
+If those checks fail, review the capture and the editor contract before
+publishing. Do not fill missing defaults from another build.
 
 ```powershell
 python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory
 ```
 
-The tool derives the directory from the candidate's Steam build ID and engine
+For `-PrimaryAssetsOnly`, registration updates only `primaryAssets` in the
+matching manifest. It leaves an identical profile untouched and preserves the
+USMAP and its version metadata. Omit both game version arguments.
+
+For a new mapping, the tool reads the installed executable at the recorded
+game root and checks the Steam build ID before using the detected version.
+It derives the directory from the candidate's Steam build ID and engine
 version, names the file `Voyage-<gameVersion>.usmap`, and writes the same name
 to `mappingFile`. It validates the copy before publishing the directory and
 refuses to replace an existing entry.
 
-For a historical candidate or an unsupported executable layout, supply both
+For a full candidate with a matching profile from a historical build or an
+unsupported executable layout, supply both
 `--game-version` and `--game-version-basis` with independent evidence for
 that exact build, such as its main-menu display or its crash context's `Build` field.

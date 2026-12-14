@@ -3,7 +3,7 @@
 from .assets import StockAsset, extract_stock
 from .build import BuildOptions, BuildRun
 from .dml import DmlMod
-from .project_mod import PatchMod, UPluginMod
+from .project_mod import CookSettings, PatchMod, UPluginMod
 from .plugin import ContentPlugin
 from .project import CookedProject
 from .game import BuildCheck, BuildMismatch, Game
@@ -18,5 +18,5 @@ from . import cli
 
 __all__ = ["BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
-           "InstallOptions", "ValidatedRelease", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
+           "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
            "prepare_tools"]

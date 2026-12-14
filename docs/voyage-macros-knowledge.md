@@ -8,8 +8,10 @@ and input behavior for independently packaged Inventory actions.
 
 The editor enumerates primary IDs of type `Macro`, resolves each
 `VoyageItemMacro` and filters by `Archetype`. Give each new definition a
-unique name under `/Game/Data/Assets/Macros/`. Check the cooked registry for
-both the primary type and asset name. Use the
+unique name under `/Game/Data/Assets/Macros/`. In a maintained Unreal project
+the [shared editor base](../tools/release-build.md#voyage-primary-assets)
+supplies the native default type for `VoyageItemMacro`. Check the cooked
+registry for both the primary type and asset name. Use the
 [content plugin registry layout](voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries)
 to publish the metadata alongside the cooked packages.
 

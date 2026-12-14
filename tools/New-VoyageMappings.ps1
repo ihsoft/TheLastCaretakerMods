@@ -24,7 +24,9 @@ param(
     [ValidateRange(1, 60)]
     [int]$RetryIntervalSeconds = 3,
 
-    [switch]$InstallForUAssetGUI
+    [switch]$InstallForUAssetGUI,
+
+    [switch]$PrimaryAssetsOnly
 )
 
 $ErrorActionPreference = 'Stop'
@@ -143,14 +145,15 @@ function Invoke-JmapDumper {
         [Parameter(Mandatory = $true)]
         [string]$GuObjectArray,
 
-        [Parameter(Mandatory = $true)]
         [string]$MappingsPath,
 
         [Parameter(Mandatory = $true)]
         [string]$StdoutPath,
 
         [Parameter(Mandatory = $true)]
-        [string]$StderrPath
+        [string]$StderrPath,
+
+        [switch]$ReadPrimaryAssets
     )
 
     $startInfo = [Diagnostics.ProcessStartInfo]::new()
@@ -159,14 +162,20 @@ function Invoke-JmapDumper {
     $startInfo.CreateNoWindow = $true
     $startInfo.RedirectStandardOutput = $true
     $startInfo.RedirectStandardError = $true
+    $startInfo.StandardOutputEncoding = [Text.Encoding]::UTF8
     $startInfo.EnvironmentVariables['JMAP_CONCURRENCY'] = [string]$Concurrency
-    $dumperArguments = @(
-        '--pid', [string]$TargetProcessId,
-        '--guobject-array', $GuObjectArray,
-        '--engine-version', $engineVersion,
-        '--all',
-        $MappingsPath
-    )
+    if ($ReadPrimaryAssets) {
+        $dumperArguments = @([string]$TargetProcessId, $GuObjectArray, $steamBuildId, $engineVersion)
+    }
+    else {
+        $dumperArguments = @(
+            '--pid', [string]$TargetProcessId,
+            '--guobject-array', $GuObjectArray,
+            '--engine-version', $engineVersion,
+            '--all',
+            $MappingsPath
+        )
+    }
     # ProcessStartInfo.ArgumentList is unavailable in Windows PowerShell 5.1.
     # Escape backslashes before quotes and the closing quote using Win32 argv rules.
     $quotedArguments = foreach ($argument in $dumperArguments) {
@@ -242,6 +251,14 @@ if ($steamBuildId -notmatch '^\d+$') {
 $resolvedGameRoot = (Resolve-Path -LiteralPath $GameRoot).Path
 $gameExecutable = Join-Path $resolvedGameRoot 'Voyage\Binaries\Win64\VoyageSteam-Win64-Shipping.exe'
 $dumper = Get-Dumper
+$reader = Join-Path (Split-Path -Parent $dumper) 'voyage_primary_assets.exe'
+if (-not (Test-Path -LiteralPath $reader -PathType Leaf)) {
+    throw 'Missing primary asset reader. Rebuild the pair with tools\Publish-JmapBinary.ps1.'
+}
+if ($PrimaryAssetsOnly) {
+    if ($InstallForUAssetGUI) { throw 'PrimaryAssetsOnly does not produce a USMAP.' }
+    $null = & (Join-Path $PSScriptRoot 'Get-VoyageMappings.ps1') -GameRoot $GameRoot
+}
 $liveExecutable = $gameProcess.MainModule.FileName
 if ([IO.Path]::GetFullPath($liveExecutable) -ine [IO.Path]::GetFullPath($gameExecutable)) {
     throw 'The running Voyage process is not from the selected game installation.'
@@ -279,6 +296,26 @@ $scanEvidence = [ordered]@{
 [IO.File]::WriteAllText(
     $scanPath,
     (($scanEvidence | ConvertTo-Json -Depth 5) + [Environment]::NewLine))
+
+$profilePath = Join-Path $runRoot 'primary-assets.json'
+Invoke-JmapDumper -ExecutablePath $reader -TargetProcessId $gameProcess.Id `
+    -GuObjectArray ([string]$candidate.guObjectArray) -ReadPrimaryAssets `
+    -StdoutPath $profilePath -StderrPath (Join-Path $runRoot 'primary-assets.stderr.log')
+if ($gameProcess.HasExited -or @(Get-DeployedModFiles $GameRoot).Count) {
+    throw 'Stock session changed during primary asset capture.'
+}
+if ($PrimaryAssetsOnly) {
+    $after = (& $fingerprintScript -GameRoot $GameRoot | ConvertFrom-Json)
+    if ([string]$after.steam.buildId -cne $steamBuildId) { throw 'Steam build changed during capture.' }
+    $metadata = [ordered]@{
+        kind = 'Voyage primary asset profile'
+        steamBuildId = $steamBuildId
+        engineVersion = $engineVersion
+    }
+    [IO.File]::WriteAllText($manifestPath, ($metadata | ConvertTo-Json))
+    [pscustomobject]@{ candidateDirectory = $runRoot; steamBuildId = $steamBuildId }
+    return
+}
 
 Write-Host "Dumping complete UE $engineVersion mappings to $mappingsPath"
 Invoke-JmapDumper `
@@ -326,6 +363,9 @@ $validation = & $testMappingsScript `
     -ExpectedSteamBuildId $steamBuildId
 
 $postDumpFingerprint = (& $fingerprintScript -GameRoot $GameRoot | ConvertFrom-Json)
+if ($gameProcess.HasExited -or @(Get-DeployedModFiles $GameRoot).Count) {
+    throw 'Stock session changed while generating mappings.'
+}
 if ([string]$postDumpFingerprint.steam.buildId -cne $steamBuildId) {
     throw 'The installed Steam build changed while mappings were generated.'
 }

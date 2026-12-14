@@ -13,6 +13,18 @@ from .properties import Replacement
 
 
 class ImportEditTests(unittest.TestCase):
+    def test_tagged_import_preserves_guid_and_collision_values_across_reader_spellings(self):
+        def view(key, guid, response):
+            return blueprint_import._import_view([
+                dict(Type="SCS_Node", Properties={key: guid}),
+                dict(Type="PrimitiveComponent", Properties=dict(BodyInstance=dict(
+                    CollisionResponses=dict(ResponseArray=[dict(Channel="Pawn", Response=response)])))),
+            ])
+        expected = view("VariableGUID", "A", "ECollisionResponse::ECR_Ignore")
+        self.assertEqual(expected, view("VariableGuid", "A", "ECR_Ignore"))
+        self.assertNotEqual(expected, view("VariableGuid", "B", "ECR_Ignore"))
+        self.assertNotEqual(expected, view("VariableGuid", "A", "ECR_Block"))
+
     def test_history_distinguishes_inherited_defaults_scs_and_native_fields(self):
         objects = {"Default__A_C": dict(kind="default"), "Template": dict(kind="template"),
                    "Cable": dict(kind="native")}

@@ -46,7 +46,7 @@ class BuildTests(unittest.TestCase):
         for filename in modules.values():
             (binary / filename).touch()
         host.require_cook_target(self.repo, COOK_TARGET)
-        self.assertIn("-targetplatform=Windows", _cook_flags("tagged"))
+        self.assertIn("-targetplatform=Windows", _cook_flags())
         self.assertIn("Linux", host.build_editor(self.repo, "VoyageEditor", self.repo / "Voyage.uproject"))
 
     def test_project_copy_preserves_sources_and_rebases_only_owned_dependencies(self):
@@ -75,6 +75,41 @@ class BuildTests(unittest.TestCase):
         (project / "Saved").mkdir()
         with self.assertRaisesRegex(ValueError, "Unexpected maintained"):
             copy_project(self.mod, self.owner / "another")
+
+    def test_primary_assets_join_only_the_consuming_voyage_module(self):
+        import json
+        from tools.UnrealEditorSupport.project_support import source_tree
+
+        project = self.mod / "Project"
+        (project / "Content").mkdir(parents=True)
+        (project / "Voyage.uproject").write_text("{}")
+        plugins = []
+        for owner, module_name in (("Catalogue", "Voyage"), ("Other", "Other")):
+            source = project / "EditorSupport" / owner / (owner + ".uplugin")
+            module = source.parent / "Source" / module_name
+            module.mkdir(parents=True)
+            source.write_text(json.dumps({"FileVersion": 3, "Modules": [{"Name": module_name, "Type": "Runtime"}]}))
+            plugins.append({"source": source.relative_to(project).as_posix()})
+        for header in ("Item", "Skill"):
+            path = project / "EditorSupport/Catalogue/Source/Voyage" / (header + ".h")
+            path.write_text('#include "VoyagePrimaryAsset.h"\n')
+        declaration = project / "EditorSupport.json"
+        declaration.write_text(json.dumps({"schema": 1, "plugins": plugins}))
+        target = self.owner / "copy/Project"
+        with patch("tools.voyage_tools.project.editor_source", return_value="// profile") as render:
+            from types import SimpleNamespace
+            copy_project(self.mod, target, game=SimpleNamespace(steam_build_id="123"))
+            render.assert_called_once_with("123")
+        catalogue, other = json.loads((target / "EditorSupport.json").read_text())["plugins"]
+        self.assertNotIn("overlays", other)
+        self.assertEqual(len(catalogue["overlays"]), 2)
+        _, files = source_tree(Path(catalogue["source"]), catalogue["overlays"])
+        self.assertIn("Source/Voyage/VoyagePrimaryProfile.inl", files)
+        for ext in ("h", "cpp"):
+            name = f"Source/Voyage/VoyagePrimaryAsset.{ext}"
+            self.assertIn(name, files)
+            self.assertFalse((project / "EditorSupport/Catalogue" / name).exists())
+        self.assertEqual(json.loads(declaration.read_text())["plugins"], plugins)
 
     def test_missing_path_examples_are_usable_and_specific_to_the_build(self):
         config = self.repo / CONFIG

@@ -36,9 +36,10 @@ examples or shared build/installation contracts:
 | ContainerLidLabel | [build_container_lid_label.py](../mods/ContainerLidLabel/build_container_lid_label.py) | [Index](../mods/ContainerLidLabel/AGENTS.md) |
 | DonkLiftKeyboardControl | [Build-DonkLiftRelease.ps1](../mods/DonkLiftKeyboardControl/Build-DonkLiftRelease.ps1) | [Index](../mods/DonkLiftKeyboardControl/AGENTS.md) |
 | ElectrifiedBoat | [Build-ElectrifiedBoat.ps1](../mods/ElectrifiedBoat/Build-ElectrifiedBoat.ps1) | [Index](../mods/ElectrifiedBoat/AGENTS.md) |
+| HelloMacro (example) | [build_hello_macro.py](../mods/HelloMacro/build_hello_macro.py) | [Index](../mods/HelloMacro/AGENTS.md) |
 | MooringCable60m | [build_mooring_cable_60m.py](../mods/MooringCable60m/build_mooring_cable_60m.py) | [Index](../mods/MooringCable60m/AGENTS.md) |
 | MoreMacros | [build_more_macros.py](../mods/MoreMacros/build_more_macros.py) | [Index](../mods/MoreMacros/AGENTS.md) |
-| Railgun | [Build-Railgun.ps1](../mods/Railgun/Build-Railgun.ps1) | [Index](../mods/Railgun/AGENTS.md) |
+| Railgun | [build_railgun.py](../mods/Railgun/build_railgun.py) | [Index](../mods/Railgun/AGENTS.md) |
 | ScopeFix | [build_scope_fix.py](../mods/ScopeFix/build_scope_fix.py) | [Index](../mods/ScopeFix/AGENTS.md) |
 | StableGyro | [Build-StableGyro.ps1](../mods/StableGyro/Build-StableGyro.ps1) | [Index](../mods/StableGyro/AGENTS.md) |
 | VoyageAutoLoader | [Build-VoyageAutoLoader.ps1](../mods/VoyageAutoLoader/Build-VoyageAutoLoader.ps1) | [Index](../mods/VoyageAutoLoader/AGENTS.md) |
@@ -59,7 +60,7 @@ details with the owning producer or its mod documentation.
 ## Python builds
 
 Use the same Python interpreter for setup and builds. Choose CPython 3.12
-or 3.13 for all three workflows below. Project tools use Python 3.12's
+or 3.13 for the workflows below. Project tools use Python 3.12's
 `Path.is_junction()`. Stock-only patches can also use Python 3.11.
 
 | Producer | Source | Required local paths |
@@ -67,6 +68,9 @@ or 3.13 for all three workflows below. Project tools use Python 3.12's
 | [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root` |
 | [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
 | [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
+| [MoreMacros](../mods/MoreMacros/BUILD.md) | DML actor and content catalogue | `game_root`, `engine_root` |
+| [HelloMacro](../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
+| [Railgun](../mods/Railgun/BUILD.md) | Content plugin with embedded material shaders and an INI | `game_root`, `engine_root` |
 
 ### Prepare a checkout
 
@@ -102,7 +106,7 @@ If settings are missing, the producer prints the file path and required keys.
 ### Build a candidate
 
 Run the module shown in the mod README from the repository root. Build
-arguments are reserved for choices specific to the mod. The three producers
+arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or UAssetGUI. Git and retoc run as external tools.
 Project builds also run the engine's own build tools and editor.
@@ -206,12 +210,25 @@ candidate = mod.build()
 The API copies the project, discovers the release assets under `Content/`
 and cooks the selected packages at their existing virtual paths. Mark editor
 stand-ins with `BlueprintText.Role=stub` so they stay out of the package.
-Use `editor_assets=(path,)` for a parent Blueprint supplied by another
-maintained project. Its project-relative Content path is preserved in the
-working copy and excluded from the release inventory.
+For a parent Blueprint supplied at runtime by another mod, keep a marked
+editor stand-in at the same virtual path.
 For DML, the API reopens `/Game/Mods/<Mod>/ModActor` and checks that its cooked
 class is a concrete Actor descendant. Keep gameplay in the project and leave
 only mod-specific build decisions in the producer.
+
+Voyage Tools cooks the selected project packages together using
+[unversioned headers and tagged properties](../docs/voyage-cooked-asset-toolchain-knowledge.md#package-serialization-is-a-separate-compatibility-contract).
+The builder has no serialization switch or package allowlist. A stock-only
+patch edits the existing cooked stream and skips this step. A single cook
+can still involve separate editor runs for preparation and registry checks.
+
+Use `cook_settings=CookSettings(embed_material_shaders=True, target_d3d_shaders=True)`
+when owned materials need embedded shader code for the Windows D3D target.
+For a content plugin, Unreal writes the project's [primary asset IDs](#voyage-primary-assets)
+and registry tags during cook. The API checks the registry's package set,
+packages the cooked registry in the PAK and installs the descriptor
+under `Voyage/Mods/<Plugin>/`. The default catalogue name for `UPluginMod`
+is `<Mod>Catalogue`. DML and catalogue registration are independent.
 
 A project-backed `PatchMod` can combine these authored assets with cooked
 stock inputs prepared by `override()` or `relocate()`. The API keys the
@@ -229,6 +246,39 @@ selects the flat or section-aware class. See the [INI parser integration guide](
 Keep project-specific editor checks in `Project/Tests/ValidateEditor.py`. Run
 them independently on a disposable copy with
 `python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
+The script can read source inputs from `VOYAGE_EDITOR_TEST_MOD`. Write its
+`editor-validation.json` with `status` set to `passed` on success under
+`VOYAGE_EDITOR_TEST_RUN`. Modify only the disposable project.
+
+### Voyage primary assets
+
+For a native Voyage data asset, add `#include "VoyagePrimaryAsset.h"` to an
+editor support header under `Source/Voyage/`. Derive the project's mirror from
+`UVoyageBaseDataAsset`, preserving the native class names and the scan base
+in its inheritance chain. Keep the mod's own fields and any extra registry
+tags in that module. The shared base supplies `Type`, `PrimaryAssetNameOverride`,
+`Name`, `Description` and `GetPrimaryAssetId()`.
+
+Use `mod.copy_project(destination)` for interactive and BlueprintText work.
+The copy operation adds the shared class and generated defaults to editor
+support before compilation. The public build and editor tests use this same
+path. Leave the generated files in the working copy. The mod's build script
+needs no list of primary assets, scan directories or tags.
+
+Voyage Tools reads the [primary asset profile](mappings.md#primary-asset-profile)
+for the installed Steam build. This adds no game or editor launch. Editor
+support reuses the compiled module when the generated source and other build
+inputs are unchanged. Projects without the include do not require this profile.
+
+- The most specific matching native class supplies defaults. An asset may
+  override them in the project. The ID uses the effective `Type` and the
+  asset's object name unless `PrimaryAssetNameOverride` supplies another name.
+- A valid ID also requires the matching scan base and a package under a
+  configured directory or a specifically listed object. Excluded directories
+  take precedence. Overlapping directories alone cannot select a type.
+- If a definition is missing in game, inspect its cooked `PrimaryAssetType`
+  and `PrimaryAssetName`, then check the [plugin layout and game discovery](../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries).
+  A package can be present in the registry without a primary ID.
 
 ### Importing editable stock Blueprints
 
@@ -291,12 +341,11 @@ identifies its source package. The tag describes the last import. Manual
 edits can change the current value without changing this history. A normal
 build leaves existing history intact, including its absence on older assets.
 
-For a current project with imported Blueprints and one serialization mode
-(`tagged=False` or `True`), a single Unreal process loads the native modules,
+For a current project with imported Blueprints, one Unreal process loads the native modules,
 reads the tags, selects the release packages and cooks that same copy.
 If refresh is needed, the editor stops before cooking. Python verifies and
 accepts the updated assets into the maintained project, then takes a fresh
-copy for the build. Initial import, repair and mixed serialization can
+copy for the build. Initial import and repair can
 require additional editor processes.
 
 Use `mod.refresh_blueprints()` on its own to update sources without a release.

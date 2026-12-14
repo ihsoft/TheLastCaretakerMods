@@ -3,6 +3,7 @@
 #include "HAL/FileManager.h"
 #include "Misc/App.h"
 #include "Misc/CommandLine.h"
+#include "Misc/ConfigCacheIni.h"
 #include "Misc/FileHelper.h"
 #include "Templates/UnrealTemplate.h"
 #include "Misc/PackageName.h"
@@ -78,6 +79,28 @@ int32 CookInventory(TArray<FString> Packages, const FString& Params)
         }
         Seen.Add(FName(*Package));
     }
+    // Voyage Tools omits package versions but writes tagged properties. The legacy
+    // PowerShell producer still uses the stock cooker's original switch semantics.
+    const bool bProjectCook = FParse::Param(*Params, TEXT("VoyageProjectCook"));
+    const bool bUnversioned = FParse::Param(*Params, UnversionedSwitch);
+    if (bProjectCook)
+    {
+        // Only configure the cook target after editor startup. Disabling the
+        // host reader in DefaultEngine.ini breaks loading of editor resources.
+        FString Platform;
+        if (!bUnversioned || !FParse::Value(*Params, TEXT("TargetPlatform="), Platform) || Platform.IsEmpty())
+        {
+            UE_LOG(LogTemp, Error, TEXT("Voyage project cook requires -unversioned and a target platform"));
+            return 1;
+        }
+        FConfigFile* Target = FConfigCacheIni::ForPlatform(FName(*Platform))->FindConfigFile(GEngineIni);
+        if (!Target)
+        {
+            UE_LOG(LogTemp, Error, TEXT("Missing target engine config for %s"), *Platform);
+            return 1;
+        }
+        Target->SetString(TEXT("Core.System"), TEXT("CanUseUnversionedPropertySerialization"), TEXT("False"));
+    }
     UClass* CookClass = LoadObject<UClass>(nullptr, StockCookClass);
     if (!CookClass || !CookClass->IsChildOf(UCommandlet::StaticClass())) return 1;
     TStrongObjectPtr<UCommandlet> Cook(NewObject<UCommandlet>(GetTransientPackage(), CookClass));
@@ -85,7 +108,7 @@ int32 CookInventory(TArray<FString> Packages, const FString& Params)
     const int32 Result = Cook->Main(Params + PackageListPrefix + FString::Join(Packages, PackageSeparator));
     if (Result != 0) return Result;
 
-    const bool bUnversioned = FParse::Param(*Params, UnversionedSwitch);
+    const bool bUnversionedProperties = bUnversioned && !bProjectCook;
     // These headers were just written by this engine. No cooked objects are loaded.
     TGuardValue<int32> AllowFreshUnversionedHeaders(GAllowUnversionedContentInEditor, true);
     for (const FString& Package : Packages)
@@ -102,9 +125,10 @@ int32 CookInventory(TArray<FString> Packages, const FString& Params)
         }
         FPackageFileSummary Summary;
         *Reader << Summary;
-        if (Reader->IsError() || bool(Summary.GetPackageFlags() & PKG_UnversionedProperties) != bUnversioned)
+        if (Reader->IsError() || (bProjectCook && !Summary.bUnversioned)
+            || bool(Summary.GetPackageFlags() & PKG_UnversionedProperties) != bUnversionedProperties)
         {
-            UE_LOG(LogTemp, Error, TEXT("Cooked package does not use requested property serialization: %s"), *File);
+            UE_LOG(LogTemp, Error, TEXT("Unexpected package version or property serialization: %s"), *File);
             return 1;
         }
     }

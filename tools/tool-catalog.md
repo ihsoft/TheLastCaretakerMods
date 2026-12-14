@@ -81,11 +81,14 @@ failure handling.
 | Convert an authored Blender hierarchy to GLB | `glb/export_blender_glb.py` | [GLB tools](glb-tools.md) |
 | Verify a material-library GLB | `glb/verify_material_library.py` | [GLB tools](glb-tools.md) |
 | Resolve reviewed mappings | `Get-VoyageMappings.ps1` | [Mappings](mappings.md) |
-| Generate mappings for a new game build | `New-VoyageMappings.ps1` | [Mappings](mappings.md) |
-| Add reviewed mappings to the registry | `register_voyage_mappings.py` | [Mappings](mappings.md) |
+| Capture mappings and primary asset settings for a new game build | `New-VoyageMappings.ps1` | [Mappings](mappings.md) |
+| Capture a profile for an existing reviewed USMAP | `New-VoyageMappings.ps1 -PrimaryAssetsOnly` | [Primary asset profile](mappings.md#primary-asset-profile) |
+| Register a reviewed mapping or update its primary asset profile | `register_voyage_mappings.py` | [Mappings](mappings.md) |
+| Rebuild the mapping dumper and primary asset reader | `Publish-JmapBinary.ps1` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
 | Validate a mapping candidate | `Test-VoyageMappings.ps1` | [Mappings](mappings.md) |
 | Diagnose mapping address discovery | `Find-VoyageUObjectArray.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
-| Build a primary-asset registry | `New-VoyageAssetRegistry.ps1` | [Asset registry](asset-registry.md) |
+| Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
+| Build a standalone asset registry from cooked asset JSON | `New-VoyageAssetRegistry.ps1` | [Asset registry](asset-registry.md) |
 | Convert fresh cooked native DataAssets under a consumer-owned serialization contract | `Convert-VoyageDataAsset.ps1` | [DataAsset conversion](data-asset-conversion.md) |
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-conversion.md#native-readback) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
