@@ -10,8 +10,11 @@ relevant to the requested behavior, then search existing mod indexes and
 architecture for related objects or mechanics. A mod-local finding can identify
 a useful stock object, but its implementation is an example, not a requirement
 for the new mod. Record the exact owner and applicability of any reused fact.
-Investigate how to achieve the requested behavior only after identifying the
-object that owns it. Do not invent a game-build pin or choose an Unreal project,
+If the stock owner is unclear, use the
+[AssetNav query guide](../tools/asset-nav.md#choose-a-query) to work from
+a known asset, field, event or function. Investigate how to achieve the
+requested behavior only after identifying the object that owns it.
+Do not invent a game-build pin or choose an Unreal project,
 loader, override, or producer from the feature description alone.
 
 ## Create the minimal directory

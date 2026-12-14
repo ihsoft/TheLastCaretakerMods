@@ -5,6 +5,10 @@ opening implementation files or full asset JSON. `-Source Game` is the default
 and uses only stock containers even when mods are installed. Pass `-GameRoot`
 only when the installation is outside the configured default location.
 
+For questions that cross stock packages or functions, start with the
+[AssetNav query guide](asset-nav.md#choose-a-query). Use the focused
+queries below to verify a particular export or continue without a catalog.
+
 ## Find an asset or query mappings
 
 In package export mode, `VoyageAssetInspector` returns zero when it finds
@@ -118,12 +122,12 @@ incomplete parsing even when serialization succeeded.
 
 ## AssetNav
 
-Use [AssetNav](asset-nav.md) for cross-package dependencies, property
-search, template chains, instance overrides, [widget access paths](asset-nav.md#instance-access-paths),
-Blueprint logic and
-[reflected declarations](asset-nav.md#reflected-classes-and-functions).
-If the catalog cannot answer the question, continue with
-[strict inspection](#strict-python-inspection) and relevant code.
+If a nested widget differs from its class default, check
+[overrides on the owner](asset-nav.md#check-nested-widget-overrides).
+If a summary or export shows a
+helper call, trace [its result and indirect writes](asset-nav.md#blueprint-values-and-effects-across-calls).
+For a callback with no Blueprint matches, check [native evidence](asset-nav.md#when-a-blueprint-search-returns-no-bindings).
+Verify the relevant export with [strict inspection](#strict-python-inspection).
 
 ## Extract an exact cooked package
 

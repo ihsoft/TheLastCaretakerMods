@@ -34,7 +34,10 @@ class Catalog:
         if not row:
             raise ValueError(f"Missing catalog identity for Steam {expected}")
         source = self.source = json.loads(row[0])
-        if source.get("steamBuildId") != expected or source.get("schema") != schema:
+        # Schemas 8 and 9 add side tables. The operation sites and all
+        # other columns used by this comparison are unchanged since 7.
+        supported = range(7, schema + 1) if schema in (8, 9) else (schema,)
+        if source.get("steamBuildId") != expected or source.get("schema") not in supported:
             raise ValueError(f"Expected Steam {expected}, AssetNav schema {schema}. Check catalog identity.")
         if not source.get("cueCommit") or not source.get("mapping") or not source.get("engine"):
             raise ValueError(f"Incomplete reader identity for Steam {expected}")
@@ -86,7 +89,7 @@ def _preview(row):
     return {k: v[:240] + "..." if isinstance(v, str) and len(v) > 240 else v for k, v in row.items()}
 
 
-def _changes(db1, db2, a, b, category, limit):
+def _changes(db1, db2, a, b, category, limit, parent_gaps):
     size, sql = _TABLES[category]
     left, right = db1.execute(sql, (a.id,)), db2.execute(sql, (b.id,))
     columns = [col[0] for col in left.description]
@@ -105,6 +108,11 @@ def _changes(db1, db2, a, b, category, limit):
     for location in sorted(old.keys() | new.keys()):
         x, y = old.get(location, []), new.get(location, [])
         if x == y:
+            continue
+        # The schema 6 upgrade populated super_name only for generated
+        # classes with native parents. A retry can fill other names later.
+        if category == "exports" and x and y and x[0][:-1] == y[0][:-1] and None in (x[0][-1], y[0][-1]):
+            parent_gaps["after" if y[0][-1] is None else "before"] += 1
             continue
         if category == "properties" and x and y and asset_properties._equals(
                 asset_properties._literal(x[0][0]), asset_properties._literal(y[0][0])):
@@ -152,7 +160,7 @@ def compare(before, after, mods, args):
         if len(pairs) != 1:
             raise ValueError(f"Expected one package in the combined inventory for {args.package!r}, found {len(pairs)}")
     results, excluded, changed = [], [], set()
-    summary, categories = Counter(), Counter()
+    summary, categories, parent_gaps = Counter(), Counter(), Counter()
     for name, a, b in pairs:
         if not name or any(p and (not p.name or p.status not in ("ok", "empty") or p.id in source.unavailable)
                            for p, source in ((a, before), (b, after))):
@@ -163,7 +171,8 @@ def compare(before, after, mods, args):
         details = {}
         if a and b:
             for category in _TABLES:
-                diff = _changes(before.db, after.db, a, b, category, limit if len(results) < limit else 0)
+                diff = _changes(before.db, after.db, a, b, category, limit if len(results) < limit else 0,
+                                parent_gaps)
                 if diff:
                     details[category] = diff
             if not details:
@@ -181,6 +190,7 @@ def compare(before, after, mods, args):
     excluded.sort(key=lambda item: not item["coverageChanged"])
     return dict(action="compare", before=before.describe(), after=after.describe(),
                 mappingPathChanged=before.source["mapping"] != after.source["mapping"],
+                missingParentNames=dict(parent_gaps),
                 readerChanges=reader, evidence="reader-dependent" if reader else "indexed",
                 summary=dict(summary), packagesByCategory=dict(categories),
                 results=results, truncated=len(changed) > limit,

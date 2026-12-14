@@ -71,6 +71,18 @@ class CompareTests(unittest.TestCase):
         self.assertEqual(result["coverageChanges"], 2)
         self.assertEqual(self.compare("--package", "A")["inconclusive"][0]["after"]["status"], "failed")
 
+    def test_backfilled_parent_label_is_coverage_but_two_known_names_can_differ(self):
+        def package(label):
+            return complete("A", dict(Name="Fn", Super=dict(ObjectName=label, ObjectPath="/Script/Example")))
+        self.build("1", {"a": package(None), "b": complete("B", dict(Super=dict(
+            ObjectName="Class'Old'", ObjectPath="/Script/Example")))})
+        self.build("2", {"a": package("Function'Parent:Fn'"), "b": complete("B", dict(Super=dict(
+            ObjectName="Class'New'", ObjectPath="/Script/Example")))})
+        result = self.compare()
+        self.assertEqual(result["missingParentNames"], {"before": 1})
+        self.assertEqual(result["summary"], {"unchanged": 1, "changed": 1})
+        self.assertEqual(result["results"][0]["package"], "/Game/B")
+
     def test_mod_route_cannot_cross_builds(self):
         (self.mod / "Entry.uasset").write_bytes(b"/Game/Root\0")
         self.build("1", {"r": complete("Root", link("Mid")), "m": complete("Mid"),

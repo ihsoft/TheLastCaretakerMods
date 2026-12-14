@@ -87,10 +87,17 @@ the backlog rather than archiving its chronology in the repository.
 Choose the smallest observation or experiment that can distinguish the live
 hypotheses. Start with the relevant public tool from the
 [tool index](../tools/tool-index.md), using the narrowest query and its compact
-result. For Blueprint structure, a focused summary is usually cheaper than a
-full export; for a specific package, narrow extraction is usually cheaper than
-a broad inventory or binary scan. These are examples, not a fixed ladder:
-choose by the question and by what the existing evidence already establishes.
+result. For the structure of one known Blueprint, a focused summary usually
+suffices. For one known package, prefer narrow extraction to a broad scan.
+
+When the question concerns stock behavior across assets, functions or
+instances, [choose an AssetNav query](../tools/asset-nav.md#choose-a-query)
+before expanding to full exports or a wide scan. Revisit that choice when
+you move from locating a symbol to explaining a result, checking side
+effects or choosing a callback. Check the relevant owner and source
+expression before relying on a static match. An empty Blueprint search
+leaves native behavior open. If the catalog cannot answer, continue with
+[focused inspection](../tools/asset-inspection.md) and relevant code.
 
 For saved world state, use the [Voyage save CLI](../tools/voyage-save.md) as
 a black box. Start with a filtered search if the persistent ID is unknown.

@@ -16,6 +16,33 @@ established repository methods. Recheck it when evidence disagrees. Choose
 the relevant links below by the task at hand;
 do not load every document just because it is indexed here.
 
+## Stock game research with AssetNav
+
+When a mod decision depends on how the installed game works, use the
+[AssetNav query guide](tools/asset-nav.md#choose-a-query) to pick the
+smallest relevant check. Return to it when the question changes.
+
+- Before overriding a shared asset, check [direct and indirect consumers](tools/asset-nav.md#stock-asset-graph).
+  Before changing a default, check [overrides on the owning instance](tools/asset-nav.md#check-nested-widget-overrides).
+- When locating behavior, check [Blueprint callers, field reads and writes](tools/asset-nav.md#blueprint-logic)
+  and [reflected owners and signatures](tools/asset-nav.md#reflected-classes-and-functions).
+- Before changing a stock Blueprint calculation or relying on a helper, check
+  [its arguments and output destinations](tools/asset-nav.md#blueprint-arguments-and-local-values). Trace
+  [where its result comes from and what else it can change](tools/asset-nav.md#blueprint-values-and-effects-across-calls).
+  Check the [event entry](tools/asset-nav.md#blueprint-call-paths) and
+  [branch conditions](tools/asset-nav.md#blueprint-control-flow) for the path in question.
+- When an event seems to be missing, check [delegate forwarding](tools/asset-nav.md#blueprint-delegate-arguments)
+  and [native callbacks and subscriptions](tools/asset-nav.md#native-calls-and-subscriptions)
+  even when Blueprint search is empty. For UI, identify the
+  [widget instance](tools/asset-nav.md#instance-access-paths). Verify live behavior separately.
+- After a game update, [compare retained catalogs](tools/asset-nav.md#compare-steam-builds)
+  when available and confirm mod impact in the affected sources.
+
+If the catalog is missing, stale or inconclusive, including zero matches,
+continue with [focused inspection](tools/asset-inspection.md) and relevant
+code. A missing link cannot rule out a dependency. Research can proceed
+without building the catalog.
+
 ## Repository and process rules
 
 - [Documentation ownership](docs/repository-documentation-rule.md): what belongs
@@ -115,21 +142,6 @@ do not load every document just because it is indexed here.
 - [Shared tool dependency map](tools/graphify.md): before replacing or removing
   a shared tool API or mechanism, check direct and indirect consumers in the
   current graph when available; continue from source if the graph cannot answer.
-- Use [AssetNav](tools/asset-nav.md#stock-asset-graph) to trace stock
-  asset dependencies and check direct and indirect consumers before overriding
-  a shared asset. Check [indexed properties](tools/asset-nav.md#stock-asset-properties)
-  to distinguish class defaults from instance overrides before choosing a
-  field to change. Use [Blueprint logic](tools/asset-nav.md#blueprint-logic)
-  to look for callers, property accesses and event bindings. Check
-  [reflected declarations](tools/asset-nav.md#reflected-classes-and-functions)
-  for base classes, fields and callback signatures. Trace
-  [native calls and subscription sites](tools/asset-nav.md#native-calls-and-subscriptions)
-  even with zero Blueprint matches. Verify live subscriptions separately.
-  After a game update, [compare retained catalogs](tools/asset-nav.md#compare-steam-builds)
-  when available to identify mods for review. Confirm impact in each mod's sources.
-  If the index is missing, stale or inconclusive, including
-  zero matches, continue with focused asset inspection and relevant code.
-  A missing link does not rule out a dependency.
 - [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
   `.sav`, compare records and replacement links, or unpack GVAS.
 - [Git coordination](tools/repository-git-coordination.md): required semaphore

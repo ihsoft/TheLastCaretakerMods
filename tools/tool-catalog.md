@@ -60,11 +60,16 @@ failure handling.
 | Inspect stock exports, resolve properties or search for overrides | `python -m tools.asset_nav objects/props/get/search` | [AssetNav properties](asset-nav.md#stock-asset-properties) |
 | Find candidate field paths to a widget instance | `python -m tools.asset_nav access <root-package> <target-package>` | [AssetNav instance access](asset-nav.md#instance-access-paths) |
 | Trace Blueprint calls, property accesses and event bindings | `python -m tools.asset_nav functions/logic/calls/callers/reads/writes/bindings` | [AssetNav logic](asset-nav.md#blueprint-logic) |
+| Follow Blueprint delegate parameters to subscriptions and removals | `python -m tools.asset_nav bindings` | [AssetNav delegate arguments](asset-nav.md#blueprint-delegate-arguments) |
+| Follow Blueprint call chains, event entries and inherited implementations | `python -m tools.asset_nav calltree/callpath` | [AssetNav call paths](asset-nav.md#blueprint-call-paths) |
+| Trace Blueprint inputs, output destinations and local assignments | `python -m tools.asset_nav arguments/origins` | [AssetNav arguments and local values](asset-nav.md#blueprint-arguments-and-local-values) |
+| Inspect Blueprint branches and writes reaching an offset | `python -m tools.asset_nav flow` or `origins --at` | [AssetNav control flow](asset-nav.md#blueprint-control-flow) |
+| Trace Blueprint results and changes across calls | `python -m tools.asset_nav origins --hops` or `effects` | [AssetNav values and effects](asset-nav.md#blueprint-values-and-effects-across-calls) |
 | Trace base classes, inspect USMAP fields or find reflected functions | `python -m tools.asset_nav lineage/fields/methods/method` | [AssetNav reflection](asset-nav.md#reflected-classes-and-functions) |
 | Inspect native dispatch and find subscription sites by callback or event | `python -m tools.asset_nav native/native-sites` | [AssetNav native evidence](asset-nav.md#native-calls-and-subscriptions) |
 | Browse an offline snapshot of the stock graph | `python -m tools.asset_nav view <package>` | [AssetNav graph](asset-nav.md#stock-asset-graph) |
 | Compare stock catalogs and locate mod evidence for review | `python -m tools.asset_nav compare <before> [after]` | [AssetNav comparisons](asset-nav.md#compare-steam-builds) |
-| Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav` | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
+| Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav build` | [AssetNav catalog](asset-nav.md#stock-package-catalog) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |
 | Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |

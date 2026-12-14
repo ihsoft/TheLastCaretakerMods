@@ -8,25 +8,39 @@ static evidence of native calls and delegate operations. Use the
 repository root. Run `python -m tools.asset_nav --help` for commands or add
 `--help` after a command for its options.
 
-| Question | Start here |
-| --- | --- |
-| Which packages use this asset? | [Graph and field evidence](#stock-asset-graph) |
-| Where does this value come from? | [Properties and templates](#stock-asset-properties) |
-| Why does the HUD show a different row? | [Nested widget overrides](#check-nested-widget-overrides) |
-| Which fields could reach a widget instance? | [Instance access paths](#instance-access-paths) |
-| Which Blueprints call this function, read a field or bind an event? | [Blueprint logic](#blueprint-logic) |
-| Where is a field or reflected callback declared? | [Reflected classes and functions](#reflected-classes-and-functions) |
-| What does a native callback call, and where might it be bound? | [Native calls and subscriptions](#native-calls-and-subscriptions) |
-| What changed after an update and which mods need review? | [Compare Steam builds](#compare-steam-builds) |
-| How do I resume or replace an index? | [Catalog maintenance](#stock-package-catalog) |
+## Choose a query
+
+Start from the question you need to answer now. Pick one row, then follow
+the evidence. The commands below follow `python -m tools.asset_nav`.
+Each linked section gives runnable examples. Specify a command even for
+an initial lookup. Running the module without one starts or resumes a build.
+
+| Decision or symptom | First query | What to check next |
+| --- | --- | --- |
+| I know part of an asset name. | [`find`](#stock-asset-graph) | Use the full virtual package path if several leaves match. Use `view` for an offline browser snapshot. |
+| I might replace a shared asset. | [`users --depth 2`](#stock-asset-graph) | Follow consumers further as needed. Use `refs` for dependencies, `path` for a chain, `evidence` for the exact field and `unresolved` for unmatched links. |
+| I need a stored value or all assets using it. | [`search` or `objects`](#stock-asset-properties) | Inspect `props` and follow `get` through templates. For a computed value, switch to `origins`. |
+| The HUD and full screen disagree. | [`users` on the shared widget class](#check-nested-widget-overrides) | Compare `get --object` on each owner. Match evidence by package and export ordinal. Use [`access`](#instance-access-paths) to find candidate paths to the live instance. |
+| I know a field or function name but not the owner. | [`reads`, `writes` or `callers`](#blueprint-logic) | Check [`lineage`, `fields`, `method` or `methods`](#reflected-classes-and-functions) for declarations, flags and signatures. |
+| I need to know what an event runs. | [`functions`, `logic` or `calls`](#blueprint-logic) | Follow [`calltree` or `callpath`](#blueprint-call-paths) for inherited implementations. Select the correct `--entry` in a shared event graph. |
+| Two callers produce different results. | [`arguments` on the callee](#blueprint-arguments-and-local-values) | Compare actual inputs and output destinations. Use [`origins --hops 2`](#blueprint-values-and-effects-across-calls) to follow a result through helpers. |
+| Several writes could supply a value. | [`flow --at` and `origins --at`](#blueprint-control-flow) | Use the statement offset of the **use**. Check which writes reach it and what conditions each requires. |
+| I may call a helper or change an event. | [`effects` on the entry function](#blueprint-values-and-effects-across-calls) | Check indirect writes and delegate operations. Narrow with `--target` for one field or event. Inspect opaque calls separately. |
+| An update is missing or a handler is passed through a helper. | [`bindings` by event or handler](#blueprint-delegate-arguments) | Check `propagation.routes` even if `handler` is null. Check [`native` and `native-sites`](#native-calls-and-subscriptions) for native registrations, including when Blueprint results are empty. |
+| The game updated. | [`compare`](#compare-steam-builds) | Keep the previous catalog. Check reported candidates against actual mod sources. |
+| The task is catalog maintenance. | [`build`](#stock-package-catalog) | Read [coverage and diagnostics](#read-coverage-and-diagnostics) before retrying or replacing a catalog. |
+
+**Before drawing a conclusion**, check coverage, truncation and any
+`gaps`, `stops` or unresolved targets. Static paths describe possibilities.
+Verify the source expression and distinguish it from observed runtime
+behavior. If the index is unavailable, stale or inconclusive, including
+zero matches, continue with [focused inspection](asset-inspection.md)
+and the relevant code. Catalog maintenance is optional for research.
 
 ## Stock asset graph
 
-Queries read SQLite for the installed Steam build. If the graph is missing,
-stale or inconclusive, including zero results, continue with
-[focused inspection](asset-inspection.md#find-an-asset-or-query-mappings)
-and relevant code. [Building the catalog](#stock-package-catalog) is optional
-for asset research.
+Queries read SQLite for the installed Steam build. Use [focused inspection](asset-inspection.md#find-an-asset-or-query-mappings)
+and relevant code for missing or inconclusive evidence.
 
 ```powershell
 python -m tools.asset_nav find Mooring
@@ -143,7 +157,7 @@ and serialized bindings. Check the source export with
 [strict inspection](asset-inspection.md#strict-python-inspection) before
 relying on a match. If evidence is incomplete or absent, continue with
 the asset and relevant code. Native C++ bodies, runtime subscriptions,
-control flow and the active implementation of a virtual call require
+the actual path taken and the active implementation of a virtual call require
 separate investigation.
 
 ```powershell
@@ -191,10 +205,9 @@ python -m tools.asset_nav bindings OnClicked --limit 5
 - Local tracking stops at branches, known entry offsets, unknown statements
   and possible changes to the slot, including calls that receive it as an
   argument. A new bind replaces the previous one. A null `handler` can also
-  indicate a delegate passed into the function. For example, inspect the
-  callers of `Bind Event to Runtime Tick` in `Ultra_Dynamic_Sky` to see
-  who supplies its `Event` parameter. AssetNav does not propagate arguments
-  between functions.
+  indicate a delegate passed into the function. Check
+  [Blueprint delegate arguments](#blueprint-delegate-arguments) for
+  caller-specific handlers in `propagation.routes`.
 - A `declaration` points into a binding export. For component events
   such as `OnClicked`, `owner` is the component property. For animation
   and input bindings, search by animation, action, key, touch event or
@@ -202,6 +215,243 @@ python -m tools.asset_nav bindings OnClicked --limit 5
 - Review `logicCoverage` for the entire catalog. Operations without a
   target name remain visible in `logic` but cannot match by target.
   Missing handlers and unreadable exports also limit negative results.
+
+### Blueprint delegate arguments
+
+Search `bindings` by event or handler. For subscriptions and removals
+without a local handler, AssetNav follows delegate inputs through resolved
+Blueprint calls. It checks each caller's arguments against required branch
+outcomes. Use `--package` to restrict the package containing the operation.
+Callers can be in other packages.
+
+```powershell
+python -m tools.asset_nav bindings "Runtime Tick B" --package Ultra_Dynamic_Sky
+python -m tools.asset_nav bindings "Call UDW Runtime Tick"
+python -m tools.asset_nav bindings "High Priority Updates 1" --depth 2
+python -m tools.asset_nav bindings "Immediate and Unrepeated Updates" --limit 120
+```
+
+On Steam 27024100, `Bind Event to Runtime Tick` chooses A or B using
+`Tick A`. The caller supplying `Call UDW Runtime Tick` passes false,
+so the subscription appears only under B. Four call sites pass a variable
+`Weather Tick`. Both events remain possible for those calls. In the third
+example, follow the delegate through `Cache Float` or `Cache Color` and
+`Set Apply Property Event Binding`. Check both the group and whether the
+operation subscribes or removes the handler.
+
+- The outer `total` counts operation sites. The original `handler` and
+  `logicCoverage.subscriptionsWithoutHandler` describe local evidence.
+  `propagation.total` counts matching call chains at one site. One handler
+  can occur on several chains. A handler search selects its own routes,
+  while an event search also shows unresolved routes.
+- Read `binding` for the source export, bind location and receiver where
+  available. Follow `calls` from the caller towards the operation. Inspect
+  `control.required` at each step and at the final site. A `matched` check
+  agrees with a known boolean or a byte comparison in a compiled switch.
+  Other checks remain open. Inspect the [control flow](#blueprint-control-flow)
+  and original expressions before relying on a result.
+- `--depth` allows up to eight call boundaries and defaults to four.
+  Use zero for the original local search. `--limit` bounds the site list
+  and each route list separately. Check both `truncated` fields. A traversal
+  limit can make a handler search incomplete even when it returns no rows.
+- Review `unresolved`, `stop`, `skipped` and control gaps. For example,
+  the last query includes a temporary delegate with no identified assignment at statement
+  1339 in `Cache Properties`. Unknown writes, cycles, dynamic dispatch,
+  mutable references, delegate storage in fields and native calls can
+  leave a chain incomplete. Verify actual registration, removal and
+  event delivery on the live instance separately.
+
+### Blueprint call paths
+
+Use `calltree` to follow calls from a receiver package and function.
+Use `callpath` to find one shortest static route to an exact function name.
+Qualify a Blueprint destination with `--target-package` to require a
+specific declaring package. Full package paths and unique leaves work.
+
+```powershell
+python -m tools.asset_nav calltree BP_Module_Recycler CanRecycleItem --hide-native
+python -m tools.asset_nav callpath BP_Module_Recycler CanRecycleItem CalculateRemainder --target-package BP_Module_MasterRecycler
+python -m tools.asset_nav callpath BP_Module_Recycler CanRecycleItem Divide_IntInt
+python -m tools.asset_nav callpath BP_Module_Recycler Timeline__UpdateFunc K2_SetRelativeRotation
+python -m tools.asset_nav calltree BP_Module_Recycler Timeline__FinishedFunc
+```
+
+The Recycler calls `CalculateRemainder` directly from `CanRecycleItem`
+and through `GetRemainder`. Both lookups reach the parent Blueprint.
+The tree shows both incoming sites, expanding a given receiver, function
+and event entry only once. The shortest path takes the first route.
+
+- `source` and `target` identify the implementation. `receiverPackage`
+  preserves a different receiver when execution enters a parent.
+  `site` identifies the call in the source bytecode.
+- `direct` requires the referenced Blueprint package, function export
+  ordinal and name to agree. A `native` edge ends at a `/Script/`
+  reference. Use [native evidence](#native-calls-and-subscriptions) separately.
+- `virtual` and `inherited-virtual` identify the nearest matching function
+  on the assumed receiver or its ancestors. A live subclass may override it.
+  A call in another object's context needs its own receiver. Check
+  `stops` for gaps. `nameOnly` lists up to three same-name exports for
+  inspection. Traversal never follows those suggestions.
+- Event stubs can share an `ExecuteUbergraph_*` function. `target.entry`
+  selects the statement offset passed by that stub. To start inside
+  the function, supply `--entry` with an offset from the same build.
+  The traversal follows explicit jumps and saved continuations, takes
+  both sides of conditions and stops at unsupported transfers. Check
+  `gaps`. In the example, the Timeline update reaches rotation calls
+  that the finished event does not. Use `calls` for the entire function.
+- Both commands default to four hops. Increase `--depth` for longer
+  chains. The tree lists edges breadth first, with `--limit` defaulting
+  to 20. `--hide-native` omits explicit script references from this list.
+  A depth limit or an unresolved target can leave a real path undiscovered.
+
+These routes show possible calls. Ordinary functions contribute all their
+indexed sites. The search does not propagate argument values, evaluate
+branch conditions or infer delivery through timers and delegates.
+
+### Blueprint arguments and local values
+
+Use `arguments` on the **called** Blueprint function. Each row pairs a
+caller's operands with the parameters of the resolved implementation.
+Use `origins` to focus on one input or to find assignments inside a function.
+
+```powershell
+python -m tools.asset_nav arguments BP_Module_MasterRecycler CalculateRemainder --caller-package BP_Module_Recycler
+python -m tools.asset_nav origins BP_Module_MasterRecycler CalculateRemainder ItemCount --caller-package BP_Module_Recycler
+python -m tools.asset_nav origins BP_Module_Recycler GetRemainder Remainder
+python -m tools.asset_nav arguments Ultra_Dynamic_Sky "Bind Event to Runtime Tick"
+```
+
+On Steam 27024100 the Recycler passes two different values for `ItemCount`.
+`CanRecycleItem` passes its own `InventoryAmount`. In `GetRemainder`, follow
+`base` and `source` from `Data.ItemCount` to the `Value` output of
+`Map_GetKeyValueByIndex`. The third query finds three assignments to
+`Remainder`. Two write zero. Statement 423 uses the output named
+`Renainder` in the parent function. Inspect the branches before deciding
+which assignment applies to a particular item.
+
+- For incoming calls, filter by `--caller-package` or exact function name
+  with `--caller`. Check `match` for the dispatch evidence and `skipped`
+  for unresolved calls or other implementations with the same name.
+  Use the caller's export, `site.statement` and `site.field` to verify the
+  expression in the original bytecode. A count mismatch gives
+  `stop: argument-count` without guessing parameter positions.
+- Inputs have a `value`, outputs have a `destination` and mutable references
+  have both. A return occupies no operand position. Its destination is
+  available for a direct assignment. A const reference can have `OutParm`
+  and still be an input. For example, the last query shows the handlers
+  supplied as `Event`. Confirm the registration separately.
+- For an input, `origins` lists incoming values. For a local, output,
+  mutable reference or return, it lists recognized writes in the named
+  function. Use `arguments` for the incoming side of a mutable reference.
+  Read `source` for a preceding definition and `inputs` for the arguments
+  of a call. Native output tracing requires a decoded declaration.
+- `--limit` defaults to 20 rows. `--depth` (1 to 8, default 3) expands
+  local definitions and call inputs within a function. Add
+  [`--hops` to origins](#blueprint-values-and-effects-across-calls) to follow
+  resolved Blueprint calls. Tracing follows whole local variables
+  across joins when a single definition reaches the use on every path.
+  For alternatives in `candidates`, use [origins with --at](#blueprint-control-flow).
+  Inspect `stop` for possible writes, unknown signatures and depth limits.
+  Partial updates and aliases can hide writes. Check `state` for empty or
+  unavailable bytecode.
+  An empty result leaves the value unknown.
+
+### Blueprint values and effects across calls
+
+Use `origins --hops` for a value and `effects` for possible changes made by
+a function and its callees. Both use the existing function index. Choose
+the receiver package to preserve dispatch through inherited functions.
+
+```powershell
+python -m tools.asset_nav origins BP_Module_Recycler CanRecycleItem RemainderAmount --hops 2 --depth 6
+python -m tools.asset_nav origins BP_Module_Recycler GetRemainder Remainder --at 552 --hops 1 --depth 6
+python -m tools.asset_nav origins BP_Module_MasterRecycler CalculateRemainder ItemCount --caller-package BP_Module_Recycler --hops 2
+python -m tools.asset_nav effects BP_Module_MasterRecycler OnInventoryAdd_Event --target CurrentProgressMax
+```
+
+On Steam 27024100 the first query shows two inputs to `SelectInt`.
+One can come through `GetRemainder`. Inspect its `alternatives` and
+`gaps` because some paths lack a known assignment. The other uses
+`CalculateRemainder` directly with `InventoryAmount`. In the second
+query, follow the write at 423 into the parent's `Renainder` result.
+The bytecode calls integer division, multiplication and subtraction.
+The two zero writes are separate alternatives.
+
+- A positive `--hops` expands Blueprint returns and output arguments.
+  A call's `inputs` hold the expressions at that site. Its `result` lists
+  definitions that can reach a return. A parameter's `argument` summarizes
+  the supplied value. For an input query, inspect `value` for each caller
+  and `forwarded` for another incoming parameter. Caller filters apply
+  to the first boundary. With zero hops, `origins` retains its original
+  [local and incoming modes](#blueprint-arguments-and-local-values).
+- `effects` lists indexed property writes, output assignments and delegate
+  subscription, removal, clear and broadcast operations. Use `--target`
+  for an exact field, output or event name. Each row retains a call
+  `path`, argument values and required branch outcomes. Multiple paths
+  can reach the same instruction. Use `origins` for deeper value analysis
+  and `bindings` to follow a delegate to its handler.
+- In the fourth example, the event stub copies `Amount` at 18 and enters
+  the shared graph at 7091. The graph passes that value to `AddToProgressMax`.
+  The write at 102 requires `IsRecyclingFromInventory` to be false.
+  `frameCopies` records consecutive copies immediately before the call
+  that target this exact graph export. A later write can replace a copy.
+  To start in an event graph, supply `--entry`.
+- `--hops` accepts 0 to 8 and defaults to 3 for `effects` and 0 for
+  `origins`. Local `--depth` defaults to 5 and 3 respectively. The default
+  `--limit` is 20. Inspect `truncated`, `stops`, `skipped`, `gaps` and
+  individual `boundary` values. Recursion, expansion limits, unknown
+  receivers, aliases and partial container updates can hide sources or
+  effects. A native call can expose its arguments while its implementation
+  remains opaque. A missing output write leaves the result unknown.
+  Check the original export and verify the actual path in the game.
+
+### Blueprint control flow
+
+Use `flow` to list reachable branches, their boolean expressions and
+successors. Use `--at` to inspect a particular **statement offset** from
+the same build. This is the `statement` in a call or assignment, distinct
+from the array index in `field`.
+
+```powershell
+python -m tools.asset_nav flow BP_Module_Recycler GetRemainder --depth 4
+python -m tools.asset_nav flow BP_Module_Recycler GetRemainder --at 306 --depth 4
+python -m tools.asset_nav origins BP_Module_Recycler GetRemainder Remainder --at 552 --depth 4
+```
+
+On Steam 27024100 the call at 306 requires both validity checks to pass.
+The third query walks backwards from just before the return at 552.
+It stops at the last recognized write on each path. Check each row's
+`control.required` for the outcomes needed to reach that write.
+
+| Write | Required outcomes | Source of `Remainder` |
+| --- | --- | --- |
+| 423 | Actor valid at 29 and its VoyageBaseInventoryComponent valid at 123 | `CalculateRemainder` output `Renainder` |
+| 478 | Actor invalid at 29 | Zero |
+| 529 | Actor valid at 29 and component invalid at 123 | Zero |
+
+- `arguments` and `origins` include control evidence for each reported site.
+  `required` contains outcomes shared by all modeled paths to that statement.
+  A loop can visit a test more than once. An empty list can mean that paths
+  have merged. Conditions are necessary along the modeled paths and do not
+  establish that a path is feasible or ran in the game. Both branches are
+  explored even for literal conditions.
+- `origins --at` applies to locals and output slots. Check `stops` for paths
+  with no definition or a possible intervening write. Conditions on a write
+  describe reaching the write itself. Further checks may precede the use.
+  Review `gaps` for invalid transfers, unsupported instructions and traversal
+  limits. Where control flow is incomplete, local tracing can still show
+  evidence from a straight-line block.
+- For `ExecuteUbergraph_*`, supply `--entry` to `flow` or `origins --at`.
+  Use the offset from an event stub or an explicit `LatentActionInfo` callback
+  targeting this function on self. For example, on Steam 27024100,
+  `arguments BP_Inventory_Container_Base SpawnInitialLoot --caller-package BP_Inventory_Container_Base`
+  shows entry 30 and `resumeSites` containing 428. Inspect statement 428
+  separately to understand what requested the continuation. The entry alone
+  cannot establish that the callback ran.
+- When several entries reach a site, check `control.entries` and
+  `resumeEntries`. Run `flow --entry` for each relevant offset. Saved
+  continuations are tracked separately per path. Dynamic entry points
+  and delivery through timers or delegates may be missing.
 
 ### When a Blueprint search returns no bindings
 
@@ -435,10 +685,12 @@ python -m tools.asset_nav compare 27024100 --package BP_VoyageTaskListWidget --d
 With one ID, AssetNav checks the target against the installed game.
 With two IDs, `compare <before> <after>` reads both retained catalogs
 offline. Equal IDs provide a self-check. `--run` selects a temporary
-**target** only. Both inputs must have the current schema, matching
+**target** only. Both inputs must have schema 7, 8 or 9, matching
 embedded build IDs and no pending packages. Comparison opens read-only
 transactions and never upgrades or rebuilds either input. A missing
 baseline leaves the historical comparison unavailable.
+Comparison uses the shared operation data. It excludes entry routing,
+receiver metadata, function signatures and raw bytecode operands.
 
 ### Interpret the comparison
 
@@ -456,6 +708,9 @@ baseline leaves the historical comparison unavailable.
   path. `coverageChanges` counts differences in these packages' recorded
   coverage. Check them separately, especially for mods replacing those
   packages. They do not contribute content changes or mod matches.
+  `missingParentNames` counts otherwise identical exports with a parent
+  label absent on one side, for example after a partial schema upgrade.
+  Two different known labels still count as a change.
 - `packagesByCategory` counts affected packages per category, with overlap.
   `differences` compares export metadata, local serialized properties,
   cross-package reference sites, function states and statement counts,
@@ -522,8 +777,12 @@ python -m tools.asset_nav find Mooring --run sample
 Queries check the installed Steam build, schema, engine, strict mode,
 mapping path, published CUE4Parse revision, ACL mode and stock container
 paths before returning data. This checks metadata only. Builds also compare the package
-inventory on resume. Plain `build` upgrades matching catalogs to schema 7
-in place. From schema 6 it revisits packages with direct native class parents.
+inventory on resume. Plain `build` upgrades matching catalogs to schema 9
+in place. It revisits packages with missing function data to store
+parameter declarations, compressed bytecode and entry offsets in
+`function_data`. From schema 7 it also revisits packages with calls lacking a
+`/Script/` reference or an event graph. From schema 6 it also revisits
+packages with direct native class parents.
 Schema 5 additionally needs packages with subscriptions or unsubscriptions.
 Schema 4 also needs packages with Function or supported delegate binding
 exports. Schema 3 needs all packages.
@@ -591,6 +850,11 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 | Local fields, template resolution, effective values and search | [asset_properties.py](asset_properties.py) |
 | Kismet expressions and binding declarations | [asset_kismet.py](asset_kismet.py) |
 | Blueprint operation storage and lookup | [asset_logic.py](asset_logic.py) |
+| Blueprint event entries, call receivers and traversal | [asset_call_sites.py](asset_call_sites.py) and [asset_calls.py](asset_calls.py) |
+| Blueprint parameters, expressions and local definitions | [asset_values.py](asset_values.py) and [asset_arguments.py](asset_arguments.py) |
+| Blueprint branches, saved continuations and reaching writes | [asset_control.py](asset_control.py) |
+| Values, effects and branch checks across Blueprint calls | [asset_interprocedural.py](asset_interprocedural.py) and [asset_conditions.py](asset_conditions.py) |
+| Blueprint handlers passed through function parameters | [asset_blueprint_delegates.py](asset_blueprint_delegates.py) |
 | Class hierarchy, declaration storage and queries | [asset_native.py](asset_native.py) |
 | Instance field candidates and UMG tree traversal | [asset_access.py](asset_access.py) |
 | Win64 UE 5.8 registration tables and signatures | [asset_registration.py](asset_registration.py) |
@@ -604,7 +868,7 @@ Keep game-specific behavior in the repository. Follow the
 Run the focused tests from the repository root.
 
 ```powershell
-python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.test_asset_compare tools.voyage_tools.tests.test_inspection
+python -m unittest tools.test_asset_nav tools.test_asset_properties tools.test_asset_logic tools.test_asset_calls tools.test_asset_arguments tools.test_asset_blueprint_delegates tools.test_asset_interprocedural tools.test_asset_native tools.test_asset_behavior tools.test_asset_access tools.test_asset_compare tools.voyage_tools.tests.test_inspection
 ```
 
 After a change to stored data, compare an isolated `--run` with the active

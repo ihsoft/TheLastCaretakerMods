@@ -7,7 +7,8 @@ import sqlite3
 import sys
 from time import monotonic
 
-from tools import asset_access, asset_compare, asset_graph, asset_logic, asset_native, asset_properties
+from tools import asset_access, asset_arguments, asset_compare, asset_graph, asset_interprocedural
+from tools import asset_logic, asset_native, asset_properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -17,8 +18,8 @@ from tools.voyage_tools.paths import REPO
 
 BATCH = 50
 ROOT = REPO / "artifacts/asset-nav"
-SCHEMA = 7
-UPGRADABLE = (3, 4, 5, 6)
+SCHEMA = 9
+UPGRADABLE = (3, 4, 5, 6, 7, 8)
 PROPERTY_ACTIONS = ("objects", "props", "get", "search")
 
 
@@ -71,8 +72,7 @@ def prepare(db, source, paths):
             if upgrade:
                 if previous["schema"] == 3:
                     asset_properties.create(db)
-                if previous["schema"] < 6:
-                    asset_logic.upgrade(db, previous["schema"])
+                asset_logic.upgrade(db, previous["schema"])
                 asset_native.upgrade(db)
                 db.execute("UPDATE source SET identity=?", (json.dumps(source),))
             _attempts(db)
@@ -268,8 +268,12 @@ def query(args):
         db.execute("BEGIN")
         source = check_source(db, game)
         coverage = dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status"))
-        if args.action in asset_native.ACTIONS or args.action == "access":
-            module = asset_access if args.action == "access" else asset_native
+        if args.action in asset_native.ACTIONS or args.action in asset_arguments.ACTIONS or args.action == "access":
+            module = asset_arguments if args.action in asset_arguments.ACTIONS else asset_native
+            if args.action == "access":
+                module = asset_access
+            elif args.action == "effects" or (args.action == "origins" and args.hops):
+                module = asset_interprocedural
             result = module.query(db, args, game, source)
             return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
                         coverage=coverage, **result)
@@ -353,6 +357,7 @@ def arguments(argv):
             selector.add_argument("--cdo", action="store_true", help="select the class default object")
 
     asset_logic.arguments(command)
+    asset_arguments.arguments(command)
     asset_native.arguments(command)
     access = command("access", "Find candidate instance paths from a Blueprint to a nested widget",
                      "root-package target-package")
