@@ -19,6 +19,7 @@ from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
 from .game import Game
 from .installation import InstallOptions, ValidatedRelease
+from .mesh_import import MeshRecipeContext, MeshSource, generate, pending_meshes
 from .native import read, write
 from .paths import REPO
 from .plugin import ContentPlugin
@@ -27,6 +28,7 @@ from .toolchain import require_build_tools
 from .release import Candidate, package_release
 from .settings import IniSettings, ini_source, stage_ini
 from .stock_build import StockEdits, StockMod
+from .static_mesh import validate_meshes
 from .project_stock import ProjectStock
 
 
@@ -125,6 +127,9 @@ class ProjectMod:
     prepare_cooked: Callable[[CookedProject], None] | None = None
     layout: Layout = field(init=False)
     project_file: Path | None = field(init=False, default=None)
+    _imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    _mesh_recipes: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    _mesh_requirements: dict = field(default_factory=dict, init=False, repr=False, compare=False)
     logic = False
     needs_engine = True
 
@@ -151,6 +156,31 @@ class ProjectMod:
     def _default_plugin(self):
         return None
 
+    def derive_static_mesh(self, package: str, *, recipe: Callable[[MeshRecipeContext], MeshSource]):
+        """Generate an editable project mesh when missing or from an older Steam build."""
+        virtual_path(package)
+        if self.project_file is None or not callable(recipe):
+            raise ValueError("Expected a maintained project and a callable StaticMesh recipe")
+        if package.casefold() in {p.casefold() for p in (*self._mesh_recipes, *self._imports)}:
+            raise ValueError(f"Conflicting project input: {package}")
+        self._mesh_recipes[package] = recipe
+
+    def adopt_static_meshes(self, *packages, options=BuildOptions()):
+        """Explicit one-time regeneration of legacy unmarked meshes, with packed validation."""
+        if not packages or set(packages) - self._mesh_recipes.keys():
+            raise ValueError("Select declared StaticMesh recipes to adopt")
+        with self._prepare(options, refresh_meshes=True, adopt=packages) as (_, _, _, validation, _):
+            return validation
+
+    def require_static_mesh(self, package: str, *, min_nanite_triangles: int):
+        """Require a complete Nanite decode of this shipped project mesh."""
+        virtual_path(package)
+        if type(min_nanite_triangles) is not int or min_nanite_triangles < 1:
+            raise ValueError("Expected a positive integer minimum triangle count")
+        if package in self._mesh_requirements:
+            raise ValueError(f"Duplicate StaticMesh requirement: {package}")
+        self._mesh_requirements[package] = min_nanite_triangles
+
     @property
     def mod(self):
         return REPO / "mods" / self.name
@@ -176,17 +206,70 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    def _project_inputs(self, run, engine, game, refresh_blueprints):
+    def _catalog_project(self, run, engine, game):
         from tools.BlueprintText.blueprint_workspace import Workspace, project_operation
 
         project = self.copy_project(run.scratch / "cook/Project", game=game)
         workspace = Workspace(REPO / "Tmp/BlueprintText" / f"{self.name}-cook-{uuid4().hex}", engine)
         with project_operation(project):
             workspace.prepare(project)
-            return project, workspace.preview_catalog([]), None
+            return project, workspace.preview_catalog([]), None, None
+
+    def _inspect_and_cook(self, project, engine, game, work, adopt, update):
+        from tools.UnrealEditorSupport.project_support import run_in_fresh_project
+        from .blueprint_import import source_packages
+
+        packages = source_packages(project)
+        if not packages:
+            return {}, None
+        write(project.parent / "import.json", dict(step="cook", packages=packages,
+              steamBuildId=game.steam_build_id, imports=list(self._imports),
+              meshes=list(self._mesh_recipes), adopt=adopt, generated=update.requests if update else {},
+              materialStubs=update.stubs if update else {}))
+        output = work / "support"
+        run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
+                             Path(__file__).with_name("_import_blueprints.py"),
+                             [*_cook_flags(), *self.cook_settings.arguments()])
+        if (project.parent / "completed.txt").read_text(encoding="utf-8") != "cook":
+            raise RuntimeError(f"Incomplete project inspection: {output}")
+        return read(project.parent / "catalog.json"), output / "load-unreal.log"
+
+    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_meshes, adopt):
+        if not self._imports and not self._mesh_recipes:
+            return self._catalog_project(run, engine, game)
+        from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
+        update = None
+        refreshed = False
+        # A regenerated native module must be ready before the editor can load the project.
+        for phase in ("cook", "refresh-cook", "final-cook"):
+            work = run.scratch / phase
+            project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
+                                   empty_content=not (self.project_file.parent / "Content").exists())
+            if update:
+                update.stage(project)
+            native = _NativeRefresh.pending(project, game.steam_build_id, self._imports) if self._imports else None
+            rows, log = (None, None) if native else self._inspect_and_cook(project, engine, game, work, adopt, update)
+            missing = pending(rows, game.steam_build_id, self._imports) if self._imports and not native else set()
+            if native or missing:
+                if not refresh_blueprints or refreshed or update:
+                    if native:
+                        raise ValueError("Missing or outdated native Blueprint declarations")
+                    raise ValueError(f"Missing or outdated Blueprint inputs: {sorted(missing)}")
+                with refresh_workspace(self) as workspace:
+                    refresh_inputs(self, project, engine, game, self._imports, workspace, native=native, rows=rows)
+                refreshed = True
+                continue
+            meshes = pending_meshes(rows, game.steam_build_id, self._mesh_recipes, adopt)
+            if not meshes:
+                return project, rows, log, update
+            if not refresh_meshes or update:
+                raise ValueError(f"Missing or outdated StaticMesh inputs: {sorted(meshes)}")
+            update = generate(self, project, engine, game, run.scratch / "mesh-refresh", meshes, rows)
+            adopt = ()
+        raise RuntimeError("Project inputs are still outdated after refresh")
 
     @contextmanager
-    def _prepare(self, options, *, refresh_blueprints=False):
+    def _prepare(self, options, *, refresh_blueprints=False, refresh_meshes=False, adopt=()):
         require_build_tools()
         paths = options.load_paths(needs_engine=True)
         engine = paths.require("engine_root", override=options.engine_root)
@@ -195,7 +278,8 @@ class ProjectMod:
                 self.mod, output_root=options.output_root) as run:
             game = Game.open(paths, game_root=options.game_root)
             check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
-            project, rows, cook_log = self._project_inputs(run, engine, game, refresh_blueprints)
+            project, rows, cook_log, update = self._project_inputs(
+                run, engine, game, refresh_blueprints, refresh_meshes, adopt)
             stock = self._prepare_stock(run, game)
             packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
             stock_packages = list(stock.expected) if stock else []
@@ -213,6 +297,7 @@ class ProjectMod:
             validation, container = pack(run, game, packages, layout=self.layout,
                                          script_objects=bool(cooked_packages) or bool(stock and stock.script_objects))
             validation.update(packages=packages, taggedPackages=cooked_packages)
+            validation.update(validate_meshes(game, container, cooked_packages, rows, self._mesh_requirements))
             validation.update(self._verify_entry(run, game, container, packages))
             if self.plugin:
                 validation["contentPlugin"] = self.plugin.stage(cook, container)
@@ -220,6 +305,10 @@ class ProjectMod:
             if stock:
                 validation.update(stock.verify(container))
                 stock.accept()
+            if update:
+                from .blueprint_import import refresh_workspace
+                with refresh_workspace(self) as workspace:
+                    validation["refreshedMeshes"] = update.accept(self, game, workspace)
             yield run, game, check, validation, stock.changes if stock else []
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:
@@ -229,7 +318,8 @@ class ProjectMod:
         return self._build(options)
 
     def _build(self, options, *, refresh_blueprints=False):
-        with self._prepare(options, refresh_blueprints=refresh_blueprints) as (run, game, check, validation, changes):
+        with self._prepare(options, refresh_blueprints=refresh_blueprints, refresh_meshes=True) as prepared:
+            run, game, check, validation, changes = prepared
             return package_release(run, game, check, changes, producer=options.producer,
                                    allow_dirty_source=options.allow_dirty_source,
                                    validation=validation, layout=self.layout)
@@ -246,14 +336,13 @@ class ProjectMod:
 class PatchMod(ProjectMod, StockEdits):
     """Build a patch from a maintained project or from edits to stock assets."""
     _overrides: dict = field(default_factory=dict, init=False, repr=False, compare=False)
-    _imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
 
     def import_blueprint(self, package: str):
         """Declare edits for initial import and game updates only."""
         from .properties import AssetOverride
 
         virtual_path(package)
-        if self.project_file is None or package.casefold() in {p.casefold() for p in self._imports}:
+        if self.project_file is None or package.casefold() in {p.casefold() for p in (*self._imports, *self._mesh_recipes)}:
             raise ValueError(f"Expected a distinct Blueprint in a maintained project: {package}")
         self._imports[package] = AssetOverride(package)
         return self._imports[package]
@@ -269,46 +358,6 @@ class PatchMod(ProjectMod, StockEdits):
         if refresh_blueprints and not self._imports:
             raise ValueError("Declare imported Blueprints before requesting refresh")
         return self._build(options, refresh_blueprints=refresh_blueprints)
-
-    def _project_inputs(self, run, engine, game, refresh_blueprints):
-        if not self._imports:
-            return super()._project_inputs(run, engine, game, refresh_blueprints)
-        from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
-
-        for phase in ("cook", "after-refresh"):
-            work = run.scratch / phase
-            project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
-                                   empty_content=not (self.project_file.parent / "Content").exists())
-            native = _NativeRefresh.pending(project, game.steam_build_id, self._imports)
-            rows = None
-            if not native:
-                rows, log = self._inspect_and_cook(project, engine, game, work)
-                needed = pending(rows, game.steam_build_id, self._imports)
-                if not needed:
-                    return project, rows, log
-            if not refresh_blueprints or phase == "after-refresh":
-                if native:
-                    raise ValueError("Missing or outdated native Blueprint declarations")
-                raise ValueError(f"Missing or outdated Blueprint inputs: {sorted(needed)}")
-            with refresh_workspace(self) as update:
-                refresh_inputs(self, project, engine, game, self._imports, update, native=native, rows=rows)
-
-    def _inspect_and_cook(self, project, engine, game, work):
-        from tools.UnrealEditorSupport.project_support import run_in_fresh_project
-        from .blueprint_import import source_packages
-
-        packages = source_packages(project)
-        if not packages:
-            return {}, None
-        write(project.parent / "import.json", dict(step="cook", packages=packages,
-              steamBuildId=game.steam_build_id, imports=list(self._imports)))
-        output = work / "support"
-        run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
-                             Path(__file__).with_name("_import_blueprints.py"),
-                             [*_cook_flags(), *self.cook_settings.arguments()])
-        if (project.parent / "completed.txt").read_text(encoding="utf-8") != "cook":
-            raise RuntimeError(f"Incomplete project inspection: {output}")
-        return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
     def _prepare_stock(self, run, game):
         if self._overrides:

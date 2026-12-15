@@ -103,6 +103,8 @@ failure handling.
 | Verify CUE4Parse against installed stock samples | `python -m tools.voyage_tools.check_inspection` | [Reader controls](toolchain-maintenance.md#reader-controls) |
 | Build and package a mod candidate | [Mod producers](release-build.md#release-producers) | [Release build](release-build.md) |
 | Refresh editable stock Blueprints and build the saved project | `PatchMod.build(refresh_blueprints=True)` | [Importing editable stock Blueprints](release-build.md#importing-editable-stock-blueprints) |
+| Refresh an editable Nanite mesh from game assets | `mod.derive_static_mesh(package, recipe=...)` | [Derived StaticMeshes](release-build.md#derived-staticmeshes) |
+| Require decoded Nanite triangles in a shipped project mesh | `mod.require_static_mesh(package, min_nanite_triangles=1)` | [Packed StaticMesh checks](release-build.md#packed-staticmesh-checks) |
 | Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Maintained Unreal projects](release-build.md#maintained-unreal-projects) |
 | Verify an IoStore container | `Test-VoyageContainer.ps1` | [Release build](release-build.md) |
 | Create a Vortex archive | `New-VoyageVortexArchive.ps1` | [Release installation](release-installation.md) |

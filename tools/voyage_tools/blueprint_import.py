@@ -252,13 +252,25 @@ def catalog(project, engine, work, *, prepared=False):
     return read(project.parent / "catalog.json")
 
 
+def source_dependencies(row, package):
+    try:
+        sources = json.loads(row.get("dependencies") or "null")
+    except json.JSONDecodeError as error:
+        raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}") from error
+    if not isinstance(sources, list) or not all(isinstance(p, str) for p in sources):
+        raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}")
+    for source in sources:
+        virtual_path(source)
+    return set(sources)
+
+
 def pending(rows, steam_build_id, edits):
     """Only the importer owns stamped inputs. Never claim an existing unmarked file."""
     required = set(edits)
     outdated = set()
     for package, row in rows.items():
         build = row["build"]
-        if not build:
+        if not build or row.get("generator"):
             continue
         virtual_path(package)
         if not build.isdecimal():
@@ -269,18 +281,12 @@ def pending(rows, steam_build_id, edits):
         if row["blueprint"]:
             # Stock soft references include game-only assets. Only track dependencies
             # actually created by the importer, including string tables.
-            try:
-                sources = json.loads(row["dependencies"] or "null")
-            except json.JSONDecodeError as error:
-                raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}") from error
-            if not isinstance(sources, list) or not all(isinstance(p, str) for p in sources):
-                raise ValueError(f"Invalid VoyageTools.SourceDependencies on {package}")
-            for source in sources:
-                virtual_path(source)
-                required.add(source)
+            required.update(source_dependencies(row, package))
         if build != steam_build_id:
             outdated.add(package)
     for package in required & rows.keys():
+        if rows[package].get("generator"):
+            raise ValueError(f"Another generator owns a Blueprint input: {package}")
         if not rows[package]["build"]:
             raise ValueError(f"Unmanaged asset lacks VoyageTools.SteamBuildId: {package}")
     return outdated | (required - rows.keys())
@@ -328,7 +334,7 @@ class _NativeRefresh:
             (source.parent / relative).write_bytes((self.stamp + body).encode())
 
 
-def _accept(project, generated, packages, before, work, native=None):
+def _accept(project, generated, packages, before, work, native=None, *, remove=()):
     updates = {}
     if native:
         for relative, previous in native.previous.items():
@@ -340,6 +346,11 @@ def _accept(project, generated, packages, before, work, native=None):
         updates[target] = _asset_file(generated, package).read_bytes()
         if not updates[target]:
             raise ValueError(f"Empty imported asset: {package}")
+    for package in sorted(remove):
+        target = _asset_file(project, package)
+        if target in updates or before.get(target) is None:
+            raise ValueError(f"Cannot remove unverified or updated package: {package}")
+        updates[target] = None
 
     # Keep the previous files until the whole selection has been accepted.
     def replace(path, data):
@@ -365,11 +376,14 @@ def _accept(project, generated, packages, before, work, native=None):
                 backup = work / "previous" / path.relative_to(project.parent)
                 backup.parent.mkdir(parents=True, exist_ok=True)
                 backup.write_bytes(previous)
-            replace(path, data)
+            if data is None:
+                path.unlink()
+            else:
+                replace(path, data)
             accepted.append(path)
     except BaseException:
         for path in reversed(accepted):
-            if path.read_bytes() != updates[path]:
+            if (path.read_bytes() if path.exists() else None) != updates[path]:
                 raise RuntimeError(f"Concurrent edit during rollback: {path}. See {work}")
             if before.get(path) is None:
                 path.unlink()
@@ -408,7 +422,7 @@ def refresh_workspace(mod):
     try:
         yield work
     except BaseException as error:
-        error.add_note(f"Blueprint refresh failed: {work}")
+        error.add_note(f"Project refresh failed: {work}")
         raise
     _check_tree(work)
     for entry in work.iterdir():
@@ -441,7 +455,7 @@ def refresh_inputs(mod, source, engine, game, edits, work, *, native=None, rows=
             return []
         plan, assets = plan_import(game, work, edits)
     packages = set(plan["blueprints"]) | set(plan["dependencies"])
-    owned = {p for p, row in rows.items() if row["build"]}
+    owned = {p for p, row in rows.items() if row["build"] and not row.get("generator")}
     if (needed | owned) - packages:
         raise ValueError("Stock dependency set changed. Review the maintained project before refresh")
     conflicts = (packages & rows.keys()) - owned

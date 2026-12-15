@@ -4,7 +4,7 @@ from contextlib import contextmanager
 from dataclasses import dataclass
 import json
 from pathlib import Path
-from threading import Lock
+from threading import RLock
 
 from tools.python_packages import use_local_packages
 
@@ -15,7 +15,7 @@ from .native import read
 
 
 # CUE4Parse's serialization policy is process-wide, even across providers.
-_read_lock = Lock()
+_read_lock = RLock()
 
 
 @dataclass(frozen=True)
@@ -173,6 +173,31 @@ class AssetReader:
                 return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
             finally:
                 Globals.FatalObjectSerializationErrors = old
+
+    @contextmanager
+    def static_mesh(self, package: str, *, decode_nanite=False):
+        """Keep bulk data available during a strict read of the named mesh export."""
+        file = self._export_file(virtual_path(package))
+        from CUE4Parse import Globals
+        from CUE4Parse.UE4.Assets.Exports.StaticMesh import UStaticMesh
+
+        with _read_lock:
+            strict, nanite = Globals.FatalObjectSerializationErrors, self._provider.ReadNaniteData
+            try:
+                Globals.FatalObjectSerializationErrors = True
+                self._provider.ReadNaniteData = decode_nanite
+                source = self._provider.LoadPackage(file)
+                name = package.rsplit("/", 1)[1]
+                index = source.GetExportIndex(name)
+                if source.Name != package or index < 0:
+                    raise ValueError(f"Missing mesh export in {package}")
+                mesh, = source.GetExports(index, 1)
+                if not isinstance(mesh, UStaticMesh) or mesh.Name != name or not mesh.bCooked or not mesh.RenderData:
+                    raise ValueError(f"Expected cooked StaticMesh in {package}")
+                yield mesh
+            finally:
+                self._provider.ReadNaniteData = nanite
+                Globals.FatalObjectSerializationErrors = strict
 
     def load(self, package: str) -> InspectedAsset:
         path = virtual_path(package)

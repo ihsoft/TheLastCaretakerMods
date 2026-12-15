@@ -1,4 +1,4 @@
-"""Unreal Python worker for data-only stock Blueprints in a disposable project."""
+"""Inspect and cook project inputs or import data-only Blueprints in a disposable project."""
 
 import json
 from pathlib import Path
@@ -33,27 +33,76 @@ def catalog():
         rows[package] = dict(
             role=lib.get_metadata_tag(asset, "BlueprintText.Role") or "unclassified",
             build=lib.get_metadata_tag(asset, "VoyageTools.SteamBuildId"),
+            generator=lib.get_metadata_tag(asset, "VoyageTools.Generator"),
             dependencies=lib.get_metadata_tag(asset, "VoyageTools.SourceDependencies"),
             blueprint=isinstance(asset, unreal.Blueprint))
+        rows[package]["class"] = asset.get_class().get_path_name()
         if plan["step"] == "catalog" and rows[package]["blueprint"]:
             rows[package]["importEdits"] = lib.get_metadata_tag(asset, IMPORT_EDITS)
     (root / "catalog.json").write_text(json.dumps(rows), encoding="utf-8")
     return rows
 
 
+def check_mesh(package, source):
+    mesh = lib.load_asset(package)
+    materials = {str(s.material_slot_name): s.material_interface.get_path_name().split(".")[0]
+                 for s in mesh.static_materials}
+    if materials != source["materials"]:
+        raise ValueError(f"Unexpected material bindings after reopening {package}")
+    body = mesh.get_editor_property("body_setup")
+    boxes = body.get_editor_property("agg_geom").get_editor_property("box_elems")
+    if len(boxes) != len(source["boxes"]) or any(not mesh.find_socket(s) for s in source["sockets"]):
+        raise ValueError(f"Missing socket or unexpected collision after reopening {package}")
+    if source["placement_floor"] is not None:
+        bounds = mesh.get_bounds()
+        if abs(bounds.origin.z - bounds.box_extent.z - source["placement_floor"]) > 0.01:
+            raise ValueError(f"Unexpected placement bounds after reopening {package}")
+
+
+def record_material_users(rows, generator):
+    owned = [p for p, row in rows.items() if row["generator"] == generator]
+    if not owned:
+        return
+    # Query the complete original project, before removing the old meshes.
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    registry.scan_paths_synchronous(["/Game"], force_rescan=True)
+    registry.wait_for_completion()
+    for path in owned:
+        rows[path]["referencers"] = list(lib.find_package_referencers_for_asset(path, False))
+    (root / "catalog.json").write_text(json.dumps(rows), encoding="utf-8")
+
+
 def cook():
     # Use the same selection and freshness checks as the host Python process.
     sys.dont_write_bytecode = True
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-    from tools.voyage_tools.blueprint_import import pending
+    from tools.voyage_tools.blueprint_import import pending, source_dependencies
+    from tools.voyage_tools.mesh_import import MATERIAL_GENERATOR, pending_meshes
     from tools.voyage_tools.project_mod import project_packages
 
     rows = catalog()
-    if pending(rows, plan["steamBuildId"], plan["imports"]):
-        return  # The host must accept updated sources before taking a new copy.
+    if plan["imports"] and pending(rows, plan["steamBuildId"], plan["imports"]):
+        return  # The host must refresh Blueprint sources before taking a new copy.
+    try:
+        needed = pending_meshes(rows, plan["steamBuildId"], plan["meshes"], plan["adopt"])
+    except ValueError:
+        # Let the host report the exact ownership error from this catalog.
+        return
+    if needed:
+        record_material_users(rows, MATERIAL_GENERATOR)
+        return
+    for package, kind in plan["materialStubs"].items():
+        row = rows[package]
+        if (row["generator"] != MATERIAL_GENERATOR or row["role"] != "stub"
+                or row["class"] != "/Script/Engine." + kind):
+            raise ValueError(f"Invalid generated material stub: {package}")
+    for package, source in plan["generated"].items():
+        if source_dependencies(rows[package], package) != set(source["materials"].values()):
+            raise ValueError(f"Unexpected material metadata after reopening {package}")
+        check_mesh(package, source)
     packages = project_packages(root / "Content", rows)
     if unreal.VoyageCookLibrary.cook_packages(packages) != 0:
-        raise RuntimeError("Cooking imported Blueprints failed")
+        raise RuntimeError("Cooking the project packages failed")
 
 
 def save(asset, stub, sources=None, import_edits=""):

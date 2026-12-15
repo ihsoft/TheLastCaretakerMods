@@ -27,6 +27,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Compare Steam builds, build the stock graph or check coverage | [AssetNav updates and maintenance](asset_nav/AGENTS.md#updates-and-maintenance) |
 | Find actor IDs by item, class or cell in a Voyage world save (`.sav`), compare actors or unpack GVAS | [Save inspection](voyage-save.md) |
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
+| Regenerate a project mesh on game updates or validate a packed Nanite mesh | [StaticMeshes in Python builds](release-build.md#derived-staticmeshes) |
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Generate a standalone asset registry from cooked asset JSON | [Asset registry](asset-registry.md) |
 | Supply missing primary asset defaults for a reviewed game build | [Primary asset profile](mappings.md#primary-asset-profile) |

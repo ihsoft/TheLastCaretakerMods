@@ -1,4 +1,4 @@
-"""Install a validated patch or LogicMods candidate as one recoverable operation."""
+"""Install a validated Voyage release and restore all changed files on failure."""
 
 from dataclasses import dataclass
 import os

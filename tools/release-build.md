@@ -32,6 +32,7 @@ examples or shared build/installation contracts:
 | Mod | Candidate producer | Mod index |
 | --- | --- | --- |
 | BoatHUDTotalResources | [Build-BoatHUDTotalResources.ps1](../mods/BoatHUDTotalResources/Build-BoatHUDTotalResources.ps1) | [Index](../mods/BoatHUDTotalResources/AGENTS.md) |
+| BuildableLazarusRack | [build_lazarus_rack.py](../mods/BuildableLazarusRack/build_lazarus_rack.py) | [Index](../mods/BuildableLazarusRack/AGENTS.md) |
 | ContainerLidLabel | [build_container_lid_label.py](../mods/ContainerLidLabel/build_container_lid_label.py) | [Index](../mods/ContainerLidLabel/AGENTS.md) |
 | DonkLiftKeyboardControl | [Build-DonkLiftRelease.ps1](../mods/DonkLiftKeyboardControl/Build-DonkLiftRelease.ps1) | [Index](../mods/DonkLiftKeyboardControl/AGENTS.md) |
 | ElectrifiedBoat | [Build-ElectrifiedBoat.ps1](../mods/ElectrifiedBoat/Build-ElectrifiedBoat.ps1) | [Index](../mods/ElectrifiedBoat/AGENTS.md) |
@@ -66,6 +67,7 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 | --- | --- | --- |
 | [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root` |
 | [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
+| [BuildableLazarusRack](../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
 | [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
 | [MoreMacros](../mods/MoreMacros/BUILD.md) | DML actor and content catalogue | `game_root`, `engine_root` |
 | [HelloMacro](../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
@@ -279,6 +281,77 @@ inputs are unchanged. Projects without the include do not require this profile.
   and `PrimaryAssetName`, then check the [plugin layout and game discovery](../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries).
   A package can be present in the registry without a primary ID.
 
+### Derived StaticMeshes
+
+Project producers can declare how to regenerate an editable Nanite mesh
+and independently require a minimum triangle count in the packed asset.
+The [chamber producer](../mods/BuildableLazarusRack/build_lazarus_rack.py)
+uses both operations.
+
+```python
+mod.derive_static_mesh(MESH, recipe=make_chamber)
+mod.require_static_mesh(MESH, min_nanite_triangles=1)
+candidate = mod.build()
+```
+
+`MESH` is the target `/Game/...` package. The [recipe](../mods/BuildableLazarusRack/chamber_mesh.py)
+receives a `MeshRecipeContext` with the installed `game`, target `package` and
+temporary `work` directory. Return a `MeshSource` with a single-mesh GLB and
+a mapping from material slot names to `/Game` material packages. Optional
+inputs include box collisions, named sockets, a placement floor in
+centimeters and Nanite position precision.
+The [geometry helpers](voyage_tools/mesh_geometry.py) read single-material
+Nanite parts with two UV channels and write a combined GLB with vertex
+colors and normals. The recipe owns part selection and geometry changes.
+
+| Project input | Action during `build()` |
+| --- | --- |
+| Missing | Run the recipe. |
+| `VoyageTools.Generator=StaticMesh` and current `VoyageTools.SteamBuildId` | Cook the saved asset, including local edits. Skip extraction. |
+| Same generator and a different Steam build | Regenerate from the installed game. |
+| Existing unmarked asset | Stop. After reviewing the destination, call `mod.adopt_static_meshes(MESH)` once to regenerate and replace it. |
+| Wrong class, stub, conflicting owner or incomplete tags | Stop and inspect the project input. |
+
+On a current project the editor reads metadata and cooks in one process.
+During refresh the API imports into a disposable copy and reopens the result
+for cook. It accepts only the regenerated packages into the maintained
+project after packed validation. Replaced and removed files are backed up under
+`Tmp/<Mod>/refresh-*/previous/`. A failed refresh stops the build.
+`verify()` requires current inputs and never regenerates them.
+
+On import the mesh records its unique material packages in
+`VoyageTools.SourceDependencies`. Existing project materials keep their
+ownership. For missing materials the API reads the stock class and creates
+editor-only `Material` or `MaterialInstanceConstant` assets with
+`BlueprintText.Role=stub` and `VoyageTools.Generator=StaticMeshMaterial`.
+A missing or unsupported stock asset stops the refresh.
+
+The API retires a previous dependency only when both stub tags match, no
+new binding needs it and Unreal reports references exclusively from the
+meshes being regenerated. An empty reference result preserves the stub.
+Manual stubs and meshes without a previous dependency list require no
+migration. The next regeneration records the list without claiming any
+existing stubs. Meshes and stub changes are accepted or rolled back together.
+
+Editing the recipe alone does not trigger regeneration. To test a revised
+recipe, set aside the saved mesh and build with the target missing.
+Regeneration replaces local edits. For permanent changes, edit the recipe
+or remove `derive_static_mesh` and maintain the asset directly in Unreal.
+
+### Packed StaticMesh checks
+
+Voyage Tools checks the [ray-tracing contract](../docs/voyage-cooked-asset-toolchain-rule.md#shipping-nanite-staticmeshes)
+for shipped Nanite project meshes with RT enabled. This applies even without
+a recipe. Both `build()` and `verify()` read the final UTOC. Missing or
+inconclusive evidence for the selected LOD's vertex buffers blocks the
+candidate. A declared `require_static_mesh` also checks that the mesh ships,
+decodes all Nanite pages and counts triangles in the leaf clusters.
+
+Inspect `containerValidation.staticMeshes` in the build evidence or
+`staticMeshes` in the verification report. Installation of the same ZIP
+uses the [release manifest](release-installation.md#python-candidates)
+without repeating the cook or mesh inspection.
+
 ### Importing editable stock Blueprints
 
 Use `PatchMod.import_blueprint()` for a data-only Actor Blueprint that will
@@ -350,7 +423,7 @@ require additional editor processes.
 Use `mod.refresh_blueprints()` on its own to update sources without a release.
 It returns the project-relative paths it changed, or an empty list when all
 inputs are current. Calling it separately before `build()` adds an editor
-pass. Plain `build()` and `verify()` reject missing or outdated imports.
+pass. Plain `build()` and `verify()` reject missing or outdated Blueprint imports.
 
 If an existing import destination has no source build tag, refresh stops to
 protect authored content. Review the asset and restore its tagged version
