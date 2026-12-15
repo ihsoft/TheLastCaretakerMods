@@ -5,8 +5,10 @@ opening implementation files or full asset JSON. `-Source Game` is the default
 and uses only stock containers even when mods are installed. Pass `-GameRoot`
 only when the installation is outside the configured default location.
 
-For questions that cross stock packages or functions, start with the
-[AssetNav query index](asset_nav/AGENTS.md). Use the focused
+For questions that cross packages or functions, start with the
+[AssetNav query index](asset_nav/AGENTS.md). Select [saved projects](asset_nav/AGENTS.md#saved-projects)
+or [cooked mod snapshots](asset_nav/AGENTS.md#cooked-mods)
+explicitly to include them alongside the game. Use the focused
 queries below to verify a particular export or continue without a catalog.
 
 ## Find an asset or query mappings

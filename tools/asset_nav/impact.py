@@ -11,14 +11,18 @@ _SOURCE = {".py", ".lua", ".ps1", ".cpp", ".h", ".json", ".ini"}
 _ASSET = {".uasset", ".umap"}
 
 
-def _sources(mod):
-    project = mod / "Project"
+def project_assets(project):
     mounts = [("Game", project / "Content")]
     mounts.extend((p.parent.name, p) for p in sorted((project / "Plugins").glob("*/Content")))
     for mount, folder in mounts:
         for path in sorted(folder.rglob("*")):
             if path.suffix.lower() in _ASSET and path.is_file():
                 yield path, "/" + mount + "/" + path.relative_to(folder).with_suffix("").as_posix()
+
+
+def _sources(mod):
+    project = mod / "Project"
+    yield from project_assets(project)
     for folder in (mod, mod / "Build", project / "Source", project / "EditorSupport", mod / "Scripts"):
         paths = folder.glob("*") if folder == mod else folder.rglob("*")
         for path in sorted(paths):

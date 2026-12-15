@@ -1,0 +1,168 @@
+"""Independent cooked snapshots must not leak IDs, old providers or stale results."""
+
+from contextlib import closing, nullcontext, redirect_stderr
+from io import StringIO
+from pathlib import Path
+import sqlite3
+import tempfile
+from types import SimpleNamespace
+import unittest
+from unittest.mock import patch
+
+from tools.asset_nav import cli, editor, projects
+from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
+from tools.asset_nav.tests.test_cli import complete
+from tools.asset_nav.tests.test_logic import function
+from tools.voyage_tools.inspection import PackageInspection
+
+
+def template(name):
+    return dict(Template=dict(ObjectName=name, ObjectPath=f"/Game/{name}.0"))
+
+
+class ModTests(unittest.TestCase):
+    def setUp(self):
+        root = cli.REPO / "Tmp/tools/AssetNav"
+        root.mkdir(parents=True, exist_ok=True)
+        self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir=root)))
+        self.mapping = self.folder / "test.usmap"
+        self.mapping.touch()
+        self.containers = {}
+        self.stock = {
+            "Base": complete("Base", dict(Properties=dict(Label="original"), AssetPathName="/Game/Old.Old"),
+                             function(virtual("OldCall"))),
+            "Old": complete("Old", template("Base")),
+            "Parent": complete("Parent", blueprint("Parent"), {}, dict(function(virtual("Trace")), Name="Start")),
+        }
+        game = SimpleNamespace(steam_build_id="42", open_assets=self.open_assets)
+        self.enterContext(patch.object(cli.Game, "open", return_value=game))
+        self.enterContext(patch.object(cli, "stock_source", return_value=self.reader()))
+        self.enterContext(patch.object(cli, "location", return_value=self.folder))
+        with closing(sqlite3.connect(self.folder / "catalog.sqlite")) as db:
+            cli.prepare(db, cli.identity(self.reader()), set(self.stock))
+            cli.scan(db, self.reader())
+            db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
+
+    def reader(self, path=None):
+        packages = self.containers[path] if path else self.stock
+        return SimpleNamespace(steam_build_id="42", cue_commit="reader", mapping=self.mapping, acl=False,
+                               containers=[path] if path else [], inventory=lambda: set(packages), inspect=packages.get)
+
+    def open_assets(self, path):
+        return nullcontext(self.reader(path))
+
+    def index(self, name, *groups):
+        files = []
+        for i, group in enumerate(groups):
+            path = self.folder / f"{name}-{i}.utoc"
+            for part in (path, path.with_suffix(".ucas")):
+                if not part.exists():
+                    part.touch()
+            self.containers[path] = group
+            files.append(str(path))
+        return cli.index_mod(cli.arguments(["index-mod", name, *files]))
+
+    def query(self, line):
+        return cli.query(cli.arguments(line.split()))
+
+    def test_overrides_replace_entire_packages_and_rebind_stock_and_mod_children(self):
+        self.index("Patch", {"Base": complete("Base", dict(Properties=dict(Label="patch")),
+                                               function(virtual("NewCall")))})
+        self.index("Other", {"Other": complete("Other", template("Base"))})
+        self.assertEqual(self.query("refs Base --all-mods")["total"], 0)
+        self.assertEqual(self.query("callers OldCall --all-mods")["total"], 0)
+        self.assertEqual(self.query("callers newcall --all-mods")["total"], 1)
+        for owner in ("Old", "Other"):
+            r = self.query(f"get {owner} Label --all-mods")
+            self.assertEqual(r["declarations"], [dict(depth=1, value="patch")])
+            self.assertEqual(r["modPackages"]["/Game/Base"], "Patch")
+        self.assertEqual(self.query("get Old Label")["declarations"][0]["value"], "original")
+        self.assertEqual(self.query("refs Base")["total"], 1)
+        self.assertEqual(self.query("find Other")["total"], 0)
+
+    def test_cross_mod_witnesses_and_possible_consumers_survive_conflicts(self):
+        self.index("A", {"A": complete("A", template("Base"))})
+        self.index("B", {"B": complete("B", template("A"))})
+        self.index("C", {"C": complete("a", template("Base"))})
+        report = self.query("mods")
+        self.assertEqual(report["conflicts"], [dict(package="/Game/A", mods=["A", "C"])])
+        self.assertEqual(report["crossModReferences"][0]["providers"], ["A", "C"])
+        with self.assertRaisesRegex(ValueError, "Conflicting providers"):
+            self.query("find Base --all-mods")
+        r = self.query("mod-users Base --depth 2")
+        self.assertEqual({m["mod"]: len(m["hops"]) for m in r["possibleConsumers"]}, {"A": 1, "C": 1, "B": 2})
+        r = self.query("path B Base --mod A --mod B")
+        self.assertEqual([h["example"]["reference"] for h in r["hops"]], ["/Game/A.0", "/Game/Base.0"])
+        self.assertEqual(self.query("users Base --mod A")["total"], 2)
+
+    def test_mod_calls_through_another_container_into_stock_blueprint(self):
+        self.index("New", {"Entry": complete("Entry", blueprint("Entry"), {},
+                                             function(direct("Bridge", "Go", 2)))},
+                   {"Bridge": complete("Bridge", blueprint("Bridge", "Parent"), {},
+                                       dict(function(virtual("Start")), Name="Go"))})
+        r = self.query("callpath Entry Update Start --target-package Parent --mod new")
+        self.assertTrue(r["found"])
+        self.assertEqual([e["target"]["package"] for e in r["results"]], ["/Game/Bridge", "/Game/Parent"])
+        self.assertEqual(self.query("calls Parent Start --mod New")["results"][0]["target"], "Trace")
+
+    def test_failed_reindex_preserves_snapshot_and_changed_input_is_reported(self):
+        self.index("Single", {"A": complete("A")})
+        with self.assertRaisesRegex(ValueError, "Duplicate"):
+            self.index("Single", {"B": complete("B")}, {"B": complete("B")})
+        self.assertEqual(self.query("find Game/A --mod Single")["total"], 1)
+        (self.folder / "Single-0.ucas").write_bytes(b"new")
+        self.assertTrue(self.query("mods")["mods"][0]["stale"])
+        self.index("Fresh", {"Other": complete("Other", template("Base"))})
+        review = self.query("mod-users Base")
+        self.assertIn("Single", review["excludedStale"])
+        self.assertEqual(review["possibleConsumers"][0]["mod"], "Fresh")
+        with redirect_stderr(StringIO()):
+            result = self.query("find Game/A --all-mods")
+        self.assertIn("Single", result["excludedStale"])
+        self.assertEqual(result["mods"], ["Fresh"])
+        with self.assertRaisesRegex(ValueError, "Stale mod"):
+            self.query("find Game/A --mod Single")
+        self.index("Single", {"B": complete("B")})
+        self.assertEqual(self.query("find Game/A --mod Single")["total"], 0)
+        self.assertEqual(self.query("find Game/B --mod Single")["total"], 2)
+
+    def test_saved_project_has_its_own_identity_stubs_and_change_detection(self):
+        self.enterContext(patch.object(projects, "REPO", self.folder))
+        root = self.folder / "mods/Local/Project"
+        for file in ("Content/Entry.uasset", "Plugins/Extras/Content/Entry.umap", "Content/Base.uasset"):
+            path = root / file
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.touch()
+        self.index("Local", {"Other": complete("Other")})
+
+        def read(project, assets, commit):
+            reader = editor.EditorReader(None, None, assets)
+            reader.stubs = ["/Game/Base"]
+            reader.headers = {"/Extras/Entry": [("/ImportMap/3/ObjectName", "import", "/Game/Entry")]}
+            reader.inspect = lambda path: inspected(assets[path][1])
+            return nullcontext(reader)
+
+        def inspected(name):
+            exports = {0: template("Base")} if name == "/Game/Entry" else {0: {}}
+            return PackageInspection(name, 1, {} if name == "/Game/Base" else exports, (), 0)
+
+        with patch.object(editor, "open_project", read):
+            cli.index_project(cli.arguments(["index-project", "--all"]))
+        self.assertEqual(self.query("projects")["projects"][0]["stubs"], ["/Game/Base"])
+        self.assertEqual(self.query("find Entry --mod Local")["total"], 0)
+        r = self.query("path /Extras/Entry Base --project Local")
+        self.assertEqual(r["hops"][0]["example"]["kind"], "import")
+        self.assertEqual(r["distance"], 2)
+        self.assertNotIn("/Game/Base", r["projectPackages"])
+        self.assertEqual(self.query("project-diff Local")["cookedOnly"], ["/Game/Other"])
+        (root / "Content/UnsavedToGit.uasset").touch()
+        self.assertTrue(self.query("projects")["projects"][0]["stale"])
+        with self.assertRaisesRegex(ValueError, "Stale project"):
+            self.query("find Entry --project Local")
+
+    def test_imported_parent_preserves_named_class_and_skips_native_and_local_indices(self):
+        parents = [dict(ObjectName="BlueprintGeneratedClass'Parent_C'", ObjectPath=path)
+                   for path in ("/Game/Parent", "/Script/Engine", "/Game/Parent.1")]
+        editor._class_links({i: dict(SuperStruct=p) for i, p in enumerate(parents)})
+        self.assertEqual([p["ObjectPath"] for p in parents],
+                         ["/Game/Parent.Parent_C", "/Script/Engine", "/Game/Parent.1"])

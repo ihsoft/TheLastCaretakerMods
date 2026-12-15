@@ -1,4 +1,4 @@
-"""Build or query the installed Voyage package graph."""
+"""Build or query the Voyage stock graph and selected cooked mod snapshots."""
 
 import argparse
 from contextlib import closing, ExitStack
@@ -8,7 +8,7 @@ import sys
 from time import monotonic
 
 from . import access as asset_access, operands, compare as asset_compare, graph, interprocedural
-from . import logic, native, properties
+from . import editor, logic, mods, native, overlay, projects, properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -238,6 +238,68 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
     return report
 
 
+def index_mod(args):
+    game = Game.open()
+    folder = location(game.steam_build_id, args.run) / "mods"
+    stock = identity(stock_source(game))
+
+    def collect(db, paths, source):
+        with ExitStack() as stack:
+            readers = mods.ModReader()
+            for path in paths:
+                reader = stack.enter_context(game.open_assets(path))
+                if identity(reader) != dict(stock, containers=[str(path)]):
+                    raise ValueError(f"Reader changed while opening {path}")
+                readers.add(reader)
+            prepare(db, source, readers.inventory())
+            scan(db, readers)
+        report = summary(db)
+        _validate_replacement(db, report)
+        if stock != identity(stock_source(Game.open())):
+            raise ValueError("Stock source changed while indexing the mod")
+        return report
+
+    return mods.publish(folder, args.name, args.containers, stock, collect)
+
+
+def index_project(args):
+    game = Game.open()
+    folder = location(game.steam_build_id, args.run) / "projects"
+    stock = identity(stock_source(game))
+    available = projects.discover()
+    if args.name:
+        key = mods._key(args.name)
+        if key not in available:
+            raise ValueError(f"No Project directory for {args.name}")
+        available = {key: available[key]}
+
+    def collect(db, project, assets, source):
+        prepare(db, source, set(assets))
+        with editor.open_project(project, assets, source["cueCommit"]) as reader:
+            scan(db, reader)
+            reader.finish(db)
+        report = summary(db)
+        if report["total"]:
+            _validate_replacement(db, report)
+        if identity(stock_source(Game.open())) != stock:
+            raise ValueError("Stock source changed during project inspection")
+        return report, reader.stubs
+
+    reports, failed = [], {}
+    for project in available.values():
+        try:
+            reports.append(projects.publish(folder, project, stock, collect))
+        except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
+            if args.name:
+                raise
+            failed[project.parent.name] = str(exc)
+    if not available:
+        raise ValueError("No mod Project directories found")
+    partial = failed or any(r["state"] != "complete" for r in reports)
+    return dict(state="partial" if partial else "complete", steamBuildId=game.steam_build_id,
+                cueCommit=stock["cueCommit"], projects=reports, failed=failed)
+
+
 def compare(args):
     game = Game.open() if args.after is None else None
     after = args.after or game.steam_build_id
@@ -264,34 +326,82 @@ def query(args):
     index = location(game.steam_build_id, args.run) / "catalog.sqlite"
     if not index.is_file():
         raise ValueError(f"Missing graph {index}. Build it with python -m tools.asset_nav")
-    with closing(sqlite3.connect(index.as_uri() + "?mode=ro", uri=True)) as db:
+    with ExitStack() as stack:
+        db = stack.enter_context(closing(sqlite3.connect(index.as_uri() + "?mode=ro", uri=True)))
         db.execute("BEGIN")
         source = check_source(db, game)
-        coverage = dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status"))
-        if args.action in native.ACTIONS or args.action in operands.ACTIONS or args.action == "access":
-            module = operands if args.action in operands.ACTIONS else native
-            if args.action == "access":
-                module = asset_access
-            elif args.action == "effects" or (args.action == "origins" and args.hops):
-                module = interprocedural
-            result = module.query(db, args, game, source)
-            return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
-                        coverage=coverage, **result)
-        if args.action in PROPERTY_ACTIONS or args.action in logic.ACTIONS:
-            module = properties if args.action in PROPERTY_ACTIONS else logic
-            result = module.query(db, args)
-            return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
-                        coverage=coverage, **result)
-        if args.action == "view":
-            if coverage.get("pending"):
-                raise ValueError("Finish scanning pending packages before exporting a graph view.")
-            folder = REPO / "Tmp/tools/AssetNav/views"
-            output = graph.export_view(db, args.names[0], source, coverage, folder)
-            return dict(view=str(output), coverage=coverage)
-        result = graph.query(db, args.action, args.names, kind=args.kind, depth=args.depth,
-                                   limit=args.limit or 20)
+        if args.action in ("projects", "project-users", "project-diff") or getattr(args, "project", None):
+            selected, missing = projects.open_snapshots(
+                stack, index.parent / "projects", args.project, source,
+                inventory=args.action in ("projects", "project-users") and not args.project)
+            if args.action == "projects":
+                result = mods.review(db, selected, project=True)
+            elif args.action == "project-users":
+                result = mods.consumers(db, selected, args.names[0], args.depth, project=True)
+            elif args.action == "project-diff":
+                cooked, = mods.open_snapshots(stack, index.parent / "mods",
+                                              [args.cooked or selected[0].name], source)
+                result = projects.compare(selected[0], cooked)
+            else:
+                return _combined(db, args, game, source, selected, project=True)
+            return dict(action=args.action, steamBuildId=game.steam_build_id, missing=missing, **result)
+        if args.action in ("mods", "mod-users") or args.mod or args.all_mods:
+            inventory = args.action == "mods" or args.all_mods or (args.action == "mod-users" and not args.mod)
+            selected = mods.open_snapshots(stack, index.parent / "mods", args.mod, source, inventory=inventory)
+            if args.action in ("mods", "mod-users"):
+                result = (mods.review(db, selected) if args.action == "mods" else
+                          mods.consumers(db, selected, args.names[0], args.depth))
+                return dict(action=args.action, steamBuildId=game.steam_build_id, **result)
+            excluded = {m.name: m.info["stale"] for m in selected if m.info["stale"]}
+            current = [m for m in selected if not m.info["stale"]]
+            if not current:
+                raise ValueError("No current cooked snapshots. Check mods or run index-mod.")
+            if excluded:
+                print("AssetNav: excluding stale snapshots " + ", ".join(excluded), file=sys.stderr)
+            result = _combined(db, args, game, source, current)
+            if excluded:
+                result["excludedStale"] = excluded
+            return result
+        return _query(db, args, game, source)
+
+
+def _combined(db, args, game, source, selected, *, project=False):
+    templates = args.action in PROPERTY_ACTIONS or args.action == "access"
+    scripts = args.action in logic.ACTIONS or args.action in operands.ACTIONS or args.action in native.ACTIONS
+    owners = overlay.compose(db, selected, graph=not (templates or scripts), templates=templates, project=project)
+    source = dict(source, modOwners=owners, editorProjects=project)
+    result = _query(db, args, game, source)
+    result["projectPackages" if project else "modPackages"] = overlay.referenced_mods(result, owners)
+    result["projects" if project else "mods"] = [m.name for m in selected]
+    return result
+
+
+def _query(db, args, game, source):
+    coverage = dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status"))
+    if args.action in native.ACTIONS or args.action in operands.ACTIONS or args.action == "access":
+        module = operands if args.action in operands.ACTIONS else native
+        if args.action == "access":
+            module = asset_access
+        elif args.action == "effects" or (args.action == "origins" and args.hops):
+            module = interprocedural
+        result = module.query(db, args, game, source)
         return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
-                    coverage=coverage, kind=args.kind, **result)
+                    coverage=coverage, **result)
+    if args.action in PROPERTY_ACTIONS or args.action in logic.ACTIONS:
+        module = properties if args.action in PROPERTY_ACTIONS else logic
+        result = module.query(db, args)
+        return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
+                    coverage=coverage, **result)
+    if args.action == "view":
+        if coverage.get("pending"):
+            raise ValueError("Finish scanning pending packages before exporting a graph view.")
+        folder = REPO / "Tmp/tools/AssetNav/views"
+        output = graph.export_view(db, args.names[0], source, coverage, folder)
+        return dict(view=str(output), coverage=coverage)
+    result = graph.query(db, args.action, args.names, kind=args.kind, depth=args.depth,
+                         limit=args.limit or 20)
+    return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
+                coverage=coverage, kind=args.kind, **result)
 
 
 def positive(value):
@@ -309,6 +419,13 @@ def arguments(argv):
     def command(action, description, names=None, *, bounded=True):
         cmd = commands.add_parser(action, help=description, description=description)
         cmd.add_argument("--run", help="use a named temporary catalog for this Steam build")
+        if action not in ("build", "index-mod", "index-project", "compare", "project-diff"):
+            selected = cmd.add_mutually_exclusive_group()
+            if action not in ("projects", "project-users"):
+                selected.add_argument("--mod", action="append", metavar="ID", help="select a mod snapshot (repeatable)")
+                selected.add_argument("--all-mods", action="store_true", help="use every indexed mod for this build")
+            if action not in ("mods", "mod-users"):
+                selected.add_argument("--project", action="append", metavar="ID", help="select a saved project (repeatable)")
         if bounded:
             cmd.add_argument("--limit", type=positive, help="maximum packages to attempt" if action == "build"
                              else "maximum rows to return (default 20)")
@@ -320,6 +437,22 @@ def arguments(argv):
     mode = build_cmd.add_mutually_exclusive_group()
     mode.add_argument("--retry", action="store_true", help="include failed and partial packages after pending work")
     mode.add_argument("--rebuild", action="store_true", help="start a fresh replacement, discarding any staged pass")
+    add = command("index-mod", "Index or replace one cooked mod snapshot", bounded=False)
+    add.add_argument("name", metavar="ID")
+    add.add_argument("containers", nargs="+", metavar="FILE.utoc")
+    project = command("index-project", "Index saved editor assets without building a mod", bounded=False)
+    scope = project.add_mutually_exclusive_group(required=True)
+    scope.add_argument("name", nargs="?", metavar="ID")
+    scope.add_argument("--all", action="store_true", help="index all local mod projects")
+    command("projects", "List source coverage, marked stubs and shared project paths", bounded=False)
+    users = command("project-users", "Find consumers in saved projects", "package", bounded=False)
+    users.add_argument("--depth", type=positive, default=1)
+    inventory = command("project-diff", "Compare a project's package paths with a cooked mod", bounded=False)
+    inventory.add_argument("project", nargs=1, metavar="ID")
+    inventory.add_argument("cooked", nargs="?", metavar="COOKED_ID")
+    command("mods", "List indexed mods, stock overrides, conflicts and direct cross-mod references", bounded=False)
+    consumers = command("mod-users", "Find possible mod consumers across all indexed providers", "package", bounded=False)
+    consumers.add_argument("--depth", type=positive, default=1, help="maximum reference hops (default 1)")
 
     command("find", "Find packages by name or path fragment", "fragment")
     diff = command("compare", "Compare retained Steam builds and identify mod review candidates")
@@ -382,10 +515,14 @@ def main():
     try:
         if args.action == "build":
             result = build(args.run, args.limit, args.retry, args.rebuild)
+        elif args.action == "index-mod":
+            result = index_mod(args)
+        elif args.action == "index-project":
+            result = index_project(args)
         else:
             result = query(args)
     except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
         print(f"AssetNav: {exc}", file=sys.stderr)
         return 1
     print(json.dumps(result, indent=2))
-    return 2 if args.action == "build" and result["state"] != "complete" else 0
+    return 2 if args.action in ("build", "index-mod", "index-project") and result["state"] != "complete" else 0

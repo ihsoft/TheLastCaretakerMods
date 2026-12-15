@@ -10,7 +10,7 @@ import tempfile
 
 
 TYPED_PATH = re.compile(r"[\w.]+\'(/[^']+)\'")
-KINDS = ("object", "soft", "typed", "table")
+KINDS = ("object", "soft", "typed", "table", "import", "soft-path")
 
 
 def _fields(value, pointer=""):
@@ -180,6 +180,10 @@ def export_view(db, name, source, coverage, folder):
             links.append([src, dst, []])
         links[-1][2].append([ordinal, field, kind, selector])
     data = dict(build=source["steamBuildId"], coverage=coverage, start=start, nodes=nodes, links=links)
+    if "modOwners" in source:
+        owners = source["modOwners"]
+        prefix = "Project · " if source.get("editorProjects") else ""
+        data["mods"] = {key: prefix + owners[path.casefold()] for key, path, _ in nodes if path.casefold() in owners}
     payload = json.dumps(data, separators=(",", ":")).encode()
     encoded = base64.b64encode(gzip.compress(payload, compresslevel=3, mtime=0)).decode()
     template = Path(__file__).with_suffix(".html").read_text(encoding="utf-8")

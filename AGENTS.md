@@ -23,6 +23,12 @@ When a mod decision depends on the installed game, use the
 
 - Before overriding a shared asset, check [consumers and instance overrides](tools/asset_nav/AGENTS.md#assets-and-instances)
   with `users` and `get`. For UI, identify the owning widget and instance.
+- During development, use [saved projects](tools/asset_nav/AGENTS.md#saved-projects)
+  with `--project ID` or `project-users`, even before a mod builds. Check
+  `projects` for stale inputs and marked stubs. A project path alone cannot prove a release conflict.
+- For [cooked mods](tools/asset_nav/AGENTS.md#cooked-mods), check `mods` for coverage and
+  conflicts, then `mod-users` for possible consumers. Add `--mod ID` to trace
+  a specific build alongside stock. Verify the actual containers and load order separately.
 - To locate [Blueprint behavior](tools/asset_nav/AGENTS.md#blueprint-behavior),
   trace callers, field reads and writes. Before relying on a helper, check
   arguments, result `origins`, indirect `effects`, event entry and branches.

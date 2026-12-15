@@ -3,12 +3,30 @@
 From the repository root use the [Voyage Tools Python environment](../release-build.md#python-builds).
 Run `python -m tools.asset_nav` followed by one query below. Replace uppercase
 arguments and append `--help` for options. **Omitting the command starts a build.**
-Queries cover the installed game's stock assets. Use a full virtual package
+Asset queries default to the installed game's stock assets. Use a full virtual package
 path if a short name is ambiguous. Open a linked example only as needed.
 
 Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
 and relevant code. No rebuild is required for research. Verify runtime behavior separately.
+
+## Saved projects
+
+| Question | Query | Example |
+| --- | --- | --- |
+| Which source projects need indexing? | `projects` lists missing and stale snapshots, marked stubs and overlapping paths | [Coverage](examples/projects.md#coverage-and-stubs) |
+| How do I read saved assets before a build? | `index-project ID` or `index-project --all`, then append `--project ID` to queries | [Index a project](examples/projects.md#index-a-project) |
+| Who references this package in source? | `project-users PACKAGE --depth 2` or repeat `--project ID` to trace selected projects together | [Source dependencies](examples/projects.md#follow-source-dependencies) |
+| Did a path ship in this build? | `project-diff ID [COOKED_ID]` compares virtual package names with a cooked snapshot | [Inventory comparison](examples/projects.md#compare-package-inventories) |
+
+## Cooked mods
+
+| Question | Query | Example |
+| --- | --- | --- |
+| Which mod builds are indexed, stale or in conflict? | `mods` lists containers, stock overrides, duplicate providers and direct cross-mod references | [Review](examples/mods.md#review-providers) |
+| Which mods might use a package? | `mod-users PACKAGE --depth 2` searches across indexed providers, including conflicting ones | [Consumers](examples/mods.md#review-providers) |
+| How do I refresh a mod? | `index-mod ID FILE.utoc` with all its cooked containers in one invocation | [Index a build](examples/mods.md#index-a-build) |
+| How do I trace from mod to game? | Append `--mod ID` (repeatable) or `--all-mods` to an asset, Blueprint, reflection or view query | [Combined queries](examples/mods.md#query-a-selection) |
 
 ## Assets and instances
 

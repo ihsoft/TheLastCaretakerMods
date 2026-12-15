@@ -2,6 +2,10 @@
 
 [AssetNav query index](AGENTS.md)
 
+Use [index-project](examples/projects.md#index-a-project) for saved editor assets
+or [index-mod](examples/mods.md#index-a-build) for independent cooked snapshots.
+Stock builds and comparisons leave these snapshots separate.
+
 ## Stock package catalog
 
 ```powershell

@@ -21,6 +21,8 @@ including when a guide shows an older direct `.ps1` invocation.
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
 | Identify who owns a stock behavior or choose a follow-up query | [AssetNav query index](asset_nav/AGENTS.md) |
+| Explore saved Unreal projects before cooking, find source dependencies or compare shipped paths | [AssetNav saved projects](asset_nav/AGENTS.md#saved-projects) |
+| Index cooked mods, find affected mods or check conflicting overrides | [AssetNav cooked mods](asset_nav/AGENTS.md#cooked-mods) |
 | Find dependencies, consumers, stored values, overrides and widget instances | [AssetNav assets and instances](asset_nav/AGENTS.md#assets-and-instances) |
 | Trace Blueprint calls, delegates, arguments, branches, results and indirect writes | [AssetNav Blueprint behavior](asset_nav/AGENTS.md#blueprint-behavior) |
 | Find reflected signatures, native calls and subscription sites | [AssetNav reflection and native code](asset_nav/AGENTS.md#reflection-and-native-code) |

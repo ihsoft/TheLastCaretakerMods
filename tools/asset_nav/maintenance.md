@@ -7,6 +7,10 @@
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](../voyage_tools/inspection.py) |
 | Package entry point | [`__main__.py`](__main__.py) |
 | CLI, source checks, schema upgrades, batches and publication | [cli.py](cli.py) |
+| Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
+| Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
+| Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
+| Temporary combined queries, ID remapping and package ownership | [overlay.py](overlay.py) |
 | Cross-build evidence and local mod review | [compare.py](compare.py) and [impact.py](impact.py) |
 | Reference extraction, traversal and offline snapshots | [graph.py](graph.py) and [HTML template](graph.html) |
 | Local fields, template resolution, effective values and search | [properties.py](properties.py) |

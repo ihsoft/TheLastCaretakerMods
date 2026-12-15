@@ -56,6 +56,10 @@ failure handling.
 | Unpack a compressed Voyage world slot to GVAS | `voyage_save.py unpack` | [Unpack](voyage-save.md#unpack) |
 | Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
 | Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
+| Index saved Unreal assets without a build or installation | `python -m tools.asset_nav index-project ID` or `index-project --all` | [Project catalogs](asset_nav/examples/projects.md#index-a-project) |
+| Find source dependencies, inspect stubs and compare project and build inventories | `python -m tools.asset_nav projects`, `project-users PACKAGE`, `project-diff ID` or append `--project ID` to an asset query | [AssetNav saved projects](asset_nav/AGENTS.md#saved-projects) |
+| Index a cooked mod or refresh its snapshot | `python -m tools.asset_nav index-mod ID FILE.utoc [FILE.utoc ...]` | [Mod catalogs](asset_nav/examples/mods.md#index-a-build) |
+| Review conflicts and consumers across mods or query selected providers | `python -m tools.asset_nav mods`, `mod-users PACKAGE` or append `--mod ID` to an asset query | [AssetNav cooked mods](asset_nav/AGENTS.md#cooked-mods) |
 | Search stock dependencies and consumers, trace a path or inspect a link | `python -m tools.asset_nav find/refs/users/path/evidence/unresolved` | [AssetNav graph](asset_nav/examples/assets.md#stock-asset-graph) |
 | Inspect stock exports, resolve properties or search for overrides | `python -m tools.asset_nav objects/props/get/search` | [AssetNav properties](asset_nav/examples/assets.md#stock-asset-properties) |
 | Find candidate field paths to a widget instance | `python -m tools.asset_nav access <root-package> <target-package>` | [AssetNav instance access](asset_nav/examples/widgets.md#instance-access-paths) |

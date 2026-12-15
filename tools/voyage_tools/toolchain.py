@@ -28,7 +28,7 @@ RETOC_ORIGIN = "https://github.com/ihsoft/retoc.git"
 RETOC_UPSTREAM = "https://github.com/trumank/retoc.git"
 RETOC_REF = "refs/tags/v0.1.5-rc4"
 # UE 5.8 FastGeo, retained ray-tracing fields and ownerless field paths.
-CUE_REF = "7fed47ddce947e9ed64a61c7efeb56bfdc68c432"
+CUE_REF = "8ebf6c340cd93690dabf7d8bbacf2e0b3f8255ec"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 

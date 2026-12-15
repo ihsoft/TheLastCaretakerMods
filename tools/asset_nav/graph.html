@@ -64,14 +64,14 @@ async function openGraph() {
   const data=await new Response(stream).json();
   const nodes=new Map();
   for (const [id,path,status] of data.nodes) {
-    nodes.set(id,{id,path,status,name:path.split("/").pop(),input:[],output:[]});
+    nodes.set(id,{id,path,status,mod:data.mods?.[id],name:path.split("/").pop(),input:[],output:[]});
   }
   for (const link of data.links) {
     nodes.get(link[0]).output.push(link);
     nodes.get(link[1]).input.push(link);
   }
   const number=n=>n.toLocaleString("en-US");
-  const label=n=>n.name+(n.status==="ok"?"":" · "+n.status);
+  const label=n=>n.name+(n.mod?" · "+n.mod:"")+(n.status==="ok"?"":" · "+n.status);
   $("stats").textContent=number(nodes.size)+" packages  /  "+number(data.links.length)+" links";
   $("notes").textContent="Steam build "+data.build+" · Only links between indexed packages are shown. "+
     number(data.coverage.partial||0)+" packages were partially read and "+number(data.coverage.failed||0)+" could not be read. Dynamic links may be missing.";
@@ -83,9 +83,9 @@ async function openGraph() {
   }
   function evidence([a,b,refs]) {
     const panel=$("proof");
-    panel.replaceChildren(el("p",nodes.get(a).name+" → "+nodes.get(b).name));
+    panel.replaceChildren(el("p",label(nodes.get(a))+" → "+label(nodes.get(b))));
     for (const [ordinal,field,kind,selector] of refs) {
-      panel.append(el("small","Export "+ordinal+" · "+kind),el("code",field+" → "+nodes.get(b).path+selector));
+      panel.append(el("small",(ordinal<0?"Package header":"Export "+ordinal)+" · "+kind),el("code",field+" → "+nodes.get(b).path+selector));
     }
     panel.scrollTop=0;
     panel.scrollIntoView({block:"nearest"});
@@ -122,7 +122,7 @@ async function openGraph() {
   }
   function render(){
     const n=nodes.get(Number(location.hash.slice(1)))||nodes.get(data.start);
-    $("state").textContent="Selected package · "+n.status;
+    $("state").textContent="Selected package · "+(n.mod||"Stock")+" · "+n.status;
     $("name").textContent=n.name;
     $("full").textContent=n.path;
     $("proof").replaceChildren();
@@ -135,7 +135,7 @@ async function openGraph() {
     const list=$("matches");
     list.replaceChildren();
     if(!q)return;
-    const hits=[...nodes.values()].filter(n=>n.path.toLowerCase().includes(q));
+    const hits=[...nodes.values()].filter(n=>n.path.toLowerCase().includes(q)||n.mod?.toLowerCase().includes(q));
     hits.sort((a,b)=>a.name.length-b.name.length);
     for(const n of hits.slice(0,50)){
       const option=el("button",label(n));
