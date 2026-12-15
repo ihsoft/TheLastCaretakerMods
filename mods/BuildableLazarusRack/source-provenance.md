@@ -8,14 +8,31 @@ with the retained pod seat to a transparent 512 × 512 image. The Unreal
 resource importer created the saved Texture2D. Revisit the icon when the
 compact rack silhouette or its source meshes change.
 
-`SM_CompactLazarusRack` uses the rack body, vent, pump, cable shoes, cabling
-and central pod seat from the same build. The source is the Nanite geometry
-of the meshes assembled by `BP_Module_Lazarus_Rack` under
-`/Game/Blueprints/Modules/Utility/HumanGrowing`. The chamber moves down
-107.5 cm. The seat is cut from the platform with its stock UVs and vertex
-colors. The editor material placeholders carry the stock object paths
-used by the mesh. The installed game supplies those materials. The simple
-colliders and named mesh sockets are mod-authored.
+## Compact chamber mesh
+
+The [recipe](chamber_mesh.py) reads the Nanite meshes and component
+transforms of `/Game/Blueprints/Modules/Utility/HumanGrowing/BP_Module_Lazarus_Rack`.
+It lowers the body, pump and vent assemblies by 107.5 cm. It clips the root
+platform at that height and keeps the connected seat under the pod axis.
+If the cut no longer produces 3,864 triangles, inspect the new topology
+before changing the selection. Preserve both UV channels, vertex colors
+and normals at the cut.
+
+The recipe follows each component's material override when present.
+The platform currently needs its root override because the underlying mesh
+uses the engine grid material. The four current material paths resolve to
+editor stubs during authoring and to the real materials in Voyage. The
+[mesh importer](../../tools/release-build.md#derived-staticmeshes) manages
+missing and obsolete generated stubs when the stock bindings change.
+After a game update, inspect their alignment on the chamber and seat.
+
+The mod supplies 14 collision boxes around the open bay, the `PodCapture`
+and `PodLocation` mounts, and the `Electricity` and `FreshWater` sockets.
+The recipe requests a placement floor at local Z = 0 cm. Voyage Tools
+measures the compiled bounds to calculate the necessary adjustment.
+See [mesh authoring](BUILD.md#compact-chamber-mesh) for refresh behavior.
+
+## Editor declarations
 
 The Voyage editor declarations describe selected reflected properties and
 calls used by the station. The stock rack's generated class overrides its
@@ -33,15 +50,35 @@ and a power flag. `VoyagePersistentSubsystem.OnActorAttached` and
 The latter events are world-wide. Preserve the [owner filters and initial
 child check](ARCHITECTURE.md#update-schedule) regardless of load order.
 
-`RackItemReference.h` declares only the editor identity of the external
-`VoyageItem` class and its data-asset parents. The reference-only asset at
-`/Game/Data/Assets/Modules/DA_Item_Module_LazarusRack_Location_Only` lets the
-chamber serialize `VoyageModuleComponent.ItemAsset`. Steam 27024100 mappings
-identify this as an ObjectProperty. The placeholder is marked
-`BlueprintText.Role=stub`. The producer replaces
-that package with the patched stock item and validates the resulting properties
-and chamber reference. Recheck the field, external class identity and stock
-item path when updating the supported game build.
+## Skill and item
+
+The [skill and item](ARCHITECTURE.md#research-and-construction) are saved
+Unreal DataAssets reconstructed from the Steam 27024100 game properties
+and the accepted rack overrides in UE 5.8. The editor mirrors in
+[RackItemReference.h](Project/EditorSupport/Source/Voyage/RackItemReference.h)
+use the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
+The item keeps the stock explicit false for `bIsRecyclable`. Its editor
+default is true so the cook writes the false value.
+
+The stock `/Game/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default`
+has native parent `VoyageCraftingLocationGenerator` and declares the double
+`MaxRange`. Its editor stub supplies that class and property. The item
+owns a generator instance. Voyage supplies the real class at runtime.
+The module category and seven part references also use editor stubs.
+Keep these dependencies marked `BlueprintText.Role=stub`.
+
+Before release, review the two stock packages with
+[AssetNav](../../tools/asset_nav/AGENTS.md#assets-and-instances) and the
+[asset reader](../../tools/release-build.md#read-game-and-candidate-assets).
+Check the declarations against the current mapping and generator class.
+Update changed stock fields on a working copy, retaining the mod's skill
+unlock and item grant, icon, description, recipes, placement, spawn class,
+dismantling flag and durations. Recheck the category, part paths, stock
+names and primary IDs. Review the saved DataAssets and accept the source
+update before building. Compare the cooked item, owned generator and skill
+with those decisions. Stop on unrepresented changes or a failed refresh.
+
+## Chamber effects
 
 The editor-only `BP_Module_Human_Pod` declares the stock `FillTank` timeline,
 `SM_LazarusPod_Human`, and `SM_LazarusPod_Human_Window`. The stock timeline's
@@ -101,5 +138,5 @@ identity, widget lifecycle and font path after relevant game updates.
 The skill and rack item's descriptions are mod-authored FText with namespace
 `BuildableLazarusRack` and key `SeedStorageDescription`. In Steam 27024100 the
 skill uses `ST_Modules_Utility.Module_LazarusRack_Desc`, while the item has no
-serialized description. The producer replaces/adds the field and checks both
-packed values. The shared stock string table remains unchanged.
+serialized description. Both saved assets own the description. The skill
+name still uses `ST_Modules_Utility.Module_LazarusRack_Name` from the game.

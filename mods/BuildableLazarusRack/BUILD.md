@@ -9,28 +9,55 @@ same content directory. See [asset provenance](source-provenance.md) for
 stock paths and editor declarations. The native Voyage module belongs to
 the game. Editor stand-ins must stay out of the installed container.
 
+Use [PatchMod.copy_project](../../tools/release-build.md#voyage-primary-assets)
+to prepare the working copy with the shared Voyage primary asset declarations.
+Open the [skill and item](ARCHITECTURE.md#research-and-construction) in a
+separate [DataAsset workspace](../../tools/blueprint-workspace.md#edit-an-existing-dataasset).
+The item's owned `BP_CraftingLocationGenerator_Default_C_0` holds `MaxRange`
+in centimeters. Review the saved properties and accept only the intended
+files before building. Use the [refresh procedure](source-provenance.md#skill-and-item)
+when updating the skill and item. Their review remains manual.
+
+## Compact chamber mesh
+
+The [producer](build_lazarus_rack.py) declares a [mesh recipe](chamber_mesh.py)
+for `SM_CompactLazarusRack`. Voyage Tools regenerates the mesh when it is
+missing or its source Steam build changes. Review the [stock inputs and
+seat cut](source-provenance.md#compact-chamber-mesh) if a refresh fails.
+
+For local tests, edit the saved mesh and preserve its metadata. To make
+the change survive regeneration, update `make_chamber` or remove the
+`derive_static_mesh` declaration and maintain the mesh in the editor.
+Keep `require_static_mesh` for the packed geometry check. See the
+[refresh rules](../../tools/release-build.md#derived-staticmeshes) for
+testing recipe changes and handling an unmarked mesh.
+
 ## Build and install
 
-Run the [producer](build_lazarus_rack.py) from the repository root with
-Python 3 and Unreal Engine 5.8.
+Complete the [Voyage Tools setup](../../tools/release-build.md#prepare-a-checkout)
+with both game and engine paths. Run from the repository root.
 
-```powershell
-python -B mods/BuildableLazarusRack/build_lazarus_rack.py --allow-dirty-source
+```text
+python -B -m mods.BuildableLazarusRack.build_lazarus_rack
 ```
 
-The producer cooks five owned packages, patches the stock engineering
-skill and rack item, then checks the final container. It compares both
-data assets and checks the actor's item identity, ports, process, effects,
-mesh mounts, collision and placement floor. It also decodes the packed
-Nanite geometry and checks the ray-tracing proxy and rendering LOD.
-Use `--game-root` or `--engine-root` for nonstandard installations.
+Voyage Tools discovers and cooks the saved project packages, skips
+`BlueprintText.Role=stub` assets and checks the packed inventory. Expect
+the five chamber packages plus the skill and item. Before producing the ZIP,
+Voyage Tools [checks the packed mesh](../../tools/release-build.md#packed-staticmesh-checks).
+The chamber requires a successful Nanite decode with at least one triangle.
 
-The output lists the ZIP and manifest under `Tmp/BuildableLazarusRack/`.
-Close Voyage and pass that manifest to the [installer](../../tools/release-installation.md).
+Close Voyage and pass the returned `releaseManifestPath` to the
+[Python installer](../../tools/release-installation.md#python-candidates).
+For a local candidate built with uncommitted changes use
 
-```powershell
-python -B tools/run_powershell.py tools/Install-VoyageRelease.ps1 -ReleaseManifest '<release-manifest.json>' -ExpectedMod BuildableLazarusRack -AllowDirtySource
+```text
+python -B -m tools.voyage_tools.install --release-manifest '<releaseManifestPath>' --allow-dirty-source
 ```
+
+Use `--validate-only` to check the candidate without changing the game.
+The shared installer deploys `BuildableLazarusRack_P.pak`, `.utoc` and
+`.ucas` together under `Voyage/Content/Paks/`.
 
 ## In-game check
 

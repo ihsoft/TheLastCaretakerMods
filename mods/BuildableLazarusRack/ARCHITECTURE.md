@@ -2,12 +2,13 @@
 
 ## Research and construction
 
-The tier 21 engineering skill costs four points. The producer replaces the
-skill's horn grant with the existing location-only Lazarus Rack item,
-gives both assets the compact rack icon and description, and assigns the
-item a placement generator with a 20 m trace. Construction takes 10 seconds
-and dismantling takes 5 seconds. The construction and repair recipes use
-separate part counts in [the producer](build_lazarus_rack.py).
+The [engineering skill](Project/Content/Data/Assets/Skill/Modules/DA_Skill_Engineering_Lazarus_Rack.uasset)
+unlocks the [rack item](Project/Content/Data/Assets/Modules/DA_Item_Module_LazarusRack_Location_Only.uasset)
+at tier 21 for four points. Both DataAssets replace existing packages at
+their original game paths and share the compact rack icon and description.
+The item owns the construction and repair recipes, ten-second build,
+five-second dismantle and a placement generator with a 20 m trace.
+Edit these values in the [project](BUILD.md#sources).
 
 The item spawns `BP_LazarusSeedChamber`, an independent `VoyageModuleActor`.
 Its native `ModuleComponent.ItemAsset` points back to the same patched item
@@ -16,6 +17,13 @@ rear resource ports and lower and upper pod mounts. Its placement bounds
 meet the collision feet at floor level. No switch, growth console or feed
 containers are needed. The mod leaves the facility Blueprint and its growth
 logic intact.
+
+The actor references the [compact mesh](source-provenance.md#compact-chamber-mesh)
+directly. Its Nanite geometry, collision and sockets ship in the mod.
+The four surface materials, ring meshes, ring materials and particle systems
+resolve in Voyage. The packed mesh needs usable ray-tracing geometry for
+the fabricator preview. The [producer](BUILD.md#build-and-install) also
+requires a complete Nanite decode.
 
 Keep the compact chamber outside the `VoyageLazarusRack` hierarchy. The
 stock pod recognizes that parent and can refrigerate or feed a human on
