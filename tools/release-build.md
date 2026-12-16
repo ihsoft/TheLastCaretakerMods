@@ -41,7 +41,7 @@ examples or shared build/installation contracts:
 | MoreMacros | [build_more_macros.py](../mods/MoreMacros/build_more_macros.py) | [Index](../mods/MoreMacros/AGENTS.md) |
 | Railgun | [build_railgun.py](../mods/Railgun/build_railgun.py) | [Index](../mods/Railgun/AGENTS.md) |
 | ScopeFix | [build_scope_fix.py](../mods/ScopeFix/build_scope_fix.py) | [Index](../mods/ScopeFix/AGENTS.md) |
-| StableGyro | [Build-StableGyro.ps1](../mods/StableGyro/Build-StableGyro.ps1) | [Index](../mods/StableGyro/AGENTS.md) |
+| StableGyro | [build_stable_gyro.py](../mods/StableGyro/build_stable_gyro.py) | [Index](../mods/StableGyro/AGENTS.md) |
 | VoyageAutoLoader | [Build-VoyageAutoLoader.ps1](../mods/VoyageAutoLoader/Build-VoyageAutoLoader.ps1) | [Index](../mods/VoyageAutoLoader/AGENTS.md) |
 
 The selected producer owns its fingerprint and provenance gates; a development
@@ -68,6 +68,7 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 | [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root` |
 | [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
 | [BuildableLazarusRack](../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
+| [StableGyro](../mods/StableGyro/BUILD.md) | Project patch with a [stock DataAsset](#importing-editable-stock-dataassets), derived mesh and INI | `game_root`, `engine_root` |
 | [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
 | [MoreMacros](../mods/MoreMacros/BUILD.md) | DML actor and content catalogue | `game_root`, `engine_root` |
 | [HelloMacro](../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
@@ -285,7 +286,7 @@ inputs are unchanged. Projects without the include do not require this profile.
 
 Use `mod.import_data_asset(package)` to keep an editable copy at the stock
 package path. Declare changes that must survive a game update in the builder.
-In this example, the replacement
+For example, the [StableGyro producer](../mods/StableGyro/build_stable_gyro.py)
 changes which class the game spawns when the item is placed.
 
 ```python

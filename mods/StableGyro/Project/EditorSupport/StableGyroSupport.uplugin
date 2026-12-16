@@ -5,8 +5,7 @@
   "FriendlyName": "StableGyro editor support",
   "CanContainContent": false,
   "Modules": [
-    {"Name": "Voyage", "Type": "Runtime", "LoadingPhase": "Default"},
-    {"Name": "VoyageItemPatchEditor", "Type": "Editor", "LoadingPhase": "Default"}
+    {"Name": "Voyage", "Type": "Runtime", "LoadingPhase": "Default"}
   ],
   "Plugins": [{"Name": "EnhancedInput", "Enabled": true}]
 }

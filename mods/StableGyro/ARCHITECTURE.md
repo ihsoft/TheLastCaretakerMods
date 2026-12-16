@@ -21,7 +21,7 @@ the player's camera.
 The maintained project and supported commands are described in [BUILD.md](BUILD.md).
 The gameplay Blueprints, settings parser and compass widgets are authored source.
 Native declarations under `Project/EditorSupport/Source/Voyage/` and the shared
-[item profile](../../tools/voyage-item-patch.md) provide editor dependencies,
+[item profile](../../tools/VoyageItemPatch/Profile-26971318/) provide editor dependencies,
 preserving `/Script/Voyage` identities and Runtime classification for game
 references. The project has no C++ modules or targets; native plugins do not ship.
 
@@ -36,11 +36,10 @@ with native parent `/Script/Voyage.VoyageVehicleGyroCopter`. Only
 `/Game/Data/Assets/Modules/DA_Item_Module_GyroCopter.DroppedActor` selects the
 mod child. Do not relocate or replace the stock parent implementation.
 
-The saved item is the authority for its state. Export its full DataAsset state
-through BPT into a temporary workspace for editing and review.
-Use [item authoring](BUILD.md#item-authoring) for ordinary
-edits. `Build/Item.patch.json` retains the intended stock-to-mod replacement for
-explicit game-data refresh; it is not applied by ordinary builds.
+The saved item owns the current editor state. For [item authoring](BUILD.md#item-authoring),
+export it through BPT into a temporary workspace. The [producer](build_stable_gyro.py)
+declares the stock class precondition and the replacement to apply when
+the item is missing or belongs to another Steam build.
 
 ## Graph organization
 
@@ -90,32 +89,25 @@ reference.
 
 ## Release serialization
 
-The release inventory in `Build-StableGyro.ps1` explicitly selects the gameplay
-Blueprints, settings parser, compass and map UI, map overlay data and composite
-material, reset input action, keyboard mapping context, Gyro item DataAsset
-and one plate mesh. The stock item
-and mapping context keep their override identities; the child remains under
-`/Game/Mods/StableGyroCtrl/`. Filesystem moves must preserve these runtime paths.
+The [project producer](build_stable_gyro.py) ships the saved project assets
+except dependencies marked `BlueprintText.Role=stub`. The stock item and
+keyboard mapping context keep their override identities. The child remains
+under `/Game/Mods/StableGyroCtrl/`. The asset named `ModActor` is a flight
+helper inside this patch. It does not require DML.
 
-The explicit item updater compares the cooked item against a freshly extracted
-original, allowing only the `Build/Item.patch.json` replacement of `DroppedActor`.
-Ordinary builds check the recorded source build before reuse; recipe changes
-must be applied explicitly by their author. Plate
-extraction, splitting and import are checked during explicit plate updates.
-The shared importer reopens the saved mesh and resolves its material bindings.
-Editor dependency stubs are excluded.
-Source refresh and build commands belong to [BUILD.md](BUILD.md).
+The item import preserves its owned crafting generator and placement
+validator. Compare all decoded exports with stock on refresh, allowing only
+the declared `DroppedActor` replacement. The [source updates](BUILD.md#source-updates)
+also cover the editable mooring plate.
 
+All project packages use [unversioned headers and tagged properties](../../tools/release-build.md#maintained-unreal-projects)
+in one cook. In particular, the native HUD mirrors expose only part of the
+shipping schema. Preserve named inherited overrides for
 `WBP_StableGyroCompassDisplay`, `WBP_StableGyroMinimapDisplay`,
-`WBP_StableGyroMapScreen` and `DA_StableGyroMap` use tagged properties.
-Their inherited overrides must be saved with property names because
-the editor's native HUD mirrors are partial declarations, not the full shipping
-serialization schema. Other packages use the ordinary unversioned cook.
-The shared producer owns separate staging of these batches. Final-container
-readback with the current game mappings must
-resolve the display CDO's property as `TickFrequency=EWidgetTickFrequency::Never`.
-Do not change the global `CanUseUnversionedPropertySerialization` setting to
-achieve this; editor object duplication also needs that capability.
+`WBP_StableGyroMapScreen` and `DA_StableGyroMap`. When changing serialization,
+read the display CDO back from the final container with current mappings and
+confirm `TickFrequency=EWidgetTickFrequency::Never`.
+Keep `CanUseUnversionedPropertySerialization` available for editor object duplication.
 
 ## Camera compass
 
@@ -510,32 +502,24 @@ Gyro's small mooring socket and Hook Cable configuration, rather than the ship's
 Mooring Cable actor. Native socket registration and cable reeling enumerate the
 actor's socket components, so the extra pair needs no separate winch loop.
 
-The stock `MooringPlate` is a separate decorative component whose mesh contains
-both sides together. It is not part of the frame mesh or two selectable material
-sections. The separate updater selects whole faces from its full decoded Nanite
-leaf geometry through the [shared GLB selector](../../tools/glb-tools.md#select-whole-triangles):
-positive Unreal Y, corresponding to mesh-local glTF positive Z. It retains that
-half as one complete editor mesh, preserving the original pivot. Four components reuse
-the maintained mesh with the stock component material override and no collision.
-The updater delegates mesh import to the shared
-[StaticMesh tools](../../tools/static-mesh-assets.md) with `-OutputKind Uncooked -ProjectFile <working-project>`,
-then accepts the complete package in the maintained project. The retained name
-`StableGyroMooringPlatePositiveY` identifies the source half, not an instance side.
-The mod's project cook supplies the runtime mesh. It uses native
-Nanite with all input triangles retained, zero trim error, position precision
-`4`, normal precision `8`, and implicit tangents. A separate 25% triangle
-fallback supplies the ray-tracing proxy. This reduces that representation's
-geometry budget without reducing the full-detail Nanite input.
-The inherited paired plate is hidden only in four-port mode.
+The stock `MooringPlate` component uses one decorative mesh for both sides.
+The [plate recipe](mooring_plate.py) reads the component's mesh and material
+override from the stock Gyro Blueprint. The stock slot contains
+`WorldGridMaterial`. The component supplies the visible `Gyrocopter_Seat_p1`.
+Keep that game material on the imported mesh. Four components reuse it with
+collision and overlap generation disabled. Hide the inherited pair only in
+four-port mode.
 
-Preserve source corner normals, UV0..3, vertex colors and material bindings when
-splitting the full decoded Nanite geometry. Do not delete zero-area faces or
-invent source tangents. The shared selector copies the selected corner attributes
-directly, without a Blender roundtrip or normal recalculation. The source has no tangent
-stream; the importer retains normals, while the native builders derive the
-required fallback tangent basis. The stock mesh slot names `WorldGridMaterial`;
-visible `Gyrocopter_Seat_p1` comes from the component override. Derived components
-retain NoCollision and disabled overlap generation.
+Select whole faces on the positive Unreal Y side of the full Nanite leaf
+geometry. Keep the original pivot. Stop if triangles cross the plane or the
+two halves cannot be separated. `StableGyroMooringPlatePositiveY` names the
+source half regardless of the side of each instance. Preserve distinct
+corners, zero-area faces, normals, colors and UV0..3. The source has no
+explicit tangents. Unreal derives the fallback tangent basis.
+
+Keep all input triangles with zero trim error, position precision `4`,
+normal precision `8` and implicit tangents. The 25% triangle budget
+applies only to the fallback used for ray tracing.
 
 The material chain `Gyrocopter_Seat_p1 -> Gyrocopte_Master_Hull ->
 /Game/ModulesAnimations/Common/Materials/M_Modules` has a connected
@@ -565,13 +549,13 @@ them as component templates owned by stock `K2Node_AddComponent` nodes so
 ordinary editor compilation retains them and the deferred creation functions
 can copy the authored mesh, material, collision and socket settings at runtime.
 
-Replacement keeps package identities and Blueprint references, with a backup
-of changed source files; it does not merge previous LOD, collision or socket data.
-The project requires DX12/SM6 and ray tracing enabled to retain the requested
-representations during cook. Preserve every emitted bulk companion. Ordinary
-builds cook the accepted editor mesh without a separate representation validator.
-The shared [cooking knowledge](../../docs/static-mesh-cooking-knowledge.md)
-describes representation boundaries when a rendering investigation needs them.
+Regeneration replaces the editor mesh at its existing package identity.
+Previous LOD, collision and socket data do not carry over. Keep DX12/SM6
+and ray tracing enabled and preserve all bulk companions. Every build
+[checks the packed mesh](../../tools/release-build.md#packed-staticmesh-checks)
+for decoded Nanite triangles and usable ray-tracing buffers. See the
+[representation boundaries](../../docs/static-mesh-cooking-knowledge.md)
+when investigating rendering.
 
 Sockets and bases move together along the frame tubes: the original pair moves
 5 cm forward and the added pair sits 40 cm behind the original positions. The
@@ -639,9 +623,8 @@ alone does not disconnect its saved cable; native disconnect must run first.
 ## Validation boundary
 
 On Steam build `25982825`, game checks establish compass show/hide behavior
-with the Gyro HUD and correct heading updates from the camera. The separate
-display cook preserves the required inherited tick setting in the final
-container; compilation alone does not establish that serialization contract.
+with the Gyro HUD and correct heading updates from the camera. The inherited
+tick setting requires [packed readback](#release-serialization).
 
 Game checks also establish player-centered minimap tracking, POIs/player marker,
 coverage, composite background/icon opacity, native full-screen interaction and
@@ -673,11 +656,11 @@ Required acceptance scenarios are in [BUILD.md](BUILD.md#gameplay-validation).
 ## Editor-input provenance
 
 The editor contracts below were inspected for Steam build `25982825`, UE `5.8.2`
-(parser target `5.8`). Current source-build selection is owned by `game-build.json`
-and the per-input source-state records. Mapping resolution alone does not
-revalidate a stub's implementation or CDO layout. Recheck affected contracts when
-changed stock data, observed behavior or tool diagnostics gives reason to doubt
-them; retain the explicit older evidence boundaries in
+(parser target `5.8`). `game-build.json` records the accepted mod baseline.
+The item and plate each carry their own `VoyageTools.SteamBuildId`.
+Mapping resolution alone does not revalidate a stub's implementation or CDO
+layout. Recheck affected contracts when stock changes, observed behavior
+or tool diagnostics cast doubt on them. Retain the evidence boundaries in
 [native field ownership](ALTITUDE-CONTROL.md#reflected-state-and-setter-route).
 
 | Maintained inputs | Origin and role | Update or revalidation owner |
@@ -689,8 +672,9 @@ them; retain the explicit older evidence boundaries in
 | `Project/Content/Mods/StableGyro/IAV_GyroPitchReset.uasset`, `Project/Content/Game/Input/Vehicle/IMC_GyroCopter_Keyboard.uasset` | Authored reset action and stock keyboard-context reconstruction with reset, map and minimap-toggle additions. | [Mapping contract](#mapping-and-value-binding-contracts). |
 | `Project/Content/Game/Input/Character/IAV_Inspect.uasset` | Editor-only `VoyageInputAction` identity created with the native DataAsset factory. Stock Steam 25982825 action and character keyboard mapping establish Inspect/G, Pressed and inherited settings; the game supplies the action properties. | Exclude the stub from the release; recheck identity and mapping semantics when affected. |
 | `Project/Content/Game/Input/Character/IAV_InteractThree.uasset`, `Game/Input/Vehicle/DA_Input_Context_GyroCopter.uasset`, `UI/Game/Inputs/`, `UI/Game/Locator/`, `UI/Screen/` | Editor-only identities for stock map parents, input context, action and hint cards; native map and input behavior remains game-owned. | Recheck consumed parents, fields and API signatures when affected; exclude these stubs from the release inventory. |
-| `Project/Content/Mods/StableGyro/StableGyroMooringPlatePositiveY/` | Positive-Y half derived from the stock Gyro plate through shared GLB selection and StaticMesh import, with the mod's side, material and representation settings. | `Build/MooringMeshes.source.json` records the source game build; explicit [plate update](BUILD.md#source-updates). |
-| `Project/Content/Data/Assets/Modules/DA_Item_Module_GyroCopter.uasset` and `Project/Content/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.uasset` | The shared VoyageItem importer reconstructs the item and its generator stub. On Steam 26971318 the item also owns a native placement validator. Only the item ships. | `Build/Item.source.json` records the source build. The [item update](BUILD.md#source-updates) compares all cooked exports with stock, allowing the `DroppedActor` replacement in `Build/Item.patch.json`. |
+| `Project/Content/Mods/StableGyro/StableGyroMooringPlatePositiveY/` | Positive-Y half of the paired stock mesh with the component's material. | [Plate recipe](mooring_plate.py) and [port layout](#port-and-base-layout). |
+| `Project/Content/Data/Assets/Modules/DA_Item_Module_GyroCopter.uasset` | Editable stock item, owned generator and native placement validator. | [Source updates](BUILD.md#source-updates) preserve the declared class replacement. |
+| `Project/Content/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.uasset` | Editor-only class identity used by the item's generator. | Review the stub separately when the stock generator changes. |
 | `Project/Content/UI/Icons/Generated/T_Icon_Module_GyroCopter.uasset` | Editor-only Texture2D placeholder for the stock gyro item's icon on Steam 26971318, UE 5.8. The VoyageItem importer created it from the current item's import table. | Exclude from the release. Recheck the package and class when the item references change. |
-| Other `Project/Content/` dependencies | Reconstructed stock Gyro parent, material, icon, actions, item references and string-table editor stubs. No stock shaders or implementations are claimed. | Review required identities/layouts when affected; exclude from payload. Missing dependencies created by the shared item tool require separate review before source acceptance. |
+| Other `Project/Content/` dependencies | Stock Gyro parent, material, icon, actions, item references and string-table stubs. | Review identities and layouts when affected. Item import relies on the existing stubs. [Material stubs](../../tools/release-build.md#derived-staticmeshes) created by the mesh importer carry their own ownership tags. |
 | `Project/EditorSupport/Source/Voyage/` | Minimal native API mirrors from reflection/mappings; shared item-profile overlays declared by `Project/EditorSupport.json`. | Preserve `/Script/Voyage` identity, field order and consumed metadata. Rebuild ready support on source changes; never ship its binaries. |
