@@ -17,4 +17,7 @@ Use the returned `releaseManifestPath` after closing the game. For an uncommitte
 python -B -m tools.voyage_tools.install --release-manifest "<releaseManifestPath>" --allow-dirty-source
 ```
 
-Install DML and More Macros, load a world, select **Inventory → Hello World**, bind a free slot and press it on foot. Check the HUD message and try Fill Tasks on its own slot.
+Install [More Macros V2](../MoreMacros/BUILD.md#installation-and-upgrades)
+and the example. Load a world, select **Inventory → Hello World**, bind a
+free slot and press it twice on foot. Check the HUD result on each press
+and try Fill Tasks on its own slot.

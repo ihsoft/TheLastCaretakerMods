@@ -7,38 +7,65 @@ components. Fill Tasks, Harvest Pears and the independently packaged
 ## Action discovery and dispatch
 
 The [stock macro editor](../../docs/voyage-macros-knowledge.md) owns the
-picker, bindings and hints. Each provider publishes its definitions and
-component metadata in its content plugin registry. The picker finds a
-definition by its `Macro` primary ID. The host finds the implementation
-by its Blueprint's `GeneratedClass` tag. DML loads
-`/Game/Mods/MoreMacros/ModActor` from the host container.
+picker, slot assignments and hints. Each provider publishes its definitions
+and component classes in its own content plugin registry. V2 requires no
+startup actor, DML or runtime native module.
 
-ModActor inherits BP_MacroCore. It waits two seconds after BeginPlay and
-repeats that wait while Asset Registry is loading. It scans
-`/Game/Mods/MoreMacros/Actions` recursively once and loads generated classes.
-The query sets `bSkipARFilteredAssets`
-to false so the Blueprint records carrying `GeneratedClass` are visible.
-ModActor skips records without the tag and classes outside the
-`BP_MacroAction` hierarchy. It attaches each matching component and passes
-the instance to the inherited `RegisterAction`. The shared parent lives at
-`/Game/Mods/MoreMacros/BP_MacroAction`, outside the scanned tree. Providers
-mounted after the scan need a new actor startup.
+The host overrides only the eight `IA_Macro1` through `IA_Macro8` input
+actions. Keep the stock mapping contexts intact. Another mod replacing the
+same action can displace its trigger. Each action has a `BP_MacroTrigger`
+with a zero-based slot. `UpdateState` compares the current value with
+`LastValue` and dispatches only on the rising edge. It resolves the player
+controller from the input object's outer and uses it as the world context.
 
-`BP_MacroCore.RegisterAction` reads the component's inherited `Definition`
-and skips missing definitions or icons. `ActionsByIcon` maps each texture
-to one `BP_MacroAction` instance. Reusing an icon replaces the previous entry.
-On Started, `HandleMacroInput` reads the current slot, skips unassigned
-slots and invalid components, and binds the component's `ExecuteMacro`
-override to `K2_SetTimerForNextTickDelegate`. The component needs no startup
-logic or input bindings.
+1. `HandleMacroInput` reads the live `VoyageAccountSubsystem.Save.Macros`
+   array and matches `InputSlot`. It neither loads nor writes a save file.
+2. For `Macro:DA_Macro_<Action>`, derive the name `BP_<Action>_C`.
+   `DiscoverActions` recursively queries `/Game/Mods/MoreMacros/Actions/`
+   and compares registry `AssetName` values as names. Include loaded and
+   on-disk records. A loaded class may lack a Blueprint's `GeneratedClass`
+   tag, so a tag-only lookup can fail on repeat presses.
+3. Resolve only the matching class. `AttachAction` checks the
+   `BP_MacroAction` parent, adds one component to the controller and calls
+   `ExecuteMacro` immediately. No action instance survives for reuse.
 
-The inherited `BP_MacroAction.ShowResult(Heading, Message)` waits a separate
-engine frame before updating the
-[shared macro card](../../docs/voyage-hud-messages-knowledge.md#replacing-a-stock-macro-card).
-The delay lets the native unavailable message run first. Multiple results
-pending on the same component share the latest heading and message.
-The default `ExecuteMacro` reports “Action has no implementation” when
-a child omits its override.
+The trigger resets `bConsumedPress` on a fresh press and sets it after
+dispatch. It returns `None` for release and for a handled press through
+the hold, otherwise `Triggered` while actuated. The [stock mapping
+trigger](../../docs/voyage-macros-knowledge.md#binding-and-presentation)
+can still start native execution.
+
+## Extension contract
+
+Use one unique action name across all providers, ignoring case. Pair
+`/Game/Data/Assets/Macros/DA_Macro_<Action>` with a child named
+`BP_<Action>` anywhere below the actions directory. Subfolders do not
+disambiguate names. Set the child's inherited `Definition` to the matching
+asset for editing. The icon and localized display name are presentation only.
+
+Keep the shared parent at `/Game/Mods/MoreMacros/BP_MacroAction`. Override
+the parameterless `ExecuteMacro`. Finish once with `ShowResult(Heading, Message)`
+on Self. A silent action must destroy its own component. The default
+implementation reports “Action has no implementation”.
+
+`ShowResult` saves the text, waits with `DelayUntilNextFrame`, resolves the
+live controller and updates the [shared macro card](../../docs/voyage-hud-messages-knowledge.md#replacing-a-stock-macro-card)
+once. It destroys the component after the write or if the controller is
+unavailable. A brief flicker can precede the result.
+
+## Input and account declarations
+
+The eight input assets mirror the stock Boolean actions and their
+`PlayerMappableKeySettings_0` on Steam build 27024100, UE 5.8.2. Preserve
+`Macro1` through `Macro8`, the `ST_Keybinds` label and description references
+and the `Macros` category in `ST_KeybindsCategories`. Check the stock assets,
+their consumers and the cooked overrides when the game changes.
+
+[AccountContracts.h](Project/EditorSupport/Source/Voyage/AccountContracts.h)
+declares the subset needed for Blueprint field reads. The reviewed mappings
+supply `Save`, `Macros`, `InputSlot` and `MacroItem`. Native slot lookup and
+in-game dispatch establish the live account path. The partial editor struct
+is unsuitable for constructing or serializing a complete macro.
 
 ## Fill Tasks
 

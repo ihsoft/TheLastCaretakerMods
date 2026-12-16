@@ -2,6 +2,10 @@
 
 More Macros adds actions to the game's macro editor.
 
+V2 works without DML. [Remove V1 before upgrading](BUILD.md#installation-and-upgrades).
+Mods that replace the same macro input actions can conflict. The result
+card may flicker briefly when a custom macro runs.
+
 ## Fill Tasks
 
 In the macro editor, choose **Inventory → Fill Tasks**, set **Bind** to
@@ -32,7 +36,7 @@ See [Build and installation](BUILD.md) for the package and installer.
 
 Follow the [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki/Adding-a-macro-with-More-Macros)
 to build a separate mod using [HelloMacro](../HelloMacro/README.md), an editable example.
-Create a child of `BP_MacroAction`, set **Class Defaults → Definition** and
-override **ExecuteMacro**. Use **Show Result** for HUD feedback. More Macros
-registers the component and handles slot bindings. Players can
-use your extension without installing HelloMacro.
+Pair `DA_Macro_<Action>` with a `BP_MacroAction` child named `BP_<Action>`.
+Follow the [V2 extension contract](ARCHITECTURE.md#extension-contract) for
+naming, execution and cleanup. Players can use your extension without
+installing HelloMacro.

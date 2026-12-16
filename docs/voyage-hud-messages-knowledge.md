@@ -72,8 +72,9 @@ priority alone did not fix that ordering in game.
 
 Capture the result, wait with `DelayUntilNextFrame`, then resolve the live
 controller and post the result to the same key and list. A timer scheduled
-for the next tick can still run in the input frame. The delayed update
-displayed smoothly in game. It does not suppress the initial native message.
+  for the next tick can still run in the input frame. The delayed update
+  replaces the native text but cannot suppress its initial display.
+  A brief flicker can remain.
 
 ## Editor declarations and reinspection
 

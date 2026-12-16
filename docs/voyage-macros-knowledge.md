@@ -48,8 +48,9 @@ The subsystem calls availability and execution through native virtual methods
 on the action class default object. The base class, its two abstract
 intermediates and all twelve concrete actions inspected expose no reflected
 execution override. A Blueprint function named Execute cannot replace that
-virtual call. The base class performs no inventory action and can produce
-the stock unavailable message.
+virtual call. The base availability method always returns false with
+`Macro/Unavailable` ("Macro is not available"). The subsystem posts this
+result before reaching the action's execution method.
 
 Some handlers reach Blueprint code on other objects. For example, LootFiltered
 can invoke the target's Loot completion delegate. `BP_FarmingSeed` provides
@@ -59,13 +60,25 @@ target. It cannot reliably distinguish two custom actions.
 
 ## Binding and presentation
 
-`IA_Macro1` through `IA_Macro8` under `/Game/Game/Input/Character/` map to
-slot indices 0 through 7. On Started, `VoyageMacroSubsystem.GetInputSlotMacro`
-returns the current assignment, including its ID, name and icon. Reading it
-at use time follows rebindings. With the base action the icon is the
-definition's texture. A handler indexed by that texture needs a distinct
-asset per action. Slot input does not establish support for radial, action
-bar or nested Sequence execution.
+`VoyageCharacterInputControlsComponent` binds `IA_Macro1` through
+`IA_Macro8` under `/Game/Game/Input/Character/` to one native `Started`
+handler. It matches the action to a slot (0 through 7), finds the assigned
+row and passes its ID to the subsystem. This handler does not broadcast
+`OnPostAction`. Slot input alone says nothing about radial, action bar or
+nested Sequence execution.
+
+The stock `IMC_Character_Keyboard` has a `Pressed` trigger on each F1–F8
+and NumPad 1–8 binding. Enhanced Input evaluates the mapping before the
+action. An additional explicit action trigger returning `None` cannot veto
+an already triggered explicit mapping. Even a transition from `None` to
+`Ongoing` fires `Started`.
+
+`VoyageMacroSubsystem.GetInputSlotMacro` exposes the row ID, display name
+and icon. For the definition's primary ID, read the live game instance
+subsystem `VoyageAccountSubsystem`, check `Save` and match `InputSlot` in
+`Save.Macros`. The row's `MacroItem` is the primary ID. This path works
+without opening the editor or loading a save from disk. The row ID belongs
+to the player's macro and can differ between rows using the same definition.
 
 The game rebuilds the children of `ContextInputMacroRoot` after binding
 edits. Let the game own the hint for registered actions. For independent

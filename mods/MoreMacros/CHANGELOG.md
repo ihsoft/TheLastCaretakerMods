@@ -2,6 +2,12 @@
 
 ## Next
 
+## V2
+
+- More Macros now works without DML. Remove V1 before installing V2.
+- Mods that replace the same macro input actions can conflict. The result
+  card may briefly flicker when you run a custom macro.
+
 ## V1
 
 - Use additional actions from compatible mods through the game's macro editor.

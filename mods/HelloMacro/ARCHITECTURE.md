@@ -20,20 +20,20 @@ More Macros supplies the parent and the game supplies the native classes at runt
 | Unreal package | Purpose |
 | --- | --- |
 | `/Game/Data/Assets/Macros/DA_Macro_HelloWorld` | A `VoyageItemMacro` with name `Hello World`, archetype `Inventory`, action class `VoyageMacroAction` and the example's icon. |
-| `/Game/Mods/HelloMacro/T_HelloWorld` | The unique texture used to identify this action when a slot is pressed. |
-| `/Game/Mods/MoreMacros/Actions/HelloMacro/BP_HelloWorld` | A child of `BP_MacroAction` that More Macros discovers and adds to its actor. |
+| `/Game/Mods/HelloMacro/T_HelloWorld` | The icon for the macro editor and HUD. |
+| `/Game/Mods/MoreMacros/Actions/HelloMacro/BP_HelloWorld` | A child of `BP_MacroAction` attached to the player controller for one invocation. |
 
 ## The HelloWorld component
 
-**Class Defaults → Definition** points to `DA_Macro_HelloWorld`. The host
-reads this reference after attaching the component and indexes it by icon.
+**Class Defaults → Definition** points to `DA_Macro_HelloWorld`. On a
+slot press the host derives `BP_HelloWorld_C` from the assigned primary ID.
 The component has one graph. Its parameterless `ExecuteMacro` override calls
 the inherited `ShowResult("HelloMacro", "Hello World")` on Self. The base
-class handles the one-frame HUD delay. No BeginPlay graph is needed.
+class updates the HUD on the next frame and destroys the component.
 
 ## Adapting the example
 
-Choose a unique plugin name, primary asset ID, icon asset and component path.
+Choose a unique plugin name and follow the [host's extension contract](../MoreMacros/ARCHITECTURE.md#extension-contract).
 Use a subfolder of `/Game/Mods/MoreMacros/Actions/` for your action components.
 Update the component's Definition, the data asset's Icon and the owned assets
 together. Keep the `ExecuteMacro` override name. The data asset's Action Class

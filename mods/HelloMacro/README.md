@@ -4,7 +4,7 @@
 to add a macro from a separate mod. You can use [More Macros](../MoreMacros/README.md)
 and Fill Tasks without installing this example.
 
-To try the example, install DML, More Macros and HelloMacro,
+To try the example, install More Macros V2 and HelloMacro,
 choose **Inventory → Hello World**, set **Bind** to **Macro input** and pick
 a free slot. Press its key during gameplay to see a **Hello World** HUD card.
 
@@ -12,5 +12,11 @@ The [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki
 
 The [example Blueprint](ARCHITECTURE.md#the-helloworld-component) inherits
 `BP_MacroAction`. Its only graph overrides **ExecuteMacro** and calls
-**Show Result**. More Macros registers it using **Class Defaults → Definition**.
-The extension needs no separate DML actor or native runtime module.
+**Show Result**. More Macros matches `DA_Macro_HelloWorld` to
+`BP_HelloWorld_C` when you press the assigned key.
+
+Build from the repository root with the configured Python interpreter.
+
+```powershell
+python -B mods/HelloMacro/build_hello_macro.py
+```

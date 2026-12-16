@@ -8,27 +8,33 @@ From the repository root, run the producer with the configured project interpret
 python -B mods/MoreMacros/build_more_macros.py
 ```
 
-The producer uses `DmlMod` to select assets from a temporary copy of the
-maintained project. It cooks ModActor, BP_MacroCore, BP_MacroAction,
-BP_FillTasks, BP_HarvestPears, both macro definitions and their icons in
-one [project cook](../../tools/release-build.md#maintained-unreal-projects). The eight
-`IA_Macro` input actions are editor stand-ins marked `BlueprintText.Role=stub`.
-The host ships the shared parent once for all extensions. Keep its package path
-stable and [rebuild HelloMacro](../HelloMacro/BUILD.md)
-when changing its public contract. The ZIP includes the DML container
-in LogicMods and the MoreMacrosCatalogue content plugin descriptor.
-The builder packages the project's cooked registry and verifies its package
-inventory. Use the printed `releaseManifestPath` with the
-[release installer](../../tools/release-installation.md) after closing the game.
-For a local candidate built from uncommitted changes, run
+The [producer](build_more_macros.py) uses `PatchMod` with
+`ContentPlugin("MoreMacrosCatalogue")`. The [project cook](../../tools/release-build.md#maintained-unreal-projects)
+ships eight stock input action overrides, the trigger, the shared parent,
+two action components, two definitions and their icons. Keep the input
+overrides in the cook. Only editor stand-ins use `BlueprintText.Role=stub`.
 
-```powershell
-python -B -m tools.voyage_tools.install --release-manifest "<releaseManifestPath>" --allow-dirty-source
-```
+## Installation and upgrades
 
-For a clean candidate, omit `--allow-dirty-source`.
+Close the game. For a V1 upgrade, uninstall the old version first. For a
+manual installation remove only `MoreMacros.pak`, `MoreMacros.ucas` and
+`MoreMacros.utoc` from `Voyage/Content/Paks/LogicMods/`. Leave other mods
+and their loaders in place. Before rolling back to V1, remove the V2 patch.
+
+Use the returned `releaseManifestPath` with the
+[release installer](../../tools/release-installation.md#python-candidates).
+Check for `MoreMacros_P.pak`, `MoreMacros_P.ucas` and `MoreMacros_P.utoc` in
+`Voyage/Content/Paks/` and the descriptor at
+`Voyage/Mods/MoreMacrosCatalogue/MoreMacrosCatalogue.uplugin`.
+The descriptor enables catalogue discovery. A visible picker entry alone
+does not verify dispatch.
 
 ## Gameplay check
+
+Test a custom action twice, hold its key and then release and press again.
+Check that the result replaces the stock error and that holding does not
+repeat the operation. Assign a stock macro to the same slot, then switch
+back without restarting. Check the keyboard and number pad mappings.
 
 Bind Fill Tasks, track a repair and a multi-unit recipe sharing a material,
 and put part of the total in the backpack. Verify the combined shortfall.
@@ -49,13 +55,13 @@ on the tree.
 
 ## Editor declarations
 
-Create editor and BPT copies through `DmlMod.copy_project()` using the
-[producer's project](build_more_macros.py). The [Voyage module](Project/EditorSupport/Source/Voyage/TaskContracts.h)
+Create editor and BPT copies through `PatchMod.copy_project()` with the
+[producer's project and plugin](build_more_macros.py). The [Voyage module](Project/EditorSupport/Source/Voyage/TaskContracts.h)
 uses the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
-Keep new `VoyageItemMacro` definitions under `/Game/Data/Assets/Macros/`.
+Keep the [definition and class names paired](ARCHITECTURE.md#extension-contract).
 The class supplies the default `Macro` type. The producer needs no per-action
-ID table. When changing discovery, check both the definition and its
-[component registration](ARCHITECTURE.md#action-discovery-and-dispatch).
+ID table. See [input and account declarations](ARCHITECTURE.md#input-and-account-declarations)
+for stock identities and the editor-only account mirror.
 
 Most game-specific editor declarations come from Steam build 27024100,
 Unreal Engine 5.8. The reviewed mapping and native registration tables provide

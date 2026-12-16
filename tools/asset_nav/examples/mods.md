@@ -11,7 +11,7 @@ this index. For saved assets, use [project snapshots](projects.md). For local
 source hints after an update, see [compare](updates.md#review-mod-candidates).
 
 ```powershell
-python -m tools.asset_nav index-mod MoreMacros "$Paks\LogicMods\MoreMacros.utoc"
+python -m tools.asset_nav index-mod MoreMacros "$Paks\MoreMacros_P.utoc"
 python -m tools.asset_nav index-mod StableGyro "$Paks\StableGyro_P.utoc"
 python -m tools.asset_nav index-mod BoatHUDTotalResources "$BoatContainer"
 ```
