@@ -4,9 +4,8 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 
 from .assets import virtual_path
-from .blueprint_import import _accept, _asset_file, source_dependencies, source_packages
+from .blueprint_import import source_dependencies
 from .game import Game
-from .native import write
 from .static_mesh import MESH_CLASS
 
 GENERATOR = "StaticMesh"
@@ -30,6 +29,30 @@ class MeshSource:
     sockets: dict = field(default_factory=dict)
     placement_floor: float | None = None
     position_precision: int | None = None
+    normal_precision: int | None = None
+    fallback_percent_triangles: float | None = None
+
+    def __post_init__(self):
+        fraction = self.fallback_percent_triangles
+        if fraction is not None and not 0 < fraction <= 1:
+            raise ValueError("Expected a fallback triangle fraction in (0, 1]")
+
+
+def nanite_settings(source):
+    """Apply and verify the same settings in the authoring and cooking editors."""
+    import unreal
+
+    settings = dict(enabled=True, explicit_tangents=False, keep_percent_triangles=1.0,
+                    trim_relative_error=0.0)
+    for key in ("position_precision", "normal_precision"):
+        if source[key] is not None:
+            settings[key] = source[key]
+    if source["fallback_percent_triangles"] is not None:
+        settings.update(generate_fallback=unreal.NaniteGenerateFallback.ENABLED,
+                        fallback_target=unreal.NaniteFallbackTarget.PERCENT_TRIANGLES,
+                        fallback_percent_triangles=source["fallback_percent_triangles"],
+                        fallback_relative_error=0.0)
+    return settings
 
 
 def pending_meshes(rows, build, targets, adopt=()):
@@ -99,53 +122,11 @@ def _material_plan(rows, requests, game):
     return created, remove
 
 
-@dataclass
-class MeshUpdate:
-    project: Path
-    before: dict
-    requests: dict
-    stubs: dict
-    remove: set
-    inspected: Path
-
-    def stage(self, copy):
-        for package in self.requests.keys() | self.stubs.keys():
-            target = _asset_file(copy, package)
-            target.parent.mkdir(parents=True, exist_ok=True)
-            target.write_bytes(_asset_file(self.project, package).read_bytes())
-        for package in self.remove:
-            _asset_file(copy, package).unlink()
-
-    def accept(self, mod, game, work):
-        if Game.open(game_root=game.root).steam_build_id != game.steam_build_id:
-            raise RuntimeError("Game changed during StaticMesh refresh")
-        if self.remove:
-            # Other packages may have acquired new references since inspection.
-            packages = source_packages(self.inspected)
-            if packages != source_packages(mod.project_file) or any(
-                    _asset_file(self.inspected, p).read_bytes() != _asset_file(mod.project_file, p).read_bytes()
-                    for p in packages):
-                raise RuntimeError("Concurrent project edit during material cleanup")
-        return _accept(mod.project_file, self.project, self.requests.keys() | self.stubs.keys(),
-                       self.before, work, remove=self.remove)
-
-
-def generate(mod, inspected, engine, game, work, needed, rows):
-    from tools.UnrealEditorSupport.project_support import run_in_fresh_project
-    from .project import copy_project
-
-    project = copy_project(mod.mod, work / "Project", project_file=mod.project_file, game=game,
-                           empty_content=not (mod.project_file.parent / "Content").exists())
-    before, requests = {}, {}
+def prepare_meshes(mod, game, work, needed, rows):
+    requests = {}
     for index, package in enumerate(sorted(needed)):
         directory = work / f"mesh-{index}"
         directory.mkdir(parents=True)
-        target = _asset_file(project, package)
-        checked = _asset_file(inspected, package)
-        if checked.is_file():
-            before[_asset_file(mod.project_file, package)] = checked.read_bytes()
-        if target.is_file():
-            target.unlink()  # Only the disposable copy. Require a newly created asset.
         source = mod._mesh_recipes[package](MeshRecipeContext(game, package, directory))
         if not isinstance(source, MeshSource) or not source.materials:
             raise ValueError(f"Expected a MeshSource with material bindings for {package}")
@@ -154,12 +135,4 @@ def generate(mod, inspected, engine, game, work, needed, rows):
             raise ValueError(f"Expected a GLB for {package}")
         requests[package] = dict(asdict(source), glb=str(glb))
     stubs, remove = _material_plan(rows, requests, game)
-    for package in remove:
-        before[_asset_file(mod.project_file, package)] = _asset_file(inspected, package).read_bytes()
-    write(project.parent / "meshes.json", dict(assets=requests, build=game.steam_build_id,
-          generator=GENERATOR, stubs=stubs, materialGenerator=MATERIAL_GENERATOR))
-    run_in_fresh_project(project, engine, work / "author", [],
-                         Path(__file__).with_name("_import_meshes.py"), [])
-    if not (project.parent / "meshes-saved.txt").exists():
-        raise RuntimeError(f"StaticMesh import did not finish: {work}")
-    return MeshUpdate(project, before, requests, stubs, remove, inspected)
+    return requests, stubs, remove

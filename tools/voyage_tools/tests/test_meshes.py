@@ -3,18 +3,49 @@
 from contextlib import nullcontext
 import json
 from pathlib import Path
+import struct
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace as Obj
 import unittest
 from unittest.mock import Mock
 
 from ..blueprint_import import _accept, _asset_file, pending
-from ..mesh_import import MATERIAL_GENERATOR, _material_plan, pending_meshes
+from ..mesh_geometry import MeshGeometry, write_glb
+from ..mesh_import import MATERIAL_GENERATOR, MeshSource, _material_plan, pending_meshes
 from ..static_mesh import _inspect, _ray_tracing, MESH_CLASS, validate_meshes
 
 
 def row(build="10", generator="StaticMesh"):
     return {"role": "unclassified", "build": build, "generator": generator, "class": MESH_CLASS}
+
+
+class MeshGeometryTests(unittest.TestCase):
+    def test_glb_preserves_each_uv_pair_on_coincident_corners(self):
+        with TemporaryDirectory() as tmp:
+            for channels in (2, 4):
+                path = Path(tmp) / f"mesh{channels}.glb"
+                vertices = [(0, 0, 0, 0, 0, 1, 1, 1, 1, 1,
+                             *(10*i+j for j in range(2*channels))) for i in range(3)]
+                write_glb(path, [MeshGeometry("/Game/Mat", vertices, [(0, 1, 2)])])
+                glb = path.read_bytes()
+                size, = struct.unpack_from("<I", glb, 12)
+                doc = json.loads(glb[20:20+size])
+                attrs = doc["meshes"][0]["primitives"][0]["attributes"]
+                for channel in range(channels):
+                    accessor = doc["accessors"][attrs[f"TEXCOORD_{channel}"]]
+                    offset = doc["bufferViews"][accessor["bufferView"]]["byteOffset"]
+                    actual = struct.unpack_from("<6f", glb, 28 + size + offset)
+                    start = 10 + 2*channel
+                    self.assertEqual(actual, tuple(x for v in vertices for x in v[start:start+2]))
+
+    def test_mismatched_uv_counts_cannot_be_silently_truncated(self):
+        with TemporaryDirectory() as tmp, self.assertRaisesRegex(ValueError, "UV pairs"):
+            mesh = MeshGeometry("/Game/Mat", [(0,)*14, (0,)*18, (0,)*14], [(0, 1, 2)])
+            write_glb(Path(tmp) / "mesh.glb", [mesh])
+
+    def test_fallback_uses_a_fraction(self):
+        with self.assertRaisesRegex(ValueError, "fraction"):
+            MeshSource(Path("mesh.glb"), {}, fallback_percent_triangles=25)
 
 
 class MeshRefreshTests(unittest.TestCase):

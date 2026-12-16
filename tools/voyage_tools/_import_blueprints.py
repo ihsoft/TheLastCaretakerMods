@@ -1,6 +1,7 @@
 """Inspect and cook project inputs or import data-only Blueprints in a disposable project."""
 
 import json
+from math import isclose
 from pathlib import Path
 import sys
 
@@ -35,16 +36,27 @@ def catalog():
             build=lib.get_metadata_tag(asset, "VoyageTools.SteamBuildId"),
             generator=lib.get_metadata_tag(asset, "VoyageTools.Generator"),
             dependencies=lib.get_metadata_tag(asset, "VoyageTools.SourceDependencies"),
-            blueprint=isinstance(asset, unreal.Blueprint))
+            blueprint=isinstance(asset, unreal.Blueprint), dataAsset=isinstance(asset, unreal.DataAsset))
         rows[package]["class"] = asset.get_class().get_path_name()
-        if plan["step"] == "catalog" and rows[package]["blueprint"]:
+        if ((plan["step"] == "catalog" and rows[package]["blueprint"])
+                or package in plan.get("dataAssets", ())):
             rows[package]["importEdits"] = lib.get_metadata_tag(asset, IMPORT_EDITS)
     (root / "catalog.json").write_text(json.dumps(rows), encoding="utf-8")
     return rows
 
 
 def check_mesh(package, source):
+    from tools.voyage_tools.mesh_import import nanite_settings
+
     mesh = lib.load_asset(package)
+    editor = unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
+    nanite = editor.get_nanite_settings(mesh)
+    for key, expected in nanite_settings(source).items():
+        actual = nanite.get_editor_property(key)
+        if isinstance(expected, float) and isclose(actual, expected, rel_tol=1e-6):
+            continue
+        if actual != expected:
+            raise ValueError(f"{package} reopened with {key}={actual}, expected {expected}")
     materials = {str(s.material_slot_name): s.material_interface.get_path_name().split(".")[0]
                  for s in mesh.static_materials}
     if materials != source["materials"]:
@@ -78,6 +90,7 @@ def cook():
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
     from tools.voyage_tools.blueprint_import import pending, source_dependencies
     from tools.voyage_tools.mesh_import import MATERIAL_GENERATOR, pending_meshes
+    from tools.voyage_tools.data_import import pending_data_assets
     from tools.voyage_tools.project_mod import project_packages
 
     rows = catalog()
@@ -85,12 +98,17 @@ def cook():
         return  # The host must refresh Blueprint sources before taking a new copy.
     try:
         needed = pending_meshes(rows, plan["steamBuildId"], plan["meshes"], plan["adopt"])
+        data = pending_data_assets(rows, plan["steamBuildId"], plan["dataAssets"], plan["adopt"])
     except ValueError:
         # Let the host report the exact ownership error from this catalog.
         return
-    if needed:
-        record_material_users(rows, MATERIAL_GENERATOR)
+    if needed or data:
+        if needed:
+            record_material_users(rows, MATERIAL_GENERATOR)
         return
+    for package, history in plan["dataHistory"].items():
+        if rows[package]["importEdits"] != history:
+            raise ValueError(f"Unexpected import metadata after reopening {package}")
     for package, kind in plan["materialStubs"].items():
         row = rows[package]
         if (row["generator"] != MATERIAL_GENERATOR or row["role"] != "stub"

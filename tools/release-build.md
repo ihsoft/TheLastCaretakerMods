@@ -281,6 +281,63 @@ inputs are unchanged. Projects without the include do not require this profile.
   and `PrimaryAssetName`, then check the [plugin layout and game discovery](../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries).
   A package can be present in the registry without a primary ID.
 
+### Importing editable stock DataAssets
+
+Use `mod.import_data_asset(package)` to keep an editable copy at the stock
+package path. Declare changes that must survive a game update in the builder.
+In this example, the replacement
+changes which class the game spawns when the item is placed.
+
+```python
+item = mod.import_data_asset(ITEM)
+item.precondition("DroppedActor", STOCK_CLASS)
+item.replace("DroppedActor", MOD_CLASS)
+candidate = mod.build()
+```
+
+`ITEM` is a package path such as `/Game/Data/Example`. Use full object paths
+such as `/Game/Mods/Example/BP_Pilot.BP_Pilot_C` for class references.
+The optional precondition checks the original value during import.
+`replace` supports existing direct soft references on the root object with
+an empty subpath. Nested edits, collection edits and localized text
+replacements are outside this API. Owned objects keep their stock data.
+
+The project must provide the referenced types and editor dependencies.
+Loading unversioned stock requires native declarations compatible with the
+serialized field layout. A partial mirror sufficient for authoring a new
+asset may be insufficient for import. If loading or comparison fails, check
+the native layout, class identities, referenced stubs and stock values.
+
+### Refreshing project DataAssets and meshes
+
+The editor reads `VoyageTools.Generator` (`DataAsset` or `StaticMesh`) and
+`VoyageTools.SteamBuildId` from each saved asset. A current project reads
+metadata and cooks in one editor process.
+
+| Project input | Action during `build()` |
+| --- | --- |
+| Missing asset or expected generator with a different Steam build | Regenerate from the installed game. |
+| Current owned asset | Cook saved edits without stock extraction. |
+| Unmarked existing asset | Stop. After reviewing the destination, use `mod.adopt_data_assets(ITEM)` or `mod.adopt_static_meshes(MESH)` once to regenerate and replace it. |
+| Wrong class, stub, conflicting owner or incomplete tags | Stop and inspect the project input. |
+
+The pipeline prepares pending imports together in a disposable project,
+reopens them for cook and checks the final container before updating the
+maintained project. For each refreshed DataAsset, all decoded exports must
+match stock with only the declared replacements. The asset records actual
+changes in `BlueprintText.ImportEdits`. See [packed mesh checks](#packed-staticmesh-checks)
+for the independent checks on every build.
+
+Review `refreshedDataAssets` and `refreshedMeshes` in the build evidence
+under `containerValidation`. Backups of replaced or removed files live in
+`Tmp/<Mod>/refresh-*/previous/`. A failed refresh blocks the build.
+`verify()` requires current inputs and never regenerates them.
+
+Editing a recipe does not invalidate an asset. To regenerate on the same
+Steam build, preserve local changes and set aside the target before building.
+Regeneration replaces local edits. For lasting changes, update the recipe
+or remove the declaration and maintain the asset directly in Unreal.
+
 ### Derived StaticMeshes
 
 Project producers can declare how to regenerate an editable Nanite mesh
@@ -299,25 +356,18 @@ receives a `MeshRecipeContext` with the installed `game`, target `package` and
 temporary `work` directory. Return a `MeshSource` with a single-mesh GLB and
 a mapping from material slot names to `/Game` material packages. Optional
 inputs include box collisions, named sockets, a placement floor in
-centimeters and Nanite position precision.
+centimeters and Nanite position and normal precision. Set
+`fallback_percent_triangles=0.25` to request a fallback with a 25% triangle
+budget. The fraction must be greater than zero and at most one. This leaves
+the full-detail Nanite input untrimmed.
+
 The [geometry helpers](voyage_tools/mesh_geometry.py) read single-material
-Nanite parts with two UV channels and write a combined GLB with vertex
-colors and normals. The recipe owns part selection and geometry changes.
-
-| Project input | Action during `build()` |
-| --- | --- |
-| Missing | Run the recipe. |
-| `VoyageTools.Generator=StaticMesh` and current `VoyageTools.SteamBuildId` | Cook the saved asset, including local edits. Skip extraction. |
-| Same generator and a different Steam build | Regenerate from the installed game. |
-| Existing unmarked asset | Stop. After reviewing the destination, call `mod.adopt_static_meshes(MESH)` once to regenerate and replace it. |
-| Wrong class, stub, conflicting owner or incomplete tags | Stop and inspect the project input. |
-
-On a current project the editor reads metadata and cooks in one process.
-During refresh the API imports into a disposable copy and reopens the result
-for cook. It accepts only the regenerated packages into the maintained
-project after packed validation. Replaced and removed files are backed up under
-`Tmp/<Mod>/refresh-*/previous/`. A failed refresh stops the build.
-`verify()` requires current inputs and never regenerates them.
+Nanite parts with implicit tangents. `read_geometry(reader, package)` expects
+two UV channels. Pass `uv_channels=4` for a four-channel source. The writer
+preserves all UV pairs, normals and colors. Keep a consistent vertex layout
+within each material. The recipe owns part selection and geometry changes.
+See [project refresh](#refreshing-project-dataassets-and-meshes) for when
+the recipe runs and how to adopt an existing asset.
 
 On import the mesh records its unique material packages in
 `VoyageTools.SourceDependencies`. Existing project materials keep their
@@ -332,11 +382,6 @@ meshes being regenerated. An empty reference result preserves the stub.
 Manual stubs and meshes without a previous dependency list require no
 migration. The next regeneration records the list without claiming any
 existing stubs. Meshes and stub changes are accepted or rolled back together.
-
-Editing the recipe alone does not trigger regeneration. To test a revised
-recipe, set aside the saved mesh and build with the target missing.
-Regeneration replaces local edits. For permanent changes, edit the recipe
-or remove `derive_static_mesh` and maintain the asset directly in Unreal.
 
 ### Packed StaticMesh checks
 

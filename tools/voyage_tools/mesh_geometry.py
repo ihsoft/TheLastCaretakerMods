@@ -11,13 +11,13 @@ from .static_mesh import nanite_leaves
 
 @dataclass
 class MeshGeometry:
-    """UE centimetres, normal, linear RGBA and two UV pairs per vertex."""
+    """UE centimetres, normal, linear RGBA and the source UV pairs per vertex."""
     material: str
     vertices: list[tuple]
     triangles: list[tuple]
 
 
-def read_geometry(reader, package: str) -> MeshGeometry:
+def read_geometry(reader, package: str, *, uv_channels: int = 2) -> MeshGeometry:
     with reader.static_mesh(package, decode_nanite=True) as mesh:
         if len(mesh.StaticMaterials) != 1:
             raise ValueError(f"Expected a single material for {package}")
@@ -26,24 +26,27 @@ def read_geometry(reader, package: str) -> MeshGeometry:
         if str(ref.Name) != material.rsplit("/", 1)[1]:
             raise ValueError(f"Unexpected material reference: {ref}")
         vertices, triangles = [], []
-        for cluster in nanite_leaves(mesh.RenderData.NaniteResources):
-            if cluster.NumUVs != 2:
-                raise ValueError(f"Expected two UV channels in {package}")
+        resources = mesh.RenderData.NaniteResources
+        for cluster in nanite_leaves(resources):
+            if cluster.NumUVs != uv_channels:
+                raise ValueError(f"Expected {uv_channels} UV channels in {package}, got {cluster.NumUVs}")
+            if cluster.bHasTangents:
+                raise ValueError(f"Cannot preserve explicit Nanite tangents in {package}")
             offset = len(vertices)
             for v in cluster.Vertices:
                 pos, attrs = v.Pos, v.Attributes
                 normal, color, uv = attrs.Normal, attrs.Color, attrs.UVs
-                first, second = uv[0], uv[1]
+                coords = [value for i in range(uv_channels) for value in (uv[i].X, uv[i].Y)]
                 vertices.append((pos.X, pos.Y, pos.Z, normal.X, normal.Y, normal.Z,
                                  color.R/255, color.G/255, color.B/255, color.A/255,
-                                 first.X, first.Y, second.X, second.Y))
+                                 *coords))
             for tri in cluster.TriIndices:
                 indices = (tri.X, tri.Y, tri.Z)
                 if max(indices) >= cluster.NumVerts:
                     raise ValueError(f"Invalid Nanite triangle in {package}")
                 triangles.append(tuple(offset + i for i in indices))
-        if not triangles:
-            raise ValueError(f"Empty Nanite geometry in {package}")
+        if not triangles or len(triangles) != resources.NumInputTriangles:
+            raise ValueError(f"Incomplete Nanite geometry in {package}")
         return MeshGeometry(material, vertices, triangles)
 
 
@@ -80,11 +83,16 @@ def write_glb(path: Path, parts: list[MeshGeometry]) -> dict[str, str]:
                     raise ValueError("Invalid mesh triangle")
                 indices.extend((offset + i,) for i in triangle)
             vertices.extend(part.vertices)
+        if not indices:
+            raise ValueError("Empty mesh primitive")
+        width = len(vertices[0])
+        if width < 10 or width % 2 or any(len(v) != width for v in vertices):
+            raise ValueError("Expected complete, consistent UV pairs within a mesh primitive")
         attrs = dict(POSITION=accessor([(v[0]/100, v[2]/100, v[1]/100) for v in vertices], 3),
                      NORMAL=accessor([(v[3], v[5], v[4]) for v in vertices], 3),
-                     COLOR_0=accessor([v[6:10] for v in vertices], 4),
-                     TEXCOORD_0=accessor([v[10:12] for v in vertices], 2),
-                     TEXCOORD_1=accessor([v[12:14] for v in vertices], 2))
+                     COLOR_0=accessor([v[6:10] for v in vertices], 4))
+        for index, start in enumerate(range(10, width, 2)):
+            attrs[f"TEXCOORD_{index}"] = accessor([v[start:start+2] for v in vertices], 2)
         primitives.append(dict(attributes=attrs, indices=accessor(indices, 1, indices=True), material=material))
     doc = dict(asset=dict(version="2.0"), scene=0, scenes=[dict(nodes=[0])],
                nodes=[dict(name=path.stem, mesh=0)], meshes=[dict(name=path.stem, primitives=primitives)],

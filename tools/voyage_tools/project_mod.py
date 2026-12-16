@@ -19,7 +19,9 @@ from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
 from .game import Game
 from .installation import InstallOptions, ValidatedRelease
-from .mesh_import import MeshRecipeContext, MeshSource, generate, pending_meshes
+from .data_import import DataAssetEdits, pending_data_assets, verify_data_assets
+from .mesh_import import MeshRecipeContext, MeshSource, pending_meshes
+from .project_import import generate
 from .native import read, write
 from .paths import REPO
 from .plugin import ContentPlugin
@@ -128,6 +130,7 @@ class ProjectMod:
     layout: Layout = field(init=False)
     project_file: Path | None = field(init=False, default=None)
     _imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+    _data_imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
     _mesh_recipes: dict = field(default_factory=dict, init=False, repr=False, compare=False)
     _mesh_requirements: dict = field(default_factory=dict, init=False, repr=False, compare=False)
     logic = False
@@ -156,20 +159,39 @@ class ProjectMod:
     def _default_plugin(self):
         return None
 
+    def _declare_input(self, package):
+        virtual_path(package)
+        if self.project_file is None:
+            raise ValueError("Expected a maintained project")
+        inputs = self._mesh_recipes.keys() | self._imports.keys() | self._data_imports.keys()
+        if package.casefold() in {p.casefold() for p in inputs}:
+            raise ValueError(f"Conflicting project input: {package}")
+
+    def import_data_asset(self, package: str) -> DataAssetEdits:
+        """Declare soft reference edits for initial import and game updates."""
+        self._declare_input(package)
+        self._data_imports[package] = DataAssetEdits()
+        return self._data_imports[package]
+
+    def adopt_data_assets(self, *packages, options=BuildOptions()):
+        """Explicitly regenerate reviewed, unmarked project DataAssets once."""
+        if not packages or set(packages) - self._data_imports.keys():
+            raise ValueError("Select declared DataAssets to adopt")
+        with self._prepare(options, refresh_sources=True, adopt=packages) as (_, _, _, validation, _):
+            return validation
+
     def derive_static_mesh(self, package: str, *, recipe: Callable[[MeshRecipeContext], MeshSource]):
         """Generate an editable project mesh when missing or from an older Steam build."""
-        virtual_path(package)
-        if self.project_file is None or not callable(recipe):
+        self._declare_input(package)
+        if not callable(recipe):
             raise ValueError("Expected a maintained project and a callable StaticMesh recipe")
-        if package.casefold() in {p.casefold() for p in (*self._mesh_recipes, *self._imports)}:
-            raise ValueError(f"Conflicting project input: {package}")
         self._mesh_recipes[package] = recipe
 
     def adopt_static_meshes(self, *packages, options=BuildOptions()):
         """Explicit one-time regeneration of legacy unmarked meshes, with packed validation."""
         if not packages or set(packages) - self._mesh_recipes.keys():
             raise ValueError("Select declared StaticMesh recipes to adopt")
-        with self._prepare(options, refresh_meshes=True, adopt=packages) as (_, _, _, validation, _):
+        with self._prepare(options, refresh_sources=True, adopt=packages) as (_, _, _, validation, _):
             return validation
 
     def require_static_mesh(self, package: str, *, min_nanite_triangles: int):
@@ -225,6 +247,8 @@ class ProjectMod:
         write(project.parent / "import.json", dict(step="cook", packages=packages,
               steamBuildId=game.steam_build_id, imports=list(self._imports),
               meshes=list(self._mesh_recipes), adopt=adopt, generated=update.requests if update else {},
+              dataAssets=list(self._data_imports),
+              dataHistory={p: r["history"] for p, r in update.data.items()} if update else {},
               materialStubs=update.stubs if update else {}))
         output = work / "support"
         run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
@@ -234,8 +258,8 @@ class ProjectMod:
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
-    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_meshes, adopt):
-        if not self._imports and not self._mesh_recipes:
+    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt):
+        if not self._imports and not self._mesh_recipes and not self._data_imports:
             return self._catalog_project(run, engine, game)
         from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
         update = None
@@ -260,16 +284,17 @@ class ProjectMod:
                 refreshed = True
                 continue
             meshes = pending_meshes(rows, game.steam_build_id, self._mesh_recipes, adopt)
-            if not meshes:
+            data = pending_data_assets(rows, game.steam_build_id, self._data_imports, adopt)
+            if not meshes and not data:
                 return project, rows, log, update
-            if not refresh_meshes or update:
-                raise ValueError(f"Missing or outdated StaticMesh inputs: {sorted(meshes)}")
-            update = generate(self, project, engine, game, run.scratch / "mesh-refresh", meshes, rows)
+            if not refresh_sources or update:
+                raise ValueError(f"Missing or outdated project inputs: {sorted(meshes | data)}")
+            update = generate(self, project, engine, game, run.scratch / "source-refresh", meshes, data, rows)
             adopt = ()
         raise RuntimeError("Project inputs are still outdated after refresh")
 
     @contextmanager
-    def _prepare(self, options, *, refresh_blueprints=False, refresh_meshes=False, adopt=()):
+    def _prepare(self, options, *, refresh_blueprints=False, refresh_sources=False, adopt=()):
         require_build_tools()
         paths = options.load_paths(needs_engine=True)
         engine = paths.require("engine_root", override=options.engine_root)
@@ -279,7 +304,7 @@ class ProjectMod:
             game = Game.open(paths, game_root=options.game_root)
             check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
             project, rows, cook_log, update = self._project_inputs(
-                run, engine, game, refresh_blueprints, refresh_meshes, adopt)
+                run, engine, game, refresh_blueprints, refresh_sources, adopt)
             stock = self._prepare_stock(run, game)
             packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
             stock_packages = list(stock.expected) if stock else []
@@ -299,6 +324,10 @@ class ProjectMod:
             validation.update(packages=packages, taggedPackages=cooked_packages)
             validation.update(validate_meshes(game, container, cooked_packages, rows, self._mesh_requirements))
             validation.update(self._verify_entry(run, game, container, packages))
+            if self._data_imports:
+                validation["importedDataAssets"] = sorted(self._data_imports)
+            if update:
+                verify_data_assets(game, container, update.expected)
             if self.plugin:
                 validation["contentPlugin"] = self.plugin.stage(cook, container)
             stage_ini(run, self.layout, self.ini, self.ini_schema, validation)
@@ -308,7 +337,12 @@ class ProjectMod:
             if update:
                 from .blueprint_import import refresh_workspace
                 with refresh_workspace(self) as workspace:
-                    validation["refreshedMeshes"] = update.accept(self, game, workspace)
+                    accepted = update.accept(self, game, workspace)
+                    data = {"Content/" + p[6:] + ".uasset" for p in update.data}
+                    if data:
+                        validation["refreshedDataAssets"] = [p for p in accepted if p in data]
+                    if update.requests:
+                        validation["refreshedMeshes"] = [p for p in accepted if p not in data]
             yield run, game, check, validation, stock.changes if stock else []
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:
@@ -318,7 +352,7 @@ class ProjectMod:
         return self._build(options)
 
     def _build(self, options, *, refresh_blueprints=False):
-        with self._prepare(options, refresh_blueprints=refresh_blueprints, refresh_meshes=True) as prepared:
+        with self._prepare(options, refresh_blueprints=refresh_blueprints, refresh_sources=True) as prepared:
             run, game, check, validation, changes = prepared
             return package_release(run, game, check, changes, producer=options.producer,
                                    allow_dirty_source=options.allow_dirty_source,
@@ -341,9 +375,7 @@ class PatchMod(ProjectMod, StockEdits):
         """Declare edits for initial import and game updates only."""
         from .properties import AssetOverride
 
-        virtual_path(package)
-        if self.project_file is None or package.casefold() in {p.casefold() for p in (*self._imports, *self._mesh_recipes)}:
-            raise ValueError(f"Expected a distinct Blueprint in a maintained project: {package}")
+        self._declare_input(package)
         self._imports[package] = AssetOverride(package)
         return self._imports[package]
 

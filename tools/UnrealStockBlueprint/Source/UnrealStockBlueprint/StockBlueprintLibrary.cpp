@@ -1,4 +1,5 @@
 #include "StockBlueprintLibrary.h"
+#include "AssetRegistry/AssetRegistryModule.h"
 #include "Engine/Blueprint.h"
 #include "Engine/SimpleConstructionScript.h"
 #include "Engine/SCS_Node.h"
@@ -12,6 +13,22 @@
 #include "Misc/Base64.h"
 
 IMPLEMENT_MODULE(FDefaultModuleImpl, UnrealStockBlueprint)
+
+UDataAsset* UStockBlueprintLibrary::CopyStockDataAsset(UDataAsset* Source, const FString& Destination)
+{
+    if (!Source || !Source->GetPackage()->HasAnyPackageFlags(PKG_Cooked | PKG_FilterEditorOnly)
+        || !Destination.StartsWith(TEXT("/Game/")) || !FPackageName::IsValidLongPackageName(Destination)
+        || FPackageName::DoesPackageExist(Destination) || FindPackage(nullptr, *Destination))
+        return nullptr;
+    // Duplicate the object graph into a new editor package, never the cooked package itself.
+    UPackage* Package = CreatePackage(*Destination);
+    UDataAsset* Asset = DuplicateObject<UDataAsset>(Source, Package, *FPackageName::GetShortName(Destination));
+    if (!Asset) return nullptr;
+    Asset->SetFlags(RF_Public | RF_Standalone | RF_Transactional);
+    FAssetRegistryModule::AssetCreated(Asset);
+    Asset->MarkPackageDirty();
+    return Asset;
+}
 
 // Text export rounds vectors and physics settings to six decimal places.
 static void TransferStruct(FArchive& Archive, FProperty* Property, UObject* Object)

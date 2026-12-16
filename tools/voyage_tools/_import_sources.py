@@ -1,13 +1,18 @@
-"""Editor worker for generated StaticMeshes and missing stock material stubs."""
+"""Author generated inputs in one disposable editor session."""
 
 import json
 from pathlib import Path
+import sys
 
 import unreal
 
+sys.dont_write_bytecode = True
+sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.voyage_tools.mesh_import import nanite_settings
+
 
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
-plan = json.loads((root / "meshes.json").read_text(encoding="utf-8"))
+plan = json.loads((root / "sources.json").read_text(encoding="utf-8"))
 lib = unreal.EditorAssetLibrary
 editor = unreal.get_default_object(unreal.StaticMeshEditorSubsystem)
 
@@ -60,9 +65,8 @@ def import_mesh(package, source):
         settings.set_editor_property(key, value)
     editor.set_lod_build_settings(mesh, 0, settings)
     nanite = editor.get_nanite_settings(mesh)
-    nanite.set_editor_property("enabled", True)
-    if source["position_precision"] is not None:
-        nanite.set_editor_property("position_precision", source["position_precision"])
+    for key, value in nanite_settings(source).items():
+        nanite.set_editor_property(key, value)
     editor.set_nanite_settings(mesh, nanite)
 
     editor.remove_collisions(mesh)
@@ -99,8 +103,32 @@ def import_mesh(package, source):
         raise RuntimeError(f"Could not save {package}")
 
 
+def import_data_asset(package, source):
+    bridge = unreal.StockBlueprintLibrary
+    stock = unreal.load_asset(source["stock"])
+    if not isinstance(stock, unreal.DataAsset):
+        raise ValueError(f"Expected a stock DataAsset at {source['stock']}")
+    asset = bridge.copy_stock_data_asset(stock, package)
+    if not asset:
+        raise ValueError(f"Could not duplicate stock DataAsset at {package}")
+    history = source["history"]
+    if history:
+        for edit in json.loads(history)["edits"]:
+            name, value = edit["property"], edit["after"]
+            if (bridge.read_field(asset, name) != edit["before"] or not bridge.write_field(asset, name, value)
+                    or bridge.read_field(asset, name) != value):
+                raise ValueError(f"Cannot replace {package}.{name}")
+        lib.set_metadata_tag(asset, "BlueprintText.ImportEdits", history)
+    lib.set_metadata_tag(asset, "VoyageTools.Generator", plan["dataGenerator"])
+    lib.set_metadata_tag(asset, "VoyageTools.SteamBuildId", plan["build"])
+    if not lib.save_loaded_asset(asset, False):
+        raise RuntimeError(f"Cannot save {package}")
+
+
 for path, kind in plan["stubs"].items():
     create_stub(path, kind)
 for target, request in plan["assets"].items():
     import_mesh(target, request)
-(root / "meshes-saved.txt").write_text("saved", encoding="utf-8")
+for target, request in plan["dataAssets"].items():
+    import_data_asset(target, request)
+(root / "sources-saved.txt").write_text("saved", encoding="utf-8")
