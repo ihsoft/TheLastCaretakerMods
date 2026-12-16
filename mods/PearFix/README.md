@@ -1,5 +1,7 @@
 # PearFix
 
+Historical mod, unsupported since game Update 6.
+
 Automatically repairs orchard trees whose own fruit blocks growth or
 harvesting after loading a save or returning to an area. If two pears compete
 for the same slot, the tree keeps one fully ripe pear. A brief `Pears fixed: N`

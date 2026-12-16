@@ -42,7 +42,6 @@ examples or shared build/installation contracts:
 | Railgun | [build_railgun.py](../mods/Railgun/build_railgun.py) | [Index](../mods/Railgun/AGENTS.md) |
 | ScopeFix | [build_scope_fix.py](../mods/ScopeFix/build_scope_fix.py) | [Index](../mods/ScopeFix/AGENTS.md) |
 | StableGyro | [build_stable_gyro.py](../mods/StableGyro/build_stable_gyro.py) | [Index](../mods/StableGyro/AGENTS.md) |
-| VoyageAutoLoader | [Build-VoyageAutoLoader.ps1](../mods/VoyageAutoLoader/Build-VoyageAutoLoader.ps1) | [Index](../mods/VoyageAutoLoader/AGENTS.md) |
 
 The selected producer owns its fingerprint and provenance gates; a development
 probe or another mod's builder is not a substitute.

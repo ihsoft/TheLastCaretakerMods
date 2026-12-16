@@ -21,6 +21,11 @@ and repository helpers. A small operation can stay in one file.
 
 ## Repository work
 
+- `VoyageAutoLoader`, `PearFix`, and `LazarusReturn` are historical mods. They
+  were maintained before game Update 6 and are unsupported from Update 6 onward.
+  Exclude all three from future game updates, bulk migrations, rebuilds, and
+  compatibility checks, including requests covering all mods. Work on one of
+  them only when the user explicitly names it for that task.
 - Create a commit only after the user explicitly authorizes that commit. A
   request to edit, research, build, validate, install, prepare a release, or
   continue work does not imply commit permission. Earlier permission applies

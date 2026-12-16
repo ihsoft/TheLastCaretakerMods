@@ -1,5 +1,7 @@
 # VoyageAutoLoader
 
+Historical mod, unsupported since game Update 6.
+
 An opt-in asset-only loader for mounted mod containers with `.autoload` sidecars.
 
 ```powershell
