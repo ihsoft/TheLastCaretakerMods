@@ -1,17 +1,19 @@
 """Build stock overrides and relocations without an Unreal project."""
 
-from collections.abc import Iterable, Iterator
+from __future__ import annotations
+
+from collections.abc import Callable, Iterable, Iterator
 from contextlib import contextmanager
 from dataclasses import dataclass, field
 import json
 from pathlib import Path
 
-from .assets import StockAsset, extract_stock
+from .assets import StockAsset, extract_stock, stock_path, virtual_path
 from .archive import Layout
 from .build import BuildOptions, BuildRun
 from .game import BuildCheck, Game
 from .properties import AssetOverride
-from .relocation import Relocation
+from .relocation import PackageCopy, Relocation
 from .release import Candidate, pack_stage, package_release
 from .installation import InstallOptions, ValidatedRelease
 from .settings import ini_source, stage_ini
@@ -44,7 +46,7 @@ class StockBuild:
         with BuildRun.create(mod, repo=paths.repo, output_root=options.output_root) as run:
             yield cls(run, check, game, options, extract_stock(game, run, list(packages)))
 
-    def apply(self, override: AssetOverride) -> None:
+    def apply(self, override: AssetOverride | PackageCopy | _Transform) -> None:
         asset = self.assets[override.package]
         target = self._run.stage / "Voyage/Content" / override.destination.removeprefix("/Game/")
         workspace = self._run.scratch / f"edit-{len(self._expected)}"
@@ -89,7 +91,11 @@ class StockEdits:
         """Stage the stock Blueprint under a new name, leaving its old slot free."""
         return self._declare(AssetOverride(package, export, Relocation(package, as_name)))
 
-    def _declare(self, edit: AssetOverride) -> AssetOverride:
+    def copy_package(self, package: str, *, to: str) -> None:
+        """Keep all exported names intact, changing just the package path."""
+        self._declare(PackageCopy(package, to))
+
+    def _declare(self, edit):
         for other in self._overrides.values():
             if edit.package.casefold() == other.package.casefold():
                 raise ValueError(f"Already declared: {edit.package}")
@@ -97,6 +103,21 @@ class StockEdits:
                 raise ValueError(f"Duplicate output package: {edit.destination}")
         self._overrides[edit.package] = edit
         return edit
+
+
+@dataclass(frozen=True)
+class _Transform:
+    package: str
+    destination: str
+    recipe: Callable[[StockAsset, Path, Path], list[dict]]
+
+    def write(self, asset, target, workspace, *, game):
+        target.parent.mkdir(parents=True, exist_ok=True)
+        workspace.mkdir(parents=True)
+        expected = self.recipe(asset, target.with_suffix(".uasset"), workspace)
+        if not isinstance(expected, list) or not expected:
+            raise ValueError(f"Missing expected exports for {self.destination}")
+        return expected, [dict(transform=self.destination)], True
 
 
 class StockMod(StockEdits):
@@ -109,7 +130,13 @@ class StockMod(StockEdits):
         self.ini = ini_source(ini, ini_schema)
         self.layout = Layout(name, settings=self.ini is not None)
         self.ini_schema = ini_schema
-        self._overrides: dict[str, AssetOverride] = {}
+        self._overrides: dict[str, AssetOverride | PackageCopy | _Transform] = {}
+
+    def transform(self, package: str, *, recipe, to: str | None = None):
+        """Write a custom stock edit and verify its declared exports after packing."""
+        stock_path(package)
+        virtual_path(to or package)
+        self._declare(_Transform(package, to or package, recipe))
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:
         return ValidatedRelease(self.layout, options)

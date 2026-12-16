@@ -79,6 +79,29 @@ class ToolchainTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "revision"):
                 toolchain._validate("cue4parse", self.bin, self.root)
 
+    def test_optional_writer_preserves_valid_standalone_bundle_and_checks_python_pin(self):
+        bundle = self.bin / "UAssetAPI"
+        bundle.mkdir()
+        files = []
+        for name in ("UAssetAPI.dll", "Newtonsoft.Json.dll", "ZstdSharp.dll"):
+            (bundle / name).write_bytes(b"library")
+            files.append(dict(path=name, length=7))
+        manifest = bundle / "publish-manifest.json"
+        meta = dict(kind="Voyage canonical UAssetAPI bundle", targetFramework="net10.0",
+                    files=files, assemblyVersion="2.0.0.0")
+        with (patch.object(toolchain, "_writer_version", return_value=meta["assemblyVersion"]),
+              patch.object(toolchain, "_python_packages"), patch.object(toolchain, "load_coreclr"),
+              patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_build_writer") as build):
+            write(manifest, meta)
+            self.assertEqual(toolchain._prepare(self.root, ("uassetapi",), False), {"uassetapi": "reused"})
+            build.assert_not_called()
+            write(manifest, dict(meta, sourceCommit="previous"))
+            with self.assertRaisesRegex(ValueError, "revision"):
+                toolchain._validate("uassetapi", self.bin, self.root)
+            (bundle / "ZstdSharp.dll").unlink()
+            with self.assertRaisesRegex(ValueError, "prepare uassetapi"):
+                toolchain.uasset_api_bundle(bundle)
+
     def test_requesting_acl_upgrades_managed_only_and_reuses_an_acl_bundle(self):
         def build(work, stage, *, acl):
             self.assertTrue(acl)

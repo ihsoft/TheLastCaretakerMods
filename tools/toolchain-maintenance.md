@@ -10,9 +10,11 @@ python -m tools.voyage_tools.prepare
 python -m tools.voyage_tools.prepare retoc
 python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
+python -m tools.voyage_tools.prepare uassetapi
 ```
 
-The first command selects the default tools. Specify one name to limit the selection.
+The first command selects retoc and CUE4Parse. Specify one or more names to
+select tools explicitly.
 `--rebuild` forces compilation of the selected binaries. The equivalent Python
 API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
@@ -32,6 +34,17 @@ The result reports `built` or `reused` for each tool.
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.
+
+### Optional managed writer
+
+Only recipes that write custom cooked packages with UAssetAPI require
+`python -m tools.voyage_tools.prepare uassetapi`. Run it after the default
+setup, or select all three tools in one invocation. A fresh build publishes
+the pinned fork's .NET 10 library to `.tools/bin/UAssetAPI/`. The preparer
+checks the bundle inventory, assembly version and Python publication's source
+revision. It also reuses a valid standalone publication whose manifest predates
+source metadata. An explicit `uassetapi --rebuild` replaces that publication
+with the pinned fork revision. Close processes using the writer before replacement.
 
 ### CUE4Parse and ACL
 

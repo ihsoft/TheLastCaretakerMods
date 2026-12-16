@@ -115,8 +115,11 @@ int32 CookInventory(TArray<FString> Packages, const FString& Params)
     {
         FString Relative = Package;
         Relative.RemoveFromStart(GameRoot);
+        const FString MapExtension = FPackageName::GetMapPackageExtension();
+        const bool bWorld = FPaths::FileExists(FPaths::ProjectContentDir() / (Relative + MapExtension));
         const FString File = FPaths::Combine(FPaths::ProjectSavedDir(), CookedPlatform,
-            FApp::GetProjectName(), ContentDirectory, Relative) + FPackageName::GetAssetPackageExtension();
+            FApp::GetProjectName(), ContentDirectory, Relative) +
+            (bWorld ? MapExtension : FPackageName::GetAssetPackageExtension());
         TUniquePtr<FArchive> Reader(IFileManager::Get().CreateFileReader(*File));
         if (!Reader)
         {

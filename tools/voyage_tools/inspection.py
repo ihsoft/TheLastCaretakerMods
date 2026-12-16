@@ -8,7 +8,7 @@ from threading import RLock
 
 from tools.python_packages import use_local_packages
 
-from .assets import cue_bundle, mappings, stock_containers, virtual_path
+from .assets import cue_bundle, mappings, stock_containers, stock_path, virtual_path
 from .blueprint_import import _class_path, plan_blueprints
 from .native_stubs import NativeStubs
 from .native import read
@@ -200,7 +200,7 @@ class AssetReader:
                 Globals.FatalObjectSerializationErrors = strict
 
     def load(self, package: str) -> InspectedAsset:
-        path = virtual_path(package)
+        path = stock_path(package)
         file = self._export_file(path)
         from Newtonsoft.Json import JsonConvert
 

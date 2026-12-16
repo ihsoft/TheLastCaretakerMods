@@ -28,6 +28,23 @@ class BuildTests(unittest.TestCase):
     def build(self, root=None):
         return BuildRun.create(self.mod, repo=self.repo, output_root=root)
 
+    def test_retire_retries_only_transient_sharing_violations(self):
+        import shutil
+        remove = shutil.rmtree
+        locked = PermissionError("editor console log in use")
+        locked.winerror = 32
+        with patch("tools.voyage_tools.build.time.sleep") as sleep, patch(
+                "tools.voyage_tools.build.shutil.rmtree", side_effect=[locked, None]) as retry:
+            with self.build() as run:
+                pass
+            self.assertEqual(retry.call_count, 2)
+            sleep.assert_called_once()
+        remove(run.scratch)
+        with patch("tools.voyage_tools.build.shutil.rmtree", side_effect=PermissionError) as denied:
+            with self.assertRaises(PermissionError), self.build():
+                pass
+            denied.assert_called_once()
+
     def test_linux_editor_still_needs_windows_cook_modules(self):
         import json
         from tools.UnrealEditorSupport.host import EditorHost

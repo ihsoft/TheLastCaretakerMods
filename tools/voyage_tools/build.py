@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import stat
+import time
 from typing import Iterator
 from uuid import uuid4
 
@@ -111,7 +112,16 @@ class BuildRun:
             yield run
             _check_path(repo, root)
             _check_tree(run.scratch)
-            shutil.rmtree(run.scratch)
+            # An editor child can briefly hold the inherited console log open
+            # after UE exits. Retry sharing violations only, never ACL errors.
+            for attempt in range(6):
+                try:
+                    shutil.rmtree(run.scratch)
+                    break
+                except OSError as error:
+                    if getattr(error, "winerror", None) != 32 or attempt == 5:
+                        raise
+                    time.sleep(0.25 * 2 ** attempt)
         except BaseException as error:
             error.add_note(f"Build failed. Inspect the run at {root}")
             raise

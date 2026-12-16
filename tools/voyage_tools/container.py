@@ -18,7 +18,8 @@ def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_
         raise ValueError(f"Expected unique packages: {packages}")
     _check_tree(run.stage)
     bases = [p.removesuffix(".uasset") for p in paths]
-    required = {p + ext for p in bases for ext in (".uasset", ".uexp")}
+    paths = {p + (".umap" if (run.stage / (p + ".umap")).is_file() else ".uasset") for p in bases}
+    required = paths | {p + ".uexp" for p in bases}
     allowed = required | {p + ext for p in bases for ext in (".ubulk", ".uptnl", ".m.ubulk")}
     actual = {p.relative_to(run.stage).as_posix() for p in run.stage.rglob("*") if p.is_file()}
     if not required <= actual <= allowed:

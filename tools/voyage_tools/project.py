@@ -1,6 +1,6 @@
 """Disposable copies and editor checks for maintained Voyage projects."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 import os
 from pathlib import Path
@@ -42,6 +42,36 @@ class CookedProject:
     project: Path
     engine: Path
     packages: tuple[str, ...]
+    game: Game | None = None
+    replacements: set[str] = field(default_factory=set, init=False, compare=False)
+
+    def header(self, package: str) -> Path:
+        from .assets import virtual_path
+        if package not in self.packages:
+            raise ValueError(f"Not staged: {package}")
+        path = self.run.stage / virtual_path(package)
+        headers = [p for p in (path, path.with_suffix(".umap")) if p.is_file()]
+        if len(headers) != 1:
+            raise ValueError(f"Expected one staged header for {package}")
+        return headers[0]
+
+    def replace_asset(self, package: str, header: Path):
+        """Replace a cooked donor with a complete, separately serialized package."""
+        target = self.header(package)
+        if target.suffix != ".uasset" or header.suffix != ".uasset":
+            raise ValueError(f"Expected an asset, not a map: {package}")
+        for path in (target, header):
+            if any(path.with_suffix(ext).exists() for ext in (".ubulk", ".uptnl", ".m.ubulk")):
+                raise ValueError(f"Cannot replace an asset with bulk sidecars: {path}")
+            if not path.is_file() or not path.with_suffix(".uexp").is_file():
+                raise ValueError(f"Incomplete cooked asset: {path}")
+        for ext in (".uasset", ".uexp"):
+            shutil.copyfile(header.with_suffix(ext), target.with_suffix(ext))
+        self.replacements.add(package)
+
+    def extract_stock(self, *packages: str):
+        from .assets import extract_packages
+        return extract_packages(self.game, self.run.scratch / ("stock-" + uuid4().hex), list(packages))
 
     @property
     def registry(self):

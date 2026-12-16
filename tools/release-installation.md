@@ -36,6 +36,14 @@ installation. A failed recovery reports the transaction directory under
 `Tmp/<Mod>/installations/`. Keep its backups until the failure is resolved.
 Use the existing release workflow below for publication retention and legacy formats.
 
+A catalogue can accompany a patch, an ordinary content plugin or a DML
+actor. The installer preserves the patch's `_P` suffix, leaves standalone
+plugin names unsuffixed and places DML containers in `LogicMods`. It installs
+the catalogue descriptor under `Voyage/Mods/<Plugin>/` in the same transaction.
+For a separately named DML diagnostic, the manifest records `actorName`.
+When a producer offers multiple INIs, choose one variant's manifest. Installing
+another variant replaces the same runtime INI.
+
 ## Read-only installation status
 
 ```powershell

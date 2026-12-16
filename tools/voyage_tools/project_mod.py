@@ -2,13 +2,12 @@
 
 from collections.abc import Callable
 from contextlib import contextmanager
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 import json
 from pathlib import Path
 import re
 import shutil
 import subprocess
-from uuid import uuid4
 
 from tools.unreal_coordination import engine_slot
 from tools.UnrealEditorSupport.host import current_host
@@ -48,8 +47,11 @@ def project_packages(content, rows, *, allow_empty=False):
         if role != "unclassified":
             raise ValueError(f"Unknown role for {package}: {role}")
         virtual_path(package)
-        if not (content / (package[6:] + ".uasset")).is_file():
-            raise ValueError(f"Only .uasset packages are supported by the container pipeline: {package}")
+        world = (content / (package[6:] + ".umap")).is_file()
+        if world == (content / (package[6:] + ".uasset")).is_file():
+            raise ValueError(f"Expected one source package for {package}")
+        if world != (rows[package].get("class") == "/Script/Engine.World"):
+            raise ValueError(f"Unexpected world package type for {package}")
         result.append(package)
     if not result and not allow_empty:
         raise ValueError("The project contains no release assets")
@@ -109,10 +111,12 @@ def _stage_cooked(run, project, packages, log):
             r"VerifyImport: Failed to find script package", log.read_text(encoding="utf-8-sig"), re.I):
         raise RuntimeError(f"Cook failed: {log}")
     for package in packages:
-        for ext in (".uasset", ".uexp", ".ubulk", ".uptnl", ".m.ubulk"):
+        world = (project.parent / "Content" / (package[6:] + ".umap")).is_file()
+        header = ".umap" if world else ".uasset"
+        for ext in (header, ".uexp", ".ubulk", ".uptnl", ".m.ubulk"):
             relative = package[6:] + ext
             source = project.parent / "Saved/Cooked" / COOK_TARGET / "Voyage/Content" / relative
-            if ext not in (".uasset", ".uexp") and not source.exists():
+            if ext not in (header, ".uexp") and not source.exists():
                 continue
             target = run.stage / "Voyage/Content" / relative
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -127,6 +131,7 @@ class ProjectMod:
     cook_settings: CookSettings = CookSettings()
     plugin: ContentPlugin | None = None
     prepare_cooked: Callable[[CookedProject], None] | None = None
+    validate_packed: Callable[[CookedProject, Path], None] | None = None
     layout: Layout = field(init=False)
     project_file: Path | None = field(init=False, default=None)
     _imports: dict = field(default_factory=dict, init=False, repr=False, compare=False)
@@ -149,7 +154,8 @@ class ProjectMod:
         object.__setattr__(self, "ini", ini_source(self.ini, self.ini_schema))
         object.__setattr__(self, "layout", Layout(
             self.name, self.logic, self.ini is not None,
-            self.plugin.name if self.plugin else None))
+            self.plugin.name if self.plugin else None,
+            plugin_patch=self.plugin is not None and isinstance(self, PatchMod)))
         if self.ini_schema is not None:
             IniSettings(self.mod, self.ini_schema, self.ini)
         if not isinstance(self.cook_settings, CookSettings):
@@ -228,15 +234,6 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    def _catalog_project(self, run, engine, game):
-        from tools.BlueprintText.blueprint_workspace import Workspace, project_operation
-
-        project = self.copy_project(run.scratch / "cook/Project", game=game)
-        workspace = Workspace(REPO / "Tmp/BlueprintText" / f"{self.name}-cook-{uuid4().hex}", engine)
-        with project_operation(project):
-            workspace.prepare(project)
-            return project, workspace.preview_catalog([]), None, None
-
     def _inspect_and_cook(self, project, engine, game, work, adopt, update):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project
         from .blueprint_import import source_packages
@@ -246,6 +243,7 @@ class ProjectMod:
             return {}, None
         write(project.parent / "import.json", dict(step="cook", packages=packages,
               steamBuildId=game.steam_build_id, imports=list(self._imports),
+              allowEmpty=bool(getattr(self, "_overrides", None)),
               meshes=list(self._mesh_recipes), adopt=adopt, generated=update.requests if update else {},
               dataAssets=list(self._data_imports),
               dataHistory={p: r["history"] for p, r in update.data.items()} if update else {},
@@ -259,8 +257,8 @@ class ProjectMod:
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
     def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt):
-        if not self._imports and not self._mesh_recipes and not self._data_imports:
-            return self._catalog_project(run, engine, game)
+        if self.project_file is None:
+            raise ValueError("Building a maintained project requires an explicit .uproject path")
         from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
         update = None
         refreshed = False
@@ -312,18 +310,21 @@ class ProjectMod:
                 raise ValueError("A stock destination is also an authored project package")
             if cook_log:
                 _stage_cooked(run, project, packages, cook_log)
-            elif packages:
-                cook_assets(run, project, engine, packages, self.cook_settings)
             cooked_packages = packages
             packages = packages + stock_packages
-            cook = CookedProject(run, project, engine, tuple(packages))
+            cook = CookedProject(run, project, engine, tuple(packages), game)
             if self.prepare_cooked is not None:
                 self.prepare_cooked(cook)
             validation, container = pack(run, game, packages, layout=self.layout,
                                          script_objects=bool(cooked_packages) or bool(stock and stock.script_objects))
-            validation.update(packages=packages, taggedPackages=cooked_packages)
+            validation.update(packages=packages, taggedPackages=[p for p in cooked_packages
+                                                                if p not in cook.replacements])
+            if cook.replacements:
+                validation["replacedPackages"] = sorted(cook.replacements)
             validation.update(validate_meshes(game, container, cooked_packages, rows, self._mesh_requirements))
             validation.update(self._verify_entry(run, game, container, packages))
+            if self.validate_packed is not None:
+                self.validate_packed(cook, container)
             if self._data_imports:
                 validation["importedDataAssets"] = sorted(self._data_imports)
             if update:
@@ -350,6 +351,35 @@ class ProjectMod:
 
     def build(self, options: BuildOptions = BuildOptions()) -> Candidate:
         return self._build(options)
+
+    def build_variants(self, default: str, variants: dict[str, str | Path],
+                       options: BuildOptions = BuildOptions()) -> dict[str, Candidate]:
+        """Cook once, then package the default INI and each alternative separately."""
+        names = [default, *variants]
+        if (not self.ini or not variants or any(not isinstance(n, str)
+                or not re.fullmatch(r"[A-Za-z0-9_-]+", n)
+                or re.fullmatch(r"CON|PRN|AUX|NUL|COM[1-9]|LPT[1-9]|scratch|output", n, re.I) for n in names)
+                or len(set(n.casefold() for n in names)) != len(names)):
+            raise ValueError("Expected a default INI and distinct variant names")
+        sources = {default: self.ini, **{n: ini_source(p, self.ini_schema) for n, p in variants.items()}}
+        if None in sources.values():
+            raise ValueError("Every variant requires an INI")
+        results = {}
+        with self._prepare(options, refresh_blueprints=True, refresh_sources=True) as prepared:
+            run, game, check, validation, changes = prepared
+            for name, source in sources.items():
+                variant = replace(run, root=run.root / name)
+                variant.output.mkdir(parents=True)
+                for file in self.layout.files:
+                    if not file.endswith(".ini"):
+                        shutil.copyfile(run.output / file, variant.output / file)
+                report = dict(validation, variant=name, iniSource=source.as_posix())
+                report["container"] = str(variant.output / (self.layout.stem + ".utoc"))
+                stage_ini(variant, self.layout, source, self.ini_schema, report)
+                results[name] = package_release(
+                    variant, game, check, changes, producer=options.producer,
+                    allow_dirty_source=options.allow_dirty_source, validation=report, layout=self.layout)
+        return results
 
     def _build(self, options, *, refresh_blueprints=False):
         with self._prepare(options, refresh_blueprints=refresh_blueprints, refresh_sources=True) as prepared:

@@ -23,6 +23,31 @@ class StockAsset:
     def read_export(self) -> bytes:
         return self.export.read_bytes()
 
+    def copy_package(self, destination: str, target: Path) -> None:
+        """Move an equal-length package path without renaming any exports."""
+        virtual_path(destination)
+        old, new = self.package.encode("ascii"), destination.encode("ascii")
+        header, payload = self.header.read_bytes(), self.read_export()
+        if (len(old) != len(new) or header.count(old) != 2 or old in payload
+                or new in header or new in payload):
+            raise ValueError(f"Unsafe package-only relocation: {self.package} -> {destination}")
+        relocated = header.replace(old, new)
+        if old in relocated or relocated.count(new) != 2:
+            raise ValueError(f"Unexpected relocated package header: {destination}")
+        target.parent.mkdir(parents=True, exist_ok=True)
+        target.with_suffix(".uasset").write_bytes(relocated)
+        target.with_suffix(".uexp").write_bytes(payload)
+
+
+def stock_path(package: str) -> str:
+    """Resolve a game package or a stock content plugin as an extraction input."""
+    if package.startswith("/Game/"):
+        return virtual_path(package)
+    match = re.fullmatch(r"/([A-Za-z0-9_]+)/((?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+)", package)
+    if not match:
+        raise ValueError(f"Invalid stock package: {package}")
+    return f"Voyage/Plugins/{match[1]}/Content/{match[2]}.uasset"
+
 
 def virtual_path(package: str) -> str:
     if not re.fullmatch(r"/Game/(?:[A-Za-z0-9_]+/)*[A-Za-z0-9_]+", package):
@@ -79,6 +104,38 @@ def cue_bundle(folder: Path = BIN / "CUE4Parse") -> Path:
     return folder
 
 
+def uasset_api_bundle(folder: Path = BIN / "UAssetAPI") -> Path:
+    """Check the optional managed writer used by custom cooked edits."""
+    manifest = folder / "publish-manifest.json"
+    setup = "Run python -m tools.voyage_tools.prepare uassetapi"
+    if not manifest.is_file():
+        raise FileNotFoundError(f"Missing UAssetAPI at {folder}. {setup}")
+    try:
+        meta = read(manifest)
+        files = {f["path"]: f["length"] for f in meta["files"]}
+    except (ValueError, KeyError, TypeError) as error:
+        raise ValueError(f"Invalid UAssetAPI manifest: {manifest}. {setup}") from error
+    actual = {p.name: p.stat().st_size for p in folder.iterdir() if p.is_file() and p != manifest}
+    if (meta.get("kind") != "Voyage canonical UAssetAPI bundle" or meta.get("targetFramework") != "net10.0"
+            or not {"UAssetAPI.dll", "ZstdSharp.dll", "Newtonsoft.Json.dll"} <= actual.keys()
+            or len(meta["files"]) != len(files) or files != actual):
+        raise ValueError(f"Invalid UAssetAPI publication: {folder}. {setup}")
+    return folder
+
+
+def load_uasset_api():
+    """Use the same CoreCLR and JSON runtime as in-process stock inspection."""
+    from .inspection import load_coreclr
+    folder = uasset_api_bundle()
+    load_coreclr()
+    from System.Reflection import Assembly
+    for library in ("ZstdSharp", "UAssetAPI"):
+        path = folder / (library + ".dll")
+        assembly = Assembly.LoadFrom(str(path))
+        if library == "UAssetAPI" and Path(assembly.Location) != path:
+            raise RuntimeError(f"Unexpected UAssetAPI: {assembly.Location}")
+
+
 def inventory(game: Game, container: Path | None = None) -> set[str]:
     from .inspection import open_assets
 
@@ -107,7 +164,7 @@ def extract_packages(game: Game, folder: Path, packages: list[str]) -> dict[str,
 
 
 def extract_package(reader, folder: Path, package: str, index: int = 0) -> StockAsset:
-    virtual = virtual_path(package)
+    virtual = stock_path(package)
     objects = reader.load(package).objects
     selected = reader.containers
     output = folder / str(index)

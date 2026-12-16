@@ -1,6 +1,6 @@
 """DML-specific entry point and cooked Blueprint checks."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 import re
 
 from .project_mod import ProjectMod
@@ -17,10 +17,16 @@ def _superclass(export):
 @dataclass(frozen=True)
 class DmlMod(ProjectMod):
     logic = True
+    actor_name: str | None = None
+
+    def __post_init__(self):
+        super().__post_init__()
+        if self.actor_name is not None:
+            object.__setattr__(self, "layout", replace(self.layout, actor_name=self.actor_name))
 
     @property
     def entry(self):
-        return f"/Game/Mods/{self.name}/ModActor"
+        return f"/Game/Mods/{self.layout.stem}/ModActor"
 
     @property
     def entry_class(self):

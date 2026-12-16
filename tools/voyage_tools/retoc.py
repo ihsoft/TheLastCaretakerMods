@@ -12,10 +12,12 @@ def _run(log: Path, *args) -> str:
 
 def extract_package(log: Path, containers: list[Path], package: str, output: Path) -> None:
     """Limit lookup to the stock mounts selected by the asset reader."""
-    if not containers or not package.startswith("/Game/") or not package[6:]:
-        raise ValueError(f"Expected stock containers and a /Game package: {package}")
+    from .assets import stock_path
+    if not containers:
+        raise ValueError("Expected stock containers")
+    relative = stock_path(package).split("/Content/", 1)[1].removesuffix(".uasset")
     selection = [arg for path in containers for arg in ("--include-container", path)]
-    _run(log, "to-legacy", "--version", "UE5_8", "--filter", package[6:],
+    _run(log, "to-legacy", "--version", "UE5_8", "--filter", relative,
          "--no-shaders", *selection, containers[0].parent, output)
 
 

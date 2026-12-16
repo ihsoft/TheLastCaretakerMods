@@ -26,6 +26,8 @@ class Layout:
     logic: bool = False
     settings: bool = False
     plugin: str | None = None
+    plugin_patch: bool = False
+    actor_name: str | None = None
 
     @property
     def install_plan(self):
@@ -57,6 +59,10 @@ class Layout:
         if not isinstance(name, str) or not isinstance(version, str) or not re.fullmatch(r"V[1-9][0-9]*", version):
             raise ValueError("Invalid release identity")
         layouts = [cls(name, logic, settings, plugin) for logic in (False, True) for settings in (False, True)]
+        if plugin:
+            layouts.extend(cls(name, False, settings, plugin, plugin_patch=True) for settings in (False, True))
+        if "actorName" in data:
+            layouts = [cls(name, True, plugin=plugin, actor_name=data["actorName"])]
         if "installation" in data:
             matches = [layout for layout in layouts if layout.install_plan == data["installation"]]
         else:
@@ -74,6 +80,12 @@ class Layout:
         return matches[0]
 
     def __post_init__(self):
+        if self.actor_name is not None and (
+                not self.logic or self.plugin or self.settings or not isinstance(self.actor_name, str)
+                or not re.fullmatch(re.escape(self.name) + r"[A-Za-z0-9_]+", self.actor_name)):
+            raise ValueError("An alternate DML actor must be a named variant of the owning mod")
+        if self.plugin_patch and (not self.plugin or self.logic):
+            raise ValueError("A plugin patch requires a standalone content plugin")
         if any(not re.fullmatch(r"[A-Za-z0-9_]+", value) for value in
                ([self.name, self.plugin] if self.plugin is not None else [self.name])):
             raise ValueError(f"Unsupported layout: {self}")
@@ -90,7 +102,9 @@ class Layout:
 
     @property
     def stem(self):
-        return self.name if self.logic or self.plugin else self.name + "_P"
+        if self.actor_name:
+            return self.actor_name
+        return self.name if self.logic or (self.plugin and not self.plugin_patch) else self.name + "_P"
 
     @property
     def paks(self):
@@ -143,6 +157,7 @@ class Layout:
         version = data.get("version")
         schema = 5 if self.plugin else 4
         if (data.get("schemaVersion") != schema or data.get("mod") != self.name
+                or data.get("actorName") != self.actor_name
                 or ("contentPlugin" in data) != bool(self.plugin)
                 or not isinstance(version, str) or not re.fullmatch(r"V[1-9][0-9]*", version)
                 or data.get("gameFingerprint") != {"steamBuildId": build}):
@@ -232,6 +247,7 @@ def publish_candidate(run, layout, sources, build, allow_dirty):
         createdAtUtc=datetime.now(UTC).isoformat(),
         dirtySource=dirty, gameFingerprint=dict(steamBuildId=build),
         installation=layout.install_plan,
+        **({"actorName": layout.actor_name} if layout.actor_name else {}),
         sourcePaths=[dict(path=p, type="directory" if (REPO / p).is_dir() else "file") for p in paths],
         payload=[_record(n, (run.output / n).read_bytes()) for n in layout.payload],
         archive=_record(archive.name, archive.read_bytes(), archive=True),

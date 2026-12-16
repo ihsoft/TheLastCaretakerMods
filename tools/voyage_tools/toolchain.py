@@ -1,4 +1,4 @@
-"""Prepare the two external tools used by Voyage builds, independently of a game or editor."""
+"""Prepare external Voyage build tools independently of a game or editor."""
 
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -16,7 +16,7 @@ from xml.etree import ElementTree as ET
 from tools.python_packages import local_packages, use_local_packages
 from tools.unreal_coordination import try_lock
 
-from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
+from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle, uasset_api_bundle
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
 from .native import BIN, executable_name, published_binary, read, write
@@ -30,6 +30,10 @@ RETOC_REF = "refs/tags/v0.1.5-rc4"
 # UE 5.8 FastGeo, retained ray-tracing fields and ownerless field paths.
 CUE_REF = "8ebf6c340cd93690dabf7d8bbacf2e0b3f8255ec"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
+WRITER_ORIGIN = "https://github.com/ihsoft/UAssetAPI.git"
+WRITER_UPSTREAM = "https://github.com/atenfyr/UAssetAPI.git"
+WRITER_REF = "21c982fa8f04e12d5d216fdf330a2f206e81156f"
+WRITER_BASE = "3228c1e86261aa08131f7ec0ff1a395f5d0b2a84"
 
 
 def require_build_tools() -> None:
@@ -232,11 +236,48 @@ def _build_cue(work: Path, stage: Path, *, acl=False):
     cue_bundle(folder)
 
 
+def _writer_version(folder: Path) -> str:
+    from System.Reflection import AssemblyName
+
+    try:
+        assembly = AssemblyName.GetAssemblyName(str(folder / "UAssetAPI.dll"))
+    except Exception as error:
+        raise ValueError(f"Cannot read published writer metadata in {folder}: {error}") from error
+    if assembly.Name != "UAssetAPI":
+        raise ValueError(f"Unexpected writer assembly in {folder}")
+    return str(assembly.Version)
+
+
+def _build_writer(work: Path, stage: Path):
+    print("Building UAssetAPI for .NET 10", file=sys.stderr, flush=True)
+    source = work / "UAssetAPI"
+    _checkout(source, WRITER_ORIGIN, WRITER_UPSTREAM, WRITER_REF)
+    folder = stage / "UAssetAPI"
+    _run(source, "dotnet", "publish", source / "UAssetAPI/UAssetAPI.csproj", "-c", "Release",
+         "--no-self-contained", "-p:GeneratePackageOnBuild=false", "-o", folder)
+    write(folder / "publish-manifest.json", dict(
+        kind="Voyage canonical UAssetAPI bundle", targetFramework="net10.0",
+        sourceRepository=WRITER_ORIGIN, sourceCommit=WRITER_REF, upstreamBaseCommit=WRITER_BASE,
+        assemblyVersion=_writer_version(folder), publishedAtUtc=datetime.now(UTC).isoformat(),
+        files=[dict(path=p.name, length=p.stat().st_size) for p in sorted(folder.iterdir()) if p.is_file()]))
+    uasset_api_bundle(folder)
+
+
 def _validate(name: str, folder: Path, work: Path):
     if name == "retoc":
         exe = published_binary("retoc", folder=folder)
         if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
             raise ValueError(f"Wrong retoc version: {exe}")
+    elif name == "uassetapi":
+        bundle = uasset_api_bundle(folder / "UAssetAPI")
+        manifest = read(bundle / "publish-manifest.json")
+        # Standalone publications predate source metadata. Keep a valid one
+        # until an explicit rebuild. Python publications carry all three fields.
+        pin = dict(sourceRepository=WRITER_ORIGIN, sourceCommit=WRITER_REF, upstreamBaseCommit=WRITER_BASE)
+        if pin.keys() & manifest.keys() and any(manifest.get(k) != v for k, v in pin.items()):
+            raise ValueError(f"UAssetAPI revision differs from the selected fork or upstream base: {bundle}")
+        if _writer_version(bundle) != manifest["assemblyVersion"]:
+            raise ValueError(f"Wrong UAssetAPI assembly version: {bundle}")
     else:
         bundle = cue_bundle(folder / "CUE4Parse")
         manifest = read(bundle / "publish-manifest.json")
@@ -271,17 +312,18 @@ def _check_inspection(work, paths):
 def _prepare(work, requested, rebuild, *, acl=False):
     paths = ToolPaths.load()
     _python_packages(work)
-    if "cue4parse" in requested:
+    if {"cue4parse", "uassetapi"}.intersection(requested):
         load_coreclr()
     stage = work / "bin"
     stage.mkdir()
     result = {}
     for name in requested:
-        targets = (executable_name("retoc"), "retoc.manifest.json") if name == "retoc" else ("CUE4Parse",)
+        targets = {"retoc": (executable_name("retoc"), "retoc.manifest.json"),
+                   "cue4parse": ("CUE4Parse",), "uassetapi": ("UAssetAPI",)}[name]
         for filename in targets:
             target = BIN / filename
             _check_tree(target)
-            if target.exists() and target.is_dir() != (name == "cue4parse"):
+            if target.exists() and target.is_dir() != (name != "retoc"):
                 raise ValueError(f"Unexpected installation target: {target}")
         if not rebuild:
             try:
@@ -296,6 +338,8 @@ def _prepare(work, requested, rebuild, *, acl=False):
                 continue
         if name == "retoc":
             _build_retoc(work, stage, paths)
+        elif name == "uassetapi":
+            _build_writer(work, stage)
         else:
             _build_cue(work, stage, acl=acl)
         result[name] = "built"
@@ -318,11 +362,11 @@ def _remove_readonly(function, path, error):
 
 
 def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False) -> dict[str, str]:
-    """Prepare both tools by default. This is explicit, never part of a mod build."""
+    """Prepare retoc and CUE4Parse by default. The managed writer is opt-in."""
     requested = tuple(dict.fromkeys(names or ("retoc", "cue4parse")))
     if acl and "cue4parse" not in requested:
         raise ValueError("The ACL backend requires cue4parse in the requested tools")
-    if set(requested) - {"retoc", "cue4parse"}:
+    if set(requested) - {"retoc", "cue4parse", "uassetapi"}:
         raise ValueError(f"Unknown Voyage tools: {requested}")
     owner = REPO / "Tmp/VoyageTools"
     _check_path(REPO, owner)

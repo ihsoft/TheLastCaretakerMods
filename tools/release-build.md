@@ -70,7 +70,7 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 | [BuildableLazarusRack](../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
 | [StableGyro](../mods/StableGyro/BUILD.md) | Project patch with a [stock DataAsset](#importing-editable-stock-dataassets), derived mesh and INI | `game_root`, `engine_root` |
 | [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
-| [MoreMacros](../mods/MoreMacros/BUILD.md) | DML actor and content catalogue | `game_root`, `engine_root` |
+| [MoreMacros](../mods/MoreMacros/BUILD.md) | Macro input patch and content catalogue | `game_root`, `engine_root` |
 | [HelloMacro](../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
 | [Railgun](../mods/Railgun/BUILD.md) | Content plugin with embedded material shaders and an INI | `game_root`, `engine_root` |
 
@@ -86,9 +86,11 @@ python -m tools.voyage_tools.prepare
 ```
 
 This prepares the Python dependencies, retoc and CUE4Parse. Repeat the command
-to check or repair them. See [toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup)
-for selective rebuilds. Producers never download tools. Missing dependencies
-stop the build before the Unreal queue and print the setup command.
+to check or repair them. For a custom cooked edit that requires the managed
+writer, also run `python -m tools.voyage_tools.prepare uassetapi`. See
+[toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) for
+selective rebuilds. Producers never download tools. They check the default
+dependencies before joining the Unreal queue.
 
 Create the ignored file `voyage.local.toml` at the repository root. Replace
 the example paths with local directories. Relative paths start at that root.
@@ -111,7 +113,8 @@ Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or UAssetGUI. Git and retoc run as external tools.
-Project builds also run the engine's own build tools and editor.
+Project builds also run the engine's own build tools and editor. A custom
+recipe can require additional tools such as the .NET SDK for a package assembler.
 
 The game files and cook target are **Windows**. Python selects the editor,
 UnrealPak, build scripts and [editor support modules](unreal-editor-support.md#shared-provider-cache)
@@ -146,7 +149,9 @@ For candidate checks pass the path to one `.utoc` to `game.open_assets(path)`.
 `reader.inventory()` lists that container's package files. `reader.load()`
 requires the requested package in that container, even if the game contains
 the same path. Stock assets remain available to resolve dependencies.
-For explicit per-export diagnostics, maps and plugins, use
+For a plugin directly under `Voyage/Plugins/<Mount>/Content`, use
+`reader.load("/<Mount>/Folder/Asset")`. Outputs of cooked stock edits still
+use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 [reader.inspect(path)](asset-inspection.md#strict-python-inspection).
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
@@ -190,6 +195,14 @@ When a recipe needs the stock Blueprint at a second identity, use
 the new name. Supply any replacement class in a maintained project.
 Ordinary property overrides keep the original package path.
 
+Use `mod.copy_package(package, to=destination)` when only the package path
+changes and the exported object, class and CDO names must stay intact. The
+two `/Game` paths must have equal byte lengths. The copier expects two
+references in the header, none in the export stream and no references to the
+destination. It checks all decoded exports against the relocated result.
+For a temporary input to a custom assembler, `StockAsset.copy_package(to, path)`
+writes a pair of loose files without adding them to the release.
+
 Direct edits of unique, locally serialized vectors use Python. Direct cooked
 scalar edits, inherited overrides and relocation use the separately published
 [UAssetGUI](toolchain-maintenance.md#repair-a-published-binary) on Windows.
@@ -199,8 +212,10 @@ Editable Blueprint imports below use the editor for those property changes.
 
 Pass the mod-owned `.uproject` explicitly, relative to the builder file.
 Choose `PatchMod` for a patch, `DmlMod` for a DML entry actor, or `UPluginMod`
-for a standalone content plugin. A DML mod can also declare a `ContentPlugin`
-when it needs its own catalogue.
+for a standalone content plugin. Both `PatchMod` and `DmlMod` accept a
+`ContentPlugin` for a catalogue. A patch with a catalogue keeps the
+`_P` container suffix in `Content/Paks` for stock overrides. A standalone
+`UPluginMod` keeps its unsuffixed container name.
 
 ```python
 mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
@@ -209,14 +224,23 @@ mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
 candidate = mod.build()
 ```
 
-The API copies the project, discovers the release assets under `Content/`
-and cooks the selected packages at their existing virtual paths. Mark editor
+The API copies the project and discovers `.uasset` and `.umap` packages under
+`Content/`. With current inputs, the same editor process reads metadata,
+selects packages and cooks them at their existing virtual paths. A map must
+contain a World. An asset and a map cannot share a package name. Mark editor
 stand-ins with `BlueprintText.Role=stub` so they stay out of the package.
 For a parent Blueprint supplied at runtime by another mod, keep a marked
 editor stand-in at the same virtual path.
 For DML, the API reopens `/Game/Mods/<Mod>/ModActor` and checks that its cooked
 class is a concrete Actor descendant. Keep gameplay in the project and leave
 only mod-specific build decisions in the producer.
+
+For a separate diagnostic DML project belonging to the same mod, pass
+`actor_name="ExampleProbe"` to `DmlMod` in the `Example` mod directory.
+The name must start with the owning mod name and add a suffix. The DML
+folder, entry and container use the alternate name. The ZIP, version and
+changelog keep the owning mod's identity. This option is for plain DML
+actors without an INI or catalogue.
 
 Voyage Tools cooks the selected project packages together using
 [unversioned headers and tagged properties](../docs/voyage-cooked-asset-toolchain-knowledge.md#package-serialization-is-a-separate-compatibility-contract).
@@ -233,7 +257,7 @@ under `Voyage/Mods/<Plugin>/`. The default catalogue name for `UPluginMod`
 is `<Mod>Catalogue`. DML and catalogue registration are independent.
 
 A project-backed `PatchMod` can combine these authored assets with cooked
-stock inputs prepared by `override()` or `relocate()`. The API keys the
+stock inputs prepared by `override()`, `relocate()` or `copy_package()`. The API keys the
 prepared inputs by Steam build and edit recipe. A clean checkout rebuilds the
 cache under `Project/Intermediate/`. A warm build reuses matching inputs and
 verifies the packaged result. The editable assets remain under `Project/Content/`.
@@ -245,12 +269,41 @@ distributed bytes. For a sectioned file, supply the same source path and omit
 the flat schema. The runtime parser is a Blueprint in the project. Its caller
 selects the flat or section-aware class. See the [INI parser integration guide](BlueprintText/Library/IniFileParser/integration.md).
 
+When only the INI differs between editions, declare the default INI on the
+project and call `mod.build_variants("Standard", {"Expanded": "Assets/Expanded/Example.ini"})`.
+The return value maps both names to candidates. The variants share one cook
+and container. Each has its own INI validation, ZIP, manifest and evidence
+under `<run>/<variant>/output/`. Install exactly one variant.
+
 Keep project-specific editor checks in `Project/Tests/ValidateEditor.py`. Run
 them independently on a disposable copy with
 `python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
 The script can read source inputs from `VOYAGE_EDITOR_TEST_MOD`. Write its
 `editor-validation.json` with `status` set to `passed` on success under
 `VOYAGE_EDITOR_TEST_RUN`. Modify only the disposable project.
+
+### Custom cooked edits and checks
+
+Keep domain-specific changes and checks in the owning mod. Declare them
+in the producer so reviewers can see what happens outside the project.
+
+- For a projectless patch, `mod.transform(source, recipe=edit, to=destination)`
+  reads one stock package. Omit `to` to patch it in place. The recipe takes
+  a `StockAsset`, destination header path and private working directory.
+  Write the header and export stream and return the complete list of expected
+  export objects. Voyage Tools compares it with the packed result. The
+  [managed writer loader](voyage_tools/assets.py) exposes UAssetAPI in the
+  Python process through `load_uasset_api()`.
+- For a project, `prepare_cooked=prepare` calls `prepare(cook)` before packing.
+  Use `cook.header(package)` for a staged file, `cook.registry` for the
+  cooked registry and `cook.extract_stock(*packages)` for original inputs.
+  `cook.replace_asset(package, header)` replaces a donor with a complete
+  `.uasset` and `.uexp` pair. It rejects maps and bulk sidecars. Evidence
+  records replacements separately from packages retaining the editor format.
+- For additional checks on the actual IoStore, `validate_packed=check` calls
+  `check(cook, container)` before release packaging. Open the candidate
+  through `cook.game.open_assets(container)` and raise on any discrepancy.
+  The release requires the shared checks and the mod's checks to pass.
 
 ### Voyage primary assets
 

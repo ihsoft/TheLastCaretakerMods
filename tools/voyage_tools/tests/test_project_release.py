@@ -41,6 +41,32 @@ class ProjectReleaseTests(unittest.TestCase):
             self.assertIn(f"-Path={registry}", command)
             self.assertEqual(pak.call_args.args[1], binaries / "UnrealPak")
 
+    def test_patch_with_catalogue_keeps_patch_priority_in_paks(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
+            root = Path(tmp)
+            mod = PatchMod("Example", plugin=ContentPlugin("ExampleCatalogue"))
+            run = BuildRun(root / mod.name, "V1", root)
+            run.output.mkdir()
+            for name in mod.layout.payload:
+                (run.output / name).write_bytes(name.encode())
+            mod.plugin._stage_descriptor(run)
+            publish_candidate(run, mod.layout, [REPO / "tools/voyage_tools"], "42", True)
+            manifest = run.output / "release-manifest.json"
+            layout = Layout.from_manifest(manifest)
+            self.assertEqual(layout, mod.layout)
+            self.assertIn("Voyage/Content/Paks/Example_P.utoc", layout.archive_entries)
+            layout.validate(manifest, "42", True)
+            self.assertIn("Voyage/Mods/ExampleCatalogue/ExampleCatalogue.uplugin", layout.archive_entries)
+            data = json.loads(manifest.read_text())
+            del data["installation"]
+            manifest.write_text(json.dumps(data), encoding="utf-8")
+            self.assertEqual(Layout.from_manifest(manifest), layout)
+            layout.validate(manifest, "42", True)
+            with self.assertRaises(ValueError):
+                Layout("Example", logic=True, plugin="ExampleCatalogue", plugin_patch=True)
+            with self.assertRaises(ValueError):
+                Layout("Example", plugin_patch=True)
+
     def test_layouts_with_and_without_flat_or_sectioned_ini(self):
         for cls in (PatchMod, DmlMod, UPluginMod):
             for mode in ("none", "flat", "sectioned"):

@@ -236,7 +236,7 @@ def _asset_file(project, package):
 def source_packages(project):
     content = project.parent / "Content"
     return sorted("/Game/" + path.relative_to(content).with_suffix("").as_posix()
-                  for path in content.rglob("*.uasset"))
+                  for path in content.rglob("*") if path.suffix in (".uasset", ".umap"))
 
 
 def catalog(project, engine, work, *, prepared=False):

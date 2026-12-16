@@ -102,6 +102,7 @@ failure handling.
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-conversion.md#native-readback) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
+| Prepare the managed writer for custom cooked edits | `python -m tools.voyage_tools.prepare uassetapi` | [Optional managed writer](toolchain-maintenance.md#optional-managed-writer) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |
 | Verify CUE4Parse against installed stock samples | `python -m tools.voyage_tools.check_inspection` | [Reader controls](toolchain-maintenance.md#reader-controls) |

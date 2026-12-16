@@ -27,8 +27,20 @@ def create(package, cls, factory):
 
 def catalog():
     rows = {}
+    registry = unreal.AssetRegistryHelpers.get_asset_registry()
+    registry.wait_for_completion()
     for package in plan["packages"]:
-        asset = lib.load_asset(package)
+        # EditorAssetLibrary excludes worlds. Loading the object directly also
+        # checks that the map's root export has the requested package identity.
+        if (root / "Content" / (package[6:] + ".umap")).is_file():
+            asset = unreal.load_object(None, package + "." + package.rsplit("/", 1)[1])
+            if not isinstance(asset, unreal.World):
+                raise ValueError(f"Expected world in {package}")
+        else:
+            # A relocated parent can retain its stock object name. Loading
+            # Package.Package would silently assume the two names match.
+            entries = registry.get_assets_by_package_name(package)
+            asset = entries[0].get_asset() if len(entries) == 1 else lib.load_asset(package)
         if not asset or asset.get_path_name().split(".")[0] != package:
             raise ValueError(f"Cannot load project package {package}")
         rows[package] = dict(
@@ -118,8 +130,8 @@ def cook():
         if source_dependencies(rows[package], package) != set(source["materials"].values()):
             raise ValueError(f"Unexpected material metadata after reopening {package}")
         check_mesh(package, source)
-    packages = project_packages(root / "Content", rows)
-    if unreal.VoyageCookLibrary.cook_packages(packages) != 0:
+    packages = project_packages(root / "Content", rows, allow_empty=plan.get("allowEmpty", False))
+    if packages and unreal.VoyageCookLibrary.cook_packages(packages) != 0:
         raise RuntimeError("Cooking the project packages failed")
 
 
