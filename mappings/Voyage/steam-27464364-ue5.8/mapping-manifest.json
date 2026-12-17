@@ -1,0 +1,479 @@
+﻿{
+  "kind": "Voyage reflection mappings",
+  "gameVersion": "0.12.0.656598",
+  "gameVersionBasis": "VoyageSteam-Win64-Shipping.exe Early Access formatter arguments for Steam build 27464364.",
+  "steamBuildId": "27464364",
+  "engineVersion": "5.8",
+  "uassetApiEngineVersion": "VER_UE5_8",
+  "generator": "ihsoft/jmap Voyage UE 5.8 compatibility fork",
+  "generatedAtUtc": "2026-12-17T21:52:05.4390068Z",
+  "mappingFile": "Voyage-0.12.0.656598.usmap",
+  "mappingLength": 2564688,
+  "validation": {
+    "mappingGate": "Test-VoyageMappings.ps1",
+    "capture": "Voyage Update 8.0 main menu with deployed mod containers, mod plugin descriptors and native mod loader inactive."
+  },
+  "revalidateWhen": "Steam build ID changes",
+  "primaryAssets": {
+    "schema": 1,
+    "managerDeterminesId": true,
+    "guessInEditor": true,
+    "typeRedirects": [],
+    "idRedirects": [],
+    "exclude": [],
+    "scans": {
+      "Achievement": {
+        "base": "/Script/Voyage.VoyageAchievement",
+        "directories": [
+          "/Game/Data/Assets/Stats"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Cable": {
+        "base": "/Script/Voyage.VoyageItemCable",
+        "directories": [
+          "/Game/Data/Assets/Cable"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Cartridge": {
+        "base": "/Script/Voyage.VoyageCartridgeItem",
+        "directories": [
+          "/Game/Data/Assets/Cartridges"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Consumable": {
+        "base": "/Script/Voyage.VoyageItemConsumable",
+        "directories": [
+          "/Game/Data/Assets/Consumables",
+          "/Game/Data/Assets/HumanGrow/Seeds"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Enhancer": {
+        "base": "/Script/Voyage.VoyageEnhancer",
+        "directories": [
+          "/Game/Data/Assets/Enhancements"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Equipment": {
+        "base": "/Script/Voyage.VoyageItemBaseEquipment",
+        "directories": [
+          "/Game/Data/Assets/Equipment",
+          "/Game/Data/Assets/Equipment/Back",
+          "/Game/Data/Assets/Equipment/Chest",
+          "/Game/Data/Assets/Equipment/Hands",
+          "/Game/Data/Assets/Equipment/Head",
+          "/Game/Data/Assets/Equipment/Legs",
+          "/Game/Data/Assets/Equipment/Shoulder",
+          "/Game/Data/Assets/Equipment/Waist",
+          "/Game/Data/Assets/Weapon"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "FoodSeed": {
+        "base": "/Script/Voyage.VoyageItemSeed",
+        "directories": [
+          "/Game/Data/Assets"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "GameFeatureData": {
+        "base": "/Script/GameFeatures.GameFeatureData",
+        "directories": [
+          "/Game/Unused"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "GeometryCollection": {
+        "base": "/Script/GeometryCollectionEngine.GeometryCollection",
+        "directories": [
+          "/Game/GeometryCollections"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "HolidayEvent": {
+        "base": "/Script/Voyage.VoyageHolidayEventData",
+        "directories": [
+          "/Game/Data/Assets/Holiday"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "HumanProperty": {
+        "base": "/Script/Voyage.VoyageHumanProperty",
+        "directories": [
+          "/Game/Data/Assets/HumanGrow"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Item": {
+        "base": "/Script/Voyage.VoyageItem",
+        "directories": [
+          "/Game/Data/Assets",
+          "/Game/Data/Assets/Addons",
+          "/Game/Data/Assets/Ammo",
+          "/Game/Data/Assets/Attachments",
+          "/Game/Data/Assets/Cable",
+          "/Game/Data/Assets/HumanGrow",
+          "/Game/Data/Assets/Items",
+          "/Game/Data/Assets/Materials",
+          "/Game/Data/Assets/Modules",
+          "/Game/Data/Assets/Parts",
+          "/Game/Data/Assets/Pigments",
+          "/Game/Data/Assets/Props",
+          "/Game/Data/Assets/Trash",
+          "/Game/Data/Assets/Weapon"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "ItemCategory": {
+        "base": "/Script/Voyage.VoyageItemCategoryAsset",
+        "directories": [
+          "/Game/Data/Assets/ItemCategories"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Location": {
+        "base": "/Script/Voyage.VoyageLocation",
+        "directories": [
+          "/Game/Data/Assets/Locations"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "LogData": {
+        "base": "/Script/Voyage.VoyageLogData",
+        "directories": [
+          "/Game/Data/LogData"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "LogReport": {
+        "base": "/Script/Voyage.VoyageLogItem",
+        "directories": [
+          "/Game/Data/Assets/LogReport"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Macro": {
+        "base": "/Script/Voyage.VoyageItemMacro",
+        "directories": [
+          "/Game/Data/Assets/Macros"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Map": {
+        "base": "/Script/Engine.World",
+        "directories": [],
+        "assets": [
+          "/Game/Maps/Empty.Empty"
+        ],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Material": {
+        "base": "/Script/Voyage.VoyageItemMaterial",
+        "directories": [
+          "/Game/Data/Assets/Materials",
+          "/Game/Data/Assets/MaterialsFood"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "MemoryTrait": {
+        "base": "/Script/Voyage.VoyageItemMemoryTrait",
+        "directories": [
+          "/Game/Data/Assets/HumanGrow"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "MemoryTraitClass": {
+        "base": "/Script/Voyage.VoyageItemMemoryTraitClass",
+        "directories": [
+          "/Game/Data/Assets/HumanGrow"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "MemoryTraitGroup": {
+        "base": "/Script/Voyage.VoyageItemMemoryTraitGroup",
+        "directories": [
+          "/Game/Data/Assets/HumanGrow"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Part": {
+        "base": "/Script/Voyage.VoyageItemPart",
+        "directories": [
+          "/Game/Data/Assets/Parts"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Payload": {
+        "base": "/Script/Voyage.VoyagePayload",
+        "directories": [
+          "/Game/Data/Assets/Payload"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Preset": {
+        "base": "/Script/Voyage.VoyagePreset",
+        "directories": [
+          "/Game/Data/Weather"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "PrimaryAssetLabel": {
+        "base": "/Script/Engine.PrimaryAssetLabel",
+        "directories": [
+          "/Game"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": true,
+        "dynamic": false
+      },
+      "Quest": {
+        "base": "/Script/Voyage.VoyageQuest",
+        "directories": [
+          "/Game/Data/Assets/Quests"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "RocketReward": {
+        "base": "/Script/Voyage.VoyageRocketReward",
+        "directories": [
+          "/Game/Data/RocketRewards"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "SampleData": {
+        "base": "/Script/Voyage.VoyageSampleDataAsset",
+        "directories": [
+          "/Game/Data/Assets/SampleData"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Skill": {
+        "base": "/Script/Voyage.VoyageSkill",
+        "directories": [
+          "/Game/Data/Assets/Skill"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "Stat": {
+        "base": "/Script/Voyage.VoyageStat",
+        "directories": [
+          "/Game/Data/Assets/Stats"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "SubmixSend": {
+        "base": "/Script/Voyage.VoyageSubmixSendSettingsDataAsset",
+        "directories": [
+          "/Game/Data/SubmixSendSettings"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "SurvivalAttribute": {
+        "base": "/Script/Voyage.VoyageSurvivalAttribute",
+        "directories": [
+          "/Game/Data/Assets/SurvivalAttribute"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "SurvivalGuide": {
+        "base": "/Script/Voyage.VoyageSurvivalGuide",
+        "directories": [
+          "/Game/Data/Assets/SurvivalGuides"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "SwarmTemplate": {
+        "base": "/Script/Voyage.VoyageSwarmTemplate",
+        "directories": [
+          "/Game/Data/SwarmTemplates"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "UITheme": {
+        "base": "/Script/Voyage.VoyageUITheme",
+        "directories": [
+          "/Game/UI/Theme"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      },
+      "WeaponAttachment": {
+        "base": "/Script/Voyage.VoyageItemWeaponAttachment",
+        "directories": [
+          "/Game/Data/Assets/Attachments",
+          "/Game/Data/Assets/Attachments/Placeholder"
+        ],
+        "assets": [],
+        "blueprints": false,
+        "editorOnly": false,
+        "dynamic": false
+      }
+    },
+    "types": {
+      "VoyageAchievement": "Achievement",
+      "VoyageBaseActorDataAsset": "None",
+      "VoyageBaseDataAsset": "None",
+      "VoyageCartridgeItem": "Cartridge",
+      "VoyageEnhancer": "Enhancer",
+      "VoyageHumanProperty": "HumanProperty",
+      "VoyageItem": "Item",
+      "VoyageItemAmmo": "Item",
+      "VoyageItemBallisticEquipment": "Equipment",
+      "VoyageItemBase": "None",
+      "VoyageItemBaseEquipment": "Equipment",
+      "VoyageItemBuildingSet": "Item",
+      "VoyageItemCable": "Cable",
+      "VoyageItemCaretakerLastState": "Item",
+      "VoyageItemCassetteAttachment": "WeaponAttachment",
+      "VoyageItemCategoryAsset": "ItemCategory",
+      "VoyageItemConsumable": "Consumable",
+      "VoyageItemEquipment": "Equipment",
+      "VoyageItemEquipmentAttachment": "Item",
+      "VoyageItemHandEquipment": "Equipment",
+      "VoyageItemMacro": "Macro",
+      "VoyageItemMaterial": "Item",
+      "VoyageItemMeleeWeapon": "Equipment",
+      "VoyageItemMemoryTrait": "MemoryTrait",
+      "VoyageItemMemoryTraitClass": "MemoryTraitClass",
+      "VoyageItemMemoryTraitGroup": "MemoryTraitGroup",
+      "VoyageItemPart": "Item",
+      "VoyageItemRecallPrimer": "Consumable",
+      "VoyageItemSeed": "FoodSeed",
+      "VoyageItemWeaponAttachment": "WeaponAttachment",
+      "VoyageItemWeaponMagazine": "WeaponAttachment",
+      "VoyageLocation": "Location",
+      "VoyageLogData": "LogData",
+      "VoyageLogItem": "LogReport",
+      "VoyageNPCData": "Item",
+      "VoyagePaintItem": "Item",
+      "VoyagePayload": "Payload",
+      "VoyagePayloadActor": "Payload",
+      "VoyagePayloadImage": "Payload",
+      "VoyagePayloadItem": "Payload",
+      "VoyagePayloadLocation": "Payload",
+      "VoyagePayloadSound": "Payload",
+      "VoyagePayloadText": "Payload",
+      "VoyagePreset": "Preset",
+      "VoyageQuest": "Quest",
+      "VoyageRocketReward": "RocketReward",
+      "VoyageSampleDataAsset": "None",
+      "VoyageSkill": "Skill",
+      "VoyageStat": "Stat",
+      "VoyageSubmixSendSettingsDataAsset": "SubmixSend",
+      "VoyageSurvivalAttribute": "SurvivalAttribute",
+      "VoyageSurvivalGuide": "SurvivalGuide",
+      "VoyageSwarmTemplate": "SwarmTemplate",
+      "VoyageWavesPreset": "Preset",
+      "VoyageWeatherPreset": "Preset"
+    },
+    "names": {}
+  }
+}

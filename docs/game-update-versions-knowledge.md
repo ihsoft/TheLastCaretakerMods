@@ -6,14 +6,15 @@ can therefore use both at once, and a mod may need separate downloadable files
 for each supported Update. A later Steam build within one Update is not by
 itself evidence that the game's relevant behavior changed.
 
-| Game Update | Observed channel | `Voyage.exe` numeric file version |
+| Game Update | Observed channel or game version | `Voyage.exe` numeric file version |
 | --- | --- | --- |
 | Update 5.5 | Main while Update 6 is in beta | `5.8.1.0` |
 | Update 6 | Beta during the observed overlap | `5.8.2.0` |
+| Update 7 | `0.11.0.655540` | `5.8.2.0` |
+| Update 8.0 | `0.12.0.656598` | `5.8.2.0` |
 
-This is an observed association, not a promise that every later build or
-channel will retain the same version. Check the installed executable when the
-Update identity matters. On Windows, the numeric `FileVersionRaw` of
+Multiple Updates share the same executable version. Check the Update label
+and game version in the main menu to distinguish them. On Windows, the numeric `FileVersionRaw` of
 `Voyage.exe` exposes this value; its text `FileVersion` may instead say
 `UE5-CL-0`:
 
@@ -30,7 +31,7 @@ Windows numeric file version of both executables is `5.8.2.0`. Use the
 [display version reader](../tools/mappings.md#read-the-installed-games-display-version)
 for mapping filenames.
 
-Use the Update label and numeric executable version to describe player-facing
+Use the Update label and displayed game version to describe player-facing
 compatibility. Steam build ID remains an exact technical identity for reviewed
 mappings, saved game-derived inputs, source provenance, and build evidence.
 Those identities answer different questions: a build change can require new
