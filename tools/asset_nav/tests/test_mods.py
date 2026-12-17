@@ -2,6 +2,7 @@
 
 from contextlib import closing, nullcontext, redirect_stderr
 from io import StringIO
+import json
 from pathlib import Path
 import sqlite3
 import tempfile
@@ -13,7 +14,7 @@ from tools.asset_nav import cli, editor, projects
 from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
 from tools.asset_nav.tests.test_cli import complete
 from tools.asset_nav.tests.test_logic import function
-from tools.voyage_tools.inspection import PackageInspection
+from tools.voyage_tools.inspection import ExportIssue, PackageInspection
 
 
 def template(name):
@@ -64,6 +65,56 @@ class ModTests(unittest.TestCase):
 
     def query(self, line):
         return cli.query(cli.arguments(line.split()))
+
+    def test_update_keeps_read_errors_and_overrides_separate_and_skips_stale_snapshots(self):
+        failed = PackageInspection("/Game/Base", 1, {}, (ExportIssue(0, "ParserException", "bad slot"),), 0)
+        self.index("Example", {"Base": failed, "Extra": complete("Extra")})
+        self.index("Other", {"Old": complete("Old")})
+        (self.folder / "Other-0.ucas").write_bytes(b"new")
+        with patch.object(cli.schemas, "load", side_effect=ValueError("missing mapping")):
+            report = self.query("compare 42 42")["compatibility"]
+        self.assertEqual(report["schemas"]["state"], "unavailable")
+        self.assertEqual(report["indexedMods"], ["Example"])
+        self.assertEqual(report["staleMods"][0]["mod"], "Other")
+        self.assertEqual(report["directOverrides"]["byStockChange"], {"unchanged": 1})
+        error, = report["readErrors"]["results"]
+        self.assertEqual((error["ordinal"], error["package"]), (0, "/Game/Base"))
+
+    def test_parent_snapshot_tracks_recipe_payload_and_original_mapping(self):
+        self.enterContext(patch.object(projects, "REPO", self.folder))
+        root = self.folder / "mods/Local/Project"
+        (root / "Content").mkdir(parents=True)
+        (root / "Content/Parent.uasset").touch()
+        payload = root / "Content/Parent.uexp"
+        payload.touch()
+        marker = root / "StockAssets.json"
+        marker.write_text(json.dumps(dict(schema=1, steamBuildId="41",
+                                          assets=[dict(package="/Game/Base", cookedParent="/Game/Parent")])))
+        mapping = self.folder / "old.usmap"
+        mapping.touch()
+
+        def read(project, assets, commit, *, game, parents):
+            parent, = parents
+            self.assertEqual((parent["sourceBuild"], parent["dependencyBuild"]), ("41", "42"))
+            self.assertTrue(parent["versionMismatch"])
+            reader = editor.EditorReader(None, None, assets)
+            reader.inspect = lambda path: complete("Parent")
+            return nullcontext(reader)
+
+        self.enterContext(patch.object(editor, "open_project", read))
+        self.enterContext(patch.object(projects, "mappings", side_effect={"41": mapping}.__getitem__))
+        for path in (payload, marker, mapping):
+            cli.index_project(cli.arguments(["index-project", "Local"]))
+            self.assertIsNone(self.query("projects")["projects"][0]["stale"])
+            path.write_bytes(path.read_bytes() + b" ")
+            self.assertTrue(self.query("projects")["projects"][0]["stale"])
+        payload.unlink()
+        row, = projects._parents(root, projects.files(root), "42")
+        self.assertIn("Missing cooked parent payload", row["error"])
+        payload.touch()
+        marker.unlink()
+        row, = projects._parents(root, projects.files(root), "42")
+        self.assertIn("No cookedParent recipe", row["error"])
 
     def test_overrides_replace_entire_packages_and_rebind_stock_and_mod_children(self):
         self.index("Patch", {"Base": complete("Base", dict(Properties=dict(Label="patch")),
@@ -135,7 +186,7 @@ class ModTests(unittest.TestCase):
             path.touch()
         self.index("Local", {"Other": complete("Other")})
 
-        def read(project, assets, commit):
+        def read(project, assets, commit, *, game, parents):
             reader = editor.EditorReader(None, None, assets)
             reader.stubs = ["/Game/Base"]
             reader.headers = {"/Extras/Entry": [("/ImportMap/3/ObjectName", "import", "/Game/Entry")]}

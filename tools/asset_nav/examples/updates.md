@@ -60,7 +60,80 @@ receiver metadata, function signatures and raw bytecode operands.
   paths per mod. Counts and mod review include changes beyond the displayed
   packages. Long strings in examples are previews.
 
-### Review mod candidates
+## Prioritize cooked mods
+
+Before comparing, [index the relevant containers](mods.md#index-a-build)
+against the target build, including old builds still in use. `compare`
+reads the target's existing snapshots. It never scans an installation for
+mods or infers the build used to cook a container. Check
+`compatibility.indexedMods` and `staleMods` first. Missing and stale
+snapshots provide no cooked evidence.
+
+1. Check `compatibility.readErrors` for actual read failures by mod, package
+   and export ordinal. Inspect the original diagnostic. Errors can have
+   causes other than a layout change.
+2. Review `compatibility.directOverrides` for cooked paths present in
+   either stock inventory, including removed paths. Compare `cookedStatus`
+   with `stockChange`. Failed or partial replacements appear first.
+   `byStockChange` includes rows beyond the display limit.
+3. Follow `stockSchemas` for the original packages and `cookedSchemas`
+   for readable mod exports against the target mapping. A failed mod
+   export has no inspectable fields. Its stock counterpart is a lead,
+   never evidence of the unreadable bytes. Check `schemas.state` for
+   unavailable or mismatched mappings.
+4. Check [local source candidates](#review-mod-candidates) separately.
+   Confirm actual package providers and load order before assigning blame.
+
+With `--package`, the review filters by that stock path. Check
+`compatibility.schemas.stock` for the two sets of export examples.
+Use the unfiltered report for mod-only packages such as renamed parents.
+
+## Compare USMAP layouts
+
+Use exact USMAP names for classes and structs. Two Steam IDs select reviewed
+mappings offline. Omit the second to use the installed build. The layout
+query alone works without a stock catalog.
+
+```powershell
+python -m tools.asset_nav schema-diff 27024100 27464364
+python -m tools.asset_nav schema-diff 27024100 27464364 --type VoyageItemDropVariation
+python -m tools.asset_nav schema-diff 27024100 27464364 --type VoyageButtonInfoContainerWidget
+```
+
+Compare local slot counts, immediate parents, field types, zero-based slots
+and fixed array extents. A pure move is `shifted`. A rename can appear as
+removal and addition. With `--type`, check `lineage` for ancestor offsets.
+Each offset includes the local spans of all preceding types, including
+gaps. An unchanged local layout can inherit a changed parent. Enum member
+values, native serializers and runtime behavior are outside this comparison.
+Raise `--limit` for truncated types, fields, exports and routes.
+
+## Trace schema changes to exports
+
+```powershell
+python -m tools.asset_nav schema-diff 27024100 27464364 --type VoyageItemDropVariation --users
+python -m tools.asset_nav compare 27024100 27464364 --package DA_Weapon_ElectricRifle
+python -m tools.asset_nav compare 27024100 27464364 --package BP_VoyageIngameBoatHud
+```
+
+`--users` needs both retained catalogs. Each build uses its own type
+graph. It follows inheritance and embedded structs through containers,
+including map keys and values. With no `--type`, it checks all changed,
+added and removed layouts. A nested route requires a locally stored outer
+field. Its array can be empty or an inner field absent. A class route
+does not prove a specific field was serialized. Treat type-name matches
+as candidates, especially for repeated Blueprint names. Check `unmapped`
+and catalog coverage. Missing exports and unrecorded values leave gaps.
+
+On these builds, the rifle used by ScopeFix reaches
+`VoyageItemDropVariation` through `VoyageItem.DropVariations`. The struct
+grows from four slots to five with `FarProxyMesh` at slot 1. In contrast,
+the stock boat HUD's indexed data stays equal. Exports 1 and 2 use
+Blueprint classes derived from `VoyageButtonInfoContainerWidget`, where
+`PairKeyFirstActions` occupies slot 12 and `ShowPrimaryKey` moves to 13.
+Check [relocated parents](projects.md#relocated-cooked-parents) separately.
+
+## Review mod candidates
 
 `modReview` checks the current local `mods/` tree against differences,
 including uncommitted sources. It skips the scan when there are no content

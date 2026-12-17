@@ -2,8 +2,10 @@
 
 from contextlib import closing
 import json
+import re
 import sqlite3
 
+from tools.voyage_tools.assets import mappings
 from tools.voyage_tools.paths import REPO
 from . import impact, mods
 from .native import _stamp
@@ -27,8 +29,60 @@ def files(project):
     return result
 
 
-def stamps(assets):
-    return [_stamp(path) for path, _ in assets.values()]
+def _parents(project, assets, installed):
+    """Only the maintained recipe identifies a split parent's source build."""
+    marker = project / "StockAssets.json"
+    recipes = {}
+    data = {}
+    if marker.is_file():
+        if not marker.resolve().is_relative_to(project.resolve()):
+            raise ValueError(f"Manifest outside project: {marker}")
+        data = json.loads(marker.read_text(encoding="utf-8-sig"))
+        if not isinstance(data, dict) or data.get("schema") != 1 or not isinstance(data.get("assets"), list):
+            raise ValueError(f"Invalid stock asset manifest: {marker}")
+        for item in data["assets"]:
+            if not isinstance(item, dict):
+                raise ValueError(f"Invalid stock recipe: {marker}")
+            if "cookedParent" not in item:
+                continue
+            name = item["cookedParent"]
+            original = item.get("package")
+            if (not isinstance(name, str) or not name.startswith("/Game/") or name.casefold() in recipes
+                    or not isinstance(original, str) or not original.startswith("/Game/")):
+                raise ValueError(f"Invalid or duplicate cooked parent in {marker}: {name!r}")
+            recipes[name.casefold()] = original
+    build = str(data.get("steamBuildId", ""))
+    parents = []
+    for path, name in assets.values():
+        payload = path.with_suffix(".uexp")
+        original = recipes.pop(name.casefold(), None)
+        if not original and not payload.is_file():
+            continue
+        row = dict(package=name, original=original, dependencyBuild=installed)
+        parents.append(row)
+        if payload.is_file():
+            if not payload.resolve().is_relative_to(project.resolve()):
+                raise ValueError(f"Payload outside project: {payload}")
+            row["payload"] = _stamp(payload)
+        if not original or not re.fullmatch("[0-9]+", build):
+            row["error"] = f"No cookedParent recipe with a Steam build in StockAssets.json for {name}"
+            continue
+        row.update(sourceBuild=build, versionMismatch=build != installed, manifest=_stamp(marker))
+        if "payload" not in row:
+            row["error"] = f"Missing cooked parent payload: {payload}"
+            continue
+        try:
+            row["mapping"] = _stamp(mappings(build))
+        except (OSError, ValueError) as exc:
+            row["error"] = str(exc)
+    if recipes:
+        raise ValueError(f"Missing cooked parents in {project}: {sorted(recipes)}")
+    return parents
+
+
+def _inputs(project, assets, installed):
+    return dict(files=[_stamp(path) for path, _ in assets.values()],
+                cookedParents=_parents(project, assets, installed))
 
 
 def publish(folder, project, stock, collect):
@@ -36,18 +90,19 @@ def publish(folder, project, stock, collect):
     assets = files(project)
     if not assets:
         raise ValueError(f"No saved project assets in {project}")
-    source = dict(stock, project=name, files=stamps(assets))
+    inputs = _inputs(project, assets, stock["steamBuildId"])
+    source = dict(stock, project=name, **inputs)
     with mods.replacement(folder, name) as (db, active):
         report, stubs = collect(db, project, assets, source)
         db.execute("CREATE TABLE stubs(name TEXT PRIMARY KEY COLLATE NOCASE)")
         with db:
             db.executemany("INSERT INTO stubs VALUES (?)", ((p,) for p in stubs))
-        if stamps(files(project)) != source["files"]:
+        if _inputs(project, files(project), stock["steamBuildId"]) != inputs:
             raise ValueError(f"Project changed during indexing. Retry index-project {name}")
         issues = [dict(path=p, ordinal=i, error=e, detail=d) for p, i, e, d in db.execute(
             "SELECT path,ordinal,error,detail FROM issues ORDER BY path,ordinal LIMIT 10")]
     return dict(name=name, database=str(active), saved=len(assets), stubs=len(stubs),
-                issues=issues, **report)
+                cookedParents=inputs["cookedParents"], issues=issues, **report)
 
 
 def open_snapshots(stack, folder, names, stock, *, inventory=False):
@@ -71,12 +126,16 @@ def open_snapshots(stack, folder, names, stock, *, inventory=False):
         source = json.loads(db.execute("SELECT identity FROM source").fetchone()[0])
         name = source.pop("project")
         saved = source.pop("files")
+        parents = source.pop("cookedParents", [])
         reason = None
         if source != stock or name != project.parent.name:
             reason = "different project, reader or game version"
         else:
             try:
-                if stamps(files(project)) != saved:
+                current = _inputs(project, files(project), stock["steamBuildId"])
+                if current["cookedParents"] != parents:
+                    reason = "cooked parent inputs changed or not indexed"
+                elif current["files"] != saved:
                     reason = "saved assets changed"
             except (ValueError, OSError) as exc:
                 reason = str(exc)
@@ -85,6 +144,7 @@ def open_snapshots(stack, folder, names, stock, *, inventory=False):
         packages = dict(db.execute("SELECT name,status FROM packages"))
         stubs = [p for p, in db.execute("SELECT name FROM stubs ORDER BY name")]
         info = dict(name=name, stale=reason, saved=len(saved), packages=len(packages), stubs=stubs,
+                    cookedParents=parents,
                     coverage=dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status")))
         selected.append(mods.Snapshot(name, db, packages, info))
     return selected, missing
@@ -95,6 +155,7 @@ def compare(project, cooked):
     stubs = {p.casefold(): p for p in project.info["stubs"]}
     built = {p.casefold(): p for p in cooked.packages}
     return dict(project=project.name, cooked=cooked.name, containers=cooked.info["containers"],
+                cookedParents=project.info["cookedParents"],
                 matchingPaths=len(saved.keys() & built.keys()),
                 projectOnly=sorted(saved[k] for k in saved.keys() - built.keys()),
                 cookedOnly=sorted(built[k] for k in built.keys() - saved.keys() - stubs.keys()),

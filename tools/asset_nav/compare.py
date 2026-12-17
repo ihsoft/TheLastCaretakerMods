@@ -5,7 +5,7 @@ from dataclasses import dataclass
 import json
 import re
 
-from . import impact, properties
+from . import compatibility, impact, properties
 
 
 def build_id(value):
@@ -148,7 +148,7 @@ def _pair_packages(before, after):
         yield None, left.get(path), right.get(path)
 
 
-def compare(before, after, mods, args):
+def compare(before, after, mods, args, snapshots=()):
     limit = args.limit or 20
     reader = [key for key in ("engine", "cueCommit", "acl", "strict")
               if before.source.get(key) != after.source.get(key)]
@@ -159,12 +159,14 @@ def compare(before, after, mods, args):
                  (n.casefold() if term.startswith("/") else n.rsplit("/", 1)[-1].casefold()) == term]
         if len(pairs) != 1:
             raise ValueError(f"Expected one package in the combined inventory for {args.package!r}, found {len(pairs)}")
-    results, excluded, changed = [], [], set()
+    results, excluded, changed, states = [], [], set(), {}
     summary, categories, parent_gaps = Counter(), Counter(), Counter()
     for name, a, b in pairs:
         if not name or any(p and (not p.name or p.status not in ("ok", "empty") or p.id in source.unavailable)
                            for p, source in ((a, before), (b, after))):
             summary["inconclusive"] += 1
+            if name:
+                states[name.casefold()] = "inconclusive"
             left, right = before.coverage(a), after.coverage(b)
             excluded.append(dict(package=name, before=left, after=right, coverageChanged=left != right))
             continue
@@ -177,12 +179,14 @@ def compare(before, after, mods, args):
                     details[category] = diff
             if not details:
                 summary["unchanged"] += 1
+                states[name.casefold()] = "unchanged"
                 continue
             categories.update(details.keys())
             action = "changed"
         else:
             action = "added" if b else "removed"
         summary[action] += 1
+        states[name.casefold()] = action
         changed.add(name.casefold())
         if len(results) < limit:
             results.append(dict(package=name, change=action, before=a and a.coverage(),
@@ -196,4 +200,6 @@ def compare(before, after, mods, args):
                 results=results, truncated=len(changed) > limit,
                 coverageChanges=sum(item["coverageChanged"] for item in excluded),
                 inconclusive=excluded[:limit], inconclusiveTruncated=len(excluded) > limit,
+                compatibility=compatibility.review(before, after, snapshots, states, limit,
+                                                    focused=bool(args.package)),
                 modReview=impact.review(before, after, mods, changed, args.depth, limit))

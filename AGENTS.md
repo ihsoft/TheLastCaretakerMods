@@ -34,8 +34,9 @@ When a mod decision depends on the installed game, use the
   arguments, result `origins`, indirect `effects`, event entry and branches.
 - For missing events, check forwarded `bindings` and [reflected callbacks and native subscriptions](tools/asset_nav/AGENTS.md#reflection-and-native-code)
   with `native-sites` even when Blueprint search is empty. Verify live behavior separately.
-- After a game update, [compare retained catalogs](tools/asset_nav/AGENTS.md#updates-and-maintenance)
-  when available and confirm mod impact in the affected sources.
+- After a game update, [compare packages and USMAP layouts](tools/asset_nav/AGENTS.md#updates-and-maintenance).
+  Check cooked read errors and direct overrides first. Even an unchanged package
+  can use a changed parent or embedded struct. Verify the affected mod sources.
 
 If the catalog is missing, stale or inconclusive, including zero matches,
 continue with [focused inspection](tools/asset-inspection.md) and relevant

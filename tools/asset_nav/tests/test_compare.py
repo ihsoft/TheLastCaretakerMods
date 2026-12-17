@@ -9,14 +9,30 @@ import unittest
 from unittest.mock import patch
 
 from tools.asset_nav import cli as nav
-from tools.asset_nav import compare
+from tools.asset_nav import compare, schemas
 from tools.asset_nav.tests.test_logic import function
 from tools.asset_nav.tests.test_cli import complete
 from tools.voyage_tools.inspection import ExportIssue, PackageInspection
+from tools.voyage_tools.reflection import Mappings, Properties, Property, PropertyType, Schema
 
 
 def link(name):
     return dict(ObjectName="Object", ObjectPath=f"/Game/{name}.0")
+
+
+def mapping(new):
+    integer = PropertyType("Int")
+    nested = PropertyType("Map", arguments=(integer, PropertyType("Array", arguments=(
+        PropertyType("Struct", "Variation"),))))
+    fields = [Property("Meshes", integer, int(new), 2)]
+    if new:
+        fields.append(Property("First", integer, 0, 1))
+    types = [
+        Schema("Variation", None, Properties(fields), 2 + int(new)),
+        Schema("Parent", None, Properties([Property("Drops", nested, 0, 1)]), 1),
+        Schema("Child", "Parent", Properties([]), 3),
+    ]
+    return Mappings({s.name: s for s in types}, {})
 
 
 class CompareTests(unittest.TestCase):
@@ -41,6 +57,49 @@ class CompareTests(unittest.TestCase):
 
     def compare(self, *args):
         return nav.query(nav.arguments(["compare", "1", "2", *args]))
+
+    def reviewed(self):
+        self.enterContext(patch.object(schemas, "REPO", self.repo))
+        self.enterContext(patch.object(schemas, "mappings", side_effect=lambda b: self.repo / f"{b}.usmap"))
+        self.enterContext(patch.object(Mappings, "read", side_effect=lambda p: mapping(p.stem == "2")))
+
+    def test_nested_schema_shift_is_visible_even_when_package_evidence_is_equal(self):
+        self.reviewed()
+        for build in ("1", "2"):
+            self.build(build, {"a": complete("A", dict(Type="Child", Properties={"Drops": [1]}),
+                                             dict(Type="Child"), dict(Type="Missing"))})
+        result = self.compare("--package", "A")
+        self.assertEqual(result["summary"], {"unchanged": 1})
+        stock = result["compatibility"]["schemas"]["stock"]
+        self.assertEqual(stock["before"]["unmapped"], 1)
+        example, = stock["after"]["examples"]
+        self.assertEqual(example["ordinal"], 0)
+        self.assertEqual(example["routes"][0]["path"], ["Child", "Parent", "Parent.Drops", "Variation"])
+        report = nav.query(nav.arguments("schema-diff 1 2 --type Variation --users".split()))
+        self.assertEqual(report["users"]["before"]["exports"], 1)
+        added, shifted = report["results"][0]["fields"]
+        self.assertEqual((added["change"], shifted["change"]), ("added", "shifted"))
+        self.assertEqual(shifted["after"], dict(slot=1, extent=2, type="Int"))
+
+    def test_schema_only_requires_no_catalog_and_offsets_include_gaps(self):
+        self.reviewed()
+        report = nav.query(nav.arguments("schema-diff 1 2 --type Child".split()))
+        self.assertEqual(report["summary"], {"unchanged": 1})
+        self.assertEqual(report["lineage"]["before"][1]["offset"], 3)
+        reverse = nav.query(nav.arguments("schema-diff 2 1 --limit 1".split()))
+        self.assertTrue(reverse["results"][0]["truncated"])
+        self.assertEqual(reverse["results"][0]["fields"][0]["after"]["slot"], 0)
+        with self.assertRaisesRegex(ValueError, "Unknown USMAP"):
+            nav.query(nav.arguments("schema-diff 1 2 --type Unknown".split()))
+
+    def test_schema_paths_never_splice_versions_or_loop(self):
+        left, right = mapping(False), mapping(True)
+        left.types["Parent"] = Schema("Parent", "Parent", Properties([]), 0)
+        right.types["Child"] = Schema("Child", None, Properties([]), 3)
+        changes = schemas.Comparison(left, right, "Variation")
+        self.assertFalse(changes.before.paths("Child"))
+        self.assertFalse(changes.after.paths("Child"))
+        self.assertEqual(changes.before.lineage("Child")[-1]["stop"], "cycle")
 
     def test_ids_and_object_key_order_are_local_but_values_links_and_calls_are_compared(self):
         def packages(other, value, call, settings):

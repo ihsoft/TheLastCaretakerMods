@@ -8,7 +8,7 @@ import sys
 from time import monotonic
 
 from . import access as asset_access, operands, compare as asset_compare, graph, interprocedural
-from . import editor, logic, mods, native, overlay, projects, properties
+from . import editor, logic, mods, native, overlay, projects, properties, schemas
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
@@ -275,7 +275,8 @@ def index_project(args):
 
     def collect(db, project, assets, source):
         prepare(db, source, set(assets))
-        with editor.open_project(project, assets, source["cueCommit"]) as reader:
+        with editor.open_project(project, assets, source["cueCommit"], game=game,
+                                 parents=source["cookedParents"]) as reader:
             scan(db, reader)
             reader.finish(db)
         report = summary(db)
@@ -303,6 +304,10 @@ def index_project(args):
 def compare(args):
     game = Game.open() if args.after is None else None
     after = args.after or game.steam_build_id
+    if args.action == "schema-diff" and not args.users:
+        if args.run:
+            raise ValueError("--run selects a catalog and requires --users for schema-diff")
+        return _schema_diff(args, after)
     with ExitStack() as stack:
         def catalog(build_id, run=None):
             path = location(build_id, run) / "catalog.sqlite"
@@ -316,11 +321,27 @@ def compare(args):
         current = catalog(after, args.run)
         if game:
             check_source(current.db, game)
-        return asset_compare.compare(previous, current, REPO / "mods", args)
+        if args.action == "schema-diff":
+            return _schema_diff(args, after, (previous, current))
+        snapshots = mods.open_snapshots(stack, location(after, args.run) / "mods", None,
+                                        current.source, inventory=True)
+        return asset_compare.compare(previous, current, REPO / "mods", args, snapshots)
+
+
+def _schema_diff(args, after, catalogs=()):
+    limit = args.limit or 20
+    layout = schemas.load(args.before, after, args.type, catalogs)
+    result = dict(action=args.action, before=args.before, after=after, selected=args.type,
+                  **layout.report(limit))
+    if catalogs:
+        result["coverage"] = dict(before=catalogs[0].describe(), after=catalogs[1].describe())
+        result["users"] = dict(before=layout.before.exports(catalogs[0].db, limit),
+                               after=layout.after.exports(catalogs[1].db, limit))
+    return result
 
 
 def query(args):
-    if args.action == "compare":
+    if args.action in ("compare", "schema-diff"):
         return compare(args)
     game = Game.open()
     index = location(game.steam_build_id, args.run) / "catalog.sqlite"
@@ -373,6 +394,8 @@ def _combined(db, args, game, source, selected, *, project=False):
     result = _query(db, args, game, source)
     result["projectPackages" if project else "modPackages"] = overlay.referenced_mods(result, owners)
     result["projects" if project else "mods"] = [m.name for m in selected]
+    if project:
+        result["cookedParents"] = [dict(row, project=m.name) for m in selected for row in m.info["cookedParents"]]
     return result
 
 
@@ -419,7 +442,7 @@ def arguments(argv):
     def command(action, description, names=None, *, bounded=True):
         cmd = commands.add_parser(action, help=description, description=description)
         cmd.add_argument("--run", help="use a named temporary catalog for this Steam build")
-        if action not in ("build", "index-mod", "index-project", "compare", "project-diff"):
+        if action not in ("build", "index-mod", "index-project", "compare", "schema-diff", "project-diff"):
             selected = cmd.add_mutually_exclusive_group()
             if action not in ("projects", "project-users"):
                 selected.add_argument("--mod", action="append", metavar="ID", help="select a mod snapshot (repeatable)")
@@ -456,8 +479,12 @@ def arguments(argv):
 
     command("find", "Find packages by name or path fragment", "fragment")
     diff = command("compare", "Compare retained Steam builds and identify mod review candidates")
-    diff.add_argument("before", type=asset_compare.build_id, help="baseline Steam build ID")
-    diff.add_argument("after", nargs="?", type=asset_compare.build_id, help="target Steam build ID (default installed)")
+    layout = command("schema-diff", "Compare reviewed USMAP class and struct layouts across Steam builds")
+    for cmd in (diff, layout):
+        cmd.add_argument("before", type=asset_compare.build_id, help="baseline Steam build ID")
+        cmd.add_argument("after", nargs="?", type=asset_compare.build_id, help="target Steam build ID (default installed)")
+    layout.add_argument("--type", help="one exact USMAP class or struct name, including unchanged types")
+    layout.add_argument("--users", action="store_true", help="trace selected or changed schemas to retained stock exports")
     diff.add_argument("--package", help="restrict to one package in either catalog")
     diff.add_argument("--depth", type=int, choices=range(4), default=1,
                       help="stock dependency hops from mod references (0 to 3, default 1)")

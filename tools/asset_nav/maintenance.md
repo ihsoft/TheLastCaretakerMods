@@ -12,6 +12,7 @@
 | Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
 | Temporary combined queries, ID remapping and package ownership | [overlay.py](overlay.py) |
 | Cross-build evidence and local mod review | [compare.py](compare.py) and [impact.py](impact.py) |
+| USMAP layouts, schema paths to exports and cooked mod review | [schemas.py](schemas.py) and [compatibility.py](compatibility.py) |
 | Reference extraction, traversal and offline snapshots | [graph.py](graph.py) and [HTML template](graph.html) |
 | Local fields, template resolution, effective values and search | [properties.py](properties.py) |
 | Kismet expressions and binding declarations | [kismet.py](kismet.py) |

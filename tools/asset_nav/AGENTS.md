@@ -19,6 +19,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | --- | --- | --- |
 | Which source projects need indexing? | `projects` lists missing and stale snapshots, marked stubs and overlapping paths | [Coverage](examples/projects.md#coverage-and-stubs) |
 | How do I read saved assets before a build? | `index-project ID` or `index-project --all`, then append `--project ID` to queries | [Index a project](examples/projects.md#index-a-project) |
+| Was a relocated parent taken from another game build? | Check `cookedParents` and `versionMismatch` in `projects` or `index-project ID` | [Cooked parents](examples/projects.md#relocated-cooked-parents) |
 | Who references this package in source? | `project-users PACKAGE --depth 2` or repeat `--project ID` to trace selected projects together | [Source dependencies](examples/projects.md#follow-source-dependencies) |
 | Did a path ship in this build? | `project-diff ID [COOKED_ID]` compares virtual package names with a cooked snapshot | [Inventory comparison](examples/projects.md#compare-package-inventories) |
 
@@ -69,8 +70,13 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 
 ## Updates and maintenance
 
-- Retain the previous catalog for `compare BEFORE [AFTER]` using Steam build IDs.
-  Confirm [mod impact](examples/updates.md#compare-steam-builds) in the affected sources.
+| Question | Query | Example |
+| --- | --- | --- |
+| Which mods should I check first after an update? | `compare BEFORE [AFTER]` with retained catalogs. Check `compatibility.readErrors`, `directOverrides`, then `modReview` | [Triage](examples/updates.md#prioritize-cooked-mods) |
+| Can an unchanged package use a changed schema? | `compare BEFORE [AFTER] --package NAME` and check `compatibility.schemas.stock` | [HUD and ScopeFix](examples/updates.md#trace-schema-changes-to-exports) |
+| Did a class or struct change slots, types or parents? | `schema-diff BEFORE [AFTER] --type NAME` uses reviewed USMAPs without catalogs. Omit `--type` for all changes | [Layouts](examples/updates.md#compare-usmap-layouts) |
+| Which stock exports may use a schema? | Add `--users` to `schema-diff` with retained catalogs for both Steam builds | [Export paths](examples/updates.md#trace-schema-changes-to-exports) |
+
 - Use [`build`](catalog.md#stock-package-catalog) to create or resume a catalog.
   Check [coverage](catalog.md#read-coverage-and-diagnostics) and [native diagnostics](catalog.md#build-native-evidence)
   before retrying or [replacing it](catalog.md#replace-a-catalog).

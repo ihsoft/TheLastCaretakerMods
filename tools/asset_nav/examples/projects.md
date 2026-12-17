@@ -30,6 +30,24 @@ After saving changes, rerun `index-project ID`. Inventory, size and modification
 time checks detect added, removed and edited files, but can miss replacements
 with preserved metadata. Reindex after known edits.
 
+## Relocated cooked parents
+
+For a [maintained cooked parent](../../release-build.md#inheriting-a-cooked-game-blueprint),
+`index-project` uses the `cookedParent` destination and `steamBuildId` in
+`Project/StockAssets.json`. It pairs the saved header with its sibling
+`.uexp` and selects the reviewed USMAP for that build. A separate reader
+loads dependencies from the installed game. Ordinary editor assets stay
+isolated. Changes to the recipe, payload or selected mapping invalidate the
+project snapshot. Reindex older snapshots of projects with split parents.
+
+Check `cookedParents` in the index report, project inventory or combined
+query. `versionMismatch` compares `sourceBuild` with `dependencyBuild`.
+Even a complete read can mix versions. Check the original stock package
+with [compare](updates.md#trace-schema-changes-to-exports) and refresh the
+parent through its producer before release. A missing recipe, payload or
+reviewed source mapping leaves an issue. AssetNav never guesses a build
+from a filename or a successful parse.
+
 ## Coverage and stubs
 
 Check `missing`, `stale`, `coverage` and the list of `stubs` in `projects`.
