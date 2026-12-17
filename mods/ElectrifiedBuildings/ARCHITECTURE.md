@@ -103,8 +103,9 @@ implementation or source layout. The mod has no separate cable-save format.
 
 ## Project dependencies
 
-[Build-ElectrifiedBuildings.ps1](Build-ElectrifiedBuildings.ps1) defines the
-three-package release inventory, including the mod-owned INI parser.
+The [maintained project](Project/Voyage.uproject) supplies the manager,
+building socket and mod-owned INI parser. The [producer](build_electrified_buildings.py)
+cooks them once for both editions. Only the distributed INI differs.
 The mod is additive and requires DML; editor support is excluded from the payload.
 
 [RuntimeContracts.h](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)

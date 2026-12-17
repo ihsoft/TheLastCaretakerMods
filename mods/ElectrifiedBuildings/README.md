@@ -16,6 +16,6 @@ Reload your save after editing them. Installing either package replaces that INI
 
 From the repository root:
 
-```powershell
-python -B tools/run_powershell.py mods/ElectrifiedBuildings/Build-ElectrifiedBuildings.ps1 -AllowDirtySource
+```sh
+python -B -m mods.ElectrifiedBuildings.build_electrified_buildings
 ```

@@ -2,35 +2,24 @@
 
 ## Source and authoring
 
-`Project/Voyage.uproject` and `Project/Content/` own the maintained assets.
-BPT JSON and previews stay in temporary workspaces.
-`Project/EditorSupport.json` declares native editor dependencies.
-[Build-ElectrifiedBuildings.ps1](Build-ElectrifiedBuildings.ps1) defines the release
-inventory passed to the shared cook and exact package validation.
-
-Run commands from the repository root through the
-[PowerShell launcher](../../tools/powershell-execution.md). Create a working copy:
-
-```powershell
-python -B tools/run_powershell.py mods/ElectrifiedBuildings/New-ElectrifiedBuildingsProjectCopy.ps1 -Destination Tmp/ElectrifiedBuildings/authoring/Project
-```
-
-Use the [BPT workspace workflow](../../tools/blueprint-workspace.md) to Export,
-edit, Apply and Preview `/Game/Mods/ElectrifiedBuildings/ModActor`,
-`/Game/Mods/ElectrifiedBuildings/BP_BuildingSocket` and the mod-owned
-`/Game/Mods/ElectrifiedBuildings/Settings/BP_IniFileParser` in that copy. Accept the saved
-assets with the shared
-[source-update operation](../../tools/mod-setup.md#explicit-source-update-acceptance).
+Create a fresh [authoring copy](../../tools/release-build.md#project-copies-and-editor-checks)
+of `Project/Voyage.uproject`. Use [BlueprintText](../../tools/blueprint-workspace.md)
+on the copy to edit `ModActor`, `BP_BuildingSocket` and
+`Settings/BP_IniFileParser` under `/Game/Mods/ElectrifiedBuildings/`.
+Keep JSON and previews in temporary workspaces.
 
 ## Build and install
 
-```powershell
-python -B tools/run_powershell.py mods/ElectrifiedBuildings/Build-ElectrifiedBuildings.ps1 -AllowDirtySource
+Run the [producer](build_electrified_buildings.py) from the repository root.
+
+```sh
+python -B -m mods.ElectrifiedBuildings.build_electrified_buildings
 ```
 
-The producer cooks and validates the shared code once, then uses the standard
-archive and manifest tools for both variants. It returns `variants` (each with
-`variant`, `archivePath`, `releaseManifestPath`) and `validationSummaryPath`.
+Both editions share one cook. The producer validates both INIs against
+[the settings schema](Settings/ElectrifiedBuildings.settings.json) and
+returns separate `Standard` and `Expanded` results with `archivePath`
+and `releaseManifestPath`. Runtime fallbacks use the Standard values.
 
 | Download title | Canonical INI | Capacity (Wh) | Bidirectional | Added socket limit (kW) |
 | --- | --- | --- | --- | --- |
@@ -45,25 +34,10 @@ from [README.md](README.md). Both belong to the same mod version; neither replac
 the other. They install to identical paths; players install one variant, never both.
 The installed INI always has the name `ElectrifiedBuildings.ini`.
 
-Validate either canonical INI after changes with `Validate-VoyageModSettings.ps1`
-and `Settings/ElectrifiedBuildings.settings.json`. Runtime fallbacks remain the
-Standard values. An ordinary build copies both maintained INIs unchanged.
-
-Optional parameters are `-OutputRoot` (a fresh directory below
-`Tmp/ElectrifiedBuildings/`), `-EngineRoot`, `-GameRoot` and
-`-IgnorePinnedGameVersion`. The last flag permits a compatibility candidate when
-the installed Steam build differs from [game-build.json](game-build.json).
-
-Install the selected manifest with the shared installer:
-
-```powershell
-python -B tools/run_powershell.py tools/Install-VoyageRelease.ps1 -ReleaseManifest <release-manifest.json> -ExpectedMod ElectrifiedBuildings -SettingsArchivePath Voyage/Content/Paks/LogicMods/ElectrifiedBuildings.ini -AllowDirtySource
-```
-
-DML must be installed. The payload is the container triplet and the complete
-`ElectrifiedBuildings.ini` in `Voyage/Content/Paks/LogicMods`. The shared installer
-replaces the INI with the archived copy. Versioning, installation and publication follow
-the [shared release workflow](../../docs/release-and-installation-rule.md).
+With DML installed, pass the selected manifest to the
+[shared installer](../../tools/release-installation.md#python-candidates).
+It replaces the entire INI in `Voyage/Content/Paks/LogicMods` along with
+the container. Save local customizations before installing.
 
 ## Validation boundary
 
