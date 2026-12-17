@@ -10,7 +10,7 @@ output.mkdir(parents=True, exist_ok=True)
 summary = output / 'checks-validation.json'
 summary.unlink(missing_ok=True)
 cases = [
-    ('ValidateEditor', 'editor-validation.json'),
+    ('ValidateController', 'controller-validation.json'),
     ('ValidateRules', 'rules-validation.json'),
     ('ValidateResearchTier', 'research-tier-validation.json'),
     ('ValidateLatchState', 'latch-validation.json'),

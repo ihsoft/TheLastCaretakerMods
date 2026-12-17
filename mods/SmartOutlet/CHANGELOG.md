@@ -2,7 +2,7 @@
 
 ## Next
 
-- Target Update 7 (v0.11.0.655540).
+- Support for Update 8.0 (v0.12.0.656598)
 - Aim at a supported storage socket and press V (Interact 3) to select smart
   input, smart output or normal. Each port remembers its own mode. The HUD hint
   shows the next/current modes and their enable/disable percentages.

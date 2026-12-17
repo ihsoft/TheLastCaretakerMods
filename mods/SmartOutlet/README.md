@@ -10,8 +10,6 @@ available modes and thresholds. Installed at
 
 Build a candidate from the repository root (see [build details](BUILD.md)):
 
-```powershell
-python -B tools/run_powershell.py mods/SmartOutlet/Build-SmartOutlet.ps1 -AllowDirtySource
+```sh
+python -B -m mods.SmartOutlet.build_smart_outlet
 ```
-
-Omit `-AllowDirtySource` for a clean checkout.

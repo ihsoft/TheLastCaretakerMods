@@ -132,8 +132,8 @@ Their test getters and notification counter do not enter the game.
 partial: use member writes by reference, never serialize a complete native
 socket or replace its full Port value from this mirror.
 
-The [public producer](Build-SmartOutlet.ps1) owns the exact additive package
-allowlist under `/Game/Mods/SmartOutlet/`. The DML entry is
+The [public producer](build_smart_outlet.py) discovers seven authored packages
+under `/Game/Mods/SmartOutlet/`. The DML entry is
 `/Game/Mods/SmartOutlet/ModActor.ModActor_C`.
 
 The container triplet installs directly into `Voyage/Content/Paks/LogicMods`.
@@ -164,7 +164,7 @@ Unreal factories rather than copied from cooked game content:
 | `/Game/UI/Game/Inputs/BP_ButtonInfo_Vertical_Container` | Widget Blueprint with VoyageButtonInfoContainerWidget parent. |
 
 These saved project assets are compilation dependencies, excluded from the
-producer's explicit package allowlist. The game supplies their full
+release by their `BlueprintText.Role=stub` metadata. The game supplies their full
 runtime content. The widget parents come from stock generated-class metadata;
 the button-info container's class property and SetActions signature come from
 native reflection. UI selection uses the native detector and character HUD
