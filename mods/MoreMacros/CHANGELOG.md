@@ -2,6 +2,8 @@
 
 ## Next
 
+- Support for Update 8.0 (v0.12.0.656598)
+
 ## V2
 
 - More Macros now works without DML. Remove V1 before installing V2.

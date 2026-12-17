@@ -8,9 +8,11 @@ if __name__ == "__main__" and not __package__:
 
 from tools.voyage_tools import ContentPlugin, PatchMod, cli
 
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
 
 def main():
-    mod = PatchMod(Path(__file__).resolve().parent / "Project/Voyage.uproject",
+    mod = PatchMod(PROJECT,
                    plugin=ContentPlugin("MoreMacrosCatalogue"))
     cli.print_result(mod.build().summary())
 
