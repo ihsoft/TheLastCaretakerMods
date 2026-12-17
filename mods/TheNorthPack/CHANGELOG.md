@@ -2,6 +2,8 @@
 
 ## Next
 
+- Support for Update 8.0 (v0.12.0.656598)
+
 ## V2
 
 * Fix the character temperature disappearing on the open sea in North Bastion, including when loading a save there.
