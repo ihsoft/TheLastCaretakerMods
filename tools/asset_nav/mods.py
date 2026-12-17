@@ -13,6 +13,8 @@ from tools.unreal_coordination import try_lock
 from tools.voyage_tools.paths import REPO
 from .native import _stamp
 
+HISTORICAL_MODS = frozenset({"voyageautoloader", "pearfix", "lazarusreturn"})
+
 
 def _key(name):
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]{0,79}", name):
@@ -101,6 +103,8 @@ def open_snapshots(stack, folder, names, stock, *, inventory=False):
         paths = [folder / f"mod-{_key(name)}.sqlite" for name in names]
         if len(set(paths)) != len(names):
             raise ValueError("Select each mod once")
+    else:
+        paths = [p for p in paths if p.stem[4:].casefold() not in HISTORICAL_MODS]
     if not paths and not inventory:
         raise ValueError("No indexed mods. Run index-mod first.")
     snapshots = []

@@ -9,6 +9,9 @@ path if a short name is ambiguous. Open a linked example only as needed.
 Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
 and relevant code. No rebuild is required for research. Verify runtime behavior separately.
+The historical mods named in the [repository rule](../../docs/repository-hygiene-rule.md#repository-work)
+are excluded from batch project indexing, default project and cooked-mod queries,
+and game-update reviews. Select one by ID only for an explicit investigation.
 
 ## Saved projects
 

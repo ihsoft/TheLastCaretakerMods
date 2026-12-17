@@ -4,6 +4,8 @@ from collections import defaultdict, deque
 from functools import cache
 import re
 
+from .mods import HISTORICAL_MODS
+
 
 _PACKAGE = re.compile(rb"/[A-Za-z0-9_]+/[A-Za-z0-9_/-]+")
 _PARENT = re.compile(rb"Voyage[A-Za-z0-9_]+\b")
@@ -85,7 +87,7 @@ def review(before, after, mods, changed, depth, limit):
             "SELECT DISTINCT target FROM refs WHERE src=? ORDER BY target", (item.id,))]
 
     for mod in sorted(mods.iterdir()):
-        if not mod.is_dir():
+        if not mod.is_dir() or mod.name.casefold() in HISTORICAL_MODS:
             continue
         seeds, hints, files = _evidence(mod, inventory, parents, report["unreadable"])
         if not files:

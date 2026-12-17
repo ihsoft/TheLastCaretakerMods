@@ -266,7 +266,7 @@ def index_project(args):
     game = Game.open()
     folder = location(game.steam_build_id, args.run) / "projects"
     stock = identity(stock_source(game))
-    available = projects.discover()
+    available = projects.discover(include_historical=bool(args.name))
     if args.name:
         key = mods._key(args.name)
         if key not in available:

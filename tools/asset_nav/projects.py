@@ -9,8 +9,9 @@ from . import impact, mods
 from .native import _stamp
 
 
-def discover():
-    return {p.parent.name.casefold(): p for p in sorted((REPO / "mods").glob("*/Project")) if p.is_dir()}
+def discover(*, include_historical=False):
+    return {p.parent.name.casefold(): p for p in sorted((REPO / "mods").glob("*/Project"))
+            if p.is_dir() and (include_historical or p.parent.name.casefold() not in mods.HISTORICAL_MODS)}
 
 
 def files(project):
@@ -50,9 +51,10 @@ def publish(folder, project, stock, collect):
 
 
 def open_snapshots(stack, folder, names, stock, *, inventory=False):
-    projects = discover()
+    projects = discover(include_historical=bool(names))
     indexed = {p.stem[4:]: p for p in folder.glob("mod-*.sqlite")}
-    keys = [mods._key(n) for n in names] if names else sorted(projects.keys() | indexed.keys())
+    keys = [mods._key(n) for n in names] if names else sorted(
+        projects.keys() | (indexed.keys() - mods.HISTORICAL_MODS))
     if len(set(keys)) != len(keys):
         raise ValueError("Select each project once")
     selected, missing = [], []
