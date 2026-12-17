@@ -8,13 +8,13 @@ if __name__ == "__main__" and not __package__:
 from mods.StableGyro.mooring_plate import make_mooring_plate
 from tools.voyage_tools import PatchMod, cli
 
-ROOT = Path(__file__).parent
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
 ITEM = "/Game/Data/Assets/Modules/DA_Item_Module_GyroCopter"
 PLATE = "/Game/Mods/StableGyro/StableGyroMooringPlatePositiveY/StaticMeshes/StableGyroMooringPlatePositiveY"
 
 
 def gyro_mod():
-    mod = PatchMod(ROOT / "Project/Voyage.uproject",
+    mod = PatchMod(PROJECT,
                    ini="Assets/StableGyro.ini", ini_schema="StableGyro.settings.json")
     item = mod.import_data_asset(ITEM)
     item.precondition("DroppedActor",

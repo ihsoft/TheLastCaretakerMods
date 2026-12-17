@@ -10,7 +10,7 @@
 #include "CoreMinimal.h"
 #include "Components/BoxComponent.h"
 #include "Engine/DataAsset.h"
-#include "VoyageItemResourceType.h"
+#include "VoyageItemMirrors.h"
 #include "VoyageModuleSocketViewComponent.generated.h"
 
 UENUM()

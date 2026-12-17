@@ -56,7 +56,9 @@ already current project without accepting any changes.
   preserves the stock item and its owned objects. The precondition checks the
   stock Gyro class. Only `DroppedActor` changes to the mod child. A changed
   original target or a mismatch in any cooked export blocks acceptance.
-  Review the item profile and referenced stubs before retrying.
+  The importer [generates the item declarations](../../tools/release-build.md#generated-voyageitem-declarations)
+  automatically. Keep `VoyageItemMirrors.h` with the refreshed item. If
+  comparison fails, inspect the stock fields, defaults and referenced stubs.
 - The [plate recipe](mooring_plate.py) takes the positive-Y half and the material
   from the stock Gyro component. Review the [plate geometry contract](ARCHITECTURE.md#port-and-base-layout)
   if the stock layout changes. The [mesh importer](../../tools/release-build.md#derived-staticmeshes)

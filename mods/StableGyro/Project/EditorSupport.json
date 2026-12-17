@@ -2,10 +2,7 @@
   "schema": 1,
   "plugins": [
     {
-      "source": "EditorSupport/StableGyroSupport.uplugin",
-      "overlays": [
-        {"source": "../../../../tools/VoyageItemPatch/Profile-26971318", "destination": "Source/Voyage"}
-      ]
+      "source": "EditorSupport/StableGyroSupport.uplugin"
     }
   ]
 }

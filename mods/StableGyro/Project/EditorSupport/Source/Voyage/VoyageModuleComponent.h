@@ -6,7 +6,7 @@
 #pragma once
 
 #include "Components/ActorComponent.h"
-#include "VoyageItemResourceType.h"
+#include "VoyageItemMirrors.h"
 #include "VoyageModuleComponent.generated.h"
 
 UCLASS(BlueprintType)

@@ -20,8 +20,8 @@ the player's camera.
 
 The maintained project and supported commands are described in [BUILD.md](BUILD.md).
 The gameplay Blueprints, settings parser and compass widgets are authored source.
-Native declarations under `Project/EditorSupport/Source/Voyage/` and the shared
-[item profile](../../tools/VoyageItemPatch/Profile-26971318/) provide editor dependencies,
+Native declarations under `Project/EditorSupport/Source/Voyage/` include the
+[generated item header](Project/EditorSupport/Source/Voyage/VoyageItemMirrors.h),
 preserving `/Script/Voyage` identities and Runtime classification for game
 references. The project has no C++ modules or targets; native plugins do not ship.
 
@@ -677,4 +677,4 @@ or tool diagnostics cast doubt on them. Retain the evidence boundaries in
 | `Project/Content/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.uasset` | Editor-only class identity used by the item's generator. | Review the stub separately when the stock generator changes. |
 | `Project/Content/UI/Icons/Generated/T_Icon_Module_GyroCopter.uasset` | Editor-only Texture2D placeholder for the stock gyro item's icon on Steam 26971318, UE 5.8. The VoyageItem importer created it from the current item's import table. | Exclude from the release. Recheck the package and class when the item references change. |
 | Other `Project/Content/` dependencies | Stock Gyro parent, material, icon, actions, item references and string-table stubs. | Review identities and layouts when affected. Item import relies on the existing stubs. [Material stubs](../../tools/release-build.md#derived-staticmeshes) created by the mesh importer carry their own ownership tags. |
-| `Project/EditorSupport/Source/Voyage/` | Minimal native API mirrors from reflection/mappings; shared item-profile overlays declared by `Project/EditorSupport.json`. | Preserve `/Script/Voyage` identity, field order and consumed metadata. Rebuild ready support on source changes; never ship its binaries. |
+| `Project/EditorSupport/Source/Voyage/` | Native API mirrors from reflection and mappings. The [item importer](../../tools/release-build.md#generated-voyageitem-declarations) derives `VoyageItemMirrors.h` from the stock item class and the reviewed USMAP. | Keep the generated header with the item. Preserve `/Script/Voyage` identity, field order and consumed metadata. Exclude editor binaries from the release. |
