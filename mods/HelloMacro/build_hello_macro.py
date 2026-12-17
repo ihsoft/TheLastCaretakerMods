@@ -7,9 +7,11 @@ if __name__ == "__main__" and not __package__:
 
 from tools.voyage_tools import UPluginMod, cli
 
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
 
 def main():
-    example = UPluginMod(Path(__file__).resolve().parent / "Project/Voyage.uproject")
+    example = UPluginMod(PROJECT)
     cli.print_result(example.build().summary())
 
 
