@@ -6,9 +6,11 @@ if __name__ == "__main__" and not __package__:
 
 from tools.voyage_tools import DmlMod, cli
 
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
 
 def main():
-    mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
+    mod = DmlMod(PROJECT,
                  ini="Assets/ContainerLidLabel.ini",
                  ini_schema="ContainerLidLabel.settings.json")
     # In the Unreal project, ModActor adds names and icons to container lids
