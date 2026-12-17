@@ -20,6 +20,10 @@ class UVoyageCookLibrary : public UBlueprintFunctionLibrary
 {
     GENERATED_BODY()
 public:
+    // Recreate public SCS templates on the overriding class before cooking.
+    UFUNCTION(BlueprintCallable, Category="Cook")
+    static bool PreserveInstanceTemplates(UClass* Child, UClass* Parent);
+
     UFUNCTION(BlueprintCallable, Category="Cook")
     static int32 CookPackages(const TArray<FString>& Packages);
 };

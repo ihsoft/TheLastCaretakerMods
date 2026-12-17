@@ -352,7 +352,11 @@ def _accept(project, generated, packages, before, work, native=None, *, remove=(
             raise ValueError(f"Cannot remove unverified or updated package: {package}")
         updates[target] = None
 
-    # Keep the previous files until the whole selection has been accepted.
+    return accept_files(project, updates, before, work)
+
+
+def accept_files(project, updates, before, work):
+    """Promote verified files together, preserving concurrent edits on rollback."""
     def replace(path, data):
         _check_path(project.parent, path)
         path.parent.mkdir(parents=True, exist_ok=True)

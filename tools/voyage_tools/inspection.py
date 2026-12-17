@@ -159,6 +159,62 @@ class AssetReader:
             raise RuntimeError("Cannot load exports in a catalog-only session")
         return self._file(path)
 
+    def blueprint_bases(self, package: str) -> tuple[str, str]:
+        """Resolve the packed class and CDO imports without deserializing exports."""
+        file = self._export_file(virtual_path(package))
+        name = package.rsplit("/", 1)[1] + "_C"
+        with _read_lock:
+            # pythonnet exposes IPackage. IoPackage owns the actual IoStore export map.
+            io = self._provider.LoadPackage(file).__implementation__
+            cls, cdo = io.GetExportIndex(name), io.GetExportIndex("Default__" + name)
+            if cls < 0 or cdo < 0:
+                raise ValueError(f"Missing Blueprint class or default object in {package}")
+            parent = io.ResolveObjectIndex(io.ExportMap[cls].SuperIndex)
+            template = io.ResolveObjectIndex(io.ExportMap[cdo].TemplateIndex)
+            if parent is None or template is None:
+                raise ValueError(f"Unresolved Blueprint superclass or template in {package}")
+            return str(parent.GetPathName()), str(template.GetPathName())
+
+    def export_classes(self, package: str) -> set[str]:
+        """Resolve class identities including the owning script module."""
+        file = self._export_file(virtual_path(package))
+        with _read_lock:
+            io = self._provider.LoadPackage(file).__implementation__
+            result = set()
+            for entry in io.ExportMap:
+                cls = io.ResolveObjectIndex(entry.ClassIndex)
+                if cls is None:
+                    raise ValueError(f"Unresolved export class in {package}")
+                result.add(str(cls.GetPathName()))
+            return result
+
+    def public_exports(self, package: str) -> dict[str, tuple[str, str]]:
+        """Map package-relative public IoStore paths to their class and template."""
+        file = self._export_file(virtual_path(package))
+        exports = {}
+        with _read_lock:
+            io = self._provider.LoadPackage(file).__implementation__
+
+            def resolve(index):
+                obj = io.ResolveObjectIndex(index)
+                if obj is None:
+                    raise ValueError(f"Unresolved public export reference in {package}")
+                return str(obj.GetPathName())
+
+            for entry in io.ExportMap:
+                if not entry.PublicExportHash:
+                    continue
+                name = str(io.CreateFNameFromMappedName(entry.ObjectName))
+                if not entry.OuterIndex.IsNull:
+                    outer = resolve(entry.OuterIndex)
+                    if not outer.startswith(package + "."):
+                        raise ValueError(f"Unexpected export outer {outer} in {package}")
+                    name = outer[len(package) + 1:] + ("." if ":" in outer else ":") + name
+                if name in exports:
+                    raise ValueError(f"Duplicate public export {package}.{name}")
+                exports[name] = resolve(entry.ClassIndex), resolve(entry.TemplateIndex)
+        return exports
+
     def inspect(self, path: str) -> PackageInspection:
         """Strictly read an exact inventory path, including maps and plugins."""
         file = self._export_file(path)

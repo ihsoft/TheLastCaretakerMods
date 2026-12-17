@@ -18,7 +18,16 @@ def _soft_path(value):
 
 
 class DataAssetEdits(PropertyEdits):
-    """Replace direct soft references on the stock DataAsset's root object."""
+    """Edit stock references on the DataAsset's root object."""
+
+    def redirect_map_entry(self, name, key, *, source, destination):
+        """Redirect one enum-keyed reference to the same asset name in a private package."""
+        for path in (source, destination):
+            virtual_path(path)
+        if (not name or "." in name or name in self._fields or not re.fullmatch(r"\w+::\w+", key)
+                or source == destination or source.rsplit("/", 1)[1] != destination.rsplit("/", 1)[1]):
+            raise ValueError(f"Expected a unique map field and a same-name redirect: {name}[{key}]")
+        self._fields[name] = (key, source, destination)
 
     def replace(self, name, value):
         if not name or "." in name or name in self._fields:
@@ -38,6 +47,17 @@ class DataAssetEdits(PropertyEdits):
                                    for k, v in props.items()}, package)
         edits = []
         for name, value in self._fields.items():
+            if isinstance(value, tuple):
+                key, src, dst = value
+                matches = [row["Value"] for row in props.get(name, []) if row["Key"] == key]
+                if (len(matches) != 1 or not isinstance(matches[0], dict)
+                        or matches[0].get("ObjectPath") != src + ".0"
+                        or not matches[0].get("ObjectName", "").endswith("'" + src.rsplit("/", 1)[1] + "'")):
+                    raise ValueError(f"Expected a single reference to {src} at {package}.{name}[{key}]")
+                matches[0]["ObjectPath"] = dst + ".0"
+                edits.append(dict(owner=dict(kind="dataAsset"), property=name, mapKey=key,
+                                  before=src, after=dst))
+                continue
             if not _soft_path(props.get(name)):
                 raise ValueError(f"Expected a direct soft reference: {package}.{name}")
             before = props[name]["AssetPathName"]
@@ -76,11 +96,8 @@ def pending_data_assets(rows, build, targets, adopt=()):
 def prepare_data_assets(mod, game, project, work, needed):
     if not needed:
         return {}, {}
-    config = project.parent / "Config/DefaultEngine.ini"
-    config.parent.mkdir(exist_ok=True)
-    with config.open("a", encoding="utf-8") as stream:
-        stream.write("\n[/Script/UnrealEd.CookerSettings]\ncook.AllowCookedDataInEditorBuilds=True\n"
-                     "[ConsoleVariables]\ncook.AllowCookedDataInEditorBuilds=1\ns.AllowUnversionedContentInEditor=1\n")
+    from .project import enable_cooked_content
+    enable_cooked_content(project)
     requests, expected = {}, {}
     for package, source in extract_packages(game, work / "stock", sorted(needed)).items():
         expected[package], history = mod._data_imports[package].resolve(package, source.objects)

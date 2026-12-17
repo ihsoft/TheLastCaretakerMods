@@ -115,6 +115,18 @@ def import_data_asset(package, source):
     if history:
         for edit in json.loads(history)["edits"]:
             name, value = edit["property"], edit["after"]
+            if "mapKey" in edit:
+                entries = asset.get_editor_property(name)
+                enum_name = edit["mapKey"].split("::")[1]
+                key, = (k for k in entries if k.name.replace("_", "").casefold() == enum_name.casefold())
+                replacement = lib.load_asset(value)
+                previous = entries[key]
+                if (not previous or previous.get_path_name().split(".")[0] != edit["before"]
+                        or not replacement or replacement.get_class() != previous.get_class()):
+                    raise ValueError(f"Cannot redirect {package}.{name}[{key}]")
+                entries[key] = replacement
+                asset.set_editor_property(name, entries)
+                continue
             if (bridge.read_field(asset, name) != edit["before"] or not bridge.write_field(asset, name, value)
                     or bridge.read_field(asset, name) != value):
                 raise ValueError(f"Cannot replace {package}.{name}")

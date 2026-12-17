@@ -1,5 +1,9 @@
 # VoyageItem project updates
 
+For Python builds use [editable DataAsset imports](release-build.md#importing-editable-stock-dataassets).
+The Python API generates VoyageItem declarations for the installed build.
+The PowerShell recipes below require one of the listed fixed profiles.
+
 `Update-VoyageItemAsset.ps1` refreshes a maintained editor DataAsset from the
 current game and applies a bounded JSON recipe. It owns extraction, reviewed
 mappings, native support preparation, replacement, fresh editor reopen, cook

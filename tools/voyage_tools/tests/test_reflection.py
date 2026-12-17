@@ -8,6 +8,23 @@ from ..reflection import Properties, Property, PropertyType, Schema
 
 
 class ReflectionTests(unittest.TestCase):
+    def test_reflected_editor_methods_reject_missing_and_changed_signatures(self):
+        from ..inherited_stubs import _methods
+
+        setter = dict(owner="Vehicle", name="SetSpeed", flags="0x4020401", native=True,
+                      static=False, access="public", blueprintCallable=True, signature="decoded",
+                      parameters=[dict(type="Float", name="Speed", out=False, reference=False,
+                                       const=False)], returnType="void")
+        event = dict(setter, name="GetActions", flags="0x8020c00", blueprintCallable=False,
+                     parameters=[], returnType="Array<Struct<Action>>")
+        methods = ["Vehicle.SetSpeed", "Vehicle.GetActions"]
+        self.assertEqual(_methods(methods, [setter, event]),
+                         ({"Vehicle.GetActions": "Action"}, {"Vehicle.SetSpeed": "Speed"}))
+        for bad in ([], [dict(setter, signature="partial")], [dict(setter, parameters=[])],
+                    [dict(setter, owner="Other")], [setter, setter]):
+            with self.assertRaises(ValueError):
+                _methods(methods, [event, *bad])
+
     def test_invalid_ancestry_does_not_block_unrelated_class_queries(self):
         types = [Schema(name, base, Properties([]), 0) for name, base in
                  [("Object", None), ("Actor", "Object"), ("Hud", "Hud")]]
@@ -71,3 +88,31 @@ class StubTests(unittest.TestCase):
     def test_conflicting_live_object_types_cannot_silently_pick_a_declaration(self):
         with self.assertRaisesRegex(ValueError, "Ambiguous object type for Boat.Sensor"):
             self.generate(self.asset("Child", "SceneComponent"))
+
+    def test_inherited_defaults_use_object_names_for_creation_and_members_for_attachments(self):
+        from unittest.mock import Mock
+        from ..inherited_stubs import generate
+
+        asset = self.asset("Base")
+        cdo, body, sensor = asset.objects
+        cdo["Type"] = "Base_C"
+        body["Name"] = "VehicleMesh"
+        cdo["Properties"]["Body"]["ObjectName"] = "SceneComponent'Default__Base_C:VehicleMesh'"
+        for obj in (body, sensor):
+            obj["Outer"] = dict(ObjectName="Base_C'Default__Base_C'")
+        asset.objects.extend([
+            dict(Type="BlueprintGeneratedClass",
+                 SuperStruct=dict(ObjectName="Class'Boat'", ObjectPath="/Script/Voyage")),
+            dict(Type="OtherComponent", Name="Nested", Flags="RF_DefaultSubObject",
+                 Outer=dict(ObjectName="Actor'SomeOtherActor'")),
+        ])
+        reader = Mock()
+        reader.load.return_value = asset
+        reader.export_classes.return_value = set()
+        stub = generate(self.mappings, reader, [asset.package], {})
+        self.assertIn('Body = CreateDefaultSubobject<USceneComponent>(TEXT("VehicleMesh"))', stub.source)
+        self.assertIn("SetupAttachment(CastChecked<USceneComponent>(Body))", stub.source)
+        self.assertIn('#include "Components/SphereComponent.h"', stub.header)
+        self.assertNotIn("Nested", stub.source)
+        with self.assertRaisesRegex(ValueError, "Unresolved inherited"):
+            generate(self.mappings, reader, [asset.package], {"blueprintFields": ["Boat.Missing"]})

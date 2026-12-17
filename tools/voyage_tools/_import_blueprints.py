@@ -32,6 +32,12 @@ def catalog():
     for package in plan["packages"]:
         # EditorAssetLibrary excludes worlds. Loading the object directly also
         # checks that the map's root export has the requested package identity.
+        if package in plan.get("cookedParents", ()):
+            cls = unreal.load_class(None, package + "." + package.rsplit("/", 1)[1] + "_C")
+            if not cls or not unreal.get_default_object(cls):
+                raise ValueError(f"Cannot load cooked parent {package}")
+            rows[package] = dict(role="cookedParent", blueprint=False, dataAsset=False)
+            continue
         if (root / "Content" / (package[6:] + ".umap")).is_file():
             asset = unreal.load_object(None, package + "." + package.rsplit("/", 1)[1])
             if not isinstance(asset, unreal.World):
@@ -131,6 +137,16 @@ def cook():
             raise ValueError(f"Unexpected material metadata after reopening {package}")
         check_mesh(package, source)
     packages = project_packages(root / "Content", rows, allow_empty=plan.get("allowEmpty", False))
+    for package, parent in plan.get("preserveInstances", {}).items():
+        if package not in packages or not rows[package]["blueprint"]:
+            raise ValueError(f"Expected an authored Blueprint child at {package}")
+        asset = lib.load_asset(package)
+        original = unreal.load_class(None, parent + "." + parent.rsplit("/", 1)[1] + "_C")
+        # Compilation replaces the generated class. Add its inherited templates
+        # afterwards, in this working copy only, immediately before cook.
+        unreal.BlueprintEditorLibrary.compile_blueprint(asset)
+        if not unreal.VoyageCookLibrary.preserve_instance_templates(asset.generated_class(), original):
+            raise ValueError(f"Cannot preserve existing instances of {package}")
     if packages and unreal.VoyageCookLibrary.cook_packages(packages) != 0:
         raise RuntimeError("Cooking the project packages failed")
 

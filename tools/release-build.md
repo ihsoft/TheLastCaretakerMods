@@ -5,15 +5,14 @@
 Build/cook/package contracts remain with their owning mods. Start with the
 selected mod's index and public producer instead of assembling Unreal/retoc
 commands manually. A producer that launches Unreal build, generation or cook
-must start outside the restricted sandbox from the first invocation, including
-a retry with the game version override. Follow the selected producer's documented
+must start outside the restricted sandbox from the first invocation.
+Follow the selected producer's documented
 engine requirements and the [execution rule](../docs/game-derived-data-rule.md).
 
 For a requested candidate, run the owning producer first. Python builds warn
 when the installed Steam build differs from the accepted pin and proceed with
-the installed build. For PowerShell, retry a pin mismatch with
-`-IgnorePinnedGameVersion`. The
-producer still checks current inputs and records the actual build. Resolve a
+the installed build. The producer still checks current inputs and records
+the actual build. Resolve a
 reported mapping gap through the [mapping guide](mappings.md), then retry.
 For a requested release candidate, complete the
 [local handoff](../docs/release-and-installation-rule.md#finalize-a-release-locally)
@@ -26,30 +25,31 @@ and writes exactly `<Mod>-V<N>.zip`. Use the `Tmp/<Mod>/` output directory to
 label an experiment or attempt; do not pass a descriptive release version.
 Publication-time changes to the target number follow the release rule.
 
-The following links are a lookup for work on the named mod, not implementation
-examples or shared build/installation contracts:
+The table lists the active mods tracked in this repository. See the
+[repository hygiene rule](../docs/repository-hygiene-rule.md) for historical exclusions.
 
 | Mod | Candidate producer | Mod index |
 | --- | --- | --- |
-| BoatHUDTotalResources | [Build-BoatHUDTotalResources.ps1](../mods/BoatHUDTotalResources/Build-BoatHUDTotalResources.ps1) | [Index](../mods/BoatHUDTotalResources/AGENTS.md) |
+| BoatHUDTotalResources | [build_boat_hud_total_resources.py](../mods/BoatHUDTotalResources/build_boat_hud_total_resources.py) | [Index](../mods/BoatHUDTotalResources/AGENTS.md) |
 | BuildableLazarusRack | [build_lazarus_rack.py](../mods/BuildableLazarusRack/build_lazarus_rack.py) | [Index](../mods/BuildableLazarusRack/AGENTS.md) |
 | ContainerLidLabel | [build_container_lid_label.py](../mods/ContainerLidLabel/build_container_lid_label.py) | [Index](../mods/ContainerLidLabel/AGENTS.md) |
-| DonkLiftKeyboardControl | [Build-DonkLiftRelease.ps1](../mods/DonkLiftKeyboardControl/Build-DonkLiftRelease.ps1) | [Index](../mods/DonkLiftKeyboardControl/AGENTS.md) |
-| ElectrifiedBoat | [Build-ElectrifiedBoat.ps1](../mods/ElectrifiedBoat/Build-ElectrifiedBoat.ps1) | [Index](../mods/ElectrifiedBoat/AGENTS.md) |
+| DonkLiftKeyboardControl | [build_donk_lift_keyboard_control.py](../mods/DonkLiftKeyboardControl/build_donk_lift_keyboard_control.py) | [Index](../mods/DonkLiftKeyboardControl/AGENTS.md) |
+| ElectrifiedBoat | [build_electrified_boat.py](../mods/ElectrifiedBoat/build_electrified_boat.py) | [Index](../mods/ElectrifiedBoat/AGENTS.md) |
+| ElectrifiedBuildings | [build_electrified_buildings.py](../mods/ElectrifiedBuildings/build_electrified_buildings.py) | [Index](../mods/ElectrifiedBuildings/AGENTS.md) |
 | HelloMacro (example) | [build_hello_macro.py](../mods/HelloMacro/build_hello_macro.py) | [Index](../mods/HelloMacro/AGENTS.md) |
 | MooringCable60m | [build_mooring_cable_60m.py](../mods/MooringCable60m/build_mooring_cable_60m.py) | [Index](../mods/MooringCable60m/AGENTS.md) |
 | MoreMacros | [build_more_macros.py](../mods/MoreMacros/build_more_macros.py) | [Index](../mods/MoreMacros/AGENTS.md) |
 | Railgun | [build_railgun.py](../mods/Railgun/build_railgun.py) | [Index](../mods/Railgun/AGENTS.md) |
 | ScopeFix | [build_scope_fix.py](../mods/ScopeFix/build_scope_fix.py) | [Index](../mods/ScopeFix/AGENTS.md) |
+| SmartOutlet | [build_smart_outlet.py](../mods/SmartOutlet/build_smart_outlet.py) | [Index](../mods/SmartOutlet/AGENTS.md) |
 | StableGyro | [build_stable_gyro.py](../mods/StableGyro/build_stable_gyro.py) | [Index](../mods/StableGyro/AGENTS.md) |
+| TheNorthPack | [build_the_north_pack.py](../mods/TheNorthPack/build_the_north_pack.py) | [Index](../mods/TheNorthPack/AGENTS.md) |
 
 The selected producer owns its fingerprint and provenance gates; a development
 probe or another mod's builder is not a substitute.
 
-Some preparation phases require a closed game even without `-Install`. The
-selected producer checks its own preconditions and reports a running game;
-there is no separate game-status or version preflight on the normal path. Do
-not manually bypass its source or manifest gates.
+The selected producer checks its own preconditions. If a required stage
+needs a closed game, follow the reported instructions and retry the producer.
 
 For an already-built release, skip build/cook and use the producer's release
 manifest through the [installation guide](release-installation.md). A build
@@ -112,8 +112,7 @@ Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or UAssetGUI. Git and retoc run as external tools.
-Project builds also run the engine's own build tools and editor. A custom
-recipe can require additional tools such as the .NET SDK for a package assembler.
+Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
 UnrealPak, build scripts and [editor support modules](unreal-editor-support.md#shared-provider-cache)
@@ -209,7 +208,9 @@ Editable Blueprint imports below use the editor for those property changes.
 
 ### Maintained Unreal projects
 
-Pass the mod-owned `.uproject` explicitly, relative to the builder file.
+Declare `PROJECT` after the imports in every builder that uses a maintained
+Unreal project, even for a single use. Resolve the path relative to the
+builder file. Builders using `PatchMod.from_stock()` omit this constant.
 Choose `PatchMod` for a patch, `DmlMod` for a DML entry actor, or `UPluginMod`
 for a standalone content plugin. Both `PatchMod` and `DmlMod` accept a
 `ContentPlugin` for a catalogue. A patch with a catalogue keeps the
@@ -217,7 +218,9 @@ for a standalone content plugin. Both `PatchMod` and `DmlMod` accept a
 `UPluginMod` keeps its unsuffixed container name.
 
 ```python
-mod = DmlMod(Path(__file__).parent / "Project/Voyage.uproject",
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
+mod = DmlMod(PROJECT,
              ini="Assets/ContainerLidLabel.ini",
              ini_schema="ContainerLidLabel.settings.json")
 candidate = mod.build()
@@ -274,9 +277,113 @@ The return value maps both names to candidates. The variants share one cook
 and container. Each has its own INI validation, ZIP, manifest and evidence
 under `<run>/<variant>/output/`. Install exactly one variant.
 
-Keep project-specific editor checks in `Project/Tests/ValidateEditor.py`. Run
-them independently on a disposable copy with
-`python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
+### Inheriting a cooked game Blueprint
+
+Use `PatchMod.inherit` when the game must find your child at the original
+package and class path. Author the child in the project with the relocated
+class as its parent. The declaration maintains that parent and checks the
+relationship. It does not create or reparent the child.
+
+```python
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
+mod = PatchMod(PROJECT)
+mod.inherit("/Game/UI/Game/HUD/BP_VoyageIngameBoatHud",
+            parent="/Game/Mods/Boat/BP_VoyageIngameBoatHud_O")
+mod.build()
+```
+
+Keep the relocated `.uasset` and `.uexp` in `Project/Content/` with the
+recipe and Steam build in `Project/StockAssets.json`. A checkout with both
+files and a matching recipe and build needs no extraction. A missing file
+or stale input triggers refresh. Prepare the in-process writer for refresh
+with `python -B -m tools.voyage_tools.prepare uassetapi`. The producer refuses
+to overwrite an existing asset without a matching ownership record.
+
+Both paths must be under `/Game` and use distinct Blueprint names. The
+writer requires a lossless header round trip and a split package without
+bulk sidecars. It renames the package, generated class, default object and
+any generated event function in the name table. The export stream stays
+byte-for-byte intact, including Blueprint bytecode.
+
+The editor copy loads the cooked parent read-only. Supply the native
+declarations needed to load it, as in [Boat HUD](../mods/BoatHUDTotalResources/GAME_DERIVED_SOURCES.md).
+Unreal cooks the authored child. The producer stages the parent unchanged
+and checks the child's superclass and default object template in the final
+container before accepting a refresh into the project.
+
+For actors already placed in cooked maps, the map can import component
+templates and native subobjects directly from the original package.
+Use the [DonkLift](../mods/DonkLiftKeyboardControl/ARCHITECTURE.md#streamed-map-compatibility)
+option when the child must provide these paths.
+
+```python
+mod.inherit("/Game/Blueprints/Vehicles/BP_Forklift_Possesable",
+            parent="/Game/Mods/DonkLiftKeyboard/BP_Forklift_Original",
+            preserve_instances=True)
+```
+
+The child must have no reflected fields of its own, including an
+`UberGraphFrame`. Existing unversioned instances depend on inherited field
+indices. Supply the native subobject names and attachments in editor support.
+After compilation, Unreal creates inherited component overrides in the
+working copy during the same cook. The producer checks the public paths,
+classes and archetypes under the class and default object in the final
+container. This option affects only the child and does not invalidate
+the stored parent. Verify streaming and behavior in the game separately.
+
+#### Editor declarations for cooked parents
+
+An inherited project can opt into automatic native declarations with
+`Project/EditorSupport/InheritedStubs.json`. The existing `mod.inherit()`
+calls supply the stock packages. Projects without this profile keep their
+own editor modules. See the [DonkLift profile](../mods/DonkLiftKeyboardControl/Project/EditorSupport/InheritedStubs.json)
+and its [source contracts](../mods/DonkLiftKeyboardControl/GAME_DERIVED_SOURCES.md#editor-declarations).
+
+The generator reads the native Voyage base, export classes, component
+references and attachments from the game. It combines them with the reviewed
+mapping for the installed build. The profile supplies extra classes, editor
+aliases and the fields exposed to Blueprint. `childActors` maps stock Blueprint
+names to editor bases for existing empty Actor stubs. Their first slot must
+be unused in the inherited templates because the stub supplies a scene root.
+The generator follows the stock Blueprint chain for the remaining slots.
+
+List required native functions in `methods` as `DeclaringClass.Function`.
+The generator reads signatures and parameter names from the installed
+game's native registrations. It accepts public instance events with no
+parameters returning an array of structs and public Blueprint-callable
+setters taking one float by value. Missing, ambiguous or unsupported
+signatures stop generation. The editor view omits trailing delegate fields.
+Use `objects` to specify the class of an object field when the mapping
+lacks that information. Set values needed by the graph explicitly in the
+Blueprint, including enable flags on constructed structs.
+
+Keep the generated pair `EditorSupport/Source/Voyage/VoyageInherited.h`
+and `VoyageInherited.cpp` with `StockAssets.json`. The generated source owns
+the Voyage module registration. A parent refresh, changed profile or missing
+generated file triggers generation before the regular cook. The producer
+accepts the files together with the verified parent after checking the
+container. Handwritten files at those paths block replacement.
+
+### Project copies and editor checks
+
+For interactive editing, create a fresh working copy. Use the project's
+own mod type and a new destination under
+`Tmp/<Mod>/`. For example, to edit SmartOutlet, run this code from the repository root.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import DmlMod
+
+mod = DmlMod(Path("mods/SmartOutlet/Project/Voyage.uproject"))
+print(mod.copy_project(Path("Tmp/SmartOutlet/authoring/Project")))
+```
+
+Open the returned project through the [BlueprintText workflow](blueprint-workspace.md).
+Review the changed assets and transfer intended edits back to the
+[maintained project](../docs/unreal-project-rule.md). For projects with
+`Project/Tests/ValidateEditor.py`, run the shared editor checks on a separate
+copy with `python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
 The script can read source inputs from `VOYAGE_EDITOR_TEST_MOD`. Write its
 `editor-validation.json` with `status` set to `passed` on success under
 `VOYAGE_EDITOR_TEST_RUN`. Modify only the disposable project.
@@ -352,14 +459,46 @@ candidate = mod.build()
 such as `/Game/Mods/Example/BP_Pilot.BP_Pilot_C` for class references.
 The optional precondition checks the original value during import.
 `replace` supports existing direct soft references on the root object with
-an empty subpath. Nested edits, collection edits and localized text
-replacements are outside this API. Owned objects keep their stock data.
+an empty subpath. Owned objects keep their stock data.
+
+Use `redirect_map_entry` when several consumers share an asset but only
+one needs a private copy. For example, the
+[forklift](../mods/DonkLiftKeyboardControl/build_donk_lift_keyboard_control.py)
+changes its keyboard layout while retaining its stock gamepad entry.
+
+```python
+controls = mod.import_data_asset("/Game/Game/Input/Vehicle/DA_Input_Context_Forklift")
+controls.redirect_map_entry("InputMappingContext", "EInputDeviceType::MouseKeyboard",
+                            source="/Game/Game/Input/Vehicle/IMC_Forklift_Keyboard",
+                            destination="/Game/Mods/DonkLiftKeyboardControl/IMC_Forklift_Keyboard")
+```
+
+Declare one edit per root field. The enum key must select exactly one
+reference to the expected source package. The destination package must
+keep the same asset name and class. Author it in the project separately.
+Arbitrary nested edits and localized text replacements are unsupported.
 
 The project must provide the referenced types and editor dependencies.
 Loading unversioned stock requires native declarations compatible with the
 serialized field layout. A partial mirror sufficient for authoring a new
 asset may be insufficient for import. If loading or comparison fails, check
 the native layout, class identities, referenced stubs and stock values.
+
+#### Generated VoyageItem declarations
+
+For a project with an editor `Voyage` module, the importer identifies
+`VoyageItem` subclasses from the stock DataAssets. It generates
+`Project/EditorSupport/Source/Voyage/VoyageItemMirrors.h` using the installed
+build's reviewed mappings and the same field generator as Blueprint imports.
+The item generator also supplies instanced crafting objects and constructor
+defaults that the mapping cannot express. Keep the generated header with
+the project. The builder declares only the imported assets and their edits.
+
+The header records the Steam build and import list. A change to either
+or a missing required header triggers generation in the working copy.
+Repairing declarations alone preserves edits to a current project asset.
+The build checks the cooked result before accepting generated sources.
+Handwritten headers at the managed path block replacement.
 
 ### Refreshing project DataAssets and meshes
 
@@ -458,7 +597,9 @@ as `override()`. Use `build(refresh_blueprints=True)` to allow the producer
 to update missing or outdated project inputs before cooking.
 
 ```python
-mod = PatchMod(Path(__file__).parent / "Project/Voyage.uproject")
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
+mod = PatchMod(PROJECT)
 socket = mod.import_blueprint("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
 view = socket.component("VoyageModuleSocketView")
 view.precondition("IntegratedCable.ObjectPath", "/Game/Data/Assets/Cable/DA_Cable_Mooring.0")

@@ -16,11 +16,13 @@ from .archive import Layout
 from .assets import virtual_path
 from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
+from .cooked_parent import CookedParent
 from .game import Game
 from .installation import InstallOptions, ValidatedRelease
 from .data_import import DataAssetEdits, pending_data_assets, verify_data_assets
 from .mesh_import import MeshRecipeContext, MeshSource, pending_meshes
-from .project_import import generate
+from .item_stubs import ItemProfile
+from .project_import import ProjectUpdate, generate
 from .native import read, write
 from .paths import REPO
 from .plugin import ContentPlugin
@@ -42,7 +44,9 @@ def project_packages(content, rows, *, allow_empty=False):
     result = []
     for package in sorted(sources):
         role = rows[package]["role"]
-        if role == "stub":
+        if role == "cookedParent" and not (content / (package[6:] + ".uexp")).is_file():
+            raise ValueError(f"Missing cooked parent payload for {package}")
+        if role in ("stub", "cookedParent"):
             continue
         if role != "unclassified":
             raise ValueError(f"Unknown role for {package}: {role}")
@@ -170,11 +174,14 @@ class ProjectMod:
         if self.project_file is None:
             raise ValueError("Expected a maintained project")
         inputs = self._mesh_recipes.keys() | self._imports.keys() | self._data_imports.keys()
+        for edit in getattr(self, "_overrides", {}).values():
+            if isinstance(edit, CookedParent):
+                inputs.update((edit.package, edit.destination))
         if package.casefold() in {p.casefold() for p in inputs}:
             raise ValueError(f"Conflicting project input: {package}")
 
     def import_data_asset(self, package: str) -> DataAssetEdits:
-        """Declare soft reference edits for initial import and game updates."""
+        """Declare reference edits for initial import and game updates."""
         self._declare_input(package)
         self._data_imports[package] = DataAssetEdits()
         return self._data_imports[package]
@@ -234,14 +241,24 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    def _inspect_and_cook(self, project, engine, game, work, adopt, update):
+    def _inspect_and_cook(self, project, engine, game, work, adopt, update, parents):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project
         from .blueprint_import import source_packages
 
         packages = source_packages(project)
+        content = project.parent / "Content"
+        pairs = {"/Game/" + p.relative_to(content).with_suffix("").as_posix() for p in content.rglob("*.uexp")}
+        if pairs != set(parents) or any(not (content / (p[6:] + ".uasset")).is_file() for p in pairs):
+            raise ValueError(f"Cooked parents must match declared .uasset/.uexp pairs: {sorted(pairs)}")
+        for edit in parents.values():
+            if edit.package not in packages:
+                raise ValueError(f"Missing project child Blueprint at {edit.package}")
         if not packages:
             return {}, None
         write(project.parent / "import.json", dict(step="cook", packages=packages,
+              cookedParents=list(parents),
+              preserveInstances={edit.package: edit.destination for edit in parents.values()
+                                 if edit.preserve_instances},
               steamBuildId=game.steam_build_id, imports=list(self._imports),
               allowEmpty=bool(getattr(self, "_overrides", None)),
               meshes=list(self._mesh_recipes), adopt=adopt, generated=update.requests if update else {},
@@ -256,21 +273,31 @@ class ProjectMod:
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
-    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt):
+    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt, stock):
         if self.project_file is None:
             raise ValueError("Building a maintained project requires an explicit .uproject path")
         from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
         update = None
+        profile = None
         refreshed = False
         # A regenerated native module must be ready before the editor can load the project.
         for phase in ("cook", "refresh-cook", "final-cook"):
             work = run.scratch / phase
             project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
                                    empty_content=not (self.project_file.parent / "Content").exists())
+            if stock:
+                stock.stage_parents(project)
             if update:
                 update.stage(project)
+            else:
+                profile = ItemProfile.pending(project, game, self._data_imports)
+                if profile:
+                    if not refresh_sources:
+                        raise ValueError("Missing or outdated item declarations")
+                    profile.stage(project)
             native = _NativeRefresh.pending(project, game.steam_build_id, self._imports) if self._imports else None
-            rows, log = (None, None) if native else self._inspect_and_cook(project, engine, game, work, adopt, update)
+            rows, log = (None, None) if native else self._inspect_and_cook(
+                project, engine, game, work, adopt, update, stock.parents if stock else {})
             missing = pending(rows, game.steam_build_id, self._imports) if self._imports and not native else set()
             if native or missing:
                 if not refresh_blueprints or refreshed or update:
@@ -284,10 +311,14 @@ class ProjectMod:
             meshes = pending_meshes(rows, game.steam_build_id, self._mesh_recipes, adopt)
             data = pending_data_assets(rows, game.steam_build_id, self._data_imports, adopt)
             if not meshes and not data:
+                if profile and not update:
+                    # Repair editor support without overwriting a current, possibly edited item.
+                    update = ProjectUpdate(project, project, profile)
                 return project, rows, log, update
             if not refresh_sources or update:
                 raise ValueError(f"Missing or outdated project inputs: {sorted(meshes | data)}")
-            update = generate(self, project, engine, game, run.scratch / "source-refresh", meshes, data, rows)
+            update = generate(self, project, engine, game, run.scratch / "source-refresh", meshes, data, rows,
+                              stock=stock, profile=profile)
             adopt = ()
         raise RuntimeError("Project inputs are still outdated after refresh")
 
@@ -301,11 +332,13 @@ class ProjectMod:
                 self.mod, output_root=options.output_root) as run:
             game = Game.open(paths, game_root=options.game_root)
             check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
-            project, rows, cook_log, update = self._project_inputs(
-                run, engine, game, refresh_blueprints, refresh_sources, adopt)
             stock = self._prepare_stock(run, game)
+            project, rows, cook_log, update = self._project_inputs(
+                run, engine, game, refresh_blueprints, refresh_sources, adopt, stock)
             packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
-            stock_packages = list(stock.expected) if stock else []
+            if stock and any(edit.package not in packages for edit in stock.parents.values()):
+                raise ValueError("Every inherited Blueprint needs an authored child in the project")
+            stock_packages = [*stock.expected, *stock.parents] if stock else []
             if {p.casefold() for p in packages} & {p.casefold() for p in stock_packages}:
                 raise ValueError("A stock destination is also an authored project package")
             if cook_log:
@@ -334,16 +367,20 @@ class ProjectMod:
             stage_ini(run, self.layout, self.ini, self.ini_schema, validation)
             if stock:
                 validation.update(stock.verify(container))
+                if stock.updates and Game.open(game_root=game.root).steam_build_id != game.steam_build_id:
+                    raise RuntimeError("Game changed during cooked parent refresh")
                 stock.accept()
             if update:
                 from .blueprint_import import refresh_workspace
                 with refresh_workspace(self) as workspace:
                     accepted = update.accept(self, game, workspace)
+                    if update.profile:
+                        validation["refreshedItemDeclarations"] = update.profile.path.as_posix()
                     data = {"Content/" + p[6:] + ".uasset" for p in update.data}
                     if data:
                         validation["refreshedDataAssets"] = [p for p in accepted if p in data]
                     if update.requests:
-                        validation["refreshedMeshes"] = [p for p in accepted if p not in data]
+                        validation["refreshedMeshes"] = [p for p in accepted if p.startswith("Content/") and p not in data]
             yield run, game, check, validation, stock.changes if stock else []
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:
@@ -400,6 +437,12 @@ class ProjectMod:
 class PatchMod(ProjectMod, StockEdits):
     """Build a patch from a maintained project or from edits to stock assets."""
     _overrides: dict = field(default_factory=dict, init=False, repr=False, compare=False)
+
+    def inherit(self, package: str, *, parent: str, preserve_instances: bool = False) -> None:
+        """Maintain a cooked parent and optionally preserve preplaced map instances."""
+        self._declare_input(package)
+        self._declare_input(parent)
+        self._declare(CookedParent(package, parent, preserve_instances))
 
     def import_blueprint(self, package: str):
         """Declare edits for initial import and game updates only."""

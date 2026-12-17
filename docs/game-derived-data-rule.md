@@ -12,12 +12,16 @@
 - A mod adopting the [maintained Unreal project workflow](unreal-project-rule.md)
   may track the game-derived editor assets and compilation stubs required by its
   implementation, including complete derived meshes and patched DataAssets.
+  A [relocated cooked Blueprint parent](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+  also qualifies when the editor and game directly use the same transformed
+  package for inheritance. Track the pair with its source build and recipe.
+  The original extraction stays ignored.
   Record their source build, engine, reconstruction method and revalidation
   condition in the mod's provenance document. Keep intermediate extractions,
   reports and cooked output ignored. Before release, refresh supported
   game-derived inputs and reapply the owned patch through the project's explicit
-  update stage. Accept the changed source assets before
-  taking the build copy, as required by the maintained-project workflow.
+  update stage. Follow the [project acceptance boundary](unreal-project-rule.md#project-layout-and-temporary-data)
+  for editor assets and read-only parents.
   A failed refresh blocks release; an old project asset is not a fallback.
   Editor stubs must remain excluded from the release payload.
 - Apply the shared [generated-output lifecycle](../docs/artifact-lifecycle-rule.md):
@@ -202,7 +206,9 @@
   release. A changed Update deserves review of affected contracts and an
   in-game test before a new compatibility claim; it does not itself require a
   mod-version bump. Read the executable's numeric file version, not its text
-  value `UE5-CL-0`, and do not infer the Update from the editor version.
+  value `UE5-CL-0`. Neither the executable file version nor the editor version
+  uniquely identifies the Update. Use the main menu label and displayed game
+  version for compatibility notes.
 - Compatibility metadata may say `game-validated` only after the requested
   runtime behavior is checked in the real game. Compile, cook, container verify,
   semantic comparison, clean load, and save load remain lower gates.

@@ -225,11 +225,18 @@ the exact changes. Transfer only intentionally changed saved assets and
 deliberately authored configuration or other source files. Never copy
 the whole working project back. A working copy is not a second source of truth.
 
-Refreshing game-derived project inputs is a source-update stage, separate from
-the disposable build. Review and accept the refreshed assets, owned patches and
-provenance into the maintained project through the same
-authoring boundary before taking the build copy. A build must not silently
-substitute refreshed release assets or write them back as build output.
+Refreshing game-derived project inputs is a source-update stage. For manual
+updates, review and accept the refreshed assets, owned patches and provenance
+before taking the build copy. For imports declared in the
+[Python producer](../tools/release-build.md#maintained-unreal-projects),
+stage the inputs in a disposable copy and validate the result before
+acceptance. This includes checking the packed inheritance chain for a
+[read-only cooked parent](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+and comparing refreshed [DataAssets](../tools/release-build.md#importing-editable-stock-dataassets)
+against the declared edits. Check for concurrent changes before accepting
+each source update. Keep its generated declarations and provenance with the
+inputs they describe. Preserve the previous inputs if their validation fails.
+Never copy incidental cook output into the maintained project.
 Accepting a source update does not itself authorize a commit or establish gameplay.
 
 Follow the [generated-output lifecycle](artifact-lifecycle-rule.md) for cleanup

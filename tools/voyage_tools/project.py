@@ -21,6 +21,17 @@ from .paths import REPO, ToolPaths
 COOK_TARGET = "Windows"
 
 
+def enable_cooked_content(project: Path):
+    """Allow an editor copy to resolve read-only, unversioned game packages."""
+    config = project.parent / "Config/DefaultEngine.ini"
+    config.parent.mkdir(exist_ok=True)
+    settings = ("[/Script/UnrealEd.CookerSettings]\ncook.AllowCookedDataInEditorBuilds=True\n"
+                "[ConsoleVariables]\ncook.AllowCookedDataInEditorBuilds=1\ns.AllowUnversionedContentInEditor=1\n")
+    if not config.exists() or settings not in config.read_text(encoding="utf-8-sig"):
+        with config.open("a", encoding="utf-8") as stream:
+            stream.write("\n" + settings)
+
+
 def _primary_asset_support(plugin: dict, origin: Path, target: Path, game: Game | None) -> None:
     """Supply the shared Voyage declaration before editor support snapshots its inputs."""
     module = origin.parent / "Source/Voyage"
@@ -133,6 +144,8 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
             shutil.copytree(p, target / p.name)
         else:
             shutil.copy2(p, target / p.name)
+    if any((target / "Content").rglob("*.uexp")):
+        enable_cooked_content(target / "Voyage.uproject")
     return target / "Voyage.uproject"
 
 

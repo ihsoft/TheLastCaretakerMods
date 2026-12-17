@@ -30,7 +30,7 @@ def _identifier(name):
 
 @dataclass(frozen=True)
 class NativeStubs:
-    """Editor-only module source for the supported data-only Blueprint imports."""
+    """Generated editor module source for Voyage Blueprints."""
 
     header: str
     source: str
@@ -93,31 +93,48 @@ class _Declarations:
             if any(t.name == "DataAsset" for t in mappings.lineage(target)):
                 self.data_assets.add(target)
 
-    def actor(self, mappings, actor, exports):
-        cdo, = (o for o in exports if "RF_ClassDefaultObject" in o["Flags"])
+    def actor(self, mappings, actor, exports, *, inherited=False):
+        cdo, = (o for o in exports if "RF_ClassDefaultObject" in o.get("Flags", ""))
         fields = cdo.get("Properties", {})
-        self.references(mappings, actor, fields)
+        if not inherited:
+            self.references(mappings, actor, fields)
         root = fields.get("RootComponent")
-        components = {o["Name"]: o for o in exports if "RF_DefaultSubObject" in o["Flags"]}
+        components = {o["Name"]: o for o in exports if "RF_DefaultSubObject" in o.get("Flags", "")
+                      and (not inherited or o["Outer"]["ObjectName"].endswith(f"'{cdo['Name']}'"))}
+        names = {f"{obj['Type']}'{cdo['Name']}:{name}'": name for name, obj in components.items()}
+        bindings = {}
+        for member, ref in fields.items():
+            if member == "RootComponent" or not isinstance(ref, dict):
+                continue
+            name = names.get(ref.get("ObjectName"))
+            if name is not None:
+                if name in bindings:
+                    raise ValueError(f"Ambiguous component binding for {actor}.{name}")
+                bindings[name] = member
         for name, obj in components.items():
-            owner, _ = mappings.find_property(actor, name)
-            key = f"{owner.name}.{name}"
-            ref = fields.get(name)
-            if (self.object_types.get(key) != obj["Type"] or not ref
-                    or ref["ObjectName"] != f"{obj['Type']}'{cdo['Name']}:{name}'"):
+            if name not in bindings:
+                raise ValueError(f"Cannot resolve native component {actor}.{name}")
+            member = bindings[name]
+            owner, prop = mappings.find_property(actor, member)
+            key = f"{owner.name}.{member}"
+            if prop.type.kind != "Object" or (not inherited and self.object_types.get(key) != obj["Type"]):
                 raise ValueError(f"Cannot resolve native component {key}")
             attach = obj.get("Properties", {}).get("AttachParent")
             parent = None
             if attach:
-                parent = attach["ObjectName"].rsplit(":", 1)[-1].rstrip("'")
-                if parent not in components or fields.get(parent) != attach:
+                parent = names.get(attach["ObjectName"])
+                if parent not in bindings or fields.get(bindings[parent]) != attach:
                     raise ValueError(f"Unknown attachment for {key}")
-            definition = (obj["Type"], ref == root, parent)
+                parent = bindings[parent]
+            definition = (obj["Type"], _identifier(name), fields[member] == root, parent)
             members = self.constructors.setdefault(owner.name, {})
-            if members.setdefault(name, definition) != definition:
+            if members.setdefault(member, definition) != definition:
                 raise ValueError(f"Inconsistent native component {key}")
 
-    def source(self, mappings, name):
+    def source(self, mappings, name, *, inherited=False):
+        def scene(field):
+            return f"CastChecked<USceneComponent>({field})" if inherited else field
+
         lines = [f'#include "{name}.h"', '#include "Modules/ModuleManager.h"',
                  'IMPLEMENT_MODULE(FDefaultModuleImpl, Voyage)']
         for owner, members in sorted(self.constructors.items()):
@@ -127,17 +144,20 @@ class _Declarations:
                 member = prop.name
                 if member not in members:
                     continue
-                kind, root, parent = members[member]
-                lines.append(f'    {member} = CreateDefaultSubobject<U{kind}>(TEXT("{member}"));')
+                kind, instance, root, parent = members[member]
+                lines.append(f'    {member} = CreateDefaultSubobject<U{kind}>(TEXT("{instance}"));')
                 if root:
-                    attachments.append(f"    SetRootComponent({member});")
+                    attachments.append(f"    SetRootComponent({scene(member)});")
                 if parent:
-                    attachments.append(f"    {member}->SetupAttachment({parent});")
+                    attachments.append(f"    {scene(member)}->SetupAttachment({scene(parent)});")
             lines.extend([*attachments, "}"])
         return "\n".join(lines) + "\n"
 
 
 class _Header:
+    engine_classes = _ENGINE_CLASSES
+    engine_structs = _ENGINE_STRUCTS
+
     def __init__(self, mappings, hints):
         self.mappings = mappings
         self.hints = hints
@@ -194,15 +214,15 @@ class _Header:
 
     def declare(self, name, *, is_class):
         _identifier(name)
-        if not is_class and name in _ENGINE_STRUCTS:
+        if not is_class and name in self.engine_structs:
             return "F" + name
         schema = self.mappings.types[name]
         if (name in self.mappings.classes) != is_class:
             raise ValueError(f"Unexpected class/struct kind for {name}")
         bases = {s.name for s in self.mappings.lineage(name)}
-        cpp = ("A" if "Actor" in bases else "U" if is_class else "F") + name
-        if is_class and name in _ENGINE_CLASSES:
-            self.includes.add(_ENGINE_CLASSES[name])
+        cpp = ("A" if "Actor" in bases else "U" if is_class else "F") + self.type_name(name)
+        if is_class and name in self.engine_classes:
+            self.includes.add(self.engine_classes[name])
             return cpp
         if name in self.blocks:
             return cpp
@@ -222,14 +242,15 @@ class _Header:
                     if "ActorComponent" not in bases:
                         raise ValueError(f"{name} is not a component")
                     meta = ", meta=(BlueprintSpawnableComponent)"
-                lines = [f"UCLASS(Blueprintable{meta})", f"class VOYAGE_API {cpp} : public {parent}"]
+                lines = [self.class_macro(name, meta), f"class VOYAGE_API {cpp} : public {parent}"]
             else:
                 if schema.parent:
                     raise ValueError(f"Struct inheritance is unsupported: {name}")
-                lines = ["USTRUCT()", f"struct {cpp}"]
+                lines = [self.struct_macro(name), f"struct {cpp}"]
             lines.extend(["{", "    GENERATED_BODY()", "public:"])
             if name in self.hints.constructors:
                 lines.append(f"    {cpp}();")
+            lines.extend(self.methods(name, cpp))
             if schema.parent == "MeshComponent":
                 lines.append("    virtual FPrimitiveSceneProxy* CreateSceneProxy() override { return nullptr; }")
             end = 0
@@ -240,9 +261,24 @@ class _Header:
                 field = _identifier(prop.name)
                 ctype = self.cpp(prop.type, f"{name}.{field}")
                 suffix = f"[{prop.array_size}]" if prop.array_size > 1 else ""
-                lines.append(f'    UPROPERTY(EditAnywhere, Category="Voyage") {ctype} {field}{suffix};')
+                lines.append(self.field(name, field, ctype, suffix))
             if end != schema.slots:
                 raise ValueError(f"Incomplete serialization layout for {name}")
             self.blocks[name] = "\n".join([*lines, "};"])
         self.visiting.remove(name)
         return cpp
+
+    def type_name(self, name):
+        return name
+
+    def class_macro(self, name, meta):
+        return f"UCLASS(Blueprintable{meta})"
+
+    def field(self, owner, name, ctype, suffix):
+        return f'    UPROPERTY(EditAnywhere, Category="Voyage") {ctype} {name}{suffix};'
+
+    def struct_macro(self, name):
+        return "USTRUCT()"
+
+    def methods(self, name, cpp):
+        return ()
