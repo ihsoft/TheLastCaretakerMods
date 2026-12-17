@@ -140,7 +140,7 @@ class Routes:
                 matches.append(dict(package=pkg, ordinal=ordinal, object=obj, type=kind,
                                     routes=visible[:limit], truncated=len(visible) > limit))
         return dict(match="type-name", readable=scanned, unmapped=missing.total(),
-                    unmappedTypes=dict(missing.most_common(limit)),
+                    unmappedTypes=dict(missing.most_common(limit)), unmappedTypesTruncated=len(missing) > limit,
                     packages=len(packages), exports=affected, examples=matches, truncated=affected > limit)
 
 

@@ -88,6 +88,31 @@ With `--package`, the review filters by that stock path. Check
 `compatibility.schemas.stock` for the two sets of export examples.
 Use the unfiltered report for mod-only packages such as renamed parents.
 
+### Check cooked schema coverage
+
+`compatibility.cookedSchemas` includes every current mod snapshot, even
+when no export matches a changed schema. With `--package`, only providers
+of that path appear and all counts refer to that package. `total` and
+`byCoverage` count mods before `--limit`. The counts `withReadErrors`,
+`withUnmapped` and `withMatches` can overlap.
+
+- Compare `readable` and `unreadable` with `declared`. A single read error
+  can hide several exports. If a header lacks an export count, `declared`
+  and `unreadable` are null. Check `unknownSizePackages` and `readErrorPackages`.
+- `unmapped` counts readable exports whose type is absent from the target
+  USMAP. Check `unmappedTypes` and `unmappedTypesTruncated`. A mod can
+  define its own Blueprint classes outside the stock mapping.
+- `exports` counts readable exports with a route to a changed schema.
+  `coverage` is `complete` when all exports were read and their types mapped,
+  `partial` when only some could be checked, and `unavailable` when none
+  could be checked due to gaps or missing mappings. If the schema comparison
+  itself is unavailable, match and unmapped counts are null.
+
+For example, the old ScopeFix snapshot checked against Steam 27464364
+had one readable export and two unreadable ones. Zero schema matches
+applied only to the readable export. Check `readErrors` for the failed
+RedDot and ElectricRifle exports.
+
 ## Compare USMAP layouts
 
 Use exact USMAP names for classes and structs. Two Steam IDs select reviewed

@@ -15,6 +15,7 @@ from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
 from tools.asset_nav.tests.test_cli import complete
 from tools.asset_nav.tests.test_logic import function
 from tools.voyage_tools.inspection import ExportIssue, PackageInspection
+from tools.voyage_tools.reflection import Mappings, Properties, Schema
 
 
 def template(name):
@@ -77,8 +78,51 @@ class ModTests(unittest.TestCase):
         self.assertEqual(report["indexedMods"], ["Example"])
         self.assertEqual(report["staleMods"][0]["mod"], "Other")
         self.assertEqual(report["directOverrides"]["byStockChange"], {"unchanged": 1})
+        cooked, = report["cookedSchemas"]["results"]
+        self.assertEqual((cooked["mod"], cooked["coverage"], cooked["readable"], cooked["unreadable"]),
+                         ("Example", "unavailable", 1, 1))
+        self.assertIsNone(cooked["exports"])
+        self.assertIsNone(report["cookedSchemas"]["withMatches"])
+        self.assertIsNone(report["cookedSchemas"]["withUnmapped"])
+        self.assertEqual(report["cookedSchemas"]["withReadErrors"], 1)
         error, = report["readErrors"]["results"]
         self.assertEqual((error["ordinal"], error["package"]), (0, "/Game/Base"))
+
+    def test_cooked_coverage_includes_zero_matches_and_counts_unreadable_slots_before_limiting(self):
+        def mapping(slots):
+            return Mappings({name: Schema(name, None, Properties([]), size)
+                             for name, size in (("Known", 1), ("Changed", slots))}, {})
+
+        layout = cli.schemas.Comparison(mapping(1), mapping(2))
+        self.enterContext(patch.object(cli.schemas, "load", return_value=layout))
+        issue = ExportIssue(None, "ParserException", "package read failed")
+        self.index("Limited", {"Base": PackageInspection("/Game/Base", 3, {0: dict(Type="Known")}, (issue,), 1)})
+        self.index("Clean", {"Other": complete("Other", dict(Type="Known"))})
+        self.index("Mixed", {"Old": complete("Old", dict(Type="Changed"), dict(Type="Unknown")),
+                             "Base": PackageInspection("/Game/Base", None, {}, (issue,), 0)})
+
+        def cooked(options=""):
+            return self.query("compare 42 42 " + options)["compatibility"]["cookedSchemas"]
+
+        full = cooked()
+        rows = {r["mod"]: r for r in full["results"]}
+        self.assertEqual(full["byCoverage"], {"partial": 2, "complete": 1})
+        self.assertEqual((rows["Clean"]["coverage"], rows["Clean"]["exports"]), ("complete", 0))
+        limited = rows["Limited"]
+        self.assertEqual((limited["coverage"], limited["declared"], limited["readable"],
+                          limited["unreadable"], limited["exports"], limited["unmapped"]),
+                         ("partial", 3, 1, 2, 0, 0))
+        self.assertEqual(rows["Mixed"]["unmappedTypes"], {"Unknown": 1})
+        self.assertIsNone(rows["Mixed"]["unreadable"])
+        short = cooked("--limit 1")
+        self.assertEqual((short["total"], short["withMatches"], short["truncated"]), (3, 1, True))
+        self.assertEqual((short["withReadErrors"], short["withUnmapped"]), (2, 1))
+        self.assertEqual(short["byCoverage"], full["byCoverage"])
+        focus = cooked("--package Base")
+        self.assertEqual(focus["total"], 2)
+        self.assertEqual(focus["byCoverage"], {"partial": 1, "unavailable": 1})
+        self.assertEqual(focus["withMatches"], 0)
+        self.assertEqual(focus["withUnmapped"], 0)
 
     def test_parent_snapshot_tracks_recipe_payload_and_original_mapping(self):
         self.enterContext(patch.object(projects, "REPO", self.folder))

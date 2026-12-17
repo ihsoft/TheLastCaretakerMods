@@ -73,6 +73,7 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | Question | Query | Example |
 | --- | --- | --- |
 | Which mods should I check first after an update? | `compare BEFORE [AFTER]` with retained catalogs. Check `compatibility.readErrors`, `directOverrides`, then `modReview` | [Triage](examples/updates.md#prioritize-cooked-mods) |
+| How much of each mod could be checked? | In `compare`, check `compatibility.cookedSchemas` for `coverage`, `unreadable` and `unmapped` before interpreting zero matches | [Cooked coverage](examples/updates.md#check-cooked-schema-coverage) |
 | Can an unchanged package use a changed schema? | `compare BEFORE [AFTER] --package NAME` and check `compatibility.schemas.stock` | [HUD and ScopeFix](examples/updates.md#trace-schema-changes-to-exports) |
 | Did a class or struct change slots, types or parents? | `schema-diff BEFORE [AFTER] --type NAME` uses reviewed USMAPs without catalogs. Omit `--type` for all changes | [Layouts](examples/updates.md#compare-usmap-layouts) |
 | Which stock exports may use a schema? | Add `--users` to `schema-diff` with retained catalogs for both Steam builds | [Export paths](examples/updates.md#trace-schema-changes-to-exports) |
