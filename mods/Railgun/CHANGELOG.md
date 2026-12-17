@@ -2,6 +2,8 @@
 
 ## Next
 
+- Support for Update 8.0 (v0.12.0.656598)
+
 ## V7
 
 - Aim at the magazine to open the railgun’s inventory or take control of the gun from the same spot.

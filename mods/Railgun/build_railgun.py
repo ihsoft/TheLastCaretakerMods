@@ -8,10 +8,11 @@ if __name__ == "__main__" and not __package__:
 
 from tools.voyage_tools import CookSettings, UPluginMod, cli
 
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
 
 def main():
-    root = Path(__file__).resolve().parent
-    mod = UPluginMod(root / "Project/Voyage.uproject",
+    mod = UPluginMod(PROJECT,
                      cook_settings=CookSettings(embed_material_shaders=True,
                                                 target_d3d_shaders=True),
                      ini="Assets/Railgun.ini", ini_schema="Railgun.settings.json")
