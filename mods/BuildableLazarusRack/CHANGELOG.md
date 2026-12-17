@@ -2,6 +2,7 @@
 
 ## Next
 
+- Support for Update 8.0 (v0.12.0.656598)
 - Research a compact Lazarus Rack at tier 21 for four skill points. Build,
   repair and dismantle it at your base.
 - Preserve a Human Seed inside a removable Lazarus Pod. The rack draws
