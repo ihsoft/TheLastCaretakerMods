@@ -6,71 +6,78 @@ hand. Use this inventory to locate contracts affected by a game update.
 
 ## Game asset contracts
 
-The editor mirrors and generated graphs require these native identities:
+The editor declarations and Blueprint graphs rely on these native identities.
 
-- `VoyageVehicleForkliftPawn : VoyageVehiclePawn`;
-- `SteeringInput` and `ThrottleInput` are `float` properties of
-  `VoyageVehicleForkliftPawn`;
-- `VoyageInputAction : InputAction` owns `Description : FText`;
+- `VoyageVehicleForkliftPawn : VoyageVehiclePawn`
+- `VoyageVehicleForkliftPawn.SetSteeringInput` and `SetThrottleInput`
+  each take one float
+- `VoyageInputAction : InputAction` owns `Description : FText`
 - `VoyageGameUserSettings.CustomSettings.LanguageType` resolves through
-  `EVoyageLanguageType`, with `English = 1` and `Russian = 11`;
+  `EVoyageLanguageType`, with `English = 1` and `Russian = 11`
 - `EPlayerInputInterfaceActionType` uses `Central = 0`, `Context = 1`, and
-  `Hidden = 2`;
-- the first seventeen fields of `FPlayerInputInterfaceAction`, which are the
-  fields visible to the generated DonkLift graph, must match their native names,
-  types and order. Six native delegate fields follow them and are intentionally
-  omitted from the minimal editor mirror because the mod neither binds nor
-  serializes them.
+  `Hidden = 2`
+- The HUD graph builds `FPlayerInputInterfaceAction` values with explicit
+  `bEnabled` and uses no delegate pins.
 
 The stock `BP_Forklift_Possesable` supplies the native parent and
-forward/backward/left/right action identities. The generated keyboard context
+forward/backward/left/right action identities. The private keyboard layout
 must preserve the stock `IMC_Forklift_Keyboard` mappings, including W/S/A/D, E, T,
 mouse axes/buttons, H, Space, R, and F. The provided-action override must bind
 to `VoyageVehiclePawn.GetProvidedActionsBP`.
 
-The installed UE 5.8.2 editor targets the current UE 5.8.2 game. Cooking
-must use `-SkipZenStore` to preserve loose packages. The canonical patched
-retoc at `.tools/bin/retoc.exe` uses its explicit `UE5_7` compatibility
-profile for the matching current IoStore format. Source extraction uses `UE5_8`
-to match the canonical UAssetAPI writer's filtered-import layout. These separate
-source and target profiles and the selected Steam build ID are recorded in the
-build manifest.
+The [builder](build_donk_lift_keyboard_control.py) imports
+`/Game/Game/Input/Vehicle/DA_Input_Context_Forklift` and redirects only
+`EInputDeviceType::MouseKeyboard` to the private layout under
+`/Game/Mods/DonkLiftKeyboardControl`. Keep the imported DataAsset with its
+generation tags. On a game update compare the authored layout with the
+stock mappings separately. Only the context is refreshed automatically.
 
-## Version-bound files kept in Git
+## Maintained parent
 
-The following hand-reconstructed mirror headers carry their own provenance:
+The [producer](build_donk_lift_keyboard_control.py) declares the source
+`/Game/Blueprints/Vehicles/BP_Forklift_Possesable`. The shared
+[cooked parent workflow](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+maintains `Project/Content/Mods/DonkLiftKeyboard/BP_Forklift_Original.uasset`
+and its `.uexp` with [StockAssets.json](Project/StockAssets.json). Keep all
+three in Git. The parent retains the game's export payload and bytecode.
+The authored child under `Project/Content/Blueprints/Vehicles` references
+`BP_Forklift_Original_C` directly.
 
-- `Source/Voyage/PlayerInputInterfaceAction.h`
-- `Source/Voyage/VoyageVehiclePawn.h`
-- `Source/Voyage/VoyageVehicleForkliftPawn.h`
-- `Source/Voyage/VoyageInputAction.h`
-- `Source/Voyage/VoyageGameUserSettings.h`
+## Editor declarations
 
-The generator and builder implementations are ours, but their contracts must
-also be reviewed after an update:
+The [editor profile](Project/EditorSupport/InheritedStubs.json) enables
+[automatic generation](../../tools/release-build.md#editor-declarations-for-cooked-parents).
+Keep the generated `VoyageInherited.h` and `VoyageInherited.cpp` in
+[the Voyage module](Project/EditorSupport/Source/Voyage) with the stock record.
+The build derives the field order, component names, classes and attachments
+from the installed game and its reviewed mappings. Component names are
+independent of member names, as in `SpringArmComponent` and `SprintArm`.
 
-- `Source/DonkLiftGenerator/GenerateDonkLiftModCommandlet.cpp`: original
-  forklift keyboard mappings, action paths, native input-field behavior.
-- `Source/DonkLiftGenerator/GenerateDonkLiftInheritanceCommandlet.cpp`:
-  Blueprint parent/function identity, language enum, action struct fields.
-- `Build-InheritancePackage.ps1`: package paths, equal-length relocation
-  assumptions for the temporary donor parent, staging layout, and IoStore contract.
-- `Tools/DonkLiftPackageAssembler/Program.cs`: canonical stock schema/export
-  preservation, function reference remapping and loader dependency phases.
-- `Test-DonkLiftForkliftSchema.ps1`: packaged class and unchanged-export comparison.
+The profile records information the project needs beyond the serialized
+fields. It names the editor classes used by the lever and light stubs, avoids
+name collisions with the Water plugin and exposes fields to the graphs.
+The `methods` list names the provided-action event and the two vehicle
+setters. The generator resolves their signatures from the game's native
+registrations. The input context uses the reflected `EInputDeviceType` map.
 
-## Version-bound inputs deliberately not kept in Git
+The five dependencies under `Project/Content/Blueprints` are marked editor
+stubs for `BP_BuoyancyComponent`, `BP_DurabilityIndicatorComponent`,
+`BP_DynamicWavesComponent`, `BP_Module_Generic_Switch` and `BP_ForkLiftLight`.
+The stock input actions and both stock mapping contexts under
+`Project/Content/Game/Input` also serve as editor dependencies. Voyage
+supplies these classes and input assets at runtime. Only the imported
+forklift DataAsset ships from that directory.
 
-Recreate these below ignored `Tmp/DonkLiftKeyboardControl/` for every game build;
-retain only selected game-tested release archives through the release workflow:
+## After a game update
 
-- original `/Game/Blueprints/Vehicles/BP_Forklift_Possesable` package;
-- current `scriptobjects.bin`;
-- reflection mappings (`.usmap`/`.jmap`), extracted assets, JSON, pseudocode,
-  disassembly reports, cooked assets, staging trees, package inventories,
-  installed backups, and final `.pak/.ucas/.utoc` files.
+Build first to refresh the parent, declarations and input context. If a dependency changes
+shape, inspect the affected graph, editor stub or profile entry.
+Use [asset inspection](../../tools/asset-inspection.md) to review the new
+stock class, component defaults, bindings and the imports of cells containing
+forklifts. On Steam 27024100 the VoyageWorld2 cells
+`5ZTSROSB22EMQNLBD8X9YB2WI` and `6F4949SZ4W5VI6HRL7MB4GRS9` each imported
+55 public objects from the stock path. Locate the current cells again if
+their names change. Follow the [game check](MOD-RULES.md#mod-specific-game-check).
 
-Use `tools/Extract-VoyagePackage.ps1`, `tools/Inspect-VoyageAsset.ps1`, and
-`tools/VoyageExecutableInspector` to reproduce the evidence. Promote stable
-results to `docs/`; never solve an update by committing a fresh extracted
-snapshot.
+Keep inspection dumps, original extraction and working cooks under ignored
+`Tmp/DonkLiftKeyboardControl/`. Use the shared release workflow for archives.

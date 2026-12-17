@@ -1,0 +1,53 @@
+{
+  "schema": 1,
+  "steamBuildId": "27464364",
+  "assets": [
+    {
+      "package": "/Game/Blueprints/Vehicles/BP_Forklift_Possesable",
+      "cookedParent": "/Game/Mods/DonkLiftKeyboard/BP_Forklift_Original"
+    }
+  ],
+  "inheritedStubs": {
+    "schema": 1,
+    "packages": [
+      "/Game/Blueprints/Vehicles/BP_Forklift_Possesable"
+    ],
+    "profile": {
+      "classes": [
+        "VoyageGameUserSettings",
+        "VoyageInputAction",
+        "VoyageInputContextAsset"
+      ],
+      "aliases": {
+        "BuoyancyComponent": "ForkBuoyancyComponent",
+        "BuoyancyData": "ForkBuoyancyData",
+        "SphericalPontoon": "ForkSphericalPontoon"
+      },
+      "childActors": {
+        "BP_Module_Generic_Switch": "ForkSwitch",
+        "BP_ForkLiftLight": "ForkLight"
+      },
+      "blueprintTypes": [
+        "EVoyageLanguageType",
+        "VoyageCustomGameUserSettings",
+        "EPlayerInputInterfaceActionType",
+        "PlayerInputInterfaceAction",
+        "EInputDeviceType"
+      ],
+      "blueprintFields": [
+        "VoyageGameUserSettings.CustomSettings",
+        "VoyageCustomGameUserSettings.LanguageType",
+        "VoyageInputAction.Description",
+        "VoyageInputContextAsset.InputMappingContext"
+      ],
+      "objects": {
+        "PlayerInputInterfaceAction.InputAction": "InputAction"
+      },
+      "methods": [
+        "VoyageVehiclePawn.GetProvidedActionsBP",
+        "VoyageVehicleForkliftPawn.SetThrottleInput",
+        "VoyageVehicleForkliftPawn.SetSteeringInput"
+      ]
+    }
+  }
+}

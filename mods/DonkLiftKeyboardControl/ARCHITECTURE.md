@@ -1,61 +1,63 @@
 # DonkLiftKeyboardControl architecture
 
-This loader-free mod preserves the complete stock forklift package at its
-canonical path and appends two compiled functions. An owned helper attached to each
-forklift integrates the native digital throttle and steering commands into
-gradual control values, keeping the native movement and percentage display.
-It also supplies X/C reset actions through the game's standard provided-action
-HUD path. The shipped payload is one IoStore container; editor mirrors and
-generator binaries are build inputs, not runtime dependencies.
+The game loads the mod's child Blueprint at the original
+`/Game/Blueprints/Vehicles/BP_Forklift_Possesable` path. Its parent is the
+stock forklift relocated to `/Game/Mods/DonkLiftKeyboard/BP_Forklift_Original`.
+The child implements two overrides. Unreal compiles them from the maintained
+project. The stock implementation stays in the parent.
+
+`ReceiveBeginPlay` calls the inherited function, creates a deferred
+`ChildActorComponent`, sets its class to `ModActor_C` and finishes registration.
+Each forklift owns its helper. It requires no DML loader or additional instance
+field. `GetProvidedActionsBP` supplies the two reset actions through the
+standard HUD. The child also exposes a pure `GetDriveActionValues` function
+so the helper can read the owning forklift's input.
 
 W/S gradually move throttle forward or reverse, and A/D gradually steer.
-Releasing these keys holds the current input. X resets throttle to neutral; C
+Releasing these keys holds the current input. X resets throttle to neutral. C
 centers steering. The HUD shows the reset hints in English or Russian according
 to game language, with English fallback. There is no external settings file.
-On exit the steering input clears; already turned wheels may remain visually
+On exit the steering input clears. Already turned wheels may remain visually
 turned until the forklift is entered again.
-
-The single `DonkLiftKeyboardControl_P` container overrides the stock forklift
-package while retaining its native superclass, fields, CDO, SCS and component
-template identities. `ReceiveBeginPlay` calls the inherited Actor function,
-creates a deferred `ChildActorComponent`, sets its class to `ModActor_C`, then
-finishes registration. This creates the helper without adding a reflected
-instance field. `GetProvidedActionsBP` supplies localized X/C actions through
-the native provided-action list. Each helper acts only on its owning forklift while it
-is controlled. Loss of control clears native inputs and internal integration
-state.
 
 ## Streamed map compatibility
 
-Cooked map instances use numeric unversioned property indices. Adding even one
-own class field shifts inherited fields and misinterprets serialized map data.
-Retaining the property schema alone is insufficient: map components also
-import the original package's public template and CDO-subobject identities.
-Moving those exports to a parent package breaks these canonical references.
-The assembler therefore preserves both contracts and leaves all non-class
-original export payloads byte-identical.
+Existing forklifts in cooked world cells address inherited properties by
+unversioned index. The child must declare zero fields. Even a compiler-generated
+`UberGraphFrame` would shift the indices. The helper owns the control state.
 
-The mod-owned `Tools/DonkLiftPackageAssembler` uses the published UAssetAPI to
-append two function exports, remap their names and object references, and update
-the class's `Children`, `FuncMap` and dependency lists. Function creation precedes
-class serialization; owner-class creation precedes function creation. No
-reciprocal serialization dependency or UberGraphFrame is introduced. Stock and
-donor use separate mutable mapping contexts because their class names coincide.
-The producer checks the packaged class against stock through independent asset
-inspection and verifies the exact five-package container inventory.
+The cells also import the class, its default object, native subobjects,
+component templates and nested objects at their original public paths.
+The [producer](build_donk_lift_keyboard_control.py) requests
+`preserve_instances=True` on [PatchMod.inherit](../../tools/release-build.md#inheriting-a-cooked-game-blueprint).
+After compilation the engine creates inherited overrides for the parent's
+construction script nodes in the working copy. This also restores the
+lever and light templates and their nested components. The editor module
+supplies the native vehicle subobjects and their attachment hierarchy.
+
+The producer checks public paths, classes and archetypes in the packed
+container. For a game update, also resolve the actual world cell imports and
+perform the [streaming check](MOD-RULES.md#mod-specific-game-check).
 
 ## Control and standard HUD
 
-The stock game writes digital `-1`, `0`, and `1` to `ThrottleInput` and
-`SteeringInput`. The helper integrates gradual values using `DeltaSeconds` and
-writes the same fields, which drive both physics and the native percentage
-display. Active values stop at `±0.9999`, displayed as `100%`, so they stay
-distinct from the game's exact digital commands. X writes neutral throttle;
-C writes neutral steering and clears steering velocity. When the forklift is
-not player-controlled, the helper clears its integrated values and velocity
-and writes zero to the native fields.
+The forklift and JetSki share the stock keyboard layout. The builder redirects
+only the `MouseKeyboard` entry in `DA_Input_Context_Forklift.InputMappingContext`
+to the mod's private layout. This keeps the original keyboard asset available
+to the JetSki and preserves the forklift's other device mappings.
 
-The appended override targets `VoyageVehiclePawn.GetProvidedActionsBP`, the function's
+`GetDriveActionValues` provides bindings for the four direction actions and
+two reset actions. The helper reads their values on the owning pawn through
+`GetBoundActionValue`. It subtracts backward from forward and left from right,
+integrates the result using `DeltaSeconds` and clamps each command to
+the full range from −1 to 1. It calls `SetThrottleInput` and `SetSteeringInput`
+on the pawn. The native percentage display follows the resulting inputs.
+
+`BrakeHeld` and `CenterHeld` detect the initial press of each reset action.
+The default bindings are X and C. Losing player control clears the held
+flags, accumulated inputs and steering velocity and returns the pawn to neutral.
+
+The child override targets `VoyageVehiclePawn.GetProvidedActionsBP`, the function's
 declaring owner, to supply enabled `Central` actions for X/C. `Central` is the
 lower E/H row; `Context` is the center fork row. The visible lower row is
 `BP_DynamicPlayerInputHorizontalWidget_Bottom.ContextInputActionsRoot`, not
@@ -64,24 +66,20 @@ so action order can vary, including after pause. Labels use
 `VoyageGameUserSettings.CustomSettings.LanguageType` (`English=1`,
 `Russian=11`), with English fallback.
 
-## Editor-only source layout
+## Project and packaging
 
-`Source/DonkLiftGenerator` is a hand-written Unreal commandlet module.
-`GenerateDonkLiftMod` creates the helper, X/C actions and replacement keyboard
-mapping; `GenerateDonkLiftInheritance` compiles a donor child with the two
-standalone functions and no own instance fields. A temporary relocated original
-supplies donor parent context during assembly; neither that parent nor the donor
-class replaces the stock class in the shipped package. Its `UCommandlet`
-classes remain in the Unreal `Source` tree for Unreal Header Tool discovery.
-Shared engine-level generator names live in
-`../../tools/UnrealEditorGeneratorCommon/Public`.
+The [maintained project](Project/Voyage.uproject) contains the child, helper,
+private keyboard layout, two reset actions, imported input context and
+the cooked parent. The build refreshes
+the parent only when its source changes or either file is missing. The
+[stock record](Project/StockAssets.json) identifies its source, Steam build
+and the editor profile used to generate the native declarations. The build
+updates those declarations alongside the parent before the same cook.
 
-`Source/Voyage` is an editor-only hand-reconstructed mirror of selected
-`/Script/Voyage` identities. Its scaffold is authored locally; reflected
-types have version-bound provenance in their headers and in
-[GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md). Neither module's DLL,
-C++ source, generated headers, nor editor dependencies enter the released
-container; only generated cooked assets do.
-
-The [mod rules](MOD-RULES.md) contain the few required local boundaries.
-Version-bound game identities are in [GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md).
+The [DataAsset import](../../tools/release-build.md#importing-editable-stock-dataassets)
+refreshes the forklift context independently and checks that the keyboard
+entry still points to the expected stock layout before redirecting it.
+The single `DonkLiftKeyboardControl_P` container ships all seven packages.
+The editor module and marked dependency stubs stay out of the release.
+[Game-derived sources](GAME_DERIVED_SOURCES.md) describes the generated
+declarations and the graph-specific settings retained in the project.
