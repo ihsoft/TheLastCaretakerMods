@@ -22,27 +22,27 @@ class VOYAGE_API UModuleSocketComponent : public UBoxComponent
     GENERATED_BODY()
 
 public:
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void SetSocketID(FName Name) {}
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     FModuleSocketIOData Port;
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     bool bAutoInitialize = false;
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     bool bAddModuleRequirement = false;
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     bool bIsVirtual = false;
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     bool bIsVirtualGrouped = false;
 
-    UPROPERTY(BlueprintReadWrite)
+    UPROPERTY(BlueprintReadWrite, Category = "Voyage")
     bool bIsVirtualShareToGroup = false;
 
-    UPROPERTY(BlueprintReadOnly)
+    UPROPERTY(BlueprintReadOnly, Category = "Voyage")
     TWeakObjectPtr<UVoyageModuleComponent> ModuleOwner;
 };

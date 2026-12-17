@@ -17,7 +17,7 @@ class VOYAGE_API UVoyageMiscBlueprintFunctionLibrary : public UBlueprintFunction
     GENERATED_BODY()
 
 public:
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     static UPrimitiveComponent* GetRootPrimitiveComponent(
         USceneComponent* Primitive,
         bool IgnoreAdjustGrabBoxes)
@@ -25,7 +25,7 @@ public:
         return nullptr;
     }
 
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     static UVoyageModuleComponent* GetModuleFromActor(AActor* Actor)
     {
         return nullptr;

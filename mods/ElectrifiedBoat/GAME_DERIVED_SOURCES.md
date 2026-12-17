@@ -1,16 +1,12 @@
 # Game-derived contract registry
 
-The tracked mod contains hand-written generator source, editor-only identity
-mirrors, scripts, and documentation. Extracted assets and raw inspection output
-remain in ignored storage and are not source inputs.
+The [maintained project](Project/Voyage.uproject) owns the DML actor.
+The stock Blueprint stubs and native mirrors provide only the identities
+required for editor compilation. Keep inspection output outside the project.
 
-## Build inputs
-
-The exact accepted source-build pin is in `game-build.json`. The generating
-editor targets Unreal `5.8.2`; this is a toolchain identity, not a game Update
-or a player-facing compatibility claim. On a pin mismatch, try a candidate
-with `-IgnorePinnedGameVersion`; investigate an affected identity or import
-only if the build or game test fails.
+The accepted Steam build is in [game-build.json](game-build.json). The
+[producer](build_electrified_boat.py) reports a mismatch and uses the installed
+game. Recheck changed contracts before accepting a new pin.
 
 ## Stock identities and lifecycle
 

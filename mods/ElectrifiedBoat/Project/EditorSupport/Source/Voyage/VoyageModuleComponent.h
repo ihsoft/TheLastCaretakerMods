@@ -14,30 +14,30 @@ class VOYAGE_API UVoyageModuleComponent : public UActorComponent
     GENERATED_BODY()
 
 public:
-    UPROPERTY(BlueprintReadOnly)
+    UPROPERTY(BlueprintReadOnly, Category = "Voyage")
     TArray<TObjectPtr<UModuleSocketComponent>> Sockets;
 
-    UFUNCTION(BlueprintPure)
+    UFUNCTION(BlueprintPure, Category = "Voyage")
     static UVoyageModuleComponent* GetMasterModuleFromActor(AActor* Actor)
     {
         return nullptr;
     }
 
-    UFUNCTION(BlueprintPure)
+    UFUNCTION(BlueprintPure, Category = "Voyage")
     int32 GetSecondaryGroupId(FName Key) const
     {
         return 0;
     }
 
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void UpdateSecondaryGroup(FName GroupName, int32 GroupId) {}
 
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void RemoveSecondaryGroup(FName Key) {}
 
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void AddExternalSocket(UModuleSocketComponent* Socket) {}
 
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void RemoveExternalSocket(UModuleSocketComponent* Socket) {}
 };

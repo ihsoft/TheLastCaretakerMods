@@ -8,7 +8,7 @@ Start with [repository index](../../AGENTS.md) for shared rules and knowledge.
   read when changing the mod or investigating a failed build or game test.
 - [Game-derived sources](GAME_DERIVED_SOURCES.md): fingerprinted source and
   reflected contracts.
-- [Candidate producer](Build-ElectrifiedBoat.ps1): prepares the DML ZIP and
+- [Candidate producer](build_electrified_boat.py): prepares the DML ZIP and
   shared release manifest; the shared installer reads its layout.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
 - [Boat socket knowledge](../../docs/boat-resource-socket-architecture-knowledge.md):

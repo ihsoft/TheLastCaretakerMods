@@ -14,6 +14,6 @@ class VOYAGE_API AVoyageModuleActor : public AActor
     GENERATED_BODY()
 
 public:
-    UPROPERTY(BlueprintReadOnly)
+    UPROPERTY(BlueprintReadOnly, Category = "Voyage")
     TObjectPtr<UVoyageModuleComponent> ModuleComponent;
 };

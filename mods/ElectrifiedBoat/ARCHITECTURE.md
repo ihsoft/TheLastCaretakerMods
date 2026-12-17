@@ -10,3 +10,19 @@ away from a Boat keep their original behavior.
 The package entry is `/Game/Mods/ElectrifiedBoat/ModActor.ModActor_C`.
 [GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md) identifies the stock classes
 and version-bound contracts. [Mod rules](MOD-RULES.md) give mutation limits.
+
+## Editor support
+
+The [project](Project/Voyage.uproject) contains the authored actor and two
+stock Blueprint stubs. Only the actor ships. The editor plugin retains the
+`ElectrifiedBoatGenerator` module name because the saved graph references
+its [weak array node](Project/EditorSupport/Source/ElectrifiedBoatGenerator/WeakActorArrayGetNode.h).
+The module is `UncookedOnly`. It compiles the existing graph without regenerating it.
+The Voyage mirror declares `OwnedActors` as a weak array.
+
+After changing this contract, exercise the compiled helper with a null entry
+between two live actors.
+
+```sh
+python -B -m tools.voyage_tools.editor_tests mods/ElectrifiedBoat/Project/Voyage.uproject
+```

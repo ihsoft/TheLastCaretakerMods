@@ -19,6 +19,6 @@ class VOYAGE_API UVoyagePersistentSubsystem : public UTickableWorldSubsystem
     GENERATED_BODY()
 
 public:
-    UPROPERTY(BlueprintAssignable)
+    UPROPERTY(BlueprintAssignable, Category = "Voyage")
     FVoyagePersistentSubsystemActorAttached OnActorAttached;
 };

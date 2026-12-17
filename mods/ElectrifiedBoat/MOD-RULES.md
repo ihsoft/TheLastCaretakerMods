@@ -5,7 +5,7 @@ Repository rules in [../../AGENTS.md](../../AGENTS.md) apply. Read
 game identities.
 
 - DML loads `/Game/Mods/ElectrifiedBoat/ModActor.ModActor_C`. Ship only this
-  additive package, not the generator's stock Blueprint stubs or native mirrors.
+  additive package, not the project's stock Blueprint stubs or native mirrors.
   Install the three container files directly in `Voyage/Content/Paks/LogicMods`
   for DML discovery. Release ZIPs contain these files under `LogicMods/` and
   are extracted into Paks. This additive mod does not require an `_P` suffix; see the

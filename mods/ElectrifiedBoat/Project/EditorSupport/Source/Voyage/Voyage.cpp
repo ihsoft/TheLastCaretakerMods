@@ -6,7 +6,7 @@
 
 namespace
 {
-class FVoyageEditorMirrorModule final : public FDefaultGameModuleImpl
+class FVoyageEditorMirrorModule final : public FDefaultModuleImpl
 {
 public:
     virtual void StartupModule() override
@@ -29,4 +29,4 @@ void ExposeVoyageLevelInstanceOwnedActorsToBlueprint()
         CPF_BlueprintVisible | CPF_BlueprintReadOnly);
 }
 
-IMPLEMENT_PRIMARY_GAME_MODULE(FVoyageEditorMirrorModule, Voyage, "Voyage");
+IMPLEMENT_MODULE(FVoyageEditorMirrorModule, Voyage);
