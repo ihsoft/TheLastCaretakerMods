@@ -3,10 +3,10 @@
 These rules apply to the loader-free BoatHUDTotalResources mod in this directory.
 Repository rules in `../../AGENTS.md` also apply.
 
-- The last pinned Steam build is recorded in `game-build.json`. The public
-  builder may retry a changed build with `-IgnorePinnedGameVersion`; it still
-  requires a fresh current original, the supported editor and retoc profile,
-  and its structural checks. Offer a game test after a successful candidate.
+- Keep the relocated cooked HUD pair and `StockAssets.json` together in the
+  maintained project. Keep the child at the game's HUD path. Recheck the
+  [stock contracts](GAME_DERIVED_SOURCES.md) when the game changes the HUD,
+  its native ancestors or its resource identities.
 - Do not add Tick to the inherited Boat HUD child: incomplete ancestor mirrors
   can break Shipping deserialization. A one-shot text write also cannot replace
   the stock updater. Keep repeating aggregation in the separate widget with a
@@ -18,21 +18,17 @@ Repository rules in `../../AGENTS.md` also apply.
 - `BatteryTB` is likewise only the stock electricity field. Its replacement
   must use `EModuleResourceType::Electricity`, convert the base amount to one
   decimal kWh, and must not alter local socket scan text.
-- Electricity is enum value `0`, Petrol is `1`, and Diesel is `16` in the
-  reviewed mapping used by this mod. Installation must reject a build manifest
-  that does not name and encode both displayed resources exactly.
+- When accepting a new game build, compare the [editor enum](Project/EditorSupport/Source/Voyage/ModuleResourceType.h)
+  with the reviewed mappings for `EModuleResourceType`. The widgets rely on
+  Electricity at `0` and Diesel at `16`. Petrol is `1`. Verify the displayed
+  totals in game.
 - Replacement text must copy the corresponding stock field's font, color, and
   text-transform policy during `PreConstruct`. Do not rely on UMG's default
   Roboto Bold/white style; it is visibly different from the stock HUD.
-- The relocated original is version-bound game data. Keep it under ignored
-  `artifacts/`, never in Git, and rebuild it from a clean current extraction.
-- UE 5.8 extraction and packaging must use the published retoc compatibility
-  build; upstream retoc 0.1.5
-  misreads `FObjectImport.PackageName` in filtered cooked packages.
+- Use the shared UE 5.8 retoc build for extraction and packaging. Older readers
+  misread `FObjectImport.PackageName` in filtered cooked packages.
 - Never install or remove the mod while Voyage is running. Keep its unique
   container name so removal is exact and does not touch another mod.
-- Do not add Tick to the inherited Boat HUD child. Any repeating logic belongs
-  in the separate widget whose direct native parent is the engine `UUserWidget`.
 - A successful build, cook, container verification, or load is not UI
   validation. Before a release checkpoint, verify both independently known
   resource totals and visual parity after loading a save and after leaving and

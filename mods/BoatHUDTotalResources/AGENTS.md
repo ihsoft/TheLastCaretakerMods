@@ -8,7 +8,7 @@ Start with [repository index](../../AGENTS.md) for shared rules and knowledge.
   read when changing behavior or planning a targeted game test.
 - [Game-derived sources](GAME_DERIVED_SOURCES.md): pinned stock identities and
   revalidation boundaries.
-- [Candidate producer](Build-BoatHUDTotalResources.ps1): prepares fresh stock
+- [Candidate producer](build_boat_hud_total_resources.py): prepares current stock
   HUD input, builds the container, and validates the ZIP and release manifest.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
 - [Shared Boat socket knowledge](../../docs/boat-resource-socket-architecture-knowledge.md):

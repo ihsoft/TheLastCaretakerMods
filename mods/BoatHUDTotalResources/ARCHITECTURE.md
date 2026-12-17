@@ -1,16 +1,18 @@
 # BoatHUDTotalResources architecture
 
-The mod replaces the Boat HUD's two displayed resource totals while leaving
-the stock HUD structure in place. A relocated stock Boat HUD parent supplies
-the original behavior. Its generated child adds a separate `UUserWidget`
-whose native tick aggregates modules in the possessed Boat's power grid.
+`BP_VoyageHUD.CharacterWidgetClasses` selects
+`/Game/UI/Game/HUD/BP_VoyageIngameBoatHud.BP_VoyageIngameBoatHud_C` for
+`VoyageBoatPawn`. The [project](Project/Voyage.uproject) keeps our child at
+that exact identity. The game loads it through the existing reference.
 
-The widget sums `Diesel` for the stock `PetrolTB` display and `Electricity`
-for `BatteryTB`; the field names do not change the resource identities. It
-copies each stock field's presentation style during `PreConstruct`. The
-generated package and version-bound source identities are described in
-[GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md). The [mod rules](MOD-RULES.md) own constraints
-for changing these components.
+The [producer](build_boat_hud_total_resources.py) declares the
+[cooked parent](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+`/Game/Mods/Boat/BP_VoyageIngameBoatHud_O.BP_VoyageIngameBoatHud_O_C`.
+This is the original HUD derived from `VoyageInGameBoatWidget`. The editor
+and game use the same parent. Distinct Blueprint names keep the child's
+generated event function from overriding the parent's final
+`ExecuteUbergraph_BP_VoyageIngameBoatHud_O` function in UE 5.8.
+Only the child and the two value widgets need cooking.
 
 ## Runtime architecture
 
@@ -30,7 +32,5 @@ This composition avoids adding Tick state to the unversioned inherited Voyage
 HUD child. Shared cooked-asset contracts are documented separately in
 [`../../docs/voyage-cooked-asset-toolchain-knowledge.md`](../../docs/voyage-cooked-asset-toolchain-knowledge.md).
 
-The last pinned Steam build is in `game-build.json`; game-derived contracts
-are in [GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md). The builder uses a
-fresh stock HUD package and the available UE 5.8.2 editor. The displayed
-totals omit Petrol and preserve neighboring HUD elements.
+See [game-derived sources](GAME_DERIVED_SOURCES.md) for stock identities and
+[mod rules](MOD-RULES.md) for the visual and resource checks.

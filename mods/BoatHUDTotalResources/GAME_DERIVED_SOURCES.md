@@ -20,30 +20,27 @@ The mapping records `Petrol = 1` and `Diesel = 16`. `BatteryTB` and
 `10`, `VoyageRoboto` Regular, specified color `(0.5, 0.5, 0.5, 1.0)`, centered
 justification, and uppercase transformation.
 
-The observed IoStore format uses TOC `ReplaceIoChunkHashWithIoHash` and
-container header `SoftPackageReferencesOffset`, matching retoc's `UE5_7`
-profile. The builder uses this profile for extraction and packaging.
+## Cooked HUD and editor declarations
 
-UE 5.8.2 enables ZenStore for a direct cook commandlet through its effective
-packaging defaults. The mod build passes `-SkipZenStore` explicitly because
-the checked relocation and retoc pipeline consumes loose `.uasset`/`.uexp`
-pairs. The build manifest records `LooseCookedPackageWriter`, and installation
-rejects another cook-storage contract.
+The handwritten editor declarations were based on Steam build
+`27024100` (UE 5.8.2). [StockAssets.json](Project/StockAssets.json) records
+the accepted source build and parent recipe. The shared
+[inheritance step](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+relocates the stock HUD into `Project/Content/Mods/Boat/`. Keep both
+`BP_VoyageIngameBoatHud_O.uasset` and its unchanged `.uexp` as the child's
+read-only parent. Raw extractions and containers stay outside the project.
 
-The unpatched retoc reader omits `FObjectImport.PackageName` while reading and
-writing filtered legacy packages, although UE 5.8 serializes the field with an
-`ObjectName` placeholder. Mixed conversion shifted every later import and
-panicked on invalid outer indices. `tools/Build-RetocUe58Compatibility.ps1`
-reproduces the narrow correction from a reviewed upstream source. Extraction
-and build use the patched tool through its documented interface.
+The [editor module](Project/EditorSupport/Source/Voyage/) mirrors the native
+widget hierarchy. The reviewed game mappings supply the reflected field
+order for unversioned loading, including settings and input types in
+[BoatHudContracts.h](Project/EditorSupport/Source/Voyage/BoatHudContracts.h).
+`VoyageInGameWidget` also declares the reflected event
+`PostInterfaceSettingsChanged(const FVoyageCustomGameUserSettings&)`.
+Generic object references and placeholder delegates cover unused fields.
+These declarations support editor deserialization only. The game supplies
+the native implementation.
 
-The freshly extracted stock package is relocated to the equal-length package path
-`/Game/Mods/Boat/BP_VoyageIngameBoatHud_O`. The current stock `.uasset`
-contains exactly two ASCII occurrences of its source package path and none in
-its `.uexp`; the build must stop unless its input satisfies those assertions.
-Revalidate all identities, path counts, and reconstructed headers after any
-fingerprint change.
-
-Extracted originals, mappings, cooked assets, `scriptobjects.bin`, staging
-trees, and containers are generated game data and must stay under ignored
-`artifacts/` or ignored project output directories.
+When the game changes, check the HUD selection, inherited fields, event
+signature and resource identities against the new build. The parent refresh
+does not regenerate these declarations. Recheck both resource totals and
+the original HUD controls in game after contract changes.

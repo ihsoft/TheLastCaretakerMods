@@ -1,0 +1,10 @@
+{
+  "schema": 1,
+  "steamBuildId": "27464364",
+  "assets": [
+    {
+      "package": "/Game/UI/Game/HUD/BP_VoyageIngameBoatHud",
+      "cookedParent": "/Game/Mods/Boat/BP_VoyageIngameBoatHud_O"
+    }
+  ]
+}

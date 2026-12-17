@@ -14,7 +14,7 @@ class VOYAGE_API UVoyageModuleSubsystem : public UTickableWorldSubsystem
     GENERATED_BODY()
 
 public:
-    UFUNCTION(BlueprintCallable)
+    UFUNCTION(BlueprintCallable, Category = "Voyage")
     void GetModulesInSameGrid(
         UVoyageModuleComponent* Module,
         TArray<UVoyageModuleComponent*>& OutModules);

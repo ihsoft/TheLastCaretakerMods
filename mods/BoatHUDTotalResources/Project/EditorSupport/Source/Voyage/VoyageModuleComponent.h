@@ -37,6 +37,6 @@ public:
     UPROPERTY()
     TObjectPtr<UObject> ItemAsset;
 
-    UFUNCTION(BlueprintPure)
+    UFUNCTION(BlueprintPure, Category = "Voyage")
     double GetResourceAmount(EModuleResourceType Type) const;
 };
