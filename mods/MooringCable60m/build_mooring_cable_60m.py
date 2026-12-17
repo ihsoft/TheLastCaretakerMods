@@ -6,9 +6,11 @@ if __name__ == "__main__" and not __package__:
 
 from tools.voyage_tools import PatchMod, cli
 
+PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
+
 
 def main():
-    mod = PatchMod(Path(__file__).parent / "Project/Voyage.uproject")
+    mod = PatchMod(PROJECT)
     # These defaults apply only when importing missing assets or a new game build.
     # The socket sets the deployed cable's length limit. The cable class also caps it.
     socket = mod.import_blueprint("/Game/Blueprints/Cables/BP_MooringCable_Socket_Male")
