@@ -50,10 +50,10 @@ The bridge uses the Python standard library. The underlying queries still
 need their normal game and reader inputs.
 
 - Run `codex mcp get assetnav --json` in this checkout to check registration.
-  Verify the connection by calling `projects` with a saved project ID.
-  If an existing session lacks the tools, try a new project session or
-  [use the CLI](AGENTS.md). The standalone stdio entry point from the root
-  is `python -B -m tools.asset_nav.mcp`.
+  Verify the connection in the affected chat with an actual MCP call, such
+  as `projects` with a saved project ID. The [CLI](AGENTS.md) can keep work
+  moving while MCP is unavailable. The standalone stdio entry point from
+  the root is `python -B -m tools.asset_nav.mcp`.
 - Tool discovery uses [the query declarations](operations.py) without
   launching a worker. Only queries are exposed. Keep manual builds, container
   registration and server controls in the CLI. Queries can refresh local
@@ -66,6 +66,26 @@ need their normal game and reader inputs.
 - Check `isError` before using a result. The text block contains the JSON
   result on success. Clients supporting `structuredContent` also receive the
   same object directly. An empty result still needs the usual coverage checks.
+
+### Missing tools in an existing chat
+
+An already loaded session can miss a newly registered server even when a
+fresh session in the same checkout has all tools. Distinguish two outcomes.
+
+- **Live refresh.** A client connected to the [owning Codex app server](https://learn.chatgpt.com/docs/app-server#api-overview)
+  can request `config/mcpServer/reload` for loaded threads. Starting a separate
+  app server only refreshes its own threads. If the desktop client exposes
+  no refresh action, leave the session intact and report the limitation.
+- **Recovery by replacing the session.** In a regular checkout, archiving
+  an idle chat, restoring it and resuming it can recover MCP without
+  restarting Codex. This preserves the chat ID and saved history but unloads
+  the running session. Do this only with explicit approval for that chat.
+  Check for descendant chats and [managed worktrees](https://learn.chatgpt.com/docs/environments/git-worktrees)
+  first. Archiving can affect both.
+
+After either operation, repeat the MCP call in the affected chat. Record
+whether the original session stayed loaded. A successful CLI query or a
+tool listing alone cannot verify recovery.
 
 ## Python queries
 
