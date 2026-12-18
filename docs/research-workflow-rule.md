@@ -83,6 +83,24 @@ in their owning documentation or tool. Rewrite them as current constraints;
 do not copy the investigation or duplicate its manifests and evidence. Delete
 the backlog rather than archiving its chronology in the repository.
 
+## Native behavior in asset mods
+
+For The Last Caretaker, design gameplay changes through assets, including
+Blueprints. Treat the game's native implementation as read-only. When using
+native findings to propose a change, identify the asset the mod controls and
+how it affects the behavior. For example, the game may read a serialized
+default, use a widget instance override, or invoke a Blueprint event.
+If no such path is known, say which link is missing.
+
+A direct call from a mod Blueprint to a native game function requires a
+reflected function in the shipping game. A native call site or an editor
+declaration alone cannot provide one. Check the registered owner, signature
+and flags, and identify the live receiver for an instance method. A private
+reflected function without `BlueprintCallable` can still be a candidate
+through an editor declaration. Verify the cooked call in game before relying
+on it. Follow internal helpers only as far as needed to explain the behavior
+or assess an asset change.
+
 ## Choose the next investigation step
 
 Choose the smallest observation or experiment that can distinguish the live

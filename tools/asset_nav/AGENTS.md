@@ -76,6 +76,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 
 ## Reflection and native code
 
+Before proposing a mod change, [trace the native behavior to an asset or a reflected call](../../docs/research-workflow-rule.md#native-behavior-in-asset-mods).
 Empty Blueprint results do not rule out [native subscriptions](examples/native.md#when-a-blueprint-search-returns-no-bindings).
 
 | Question | Query | Example |
