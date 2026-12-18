@@ -24,13 +24,19 @@ The result reports `built` or `reused` for each tool.
   [pinned dependencies](voyage_tools/requirements-inspection.txt) under
   `.tools/voyage-python/` for the interpreter and platform.
 - [The preparer](voyage_tools/toolchain.py) checks the published retoc
-  executable and CUE4Parse bundle under `.tools/bin/`. It runs
-  retoc's version check and reads .NET assembly metadata. Reuse needs the
+  executable, header library and CUE4Parse bundle under `.tools/bin/`. It runs
+  retoc's version check, checks the library entry point and reads .NET
+  assembly metadata. Reuse needs the
   .NET 10 runtime. Valid tools can be reused offline.
 - A rebuild fetches pinned fork revisions into private working directories.
   It leaves development checkouts alone. Optional `cargo_home` and
   `rustup_home` entries in the root `voyage.local.toml` under `[paths]`
   override the corresponding Rust environment settings.
+- `prepare retoc` builds the CLI and the [header library](voyage_tools/retoc_header/lib.rs)
+  from the same retoc checkout. The preparer stages the library crate beside
+  that checkout and builds it offline using the CLI's Cargo lockfile and cache.
+  Use this command after a standalone CLI publication to restore the full
+  package for [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.

@@ -111,7 +111,7 @@ If settings are missing, the producer prints the file path and required keys.
 Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
-the Inspector executable or UAssetGUI. Git and retoc run as external tools.
+the Inspector executable or UAssetGUI. Git and the retoc CLI run as external tools.
 Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
@@ -154,7 +154,7 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
 Voyage Tools uses the retoc CLI for extraction, packing and verification.
-Each retoc call has a timeout and records `result.json`, `stdout.log` and
+Each CLI call has a timeout and records `result.json`, `stdout.log` and
 `stderr.log` in its working directory.
 
 ### Stock patches
@@ -296,15 +296,18 @@ mod.build()
 Keep the relocated `.uasset` and `.uexp` in `Project/Content/` with the
 recipe and Steam build in `Project/StockAssets.json`. A checkout with both
 files and a matching recipe and build needs no extraction. A missing file
-or stale input triggers refresh. Prepare the in-process writer for refresh
-with `python -B -m tools.voyage_tools.prepare uassetapi`. The producer refuses
-to overwrite an existing asset without a matching ownership record.
+or stale input triggers refresh. The [retoc header library](voyage_tools/package_header.py)
+runs in the Python process during refresh. The standard setup includes it.
+Run `python -B -m tools.voyage_tools.prepare retoc` to upgrade an older
+CLI-only installation. The producer refuses to overwrite an existing asset
+without a matching ownership record.
 
 Both paths must be under `/Game` and use distinct Blueprint names. The
 writer requires a lossless header round trip and a split package without
 bulk sidecars. It renames the package, generated class, default object and
-any generated event function in the name table. The export stream stays
-byte-for-byte intact, including Blueprint bytecode.
+any generated event function in the name table. Each export must retain its
+offset relative to the start of the export stream and its size. The stream
+stays byte-for-byte intact, including Blueprint bytecode.
 
 The editor copy loads the cooked parent read-only. Supply the native
 declarations needed to load it, as in [Boat HUD](../mods/BoatHUDTotalResources/GAME_DERIVED_SOURCES.md).

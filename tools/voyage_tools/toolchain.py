@@ -20,6 +20,7 @@ from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle, uasset_api
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
 from .native import BIN, executable_name, published_binary, read, write
+from .package_header import LIBRARY as HEADER_LIBRARY, published_header_library
 from .paths import REPO, ToolPaths
 
 
@@ -156,9 +157,20 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths):
     target = work / "target"
     _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
          "--target-dir", target, env=env)
+    # A sibling crate shares the CLI's pinned dependencies and build cache.
+    # Cargo prunes CLI-only packages from its private copy of the lockfile.
+    bridge = work / "retoc_header"
+    bridge.mkdir()
+    for name in ("Cargo.toml", "lib.rs"):
+        shutil.copyfile(Path(__file__).with_name("retoc_header") / name, bridge / name)
+    shutil.copyfile(source / "Cargo.lock", bridge / "Cargo.lock")
+    _run(bridge, cargo, "build", "--release", "--offline", "--target-dir", target, env=env)
+    library = stage / HEADER_LIBRARY
+    shutil.copy2(target / "release" / HEADER_LIBRARY, library)
     exe = stage / executable_name("retoc")
     shutil.copy2(target / "release" / exe.name, exe)
     write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+          headerLibrary=dict(file=library.name, length=library.stat().st_size, abi=1),
           versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size,
           publishedAtUtc=datetime.now(UTC).isoformat()))
 
@@ -268,6 +280,10 @@ def _validate(name: str, folder: Path, work: Path):
         exe = published_binary("retoc", folder=folder)
         if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
             raise ValueError(f"Wrong retoc version: {exe}")
+        library = published_header_library(folder)
+        # Loading it here would lock the file during rollback on Windows.
+        _run(work, sys.executable, "-I", "-c", "import ctypes, sys; ctypes.CDLL(sys.argv[1]).voyage_header_v1",
+             library, timeout=15)
     elif name == "uassetapi":
         bundle = uasset_api_bundle(folder / "UAssetAPI")
         manifest = read(bundle / "publish-manifest.json")
@@ -318,7 +334,7 @@ def _prepare(work, requested, rebuild, *, acl=False):
     stage.mkdir()
     result = {}
     for name in requested:
-        targets = {"retoc": (executable_name("retoc"), "retoc.manifest.json"),
+        targets = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
                    "cue4parse": ("CUE4Parse",), "uassetapi": ("UAssetAPI",)}[name]
         for filename in targets:
             target = BIN / filename

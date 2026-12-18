@@ -3,7 +3,8 @@
 from dataclasses import dataclass
 from pathlib import Path
 
-from .assets import load_uasset_api, virtual_path
+from .assets import virtual_path
+from .package_header import HeaderCodec, published_header_library
 from . import retoc
 
 
@@ -51,6 +52,7 @@ class CookedParent:
         return changes
 
     def extract(self, game, work: Path, target: Path):
+        codec = HeaderCodec(published_header_library())
         with game.open_assets() as reader:
             retoc.extract_package(work / "extract", reader.containers, self.package, work / "stock")
         source = work / "stock" / virtual_path(self.package)
@@ -58,37 +60,24 @@ class CookedParent:
             raise ValueError(f"Missing cooked Blueprint pair for {self.package}")
         if any(source.with_suffix(ext).exists() for ext in (".ubulk", ".uptnl", ".m.ubulk")):
             raise ValueError(f"Cooked parents with bulk sidecars are unsupported: {self.package}")
-        load_uasset_api()
-        from UAssetAPI import CustomSerializationFlags, UAsset
-        from UAssetAPI.UnrealTypes import EngineVersion, FString
-
-        def read(path):
-            return UAsset(str(path), EngineVersion.VER_UE5_8, None, CustomSerializationFlags.SkipParsingExports)
-
-        asset = read(source)
-        if str(asset.FolderName) != self.package:
-            raise ValueError(f"Unexpected cooked package identity: {asset.FolderName}")
-        names = [str(n) for n in asset.GetNameMapIndexList()]
-        exports = [str(e.ObjectName) for e in asset.Exports]
+        header = source.read_bytes()
+        asset = codec.describe(header)
+        if asset["package"] != self.package:
+            raise ValueError(f"Unexpected cooked package identity: {asset['package']}")
+        names, exports = asset["names"], asset["exports"]
         changes = self.renames(names, exports)
         payload = source.with_suffix(".uexp").read_bytes()
         if not payload or any(self.package.encode(enc) in payload for enc in ("ascii", "utf-16-le")):
             raise ValueError(f"Cannot relocate opaque payload with embedded package path: {self.package}")
-        unchanged = work / "roundtrip.uasset"
-        asset.Write(str(unchanged))
-        if (source.read_bytes() != unchanged.read_bytes()
-                or payload != unchanged.with_suffix(".uexp").read_bytes()):
+        if codec.rename(header, {}) != header:
             raise ValueError(f"Cooked parent did not round-trip: {self.package}")
 
-        asset.FolderName = FString(self.destination)
-        for old, new in changes.items():
-            asset.SetNameReference(names.index(old), FString(new))
-        asset.Write(str(target))
-        result = read(target)
-        if (payload != target.with_suffix(".uexp").read_bytes()
-                or str(result.FolderName) != self.destination
-                or [str(n) for n in result.GetNameMapIndexList()] != [changes.get(n, n) for n in names]
-                or [str(e.ObjectName) for e in result.Exports] != [changes.get(n, n) for n in exports]):
+        target.write_bytes(codec.rename(header, changes))
+        target.with_suffix(".uexp").write_bytes(payload)
+        expected = dict(package=self.destination, names=[changes.get(n, n) for n in names],
+                        exports=[changes.get(n, n) for n in exports])
+        if (codec.describe(target.read_bytes()) != expected
+                or target.with_suffix(".uexp").read_bytes() != payload):
             raise ValueError(f"Unexpected changes to cooked parent {self.destination}")
 
     def verify(self, reader):

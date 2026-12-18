@@ -1,0 +1,17 @@
+# The preparer stages this crate beside the private, pinned retoc checkout.
+[package]
+name = "voyage_header"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+crate-type = ["cdylib"]
+path = "lib.rs"
+
+[dependencies]
+retoc = { path = "../retoc/retoc" }
+anyhow = "1"
+serde_json = "1"
+
+[profile.release]
+debug = true

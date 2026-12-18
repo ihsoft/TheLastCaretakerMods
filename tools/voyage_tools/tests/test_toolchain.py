@@ -126,33 +126,44 @@ class ToolchainTests(unittest.TestCase):
         def build(work, stage, paths):
             exe = stage / executable_name("retoc")
             exe.write_bytes(b"retoc")
+            (stage / toolchain.HEADER_LIBRARY).write_bytes(b"codec")
             write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+                  headerLibrary=dict(file=toolchain.HEADER_LIBRARY, length=5, abi=1),
                   versionOutput=version, executableFile=exe.name, executableLength=5))
 
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
               patch.object(toolchain, "_run", return_value=version) as run,
               patch.object(toolchain, "_build_retoc", side_effect=build) as compiler,
               patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {}))):
-            for i, expected in enumerate(("built", "reused", "built")):
+            for i, expected in enumerate(("built", "reused", "built", "built")):
                 work = self.root / f"work{i}"
                 work.mkdir()
                 if i == 2:
                     (self.bin / executable_name("retoc")).write_bytes(b"bad")
+                if i == 3:
+                    (self.bin / toolchain.HEADER_LIBRARY).unlink()
                 self.assertEqual(toolchain._prepare(work, ("retoc",), False), {"retoc": expected})
-            self.assertEqual(compiler.call_count, 2)
-            self.assertTrue(all(c.args[-1] == "--version" for c in run.call_args_list))
+            self.assertEqual(compiler.call_count, 3)
+            self.assertTrue(all(c.args[-1] in ("--version", self.bin / toolchain.HEADER_LIBRARY)
+                                for c in run.call_args_list))
 
     def test_inherited_cargo_home_and_local_rustup_override(self):
         paths = ToolPaths(self.root, {"rustup_home": self.root / "rustup"})
         cargo = self.root / "cargo-home"
         stage = self.root / "stage"
         stage.mkdir()
+        source = self.root / "retoc"
+        source.mkdir()
+        (source / "Cargo.lock").write_text("pinned")
+
         def run(work, *args, env):
-            self.assertIn("--locked", args)
+            self.assertIn("--locked" if work == source else "--offline", args)
+            self.assertEqual((work / "Cargo.lock").read_text(), "pinned")
             self.assertEqual(env["RUSTUP_HOME"], str(paths.require("rustup_home")))
             self.assertEqual(env["PATH"].split(toolchain.os.pathsep)[0], str(cargo / "bin"))
-            exe = Path(args[-1]) / "release" / executable_name("retoc")
-            exe.parent.mkdir(parents=True)
+            filename = executable_name("retoc") if work == source else toolchain.HEADER_LIBRARY
+            exe = Path(args[-1]) / "release" / filename
+            exe.parent.mkdir(parents=True, exist_ok=True)
             exe.write_bytes(b"test")
 
         # Rewriting the real environment loses empty Git config values on Windows.
@@ -163,3 +174,4 @@ class ToolchainTests(unittest.TestCase):
               patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
             toolchain._build_retoc(self.root, stage, paths)
         self.assertTrue((stage / executable_name("retoc")).exists())
+        self.assertEqual(toolchain.published_header_library(stage), stage / toolchain.HEADER_LIBRARY)

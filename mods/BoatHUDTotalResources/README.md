@@ -3,8 +3,7 @@
 Displays the Boat's grid-wide Diesel and Electricity totals on its HUD.
 
 [Prepare Voyage Tools](../../tools/release-build.md#prepare-a-checkout).
-A missing or outdated [HUD parent](ARCHITECTURE.md) also requires
-`python -B -m tools.voyage_tools.prepare uassetapi` for the refresh.
+The standard setup includes the [HUD parent refresh](../../tools/release-build.md#inheriting-a-cooked-game-blueprint).
 Build from the repository root and use the returned manifest for
 [installation](../../tools/release-installation.md#python-candidates).
 
