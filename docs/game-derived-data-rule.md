@@ -57,14 +57,18 @@
   durable artifact; raw dumper output and logs are temporary unless retained
   explicitly for an unresolved investigation.
 - Never generate mappings merely because a task needs them. Call
-  `tools/Get-VoyageMappings.ps1`; it reads the installed Steam build ID, selects
+  `tools/new_voyage_mappings.py --resolve`; it reads the installed Steam build ID, selects
   the matching reviewed entry from `mappings/Voyage/`, validates it, and returns
-  the path. Run `New-VoyageMappings.ps1` only after that resolver reports that
+  the path. Run `new_voyage_mappings.py` only after that resolver reports that
   no reviewed mapping matches a genuinely new Steam build ID, or to correct a
   demonstrated defect in the entry for the installed build. For a missing
   or incorrect profile on an otherwise valid mapping, use
-  `-PrimaryAssetsOnly` to preserve the reviewed USMAP.
-- Capture registry mappings and primary asset profiles from a verified stock
+  `--primary-assets-only` to preserve the reviewed USMAP.
+- Generate mappings and primary asset profiles offline from the installed
+  shipping executable and explicitly selected stock containers. Record
+  coverage and uncertain EATR flags in the manifest. Installed mods can stay
+  in place. Do not seed a new build from a prior mapping or profile.
+- For an explicitly requested live verification only, use a verified stock
   session. Before launching Voyage, check the installation for active mod containers (including
   loose triplets in `Content/Paks`, `LogicMods`, and `~mods`), mod plugin
   descriptors and native mod loaders. A mod manager's disabled list alone
@@ -74,7 +78,7 @@
   recorded and restored after the capture session exits. Load only the main
   menu. The dumper sees live reflected classes: a mod can replace a stock
   Blueprint's superclass and properties while the USMAP structural check
-  still passes. A clean session is needed for generation. Ordinary mapping
+  still passes. A clean session is needed for live comparison. Ordinary mapping
   resolution and mod builds can use the reviewed file with mods installed.
 - Except for the reviewed mapping registry and maintained project inputs above,
   commit the method, not the snapshot.
@@ -186,7 +190,7 @@
   an old extracted input as current. No game-build pin is needed for a contract
   governed only by the engine or serialization format.
 - If the producer cannot resolve reviewed mappings for the installed game, use
-  `Get-VoyageMappings.ps1` to confirm the gap, then ask the user whether to
+  `new_voyage_mappings.py --resolve` to confirm the gap, then ask the user whether to
   update mappings. Retry the producer after the mapping is ready.
   Investigate source and game contracts only when the normal build path still
   fails or a game test reveals a problem. Follow the

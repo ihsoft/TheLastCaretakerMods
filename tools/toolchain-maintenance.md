@@ -94,7 +94,7 @@ independent of Voyage samples.
 
 ## Repair a published binary
 
-The Windows PowerShell publishers below serve standalone tools and PowerShell
+The publishers below serve standalone tools and PowerShell
 producers. Canonical binaries live below ignored `.tools/bin/`. If a wrapper reports
 one missing or invalid, run the publisher it names. Publishers own source
 identity, clean-tree, dependency, and output checks; use their compact result
@@ -105,7 +105,7 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageAssetInspector.exe` | `Publish-VoyageAssetInspectorBinary.ps1` |
 | `VoyageExecutableInspector.exe` | `Publish-VoyageExecutableInspectorBinary.ps1` |
 | `retoc.exe` | `Publish-RetocBinary.ps1` |
-| `jmap_dumper.exe` and `voyage_primary_assets.exe` | `Publish-JmapBinary.ps1` |
+| `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `Publish-UAssetApiBinary.ps1` |
 | `CUE4Parse/` | `Publish-Cue4ParseBinary.ps1` |
 | `UAssetGUI.exe` | `Publish-UAssetGuiBinary.ps1` |
@@ -159,7 +159,7 @@ needed for an ordinary asset query:
 ```
 
 `Build-RetocUe58Compatibility.ps1` and
-`Build-JmapVoyageMappingsDumper.ps1` are lower-level development builders.
+`build_jmap.py --output-root <new-directory>` are lower-level development builders.
 Use their public publishers for a canonical binary.
 
 When repacking raw IoStore chunks to a temporary output name, pass
@@ -188,19 +188,26 @@ and inspect its failure report before opening source.
 
 ## Mapping dumper fallback
 
-If `New-VoyageMappings.ps1` reports a missing dumper or primary asset reader,
-rebuild the pair and retry the [mapping producer](mappings.md).
+The [offline producer](mappings.md) does not use these tools. For an
+explicitly requested independent live comparison, follow the
+[stock-session rules](../docs/game-derived-data-rule.md). Python callers can
+use `tools.voyage_tools.mapping_verification.capture(game, dumper, output)`
+with the path to the published dumper. To rebuild the optional pair, run
 
 ```powershell
-python -B tools/run_powershell.py tools/Publish-JmapBinary.ps1
+python -B tools/build_jmap.py
 ```
 
-The primary asset reader targets UE 5.8. Review the soft class reference
-layout and reflected settings when changing engine versions.
+Use the `ihsoft/jmap` fork with UE 5.8 UEnum layout, PPTH, EATR and ordered
+enum aliases (commit `e942e51`). The primary asset reader targets UE 5.8.
+Review the soft class reference layout, enum layout and reflected settings
+when changing engine versions.
 
-If automatic `GUObjectArray` discovery fails, use
-`Find-VoyageUObjectArray.ps1`. Its address is valid only for the same game
-process; retry `New-VoyageMappings.ps1` with the validated address.
+Both executables resolve `GUObjectArray` with jmap. Check the pinned
+patternsleuth revision and capture diagnostics if discovery fails. Build
+a private pair with `python -B tools/build_jmap.py --output-root Tmp/mappings/<new-name>`.
+Add `--allow-dirty` only for development builds. Publication requires clean
+tracked fork sources and installs the pair together.
 
 When the standalone path itself is under investigation,
 `tools/VoyageMappingsDumper` is an exceptional UE4SS fallback. Install it as a
@@ -208,10 +215,8 @@ temporary mod at
 `<GameRoot>/Voyage/Binaries/Win64/ue4ss/Mods/VoyageMappingsDumper`, enable
 `VoyageMappingsDumper : 1` in `ue4ss/Mods/mods.txt`, start the game, and
 inspect the UE4SS log for `Mappings.usmap`. Keep the candidate and diagnostic
-log below `Tmp/mappings/`, then disable the temporary mod. Run
-`Test-VoyageMappings.ps1` before promoting any candidate to the tracked mapping
-registry. This fallback alone cannot provide the clean-session
-[primary asset profile](mappings.md#primary-asset-profile) required for registration.
+log below `Tmp/mappings/`, then disable the temporary mod. Use the dump only for comparison. It does not include the
+[primary asset profile](mappings.md#primary-asset-profile).
 
 ## Shared generator helpers
 

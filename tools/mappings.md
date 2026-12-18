@@ -1,70 +1,107 @@
 # Mapping resolution and generation
 
-## `Get-VoyageMappings.ps1`
+## Resolve reviewed mappings
 
 Voyage Tools builds resolve reviewed mappings directly in Python. To resolve
 the mapping from the command line, run
 
 ```powershell
-python -B tools/run_powershell.py tools/Get-VoyageMappings.ps1
+python -B tools/new_voyage_mappings.py --resolve
 ```
 
 It reads the installed Steam build ID, searches only the reviewed tracked
-registry under `mappings/Voyage/`, runs `Test-VoyageMappings.ps1`, and returns
-the exact mapping and manifest paths plus their structural validation result. Consumers such as
+registry under `mappings/Voyage/`, checks the header, length and required names, and returns
+the exact mapping and manifest paths, file size and engine versions. Consumers such as
 `Get-VoyageAssetJson.ps1` and non-list `Inspect-VoyageAsset.ps1` call it
 automatically when no explicit mapping is supplied. A new agent should neither
 walk mapping directories nor inspect generation scripts on this successful
 path.
 
-If no reviewed entry matches, the resolver exits non-zero and explicitly says
-not to regenerate automatically. Confirm the Steam build ID, check the
-installation for active mods, then arrange a clean launch with the user.
+If no reviewed entry matches, the resolver exits non-zero without generating a
+replacement. Confirm the Steam build ID before producing a new candidate.
 
-## `New-VoyageMappings.ps1`
+## Capture mappings
 
-Use this workflow after a confirmed game update or when repairing a demonstrated
-mapping defect on the same build. If only the profile is missing, use the
-[profile-only command](#primary-asset-profile) instead.
+Run once after a confirmed update or to repair a demonstrated defect.
 
 ```powershell
-python -B tools/run_powershell.py tools/New-VoyageMappings.ps1
+python -B tools/new_voyage_mappings.py
 ```
 
-Run this command outside the restricted sandbox from its first invocation.
-The sandbox does not expose the running Voyage process to this tool: an
-in-sandbox attempt reports that Voyage is not running even when it is open.
-Check the process from the same outside-sandbox context used for generation.
+This command uses the installed Steam build on disk. It requires neither a
+running game nor an older USMAP. Installed mod folders can stay in place.
+Select the installation through `voyage.local.toml` or `--game-root`. Use
+`--output-root` for another candidate parent. Python callers use
+`mapping_capture.capture(game, output)` directly. The PowerShell adapter
+accepts legacy live options only to warn that they no longer apply.
 
-Follow the [stock-session check](../docs/game-derived-data-rule.md) before
-starting Voyage. Inspect files at their deployed locations, including manually
-installed packages, and reach the main menu with mods inactive. An already
-running session of unknown provenance requires a clean restart. At capture time
-the generator checks the Paks tree, mod descriptors under `Voyage/Mods` and
-known native loader filenames in `Voyage/Binaries/Win64`. It reports detected
-paths and stops before attaching to Voyage. The operator still verifies how
-the current process was launched and checks any other installed loader.
-Exactly one running shipping process is a precondition.
-The script never starts or stops the game. For a new build it captures both
-`Mappings.usmap` and the [primary asset profile](#primary-asset-profile) in
-the same session. Review the candidate under `Tmp/mappings/` before registration.
-If either reader is missing, use the [jmap publisher](toolchain-maintenance.md#mapping-dumper-fallback)
-and retry.
+Prerequisites are the existing Win64 `pefile` and `capstone` packages (also
+supported from `.tools/energy-inspection-python/`), Python.NET, .NET 10 and
+the [published CUE4Parse reader](toolchain-maintenance.md). Use
+`python -m tools.voyage_tools.prepare` for the managed inspection environment.
+The generator reads the shipping EXE, stock Windows chunk containers and
+matching Steam installation metadata. It never attaches to a process.
+When a stock package imports `/Script/FunctionalTesting.EComparisonMethod`
+and the EXE omits its declaration, full generation also requires `engine_root`
+in `voyage.local.toml` pointing to UE 5.8 with engine sources. This applies to
+Steam build 27464364. The generator verifies `Engine/Build/Build.version`,
+reads the plain uint8 declaration in `FunctionalTest.h` and derives the MAX
+entry. A changed declaration format stops generation for review.
 
-Use `-InstallForUAssetGUI` to copy the validated result to
-`%LOCALAPPDATA%\UAssetGUI\Mappings\Voyage-<build>.usmap`. Partial runs and logs
-stay in `Tmp/` while needed for diagnosis.
+1. Parse UE 5.8 registration tables, class dependencies, enum entries and
+   struct capabilities. Emit a private native USMAP in temporary storage.
+2. Mount the selected stock IoStore containers with that seed. Inspect
+   every package export table, loading generated classes (including RigVM
+   and Optimus generator classes), script structs and user-defined enums
+   through CUE4Parse in the same Python process. Preserve sorted inventory
+   paths and export table order within each package.
+3. Emit an uncompressed v4 USMAP with PPTH and EATR. Reopen it and compare
+   the ordered declarations, types, slots, attributes and enum aliases.
+   Check the reopened definitions against the stock headers by package,
+   name and kind. Validate the [primary asset profile](#primary-asset-profile)
+   and recheck the build before writing the candidate manifest.
 
-If the dumper fails after loading a save, return to the main menu and retry
-once before investigating its implementation. Retain the failure log while
-diagnosing it.
+Review `coverage` and `attributeLimitations` in the manifest under
+`Tmp/mappings/`. The check does not run constructors to test zero initialization.
+An unset `STRUCT_ZeroConstructor` or `CPF_ZeroConstructor` can be inconclusive.
+These bits do not determine serialization slots or asset dependencies.
+Runtime-only transient types have no stock declaration. Short-name lookups
+can conflate duplicate declarations. Use `Mappings.schemas` and
+`Mappings.enum_definitions` with package and name to distinguish them.
 
-If the standalone mapping producer itself fails, use the
-[toolchain-maintenance guide](toolchain-maintenance.md#mapping-dumper-fallback)
-for dumper repair and the exceptional UE4SS fallback.
+`coverage.headers` counts object exports, their distinct classes, cooked
+declarations, Blueprint DataAsset classes and native type imports. The audit
+identifies declarations through native metaclass ancestry independently of
+the extraction filter. Missing declarations or object classes block generation.
+Imports alone can refer to editor modules absent from the shipping game.
+Compare `coverage.headers.mappedNativeImports` with `nativeImports` and review
+`missingNativeImports` for these gaps. Check `coverage.unresolvedEnumReferences`
+for enum fields lacking a definition. `coverage.nativeEnums` counts EXE
+definitions. `coverage.engineEnums` records any supplementary header, engine
+version and changelist.
+
+The current UAssetAPI build can report `PPTH` and `EATR` in `Usmap.FailedExtensions`
+when two packages declare enums with the same short name. Check that list
+before relying on its package or attribute lookups. The producer retains both
+declarations and validates the extensions with the Python reader.
+
+Use `--install-for-uassetgui` to copy the validated result to
+`%LOCALAPPDATA%\UAssetGUI\Mappings\Voyage-<build>.usmap`. The default leaves
+both the GUI and registry untouched. On a changed layout, investigate the
+reported stage before registration. The optional
+[live verification tools](toolchain-maintenance.md#mapping-dumper-fallback)
+are independent of generation.
+
+For a saved candidate, `python -B tools/new_voyage_mappings.py --validate <usmap>`
+checks the header, length and required names against the adjacent manifest.
+Use `--manifest <path>` and `--expected-build <id>` for explicit inputs.
+Registration additionally parses the schema and validates the profile.
+`Mappings.schemas` and `Mappings.enum_definitions` retain package paths, flags,
+duplicate short names and ordered enum aliases. The legacy dictionaries
+remain available for short-name and single-value lookups.
 
 For a standalone check of an old saved input, use
-`Get-VoyageBuildFingerprint.ps1` and compare its Steam build ID to the input's
+`new_voyage_mappings.py --fingerprint` and compare its Steam build ID to the input's
 recorded build. Do not add this call before a producer or resolver that already
 identifies the game during its run.
 
@@ -77,20 +114,21 @@ scan rules, exclusions, redirects and native class default values for
 `Type` and `PrimaryAssetNameOverride`. A scan label can differ from the
 class default. Redirects describe existing references and do not assign new IDs.
 
-Capture uses the Windows mapping tools with Voyage running at the stock main
-menu. For a missing profile, first obtain the reviewed manifest for the exact
-Steam build if available. If the registry already has a valid USMAP for that
-build but needs a profile, follow the same [stock-session procedure](#new-voyagemappingsps1)
-and run
+The offline reader merges the packaged Game.ini scan rules and resolves
+`Type` and `PrimaryAssetNameOverride` stores from the native class initializers,
+including inherited values. It checks the stock PAK index against the footer
+in memory before reading configuration. It does not emit keys or extracted
+configuration files. Changes to unrecognized rules or initializer layouts
+require review. To refresh just the profile for an existing reviewed mapping, run
 
 ```powershell
-python -B tools/run_powershell.py tools/New-VoyageMappings.ps1 -PrimaryAssetsOnly
+python -B tools/new_voyage_mappings.py --primary-assets-only
 ```
 
 This mode requires an existing reviewed mapping and cannot install a USMAP
 for UAssetGUI. Review the returned `candidateDirectory` and use the registration
-command below. Keep the raw `primary-assets.json`, fingerprint and logs in
-`Tmp/`. After the game exits, restore any temporarily isolated files.
+command below. Keep the raw `primary-assets.json` and fingerprint in
+`Tmp/`.
 
 ## Read the installed game's display version
 
@@ -117,16 +155,30 @@ publishing. Do not fill missing defaults from another build.
 python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory
 ```
 
-For `-PrimaryAssetsOnly`, registration updates only `primaryAssets` in the
+For `--primary-assets-only`, registration updates only `primaryAssets` in the
 matching manifest. It leaves an identical profile untouched and preserves the
 USMAP and its version metadata. Omit both game version arguments.
 
+Follow the [Update label convention](../docs/game-update-versions-knowledge.md) when publishing.
 For a new mapping, the tool reads the installed executable at the recorded
 game root and checks the Steam build ID before using the detected version.
 It derives the directory from the candidate's Steam build ID and engine
 version, names the file `Voyage-<gameVersion>.usmap`, and writes the same name
 to `mappingFile`. It validates the copy before publishing the directory and
-refuses to replace an existing entry.
+refuses to replace an existing entry by default.
+
+For a reviewed correction to the same build, first check that the tracked
+entry is clean. Review the coverage, attribute limitations and primary asset
+profile against the existing entry. Then run
+
+```powershell
+python -B tools/register_voyage_mappings.py --candidate-directory <directory> --replace-existing
+python -B tools/new_voyage_mappings.py --resolve
+```
+
+Replacement requires a full candidate with matching Steam build, engine
+version, game version and USMAP filename. It updates the USMAP and manifest
+together with the normalized profile. Commit the pair in one registry change.
 
 For a full candidate with a matching profile from a historical build or an
 unsupported executable layout, supply both

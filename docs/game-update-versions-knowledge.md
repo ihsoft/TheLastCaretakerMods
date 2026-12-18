@@ -6,12 +6,17 @@ can therefore use both at once, and a mod may need separate downloadable files
 for each supported Update. A later Steam build within one Update is not by
 itself evidence that the game's relevant behavior changed.
 
-| Game Update | Observed channel or game version | `Voyage.exe` numeric file version |
-| --- | --- | --- |
-| Update 5.5 | Main while Update 6 is in beta | `5.8.1.0` |
-| Update 6 | Beta during the observed overlap | `5.8.2.0` |
-| Update 7 | `0.11.0.655540` | `5.8.2.0` |
-| Update 8.0 | `0.12.0.656598` | `5.8.2.0` |
+| Game Update | Observed channel or game version | `Voyage.exe` numeric file version | Local observation |
+| --- | --- | --- | --- |
+| Update 5.5 | Main while Update 6 was in beta | `5.8.1.0` | Historical |
+| Update 6 | Beta during the observed overlap | `5.8.2.0` | Historical |
+| Update 7 | `0.11.0.655540` | `5.8.2.0` | Historical |
+| Update 8 | `0.12.0.656598` | `5.8.2.0` | Installed on 2026-12-17 (Steam build `27464364`) |
+
+Historical observations do not establish Steam branch availability. When
+publishing mappings, omit a zero fractional part in the Update label
+(`Update 8`, `Update 5.5`). Preserve every component of the displayed game
+version in the USMAP filename and manifest.
 
 Multiple Updates share the same executable version. Check the Update label
 and game version in the main menu to distinguish them. On Windows, the numeric `FileVersionRaw` of

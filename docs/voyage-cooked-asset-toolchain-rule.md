@@ -58,10 +58,11 @@ inside the API.
 For standalone operations and PowerShell producers use the wrappers listed
 in the [tool catalog](../tools/tool-catalog.md):
 
-- read the installation identity with `Get-VoyageBuildFingerprint.ps1`;
-- resolve the existing reviewed mapping with `Get-VoyageMappings.ps1`; create a
-  new candidate with `New-VoyageMappings.ps1` only after a confirmed unmatched
-  Steam build ID, then validate it with `Test-VoyageMappings.ps1`;
+- read the installation identity with `new_voyage_mappings.py --fingerprint`;
+- resolve the existing reviewed mapping with `new_voyage_mappings.py --resolve`; create a
+  new offline candidate with `new_voyage_mappings.py` for an unmatched Steam
+  build or demonstrated mapping defect, then validate it with
+  `new_voyage_mappings.py --validate <usmap>`;
 - cache an asset as versioned JSON with `Get-VoyageAssetJson.ps1`;
 - answer ordinary Blueprint structure questions with
   `Get-VoyageAssetSummary.ps1`, selecting only the needed focus and opening the

@@ -47,7 +47,7 @@ failure handling.
 | Check shared copy, editor-test and cook-failure boundaries offline | `Test-VoyageModPipeline.ps1` | [Shared mod pipeline](mod-setup.md#shared-mod-pipeline) |
 | Check saved BPT calls through fresh-copy preparation and shared cook | `Test-VoyageModCook.ps1` | [Shared cook maintenance checks](mod-setup.md#shared-cook-maintenance-checks) |
 | Validate a changed settings schema or default INI | `Validate-VoyageModSettings.ps1` | [INI preparation](mod-setup.md#runtime-ini-preparation) |
-| Get the installed Steam build ID | `Get-VoyageBuildFingerprint.ps1` | [Mappings](mappings.md) |
+| Get the installed Steam build ID | `new_voyage_mappings.py --fingerprint` | [Mappings](mappings.md) |
 | Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
 | Check a mod's game-build pin | `Assert-VoyageModGameBuild.ps1` | [Release build](release-build.md) |
 | Find or inspect cooked assets | `Inspect-VoyageAsset.ps1` | [Asset inspection](asset-inspection.md) |
@@ -89,13 +89,12 @@ failure handling.
 | Preview imported material swatches | `glb/preview_material_glb.py` | [GLB tools](glb-tools.md) |
 | Convert an authored Blender hierarchy to GLB | `glb/export_blender_glb.py` | [GLB tools](glb-tools.md) |
 | Verify a material-library GLB | `glb/verify_material_library.py` | [GLB tools](glb-tools.md) |
-| Resolve reviewed mappings | `Get-VoyageMappings.ps1` | [Mappings](mappings.md) |
-| Capture mappings and primary asset settings for a new game build | `New-VoyageMappings.ps1` | [Mappings](mappings.md) |
-| Capture a profile for an existing reviewed USMAP | `New-VoyageMappings.ps1 -PrimaryAssetsOnly` | [Primary asset profile](mappings.md#primary-asset-profile) |
-| Register a reviewed mapping or update its primary asset profile | `register_voyage_mappings.py` | [Mappings](mappings.md) |
-| Rebuild the mapping dumper and primary asset reader | `Publish-JmapBinary.ps1` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
-| Validate a mapping candidate | `Test-VoyageMappings.ps1` | [Mappings](mappings.md) |
-| Diagnose mapping address discovery | `Find-VoyageUObjectArray.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
+| Resolve reviewed mappings | `new_voyage_mappings.py --resolve` | [Mappings](mappings.md) |
+| Generate offline mappings and primary asset settings and check coverage | `new_voyage_mappings.py` | [Mappings and prerequisites](mappings.md#capture-mappings) |
+| Generate the offline profile for a reviewed USMAP | `new_voyage_mappings.py --primary-assets-only` | [Primary asset profile](mappings.md#primary-asset-profile) |
+| Register a reviewed mapping, correct the same build or update its profile | `register_voyage_mappings.py` | [Registration](mappings.md#register_voyage_mappingspy) |
+| Rebuild optional live verification tools | `build_jmap.py` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
+| Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Build a standalone asset registry from cooked asset JSON | `New-VoyageAssetRegistry.ps1` | [Asset registry](asset-registry.md) |
 | Convert fresh cooked native DataAssets under a consumer-owned serialization contract | `Convert-VoyageDataAsset.ps1` | [DataAsset conversion](data-asset-conversion.md) |
