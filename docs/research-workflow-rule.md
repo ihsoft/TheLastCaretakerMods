@@ -25,7 +25,7 @@ backlog only when those pointers are insufficient.
    checks the build and re-extracts affected stock inputs during its run covers
    this step. General engine behavior instead follows its engine,
    serialization, and structural evidence.
-3. Use a reviewed mapping through `Get-VoyageMappings.ps1` when reflection data
+3. Use a reviewed mapping through `new_voyage_mappings.py --resolve` when reflection data
    is needed. Generate a new mapping only after the resolver reports that no
    reviewed entry matches a genuinely new Steam build ID; follow the exceptional
    procedure in the [mapping guide](../tools/mappings.md).
@@ -111,6 +111,8 @@ Before asking the user to launch or test the game, weigh the information gained
 against the time needed to start, observe, and close it. State what each
 observable result would change about the next decision. Keep a known-good
 baseline for a risky test and change one architectural variable at a time.
+If the agent will start or close the game, follow the
+[game process permission rule](game-experiment-rule.md#experiment-and-validation-workflow).
 After one or two results that do not distinguish the hypotheses, return to
 research or improve the observation instead of requesting another similar
 gameplay test.

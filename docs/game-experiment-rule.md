@@ -6,6 +6,13 @@ acceptance; they do not automatically become permanent regression suites.
 The [release candidate handoff](release-and-installation-rule.md#finalize-a-release-locally)
 is independent of experiments and requires no gameplay test.
 
+- Before starting or closing the game, obtain the user's explicit permission
+  for those actions in the specific check. The user may authorize both together.
+  A request to test a mod in game, an isolated launch, or access to a save does
+  not authorize starting or closing the process. Include any planned automatic
+  restart in the agreement; otherwise stop and ask before another launch or
+  closure. This also applies when starting the game to generate mappings.
+  Do not interrupt an existing game session without the user's permission.
 - Install all new DML mods' container files together directly in
   `Voyage/Content/Paks/LogicMods` so DML can discover them. A virtual actor path
   or a previously registered mod working elsewhere is not proof of fresh
@@ -17,8 +24,9 @@ is independent of experiments and requires no gameplay test.
   is authorized and the candidate has passed its required review/validation,
   the installing agent checks the actual game process immediately before
   mutation. If absent, install without another user question. If running, leave
-  installed files untouched, report the blocker and wait for the user; never
-  close the game yourself. Unknown process state is not proof that it is closed.
+  installed files untouched, report the blocker and wait for the user; do not
+  close the game to make installation possible. Unknown process state is not
+  proof that it is closed.
   On resumption, check again. This rule does not grant installation authority
   to research-only work or waive the manifest, backup and readback gates.
 - Before a risky test, preserve an exact known-good package, change one
