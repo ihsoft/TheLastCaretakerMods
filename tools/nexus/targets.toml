@@ -1,0 +1,38 @@
+# Active game Updates, primary first. Keep historical file IDs below.
+supported_updates = [8]
+
+[mods.StableGyro]
+page = 228
+files = { 7 = "8501706" }
+
+[mods.BoatHUDTotalResources]
+page = 198
+files = { 7 = "8502033" }
+
+[mods.ContainerLidLabel]
+page = 250
+files = { 7 = "8502381" }
+
+[mods.DonkLiftKeyboardControl]
+page = 197
+files = { 7 = "8502264" }
+
+[mods.ScopeFix]
+page = 206
+files = { 7 = "8501769", 8 = "8631507" }
+
+[mods.ElectrifiedBoat]
+page = 237
+files = { 7 = "8502192" }
+
+[mods.MoreMacros]
+page = 518
+files = { 7 = "8598903" }
+
+[mods.Railgun]
+page = 235
+files = { 7 = "8501604" }
+
+[mods.TheNorthPack]
+page = 462
+files = { 7 = "8503434" }

@@ -39,8 +39,14 @@ A public listing for the exact file and version, or the user's explicit
 confirmation that he published that file, establishes publication. The local
 number, archive directory and installer output establish only local state.
 
-Before publication, identify the supported game Update and whether an older
-Update remains in use on the main or beta channel. A new release for one Update
+Keep the active game Updates in [targets.toml](../tools/nexus/targets.toml)
+under `supported_updates`, with the primary Update first. Update this list
+when the main or beta channel changes. Keep historical file IDs.
+With one active Update, use it by default. With multiple active Updates,
+the user must name the target in the publication request. Ask if omitted.
+Reject inactive targets. Never infer compatibility from the ZIP or release number.
+
+A new release for one Update
 does not automatically replace a downloadable file for another still-supported
 Update. Decide whether to add a parallel file or replace an existing file
 before preparing the Nexus upload. Use the
