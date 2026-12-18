@@ -25,37 +25,40 @@ class PageTests(unittest.TestCase):
         self.api.http = self
         self.description = "[b]Heat &amp; charge[/b]\n<br />Voyage&#92;Content °C"
         self.summary = "Old summary"
+        self.summary_page = dict(uid=1, mod_id=42, status="published")
         self.tags = [{"id": "12", "name": "Gameplay"}]
         self.writes = []
-        self.lose = self.corrupt = False
+        self.lose = self.corrupt = self.delay_summary = False
         self.export()
 
     def open(self, request, timeout):
         self.assertEqual(request.get_header("Apikey"), "test")
         method = request.get_method()
-        if method == "POST":
-            self.assertEqual(request.full_url, "https://api.nexusmods.com/v3/mods/batch")
-            self.assertEqual(json.loads(request.data), {"mod_ids": ["1"]})
-            result = dict(mods=[dict(id="1", status="published", summary=self.summary)])
-        else:
-            self.assertEqual(request.full_url, "https://api.nexusmods.com/v3/mods/1")
-            if method == "PATCH":
-                fields = json.loads(request.data)
-                self.writes.append(fields)
-                if "description" in fields:
-                    self.description = fields["description"].replace("&", "&amp;").replace(
-                        "\\", "&#92;").replace("\n", "\n<br />")
-                if "summary" in fields:
-                    self.summary = "Incorrect" if self.corrupt else fields["summary"]
-                if self.lose:
-                    raise TimeoutError("Lost PATCH response")
-                response = io.BytesIO()
-                response.status = 204
-                return response
+        if request.full_url == "https://api.nexusmods.com/v1/games/thelastcaretaker/mods/42.json":
             self.assertEqual(method, "GET")
-            result = dict(id="1", game_scoped_id="42", name="Example", version="3",
-                          description=self.description, tags=self.tags,
-                          category={"name": "Utilities"}, status="published")
+            summary = self.summary
+            if self.writes and self.delay_summary:
+                summary = "Old summary"
+                self.delay_summary = False
+            return io.BytesIO(json.dumps(dict(self.summary_page, summary=summary)).encode())
+        self.assertEqual(request.full_url, "https://api.nexusmods.com/v3/mods/1")
+        if method == "PATCH":
+            fields = json.loads(request.data)
+            self.writes.append(fields)
+            if "description" in fields:
+                self.description = fields["description"].replace("&", "&amp;").replace(
+                    "\\", "&#92;").replace("\n", "\n<br />")
+            if "summary" in fields:
+                self.summary = "Incorrect" if self.corrupt else fields["summary"]
+            if self.lose:
+                raise TimeoutError("Lost PATCH response")
+            response = io.BytesIO()
+            response.status = 204
+            return response
+        self.assertEqual(method, "GET")
+        result = dict(id="1", game_scoped_id="42", name="Example", version="3",
+                      description=self.description, tags=self.tags,
+                      category={"name": "Utilities"}, status="published")
         return io.BytesIO(json.dumps(dict(data=result)).encode())
 
     def export(self):
@@ -84,6 +87,22 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.writes, [{"summary": "Short text"}])
         self.assertEqual(self.description, "Edited elsewhere")
         self.assertEqual(self.edit(True)["action"], "unchanged")
+        self.assertEqual(len(self.writes), 1)
+
+    def test_refuse_summary_from_another_or_unpublished_page(self):
+        (self.draft / "summary.txt").write_text("New", encoding="utf-8")
+        for wrong in (dict(uid=2), dict(mod_id=43), dict(status="hidden")):
+            with self.subTest(wrong=wrong), patch.dict(self.summary_page, wrong):
+                with self.assertRaisesRegex(ValueError, "mismatched Nexus summary"):
+                    self.edit(True)
+        self.assertFalse(self.writes)
+
+    def test_delayed_summary_retries_read_without_repeating_patch(self):
+        (self.draft / "summary.txt").write_text("New", encoding="utf-8")
+        self.delay_summary = True
+        with patch("tools.nexus.page.time.sleep"):
+            self.assertEqual(self.edit(True)["action"], "updated")
+        self.assertEqual(self.writes, [{"summary": "New"}])
 
     def test_change_both_without_footer_and_reconcile_lost_reply(self):
         text = "[b]Heat & charge[/b]\nVoyage\\Content °C\nNew text"

@@ -1,4 +1,4 @@
-"""Nexus v3 client. Credentials stay on the API origin."""
+"""Nexus API client. Credentials stay on the API origin."""
 
 import base64
 import hashlib
@@ -61,6 +61,15 @@ class Nexus:
     def public_page(self, page):
         url = f"https://api.nexusmods.com/v3/games/thelastcaretaker/mods/{page}"
         return self.read(url, {})["data"]
+
+    def page_summary(self, mod_id, page):
+        # v3 details omit the summary and mods/batch can still show the pre-PATCH text.
+        url = f"https://api.nexusmods.com/v1/games/thelastcaretaker/mods/{page}.json"
+        item = self.read(url, {"apikey": self.key})
+        if (str(item["uid"]) != str(mod_id) or str(item["mod_id"]) != str(page)
+                or item["status"] != "published" or not isinstance(item.get("summary"), str)):
+            raise ValueError("Missing or mismatched Nexus summary")
+        return item["summary"]
 
     def update_page(self, mod_id, fields):
         if not fields or fields.keys() - {"summary", "description"}:

@@ -18,14 +18,10 @@ def read_page(api, mod_id, page):
     if (details["id"] != mod_id or str(details["game_scoped_id"]) != str(page)
             or details["status"] != "published"):
         raise ValueError("Unexpected Nexus page or publication status")
-    # The detail endpoint omits the short text. Batch lookup is a read-only POST.
-    rows = api.post("mods/batch", {"mod_ids": [mod_id]})["mods"]
-    if len(rows) != 1 or rows[0]["id"] != mod_id or rows[0]["status"] != "published":
-        raise ValueError("Missing or mismatched Nexus summary")
     description = (details["description"] or "").replace("\n<br />", "\n")
     return dict(id=mod_id, page=page, name=details["name"], version=details["version"],
                 category=details["category"], tags=details["tags"],
-                summary=rows[0]["summary"], description=html.unescape(description))
+                summary=api.page_summary(mod_id, page), description=html.unescape(description))
 
 
 def export_page(folder, current):
