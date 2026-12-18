@@ -446,10 +446,10 @@ class PatchMod(ProjectMod, StockEdits):
 
     def import_blueprint(self, package: str):
         """Declare edits for initial import and game updates only."""
-        from .properties import AssetOverride
+        from .properties import AssetEdits
 
         self._declare_input(package)
-        self._imports[package] = AssetOverride(package)
+        self._imports[package] = AssetEdits(package)
         return self._imports[package]
 
     def refresh_blueprints(self, options: BuildOptions = BuildOptions()):
@@ -475,7 +475,7 @@ class PatchMod(ProjectMod, StockEdits):
 
     @staticmethod
     def from_stock(name: str, *, ini: str | Path | None = None, ini_schema: str | None = None) -> StockMod:
-        """Select game assets through the recipe's override and relocate operations."""
+        """Build directly from selected game assets without a maintained project."""
         return StockMod(name, ini=ini, ini_schema=ini_schema)
 
 

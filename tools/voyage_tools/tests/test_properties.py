@@ -8,7 +8,7 @@ import unittest
 
 from .. import StockAsset, StockMod
 from ..paths import REPO
-from ..properties import Replacement
+from ..properties import AssetEdits
 
 
 class OverrideTests(unittest.TestCase):
@@ -23,13 +23,13 @@ class OverrideTests(unittest.TestCase):
             dict(Name="Second", Properties=dict(Length=10, Offset=dict(X=1, Y=2, Z=3))),
         ], folder / "example.usmap")
         self.target = folder / "stage/Example"
-        self.edit = StockMod("Example").override(self.asset.package)
+        self.edit = AssetEdits(self.asset.package)
 
     def test_named_export_and_reference_guard(self):
         self.edit.replace("Length", 20)
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.edit.resolve(self.asset)
-        edit = StockMod("Example").override(self.asset.package, export="First")
+        edit = AssetEdits(self.asset.package, export="First")
         edit.precondition("Ref.Id", "original")
         edit.replace("Length", 20)
         _, result = edit.resolve(self.asset)
@@ -76,7 +76,7 @@ class OverrideTests(unittest.TestCase):
                                   ("==", 10, True), ("==", 9, False),
                                   (">=", 10, True), ("<=", 10, True)):
             with self.subTest(op=op, bound=bound):
-                edit = StockMod("Example").override(self.asset.package, export="First")
+                edit = AssetEdits(self.asset.package, export="First")
                 edit.precondition("Length", op, bound)
                 edit.replace("Length", 10)
                 if passes:
@@ -84,7 +84,7 @@ class OverrideTests(unittest.TestCase):
                 else:
                     with self.assertRaisesRegex(ValueError, "Precondition failed"):
                         edit.resolve(self.asset)
-        edit = StockMod("Example").override(self.asset.package, export="First")
+        edit = AssetEdits(self.asset.package, export="First")
         edit.replace("Length", 9)
         self.assertEqual(edit.resolve(self.asset)[1][0]["Properties"]["Length"], 9)
 
@@ -125,25 +125,37 @@ class OverrideTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Cyclic"):
             self.edit.resolve(asset, load_parent=ancestors.__getitem__)
 
-    def test_copying_an_inherited_field_preserves_its_type_and_parent(self):
-        parent = dict(Data=[{"$type": "Example.FloatPropertyData, UAssetAPI",
-                             "Name": "Limit", "Value": 30}])
-        child = dict(Data=[])
-        edit = Replacement("Child", "Limit", 30, 60, ("/Game/Base", "Base"))
-        change = self.edit._write_field(child, parent, edit)
-        self.assertEqual(change["before"], 30)
-        self.assertEqual(child["Data"][0]["Value"], 60)
-        self.assertEqual(parent["Data"][0]["Value"], 30)
-        with self.assertRaisesRegex(ValueError, "already serializes"):
-            self.edit._write_field(child, parent, edit)
-        parent["Data"][0]["$type"] = "Example.IntPropertyData, UAssetAPI"
-        with self.assertRaisesRegex(ValueError, "FloatProperty"):
-            self.edit._write_field(dict(Data=[]), parent, edit)
-        self.edit.replace("Missing", 60)
-        with self.assertRaises(ValueError):
-            self.edit.resolve(self.asset)
+    def test_cooked_edits_require_local_vectors_even_on_components(self):
+        edit = StockMod("Example").override(self.asset.package, export="First")
+        for target in (edit, edit.component("Socket")):
+            with self.assertRaisesRegex(ValueError, "local XYZ vector"):
+                target.replace("Length", 10)
+
+        edit = StockMod("Example").override(self.asset.package)
+        edit.replace("Offset", (1, 2, 3))
+        child = dict(Name="Default__Example_C", Flags="RF_ClassDefaultObject", Properties={})
+        with self.assertRaisesRegex(ValueError, "local vectors.*Offset"):
+            edit.write(replace(self.asset, objects=[child]), self.target, self.target.parent)
+        self.assertFalse(self.target.parent.exists())
+
+    def test_cooked_vector_can_check_an_inherited_limit_without_writing_it(self):
+        child = dict(Name="Default__Example_C", Flags="RF_ClassDefaultObject",
+                     Template=dict(ObjectName="Base_C'Default__Base_C'", ObjectPath="/Game/Base.0"),
+                     Properties=dict(Offset=dict(X=1, Y=2, Z=3)))
+        base = dict(Name="Default__Base_C", Properties=dict(Limit=10))
+        edit = StockMod("Example").override(self.asset.package)
+        edit.precondition("Limit", "<", 11)
+        edit.replace("Offset", (2, 3, 4))
+        asset = replace(self.asset, objects=[child])
+        parents = {"/Game/Base": replace(self.asset, objects=[base])}
+        _, expected = edit.resolve(asset, load_parent=parents.__getitem__)
+        self.assertEqual(expected[0]["Properties"], dict(Offset=dict(X=2, Y=3, Z=4)))
+        base["Properties"]["Limit"] = 11
+        with self.assertRaisesRegex(ValueError, "Precondition failed"):
+            edit.resolve(asset, load_parent=parents.__getitem__)
 
     def test_vector_requires_the_complete_original_and_unique_encoding(self):
+        self.edit = StockMod("Example").override(self.asset.package)
         self.edit.precondition("Offset", (1, 2, 3))
         self.edit.replace("Offset", (5, 2, 3))
         blob = struct.pack("<3d", 1, 2, 3)

@@ -2,16 +2,13 @@
 
 from copy import deepcopy
 from dataclasses import dataclass, field
-import json
 import math
 import operator
 from pathlib import Path
 import struct
 
-from .native import published_binary, read, run_tool, write
-from .assets import StockAsset, extract_packages, inventory, virtual_path
+from .assets import StockAsset, extract_packages
 from .game import Game
-from .relocation import Relocation
 
 
 _COMPARISONS = {"==": operator.eq, "<": operator.lt, ">": operator.gt,
@@ -77,6 +74,7 @@ def _component_template(objects, package, name):
 
 @dataclass
 class PropertyEdits:
+    _local_vectors: bool = field(default=False, kw_only=True)
     _fields: dict = field(default_factory=dict, init=False)
     _preconditions: dict = field(default_factory=dict, init=False)
 
@@ -98,7 +96,11 @@ class PropertyEdits:
         """Set a property's effective value on this object."""
         if not name or "." in name or name in self._fields:
             raise ValueError(f"Expected one declaration per direct property: {name}")
-        if not _number(value):
+        if _number(value):
+            if self._local_vectors:
+                raise ValueError(f"Cooked override of {name} requires a local XYZ vector. "
+                                 "Use import_blueprint() for numeric Blueprint edits.")
+        else:
             value = _vector(value)
         self._fields[name] = value
 
@@ -121,6 +123,9 @@ class PropertyEdits:
         label = f"{package}.{obj['Name']}"
         effective = dict(obj.get("Properties", {}))
         missing = (self._fields.keys() | {p.split(".")[0] for p in self._preconditions}) - effective.keys()
+        if self._local_vectors and (missing_fields := missing.intersection(self._fields)):
+            raise ValueError(f"Cooked override requires local vectors in {label}: {sorted(missing_fields)}. "
+                             "Use import_blueprint() for inherited Blueprint edits.")
         sources = {}
         ancestor = obj
         visited = {package}
@@ -152,32 +157,18 @@ class PropertyEdits:
 
 
 @dataclass
-class AssetOverride(PropertyEdits):
+class AssetEdits(PropertyEdits):
     package: str
     export: str | None = None
-    relocation: Relocation | None = None
     _components: dict[str, PropertyEdits] = field(default_factory=dict, init=False)
-
-    @property
-    def destination(self) -> str:
-        return self.relocation.destination if self.relocation else self.package
 
     def component(self, name: str) -> PropertyEdits:
         """Select the template linked to this Blueprint component variable."""
         if not isinstance(name, str) or not name.strip():
             raise ValueError("Expected a Blueprint component name")
         if name not in self._components:
-            self._components[name] = PropertyEdits()
+            self._components[name] = PropertyEdits(_local_vectors=self._local_vectors)
         return self._components[name]
-
-    def source_recipe(self) -> dict:
-        """Inputs that change the prepared stock package or its stock checks."""
-        recipe = dict(source=self.package, destination=self.destination, export=self.export,
-                      preconditions=self._preconditions, replace=self._fields)
-        if self._components:
-            recipe["components"] = {name: dict(preconditions=edit._preconditions, replace=edit._fields)
-                                    for name, edit in self._components.items()}
-        return recipe
 
     def _asset_owner(self, expected):
         if self.export is not None:
@@ -189,11 +180,11 @@ class AssetOverride(PropertyEdits):
         return _one(owners, f"export {self.export or self._fields.keys()} in {self.package}")
 
     def _resolved(self, asset, load_parent=None):
-        if not (self._fields or self.relocation or any(e._fields for e in self._components.values())):
+        if not (self._fields or any(e._fields for e in self._components.values())):
             raise ValueError(f"No changes declared for {self.package}")
         expected = deepcopy(asset.objects)
         targets = []
-        if self._fields or self._preconditions or self.relocation or self.export:
+        if self._fields or self._preconditions or self.export:
             targets.append((self._asset_owner(expected), self))
         for name, edits in self._components.items():
             targets.append((_component_template(expected, self.package, name), edits))
@@ -205,13 +196,32 @@ class AssetOverride(PropertyEdits):
         changes = []
         for obj, edits in targets:
             changes.extend(edits._resolve_properties(obj, self.package, load_parent))
-        if self.relocation:
-            self.relocation.expected_exports(expected)
         return names[0], expected, changes
 
     def resolve(self, asset: StockAsset, *, load_parent=None) -> tuple[str, list[dict]]:
         owner, expected, _ = self._resolved(asset, load_parent)
         return owner, expected
+
+
+@dataclass
+class AssetOverride(AssetEdits):
+    """Patch only uniquely encoded, local vectors in an existing cooked package."""
+
+    _local_vectors: bool = field(default=True, init=False)
+
+    @property
+    def destination(self) -> str:
+        return self.package
+
+    def source_recipe(self) -> dict:
+        """Inputs that change the prepared stock package or its stock checks."""
+        # Distinguish local writes from older cached recipes that could add inherited fields.
+        recipe = dict(source=self.package, destination=self.destination, export=self.export,
+                      preconditions=self._preconditions, localVectors=self._fields)
+        if self._components:
+            recipe["components"] = {name: dict(preconditions=edit._preconditions, localVectors=edit._fields)
+                                    for name, edit in self._components.items()}
+        return recipe
 
     def write(self, asset: StockAsset, target: Path, workspace: Path, *, game: Game | None = None):
         parents = {}
@@ -229,15 +239,7 @@ class AssetOverride(PropertyEdits):
 
         _, expected, fields = self._resolved(asset, load_parent)
         target.parent.mkdir(parents=True, exist_ok=True)
-        vector_only = not self.relocation and all(isinstance(f.after, tuple) and not f.parent for f in fields)
-        if vector_only:
-            changes = self._write_vectors(asset, target, fields)
-        else:
-            changes = self._write_document(asset, fields, target, workspace, game, parents)
-        needs_metadata = not vector_only or any(
-            not isinstance(value, tuple) for edits in (self, *self._components.values())
-            for value in edits._fields.values())
-        return expected, changes, needs_metadata
+        return expected, self._write_vectors(asset, target, fields), False
 
     def _write_vectors(self, asset, target, fields):
         source = asset.read_export()
@@ -267,82 +269,3 @@ class AssetOverride(PropertyEdits):
             if file.read_bytes() != content:
                 raise ValueError(f"Staged bytes differ for {file}")
         return changes
-
-    def _write_document(self, asset, fields, target, workspace, game, parents):
-        workspace.mkdir()
-        changed = workspace / "changed.json"
-        gui = published_binary("UAssetGUI")
-
-        def convert(name, *args):
-            run_tool(workspace / name, gui, "--portable", *args)
-
-        def decode(name, source):
-            path = workspace / f"{name}.json"
-            convert(name, "tojson", source, path, "5.8", asset.mappings)
-            data = read(path)
-            if "SpecifiedEngineVersion" in data or any("RawExport" in o["$type"] for o in data["Exports"]):
-                raise ValueError(f"Unparsed export or leaked engine hint in {path}")
-            return data
-
-        before = (asset.header.read_bytes(), asset.read_export())
-        document = decode("original", asset.header)
-        for name, extra in (("unchanged", {}), ("obsolete-hint", {"SpecifiedEngineVersion": "VER_UE5_7"})):
-            source = workspace / f"{name}.json"
-            output = source.with_suffix(".uasset")
-            write(source, document | extra)
-            convert(name, "fromjson", source, output, asset.mappings, "5.8")
-            reopened = decode(name + "-reopened", output)
-            if (output.with_suffix(".uexp").read_bytes() != before[1]
-                    or any(reopened[k] != document[k] for k in ("ObjectVersion", "ObjectVersionUE5",
-                                                                "CustomVersionContainer"))):
-                raise ValueError(f"Stock roundtrip changed payload or versions: {output}")
-        if before != (asset.header.read_bytes(), asset.read_export()):
-            raise ValueError(f"Source changed during roundtrip: {asset.header}")
-        if self.relocation:
-            if game is None:
-                raise ValueError("An installed game is required to check the destination")
-            virtual = virtual_path(self.destination).rsplit(".", 1)[0].casefold()
-            if any(p.rsplit(".", 1)[0].casefold() == virtual for p in inventory(game)):
-                raise ValueError(f"Relocation would overwrite stock package {self.destination}")
-        exports = document["Exports"]
-        changes = []
-        parent_docs = {}
-        for edit in fields:
-            obj = _one((o for o in exports if o["ObjectName"] == edit.owner), edit.owner)
-            source = obj
-            if edit.parent:
-                package, parent_name = edit.parent
-                if package not in parent_docs:
-                    parent_docs[package] = decode(f"parent-document-{len(parent_docs)}", parents[package].header)
-                source = _one((o for o in parent_docs[package]["Exports"] if o["ObjectName"] == parent_name), parent_name)
-            changes.append(self._write_field(obj, source, edit))
-        if self.relocation:
-            self.relocation.rename_document(document)
-            changes.append(dict(operation="relocate", destination=self.destination))
-        changed.write_text(json.dumps(document, allow_nan=False), encoding="utf-8")
-        convert("encode", "fromjson", changed, target.with_suffix(".uasset"), asset.mappings, "5.8")
-        return changes
-
-    @staticmethod
-    def _write_field(obj, source, edit):
-        prop = _one((p for p in source["Data"] if p["Name"] == edit.name), edit.name)
-        if edit.parent:
-            if any(p["Name"] == edit.name for p in obj["Data"]):
-                raise ValueError(f"{edit.owner} already serializes {edit.name}")
-            prop = deepcopy(prop)
-        if isinstance(edit.after, tuple):
-            if prop.get("StructType") != "Vector" or len(prop["Value"]) != 1:
-                raise ValueError(f"Expected FVector {edit.owner}.{edit.name}")
-            vector = prop["Value"][0]
-            if "VectorPropertyData," not in vector["$type"] or _vector(vector["Value"]) != edit.before:
-                raise ValueError(f"Unexpected vector data for {edit.owner}.{edit.name}")
-            vector["Value"].update(zip("XYZ", edit.after))
-        else:
-            if "FloatPropertyData," not in prop["$type"] or not _number(prop["Value"]) or prop["Value"] != edit.before:
-                raise ValueError(f"Expected FloatProperty {edit.owner}.{edit.name} = {edit.before}")
-            prop["Value"] = float(edit.after)
-        change = dict(export=edit.owner, property=edit.name, before=edit.before, after=edit.after)
-        if edit.parent:
-            obj["Data"].append(prop)
-            change.update(operation="add", parent=edit.parent[0])
-        return change

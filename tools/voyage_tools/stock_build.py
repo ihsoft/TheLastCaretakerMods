@@ -1,4 +1,4 @@
-"""Build stock overrides and relocations without an Unreal project."""
+"""Build patches directly from installed game packages."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ from .archive import Layout
 from .build import BuildOptions, BuildRun
 from .game import BuildCheck, Game
 from .properties import AssetOverride
-from .relocation import PackageCopy, Relocation
+from .relocation import PackageCopy
 from .release import Candidate, pack_stage, package_release
 from .installation import InstallOptions, ValidatedRelease
 from .settings import ini_source, stage_ini
@@ -85,11 +85,8 @@ class StockEdits:
     """Stock package operations shared by projectless and maintained mods."""
 
     def override(self, package: str, *, export: str | None = None) -> AssetOverride:
+        """Replace uniquely encoded local XYZ vectors in a cooked package."""
         return self._declare(AssetOverride(package, export))
-
-    def relocate(self, package: str, *, as_name: str, export: str | None = None) -> AssetOverride:
-        """Stage the stock Blueprint under a new name, leaving its old slot free."""
-        return self._declare(AssetOverride(package, export, Relocation(package, as_name)))
 
     def copy_package(self, package: str, *, to: str) -> None:
         """Keep all exported names intact, changing just the package path."""

@@ -176,11 +176,11 @@ candidate = mod.build()
 The API follows the component node's template reference. Apply checks and edits
 to the returned component.
 
-`replace(property, value)` takes a numeric target for a float property or an XYZ
-tuple for a vector. For a Blueprint class default, the API follows the Blueprint
-parent chain when the field is inherited and writes the override on the selected
-class. An already matching value needs no local override. An unresolved field
-fails the build.
+`replace(property, value)` accepts an XYZ vector already serialized on the
+selected object. Its original three doubles must occur exactly once in the
+export stream for a change. The writer only changes differing coordinates.
+For numeric or inherited Blueprint edits use
+[editable imports](#importing-editable-stock-blueprints).
 
 `precondition(path, comparison, value)` optionally checks the effective stock
 value before editing. Use `==` for an exact reference, calibrated vector or
@@ -188,10 +188,8 @@ scalar, and `<`, `>`, `<=` or `>=` for numeric bounds. Dotted paths can check
 nested values such as `IntegratedCable.ObjectPath`. The two-argument form
 `precondition(path, value)` checks equality. A failed check stops the build.
 
-When a recipe needs the stock Blueprint at a second identity, use
-`mod.relocate(package, as_name="NewName")`. It stages the Blueprint under
-the new name. Supply any replacement class in a maintained project.
-Ordinary property overrides keep the original package path.
+To keep a stock Blueprint as a parent of a project child, use
+`mod.inherit(package, parent=destination)` in the maintained project.
 
 Use `mod.copy_package(package, to=destination)` when only the package path
 changes and the exported object, class and CDO names must stay intact. The
@@ -200,11 +198,6 @@ references in the header, none in the export stream and no references to the
 destination. It checks all decoded exports against the relocated result.
 For a temporary input to a custom assembler, `StockAsset.copy_package(to, path)`
 writes a pair of loose files without adding them to the release.
-
-Direct edits of unique, locally serialized vectors use Python. Direct cooked
-scalar edits, inherited overrides and relocation use the separately published
-[UAssetGUI](toolchain-maintenance.md#repair-a-published-binary) on Windows.
-Editable Blueprint imports below use the editor for those property changes.
 
 ### Maintained Unreal projects
 
@@ -259,7 +252,7 @@ under `Voyage/Mods/<Plugin>/`. The default catalogue name for `UPluginMod`
 is `<Mod>Catalogue`. DML and catalogue registration are independent.
 
 A project-backed `PatchMod` can combine these authored assets with cooked
-stock inputs prepared by `override()`, `relocate()` or `copy_package()`. The API keys the
+stock inputs prepared by `override()` or `copy_package()`. The API keys the
 prepared inputs by Steam build and edit recipe. A clean checkout rebuilds the
 cache under `Project/Intermediate/`. A warm build reuses matching inputs and
 verifies the packaged result. The editable assets remain under `Project/Content/`.
@@ -596,7 +589,10 @@ without repeating the cook or mesh inspection.
 
 Use `PatchMod.import_blueprint()` for a data-only Actor Blueprint that will
 be edited in the project. It returns the same property and component selectors
-as `override()`. Use `build(refresh_blueprints=True)` to allow the producer
+as `override()`. Here `replace()` accepts numeric values and XYZ vectors.
+The importer follows the parent chain for inherited class defaults and writes
+a local change only when the effective value differs from the target.
+Use `build(refresh_blueprints=True)` to allow the producer
 to update missing or outdated project inputs before cooking.
 
 ```python
