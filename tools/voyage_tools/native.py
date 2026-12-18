@@ -52,7 +52,7 @@ def _launch(psutil, command, **kwargs):
 
 
 def _execute(folder, exe, args, *, timeout, cwd, memory_bytes=None):
-    if not math.isfinite(timeout) or timeout <= 0:
+    if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
         raise ValueError("Expected a positive finite timeout")
     psutil = process_api()
     folder.mkdir(parents=True, exist_ok=False)
@@ -97,7 +97,7 @@ def _execute(folder, exe, args, *, timeout, cwd, memory_bytes=None):
 
 
 def run_tool(folder: Path, exe: Path, *args, timeout=60) -> str:
-    """Normal producer call. Return stdout or raise with a short diagnostic."""
+    """Return stdout or raise with a short diagnostic. Pass timeout=None for long exports."""
     report = _execute(folder, exe, args, timeout=timeout, cwd=REPO)
     if report["status"] != "passed":
         with (folder / "stderr.log").open("rb") as log:
@@ -109,6 +109,8 @@ def run_tool(folder: Path, exe: Path, *args, timeout=60) -> str:
 
 def diagnose_tool(exe: Path, *args, timeout=60, memory_mib=1024, cwd=REPO) -> dict:
     """Run a suspect executable under a tree limit. Return status and log paths even on native failure."""
+    if timeout is None:
+        raise ValueError("Expected a positive finite timeout")
     if type(memory_mib) is not int or not 64 <= memory_mib <= 65536:
         raise ValueError("Expected a tree memory limit of 64 to 65536 MiB")
     exe = Path(exe).absolute()

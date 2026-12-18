@@ -122,6 +122,18 @@ except MemoryError:
                 self.diagnostic("raise AssertionError()")
             api.return_value.Popen.assert_not_called()
 
+    def test_only_producers_can_opt_out_of_timeout(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
+            log = Path(tmp) / "export"
+            stdout = run_tool(log, Path(sys.executable), "-c", "print('done')", timeout=None)
+            self.assertEqual(stdout.strip(), "done")
+            self.assertIsNone(read(log / "result.json")["timeoutSeconds"])
+            with self.assertRaisesRegex(ValueError, "timeout"):
+                diagnose_tool(Path(sys.executable), "-c", "pass", timeout=None)
+            for invalid in (0, -1, float("inf"), float("nan")):
+                with self.assertRaisesRegex(ValueError, "timeout"):
+                    run_tool(log, Path(sys.executable), "-c", "pass", timeout=invalid)
+
     def test_exit_code_124_is_distinct_from_timeout(self):
         with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
             failed, hung = Path(tmp) / "failed", Path(tmp) / "hung"
