@@ -37,6 +37,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |
+| Verify or publish a Nexus release, plan a branch change or edit a mod page | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | [Executable inspection](executable-inspection.md) |
 | Repair a missing or invalid published binary, or change a toolchain | [Toolchain maintenance](toolchain-maintenance.md) |
 | Maintain UAssetAPI or UAssetGUI, or investigate a gap in Voyage Tools | [Optional fork maintenance](uasset.md) |

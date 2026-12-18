@@ -17,6 +17,7 @@ from .publish import publish
 from .release import Release, REPO
 from .targets import bind_file, targets_path
 from .test_planner import version
+from .verify import verify
 
 
 class Server:
@@ -29,13 +30,18 @@ class Server:
         self.available = False
         self.manifest_delay = 0
         self.dependencies = []
+        self.dlc = []
+        self.description = "[b]Example[/b]"
+        self.public_delay = 0
+        self.scans = []
 
     def open(self, request, timeout):
         url = urlsplit(request.full_url)
         path = url.path.removeprefix("/v3/")
         method = request.get_method()
         key = request.get_header("Apikey")
-        expected_key = "test" if url.hostname == "api.nexusmods.com" else None
+        signed = url.hostname == "api.nexusmods.com" and not path.startswith("games/")
+        expected_key = "test" if signed else None
         if key != expected_key:
             raise AssertionError("Incorrect API key scope")
         if method == "GET":
@@ -59,8 +65,20 @@ class Server:
         return response
 
     def read(self, path):
-        if path.endswith("/dependencies/ranges"):
-            return dict(dependency_definitions=[
+        if path == "games/thelastcaretaker/mods/42":
+            primary = next(v for chain in self.chains.values() for v in chain if v["is_primary"])
+            if self.public_delay:
+                self.public_delay -= 1
+                primary = version(8, "a", True)
+            return dict(data=dict(id="1", status="published", version=str(self.page),
+                                  description=self.description, main_file_version=primary))
+        if path == "mod-file-versions/110":
+            row = next(v for chain in self.chains.values() for v in chain if v["id"] == "110")
+            if self.scans:
+                row["security_scan_status"] = self.scans.pop(0)
+            return dict(data=row)
+        if path.endswith("/dependencies"):
+            return dict(dlc_dependency_definitions=self.dlc, dependency_definitions=[
                 dict(ranges=[dict(min_version=dict(id=r["min_version_id"]), max_version=None)
                              for r in d["ranges"]]) for d in self.dependencies])
         if path == "mods/1":
@@ -104,7 +122,7 @@ class Server:
                 response = dict(file=dict(id=fid), version=dict(id="110"))
             self.page = int(body["version"])
             row = version(self.page, fid, body["primary_mod_manager_download"])
-            row.update(name=body["name"], size_in_bytes=len(self.content),
+            row.update(name=body["name"], description=body["description"], size_in_bytes=len(self.content),
                        manifest_url="https://mod-file-manifests.nexusmods.com/manifest")
             self.chains[fid].append(row)
             return dict(data=response)
@@ -134,9 +152,9 @@ class PublicationRecovery(unittest.TestCase):
                                 b'[mods.Example]\r\ndependencies = []\r\npage = 42\r\nfiles = { 7 = "a" } # keep\r\n')
         self.journal = self.root / "Tmp/Nexus/Example.json"
 
-    def send(self, update=7):
+    def send(self, update=7, wait=0):
         target = self.target()
-        return publish(self.api, "1", self.release, target, 7, update, self.root)
+        return publish(self.api, "1", self.release, target, 7, update, self.root, wait=wait)
 
     def target(self):
         config = tomllib.loads(self.config.read_text())
@@ -194,6 +212,8 @@ class PublicationRecovery(unittest.TestCase):
         self.assertEqual(result["registered_update"], 8)
         self.assertEqual(result["primary_update"], 8)
         self.assertEqual(result["retire_updates"], [7])
+        self.assertEqual(result["action"], "review-files")
+        self.assertEqual(result["unexpected_files"], {"a": "9"})
         self.assertEqual(self.target()["files"], {"8": "b"})
         self.assertTrue(self.config.read_bytes().endswith(other))
         self.assertEqual(self.server.chains["a"][0]["category"], "main")
@@ -218,6 +238,8 @@ class PublicationRecovery(unittest.TestCase):
         result = self.send(8)
         self.assertEqual(result["registered_update"], 8)
         self.assertEqual(result["file_id"], "b")
+        self.assertEqual(result["public_primary_id"], "109")
+        self.assertEqual(result["action"], "verified")
         self.assertTrue(self.server.body["update_mod_version"])
         self.assertFalse(self.server.body["primary_mod_manager_download"])
         self.assertTrue(self.server.chains["a"][0]["is_primary"])
@@ -282,6 +304,72 @@ class PublicationRecovery(unittest.TestCase):
         writes = self.server.writes.copy()
         row["security_scan_status"] = "cleared"
         self.assertEqual(self.send(8)["action"], "verified")
+        self.assertEqual(self.server.writes, writes)
+
+    def test_wait_for_scan_then_public_primary_only_repeats_reads(self):
+        self.interrupt("mod-files/a/versions")
+        self.server.chains["a"][-1]["security_scan_status"] = "unverified"
+        self.server.scans = ["pending", "cleared"]
+        self.server.public_delay = 1
+        with patch("tools.nexus.verify.time.sleep") as sleep:
+            result = self.send(wait=90)
+        self.assertEqual(sleep.call_count, 3)
+        self.assertEqual(result["action"], "verified")
+        self.assertEqual(result["public_primary_id"], "110")
+        self.assertTrue(result["has_description"])
+        self.assertEqual(self.server.writes.count("mod-files/a/versions"), 1)
+        self.assertEqual(self.server.writes.count("mods/1/changelogs"), 1)
+
+    def test_public_timeout_and_read_only_resume(self):
+        self.server.public_delay = 2
+        with patch("tools.nexus.verify.time.monotonic", side_effect=[0, 0, 5]), \
+                patch("tools.nexus.verify.time.sleep") as sleep:
+            self.assertEqual(self.send(wait=5)["action"], "await-public")
+        sleep.assert_called_once_with(5)
+        self.assertFalse(self.journal.exists())
+        writes = self.server.writes.copy()
+        result = verify(self.api, "1", self.release, self.target(), 7, 0)
+        self.assertEqual(result["action"], "verified")
+        self.assertEqual(self.server.writes, writes)
+
+    def test_scan_timeout_then_status_waits_without_republishing(self):
+        self.interrupt("mod-files", 8)
+        self.server.chains["b"][0]["security_scan_status"] = "unverified"
+        self.server.scans = ["pending", "cleared"]
+        with patch("tools.nexus.verify.time.monotonic", side_effect=[0, 0, 10]), \
+                patch("tools.nexus.verify.time.sleep"):
+            result = self.send(8, wait=10)
+        self.assertEqual(result["action"], "await-scan")
+        self.assertEqual(result["scan"], "pending")
+        self.assertFalse(self.journal.exists())
+        writes = self.server.writes.copy()
+        with patch("tools.nexus.verify.time.sleep"):
+            final = verify(self.api, "1", self.release, self.target(), 7, 30)
+        self.assertEqual(final["action"], "verified")
+        self.assertEqual(final["public_primary_id"], "109")
+        self.assertEqual(final["version_id"], "110")
+        self.assertEqual(self.server.writes, writes)
+
+    def test_scan_quarantine_is_terminal(self):
+        self.interrupt("mod-files", 8)
+        self.server.chains["b"][0]["security_scan_status"] = "pending"
+        self.server.scans = ["quarantined"]
+        with patch("tools.nexus.verify.time.sleep") as sleep:
+            with self.assertRaisesRegex(ValueError, "quarantined"):
+                self.send(8, wait=30)
+        sleep.assert_called_once()
+        self.assertEqual(self.target()["files"]["8"], "b")
+
+    def test_status_checks_file_description_and_dlc_without_writes(self):
+        self.send()
+        writes = self.server.writes.copy()
+        row = self.server.chains["a"][-1]
+        for obj, key, value, error in [
+                (row, "description", "For Update 8", "file description"),
+                (self.server.__dict__, "dlc", [{"id": "1"}], "DLC")]:
+            with self.subTest(key=error), patch.dict(obj, {key: value}):
+                with self.assertRaisesRegex(ValueError, error):
+                    verify(self.api, "1", self.release, self.target(), 7, 0)
         self.assertEqual(self.server.writes, writes)
 
     def test_unresolved_file_creation(self):

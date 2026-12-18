@@ -31,7 +31,8 @@ request under the [commit rule](repository-hygiene-rule.md).
 
 ## Publish a prepared release
 
-Start the Nexus workflow only when the user separately requests publication.
+Start the [Nexus publication workflow](nexus-publication-knowledge.md#publish-a-retained-release)
+only when the user separately requests publication.
 Use the prepared release's retained ZIP, number and
 numbered changelog section. Compare the target with the public files on the
 mod's Nexus page and resolve any conflicting file identity before upload.

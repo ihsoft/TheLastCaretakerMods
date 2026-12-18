@@ -76,6 +76,7 @@ def plan(release, target, snapshot, archive, primary, update=None):
             raise ValueError(f"Different ZIP already published as V{n}")
         result.update(action="verified" if notes else "add-changelog", file_id=actual,
                       category=version["category"],
+                      primary_version_id=active[primaries[0]]["id"],
                       version_id=version["id"], sha256_match=True)
         if not retired and version["security_scan_status"] != "cleared":
             result["scan"] = version["security_scan_status"]

@@ -16,18 +16,25 @@ def requirements(config, mod):
     return result
 
 
+def definitions_for(api, path):
+    data = api.get(path)
+    if data["dlc_dependency_definitions"]:
+        raise ValueError("Unexpected DLC requirements on Nexus")
+    return data["dependency_definitions"]
+
+
 def check_dependencies(api, result, expected, *, write=False):
     result["dependencies"] = list(expected)
     if "version_id" not in result:
         return
-    path = f"mod-file-versions/{result['version_id']}/dependencies/ranges"
-    definitions = api.get(path)["dependency_definitions"]
+    path = f"mod-file-versions/{result['version_id']}/dependencies"
+    definitions = definitions_for(api, path)
     if not definitions and expected:
         if not write:
             result["action"] = "missing-dependencies"
             return
-        api.set_dependencies(path, [{"ranges": [v]} for v in expected.values()])
-        definitions = api.get(path)["dependency_definitions"]
+        api.set_dependencies(path + "/ranges", [{"ranges": [v]} for v in expected.values()])
+        definitions = definitions_for(api, path)
     # Every configured requirement is mandatory. Never flatten alternatives
     # or silently replace a different set already present on Nexus.
     actual = []

@@ -116,6 +116,7 @@ failure handling.
 | Validate or install a Python candidate | `python -m tools.voyage_tools.install` | [Python candidates](release-installation.md#python-candidates) |
 | Validate, install (including a complete packaged INI), or retain a release | `Install-VoyageRelease.ps1` | [Release installation](release-installation.md) |
 | Restore an interrupted installation | `Restore-VoyageReleaseInstallation.ps1` | [Release installation](release-installation.md) |
+| Verify or publish a retained Nexus release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | `Invoke-VoyageExecutableInspector.ps1` | [Executable inspection](executable-inspection.md) |
 | Diagnose one native instruction window | `Inspect-VoyageNativeMemberAccess.py` | [Executable inspection](executable-inspection.md) |
 | Bound a failing native process | `Invoke-VoyageBoundedTool.ps1` | [Toolchain validation](toolchain-validation.md) |

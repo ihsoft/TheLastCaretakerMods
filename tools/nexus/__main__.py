@@ -1,4 +1,4 @@
-"""Inspect and publish retained Nexus releases. Only publish performs writes."""
+"""Manage Nexus releases and pages. Only publish and page --apply write to Nexus."""
 
 import argparse
 import json
@@ -11,7 +11,9 @@ from .dependencies import check_dependencies, requirements
 from .planner import plan, transition
 from .publish import publish
 from .release import retained
+from .page import edit_page
 from .targets import targets_path
+from .verify import verify
 
 
 def run(args, config):
@@ -26,25 +28,31 @@ def run(args, config):
             if target["page"] not in owners:
                 raise ValueError("Not a published page owned by this account")
             mod_id = owners[target["page"]]
-            target = dict(target, requirements=requirements(config, mod),
-                          supported_updates=config["supported_updates"])
-            if args.command == "publish":
+            if args.command in ("publish", "plan", "status"):
+                target = dict(target, requirements=requirements(config, mod),
+                              supported_updates=config["supported_updates"])
+            if args.command == "page":
+                result = edit_page(api, mod_id, mod, target["page"], export=args.export,
+                                   draft=args.draft, apply=args.apply)
+            elif args.command == "publish":
                 release = retained(mod)
                 if release.number != args.version:
                     raise ValueError(f"Expected V{args.version}, retained V{release.number}")
-                result = publish(api, mod_id, release, target, primary, args.update)
+                result = publish(api, mod_id, release, target, primary, args.update, wait=args.wait)
+            elif args.command == "status":
+                result = verify(api, mod_id, retained(mod), target, primary, args.wait)
             else:
                 snapshot = api.snapshot(mod_id)
                 if args.command == "transition":
                     result = transition(target, snapshot, primary, args.to)
                 else:
-                    result = plan(retained(mod), target, snapshot, api.archive, primary,
-                                  getattr(args, "update", None))
+                    result = plan(retained(mod), target, snapshot, api.archive, primary, args.update)
                     check_dependencies(api, result, target["requirements"])
         except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
             result = dict(action="blocked", reason=str(exc))
             errors = True
-        if result["action"] in ("await-scan", "missing-dependencies", "review-files"):
+        if ((args.command in ("publish", "status") and result["action"] != "verified")
+                or result["action"] in ("await-scan", "missing-dependencies", "review-files")):
             errors = True
         print(json.dumps(dict(mod=mod, **result)), flush=True)
     return int(errors)
@@ -65,11 +73,24 @@ def main():
             ("status", "Compare the latest retained release with Nexus"),
             ("plan", "Preview publication of the retained ZIP"),
             ("publish", "Write one numbered release to Nexus or resume it"),
+            ("page", "Read page metadata or edit the summary and full BBCode description"),
             ("transition", "Preview manual primary switch and retirement on Nexus"),
         ):
             command = commands.add_parser(name, help=help_text)
             specific = name in ("plan", "publish")
-            command.add_argument("--mod", choices=list(config["mods"]), required=specific)
+            command.add_argument("--mod", choices=list(config["mods"]), required=specific or name == "page")
+            if name == "page":
+                selection = command.add_mutually_exclusive_group()
+                selection.add_argument("--export", type=Path, metavar="DIR",
+                                       help="Create a new draft with summary.txt, description.bbcode and original.json")
+                selection.add_argument("--from", dest="draft", type=Path, metavar="DIR",
+                                       help="Preview edits to summary.txt and description.bbcode")
+                command.add_argument("--apply", action="store_true",
+                                     help="Save only changed fields from --from DIR and verify them")
+            if name in ("publish", "status"):
+                command.add_argument("--wait", type=int, metavar="SECONDS",
+                                     default=300 if name == "publish" else 0,
+                                     help="Wait for scan and public primary per mod (default: %(default)s)")
             if name == "publish":
                 command.add_argument("--version", type=int, required=True,
                                      help="Exact reviewed release number")
@@ -79,6 +100,10 @@ def main():
             if name == "transition":
                 command.add_argument("--to", type=int, required=True, choices=updates[1:] or updates)
         args = parser.parse_args()
+        if args.command == "page" and args.apply and not args.draft:
+            parser.error("page --apply requires --from DIR")
+        if getattr(args, "wait", 0) < 0:
+            parser.error("--wait must be non-negative")
         if args.command in ("plan", "publish") and args.update is None:
             files = config["mods"][args.mod]["files"]
             if len(files) != 1:

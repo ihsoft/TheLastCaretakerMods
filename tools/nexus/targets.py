@@ -15,6 +15,12 @@ def targets_path(root=REPO):
     return root / "tools" / "nexus" / "targets.toml"
 
 
+def published_files(target, update, file_id):
+    files = {u: fid for u, fid in target["files"].items() if int(u) in target["supported_updates"]}
+    files[str(update)] = file_id
+    return files
+
+
 def bind_file(root, mod, target, update, file_id):
     # Different mods can publish concurrently but share one configuration.
     lock = try_lock(root / "Tmp" / "Nexus" / "targets.lock")
@@ -32,8 +38,7 @@ def bind_file(root, mod, target, update, file_id):
                 or updates != target["supported_updates"]):
             raise ValueError(f"Target changed for {mod} Update {update}")
         files = current["files"]
-        desired = {u: fid for u, fid in target["files"].items() if int(u) in updates}
-        desired[key] = file_id
+        desired = published_files(target, update, file_id)
         if files == desired:
             return
         if (files != target["files"] or files.get(key, file_id) != file_id

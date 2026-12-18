@@ -10,7 +10,8 @@ from tools.unreal_coordination import try_lock
 from tools.voyage_tools.paths import REPO
 from .planner import plan
 from .dependencies import check_dependencies
-from .targets import bind_file
+from .targets import bind_file, published_files
+from .verify import verify
 
 
 def checkpoint(path, state, **changes):
@@ -153,7 +154,7 @@ def execute(api, mod_id, release, target, primary, update, path):
     return result
 
 
-def publish(api, mod_id, release, target, primary, update, root=REPO):
+def publish(api, mod_id, release, target, primary, update, root=REPO, *, wait=300):
     folder = root / "Tmp" / "Nexus"
     folder.mkdir(parents=True, exist_ok=True)
     path = folder / f"{release.mod}.json"
@@ -172,4 +173,14 @@ def publish(api, mod_id, release, target, primary, update, root=REPO):
             if path.exists():
                 raise ValueError(f"{exc}. Recovery state: {path}") from exc
             raise
-        return result
+        # The writes are resolved. A timeout or failed public check only needs status.
+        files = published_files(target, update, result["file_id"])
+        try:
+            final = verify(api, mod_id, release, dict(target, files=files), primary, wait, result)
+        except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"Nexus version {result['version_id']} recorded. "
+                             f"Recheck with status --mod {release.mod}: {exc}") from exc
+        for key in ("registered_update", "retire_updates"):
+            if key in result:
+                final[key] = result[key]
+        return final

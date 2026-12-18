@@ -1,12 +1,100 @@
-# Nexus publication workflow (observed UI; recheck when changed)
+# Nexus releases and mod pages
 
-Use this guide when the user explicitly asks for Nexus publication.
-The [release workflow](release-and-installation-rule.md) owns release-number
-selection, supported Updates, the exact retained ZIP, changelog, and local
-retention. Complete those prerequisites before uploading; a local build or
-completed upload does not itself establish publication.
+Use the [Python CLI](../tools/nexus/__main__.py) from the repository root
+for published pages owned by the account and listed in
+[targets.toml](../tools/nexus/targets.toml). Only `publish` and `page --apply`
+change Nexus. Use each only for the release or page edit the user requested.
+Page edits are independent of file publication.
 
-## Prepare the page and file
+Pass a plain text file containing the personal API key before the subcommand.
+Keep the key outside the repository and out of command arguments and logs.
+Replace angle-bracket placeholders, including `<mod>` with the configured
+repository name. Each output line is JSON for one mod.
+
+## Check published releases
+
+```text
+python -B -m tools.nexus --key-file <path> status
+python -B -m tools.nexus --key-file <path> status --mod <mod> --wait 300
+```
+
+Omit `--mod` to check all configured mods. `verified` covers the latest
+retained ZIP against the Nexus archive, page version, changelog, requirements,
+scan state, active files and the primary shown without credentials.
+The latest release can be an alternative, or even archived after a branch
+closes. Compare `public_primary_id` with `primary_version_id`, not necessarily
+with `version_id`. This check does not download every alternative or prove
+game compatibility. `has_description` reports whether public page text exists.
+
+## Publish a retained release
+
+Follow the [release rule](release-and-installation-rule.md#publish-a-prepared-release)
+for the exact ZIP, release number, changelog, active Updates and branch choice.
+The CLI accepts single-part uploads up to 100 MiB. Configure each mod's
+`dependencies` explicitly, using the named version ranges in `targets.toml`.
+Use an empty list for a mod with no requirements.
+
+```text
+python -B -m tools.nexus --key-file <path> plan --mod <mod> --update <update>
+python -B -m tools.nexus --key-file <path> publish --mod <mod> --version <number> --update <update>
+```
+
+Review the planned action, primary flag, target Update and requirements.
+`--version` is the retained release number as an integer. Omit `--update`
+only for a sole supported existing branch. A `new-version` requests archival
+of the predecessor in that chain. A `new-file` starts a separate chain.
+The CLI records its ID automatically. Review the resulting per-mod
+`files` change with the release. Other mods keep their own bindings.
+
+For a standalone branch change, `transition --mod <mod> --to <update>`
+only lists manual steps. Preserve the global page version when promoting
+an older release. Check both files before a switch. Removing an Update
+from the configuration cannot archive its file on Nexus.
+
+### Interpret the result
+
+For `publish` and `status`, check each action and the exit code. Both return
+nonzero when any selected mod needs attention. A nonzero exit after upload
+can mean the file already exists.
+
+| Result | Next action |
+| --- | --- |
+| `await-scan` or `await-public` | Run `status --mod <mod> --wait 300` to resume checking without another write. `--wait` sets the polling budget in seconds per mod, defaulting to 300 for publication and 0 for status. |
+| `review-files` | Inspect `unexpected_files` against the intended active branches. Confirm any manual archival with another status check. |
+| `missing-dependencies` or `add-changelog` | Check the configured ranges or numbered notes before resuming the authorized publication. Conflicting requirements and unexpected DLC need review. |
+| `blocked` | Read the reason. Resolve ownership, target, file identity or other reported conflicts before retrying. |
+
+If a write leaves `Tmp/Nexus/<mod>.json`, keep this recovery file and
+the exact release inputs. Resume the same authorized `publish` command
+with the same arguments. If the outcome is still uncertain, inspect the
+remote file and notes. Never delete the checkpoint to force another upload.
+
+## Edit page text
+
+```text
+python -B -m tools.nexus --key-file <path> page --mod <mod>
+python -B -m tools.nexus --key-file <path> page --mod <mod> --export Tmp/Nexus/<draft>
+python -B -m tools.nexus --key-file <path> page --mod <mod> --from Tmp/Nexus/<draft>
+python -B -m tools.nexus --key-file <path> page --mod <mod> --from Tmp/Nexus/<draft> --apply
+```
+
+The first command shows current metadata. Export to a new temporary
+directory. Edit `summary.txt` or `description.bbcode` in UTF-8. The summary
+allows up to 350 characters after whitespace normalization. Use ordinary
+line breaks in the full BBCode description. Neither field can be cleared.
+Leave `original.json` intact as the comparison baseline. The name, category
+and tags are read-only in this CLI.
+
+Review the diff from `--from` before applying. Only changed text fields
+are sent. `unchanged` skips the write and `updated` confirms the saved text
+by reading it back. If the same field changed remotely, export a fresh
+draft and merge the edits. If a write cannot be confirmed, read the live
+page before retrying. Keep the draft until the edit is verified.
+
+## Manual page preparation
+
+The CLI does not create a mod page. When using the site for a separately
+requested manual operation, recheck the current controls.
 
 1. Determine whether the mod already has a Nexus page. A repository
    `version.txt` value of `0` does not answer that question. Compare the proposed

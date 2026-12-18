@@ -58,6 +58,20 @@ class Nexus:
     def get(self, path):
         return self.read("https://api.nexusmods.com/v3/" + path, {"apikey": self.key})
 
+    def public_page(self, page):
+        url = f"https://api.nexusmods.com/v3/games/thelastcaretaker/mods/{page}"
+        return self.read(url, {})["data"]
+
+    def update_page(self, mod_id, fields):
+        if not fields or fields.keys() - {"summary", "description"}:
+            raise ValueError("Only summary and description can be edited")
+        request = Request(f"https://api.nexusmods.com/v3/mods/{mod_id}", method="PATCH",
+                          headers={"apikey": self.key, "Content-Type": "application/json"},
+                          data=json.dumps(fields).encode())
+        with self.http.open(request, timeout=30) as response:
+            if response.status != 204:
+                raise ValueError(f"Unexpected page response: {response.status}")
+
     def post(self, path, payload):
         request = Request("https://api.nexusmods.com/v3/" + path,
                           data=json.dumps(payload).encode(), method="POST",
