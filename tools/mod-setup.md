@@ -167,12 +167,10 @@ made fatal by this check. The diagnostic identifies the failing asset/dependency
 and log location. Fix the dependency or source, then build a fresh candidate;
 never package a stage left by a failed operation.
 
-For a required cooked-format conversion, call `Invoke-VoyageModCookAssets`,
-apply the [shared DataAsset conversion](data-asset-conversion.md) under the
-mod's serialization contract when its supported boundary fits, then call
-`New-VoyageModContainer` with the same inventory. Do not copy cook or container
-orchestration into that converter. The container output must be a fresh directory
-separate from the stage, both under `Tmp/<Mod>/`.
+Set serialization during cook. When running separate cook and packaging
+steps, pass the same inventory to `Invoke-VoyageModCookAssets` and
+`New-VoyageModContainer`. Use a fresh container output directory separate
+from the stage, both under `Tmp/<Mod>/`.
 
 Supply `GameRoot` when packaging needs the installed game's script-object table.
 The container stage extracts only metadata from `global.utoc` with assets and

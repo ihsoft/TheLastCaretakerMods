@@ -17,8 +17,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Select a part of an external mesh by a local plane before import | [GLB selection](glb-tools.md#select-whole-triangles) |
 | Keep a cooked game Blueprint as a parent, preserve placed instances or generate editor declarations | [Cooked Blueprint inheritance](release-build.md#inheriting-a-cooked-game-blueprint) |
 | Import a stock DataAsset, redirect a soft reference or an enum-keyed map entry, or refresh VoyageItem declarations | [DataAsset imports](release-build.md#importing-editable-stock-dataassets) |
-| Refresh or validate a supported VoyageItem DataAsset with a PowerShell patch recipe | [VoyageItem project updates](voyage-item-patch.md) |
-| Read native project DataAssets for conversion or convert their fresh cooked serialization | [DataAsset conversion](data-asset-conversion.md) |
+| Read native project DataAssets and their owned objects through Unreal | [Native DataAsset readback](data-asset-readback.md) |
 | Pack a plugin registry or other explicitly mapped extra files into a PAK | [Additional-file PAK](pak-files.md) |
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
@@ -33,7 +32,6 @@ including when a guide shows an older direct `.ps1` invocation.
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
 | Regenerate a project mesh on game updates or validate a packed Nanite mesh | [StaticMeshes in Python builds](release-build.md#derived-staticmeshes) |
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |
-| Generate a standalone asset registry from cooked asset JSON | [Asset registry](asset-registry.md) |
 | Supply missing primary asset defaults for a reviewed game build | [Primary asset profile](mappings.md#primary-asset-profile) |
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |

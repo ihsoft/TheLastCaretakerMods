@@ -1,9 +1,6 @@
 """Parameter and representation boundaries that can silently select or preserve the wrong data."""
-import copy
 import json
 from pathlib import Path
-import subprocess
-import sys
 import tempfile
 import unittest
 
@@ -64,47 +61,6 @@ class PackagingTests(unittest.TestCase):
                 with self.assertRaises(ValueError):
                     verify(output, log)
                 self.assertTrue(readback.exists())
-
-    def codec(self, mode, source, **options):
-        args = [sys.executable, '-B', str(Path(__file__).with_name('data_asset.py')), mode,
-                '--package', '/Game/Example/Item', '--class', '/Script/Example.Item', '--source']
-        path = self.root / 'source.json'
-        path.write_text(json.dumps(source), encoding='utf-8')
-        output = self.root / ('result-' + str(len(list(self.root.glob('result-*')))) + '.json')
-        args += [str(path), '--output', str(output)]
-        for name, data in options.items():
-            path = self.root / (name + '.json')
-            path.write_text(json.dumps(data), encoding='utf-8')
-            args += ['--' + name, str(path)]
-        result = subprocess.run(args, capture_output=True, text=True)
-        return result, output
-
-    def test_conversion_preserves_payload_and_rejects_wrong_identity(self):
-        asset = {'FolderName': '/Game/Example/Item', 'HasUnversionedProperties': False, 'PackageFlags': 'PKG_Cooked',
-                 'Imports': [{'OuterIndex': 0, 'ObjectName': '/Script/Example', 'PackageName': 'original'},
-                             {'OuterIndex': -1, 'ObjectName': 'Item', 'PackageName': 'original'}],
-                 'Exports': [{'OuterIndex': 0, 'ClassIndex': -2, 'ObjectName': 'Item',
-                              'Data': [{'$type': 'UAssetAPI.EnumPropertyData', 'Name': 'Mode',
-                                        'EnumType': 'EMode', 'Value': 'EMode::Ready'}]}]}
-        contract = {'IsUnversioned': True, 'LegacyFileVersion': -9, 'ObjectVersion': 'version',
-                    'ObjectVersionUE5': 'version', 'FileVersionLicenseeUE': 0, 'CustomVersionContainer': [],
-                    'PackageFlags': 'PKG_Cooked', 'HasUnversionedProperties': True, 'CustomSerializationFlags': 'None'}
-        result, output = self.codec('convert', asset, contract=contract)
-        self.assertEqual(result.returncode, 0, result.stderr)
-        converted = json.loads(output.read_text())
-        self.assertEqual(converted['Exports'][0]['Data'][0]['Value'], 'Ready')
-        self.assertEqual(converted['Imports'][1]['PackageName'], 'None')
-        self.assertEqual(converted['FolderName'], asset['FolderName'])
-        wrong = copy.deepcopy(asset)
-        wrong['Imports'][1]['ObjectName'] = 'OtherClass'
-        result, output = self.codec('convert', wrong, contract=contract)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(output.exists())
-        wrong = copy.deepcopy(asset)
-        wrong['FolderName'] = '/Game/Other/Item'
-        result, output = self.codec('convert', wrong, contract=contract)
-        self.assertNotEqual(result.returncode, 0)
-        self.assertFalse(output.exists())
 
 
 if __name__ == '__main__':

@@ -12,8 +12,6 @@ failure handling.
 | Import a complete rigid GLB hierarchy as project resources and an Actor Blueprint | `Import-UnrealGlb.ps1` | [GLB model import](unreal-glb-import.md) |
 | Check GLB import request boundaries and coordinate conversion without Unreal | `UnrealGlbImport/test_import.py` | [Importer checks](unreal-glb-import.md#tool-maintenance-checks) |
 | Check resource request boundaries and optional editor import/export integration | `UnrealResources/test_resources.py` | [Resource tool checks](unreal-resources.md#tool-maintenance-checks) |
-| Refresh a supported project VoyageItem from current game data and an asset/patch recipe | `Update-VoyageItemAsset.ps1` | [VoyageItem project updates](voyage-item-patch.md) |
-| Validate a cooked/re-extracted VoyageItem against its original and recipe | `Test-VoyageItemPatch.ps1` | [VoyageItem project updates](voyage-item-patch.md) |
 | Import/export Blueprint text or discover operations | `BlueprintText/Invoke-BlueprintText.ps1` | [BlueprintText](blueprint-text.md) |
 | Operate a Blueprint JSON workspace in an existing project | `BlueprintText/Invoke-BlueprintWorkspace.ps1` | [Blueprint workspace](blueprint-workspace.md) |
 | Review two Git revisions of saved Blueprint/DataAsset assets | `BlueprintText/Compare-BlueprintAssetRevisions.ps1` | [Git asset review](blueprint-workspace.md#compare-native-asset-revisions) |
@@ -96,9 +94,7 @@ failure handling.
 | Rebuild optional live verification tools | `build_jmap.py` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
 | Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
-| Build a standalone asset registry from cooked asset JSON | `New-VoyageAssetRegistry.ps1` | [Asset registry](asset-registry.md) |
-| Convert fresh cooked native DataAssets under a consumer-owned serialization contract | `Convert-VoyageDataAsset.ps1` | [DataAsset conversion](data-asset-conversion.md) |
-| Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-conversion.md#native-readback) |
+| Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
 | Prepare the managed writer for custom cooked edits | `python -m tools.voyage_tools.prepare uassetapi` | [Optional managed writer](toolchain-maintenance.md#optional-managed-writer) |
