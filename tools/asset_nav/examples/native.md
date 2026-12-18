@@ -110,7 +110,8 @@ python -m tools.asset_nav function-usage BP_FillTasks ExecuteMacro --project Mor
   reachable statements for that event. Follow [effects](values.md) for
   changes through Blueprint helpers.
 
-Each result group has its own `--limit` (default 20). For `ambiguous` or
+Each result group has its own [result limit](../maintenance.md#result-limits).
+For `ambiguous` or
 `no-declaration`, inspect the lineage and narrow the owner. `observedCalls`
 preserves explicit script references when a registration is missing.
 Use `callers FUNCTION` for a broader search including unresolved names.

@@ -1,10 +1,7 @@
 """Shared evidence handling for owner-scoped usage queries."""
 
 from . import behavior, logic, native
-
-
-def page(items, limit):
-    return dict(results=items[:limit], total=len(items), truncated=len(items) > limit)
+from .selection import page
 
 
 def operations(db, filters, params):

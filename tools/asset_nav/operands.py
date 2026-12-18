@@ -4,6 +4,7 @@ from collections import Counter
 
 from . import call_sites, calls, control, native as asset_native, values as asset_values
 from .graph import package_key
+from .selection import PackagePage
 
 
 ACTIONS = {"arguments": "Map incoming Blueprint calls to parameters and output destinations",
@@ -48,6 +49,13 @@ def incoming(graph, target, skipped, caller_package=None, caller_name=None):
             skipped["other-implementation" if dest else match] += 1
             continue
         yield caller, dict(field=field, statement=pc, token=token), match, dest
+
+
+def incoming_page(graph, target, skipped, limit, owners, *filters):
+    hits = PackagePage(limit, owners)
+    for hit in incoming(graph, target, skipped, *filters):
+        hits.add(hit[0].package, hit)
+    return hits.result()
 
 
 def map_operands(trace, site, signature, selected, depth):
@@ -150,15 +158,13 @@ def query(db, args, game, source):
             return _local(asset_values.Trace(graph, target, native), args, result, selected, limit)
         if args.at is not None or target.entry is not None:
             raise ValueError("Use --at and --entry for local definitions. Input parameters show incoming calls.")
-    skipped, rows, total = Counter(), [], 0
+    skipped, rows = Counter(), []
     trace = None
-    for caller, site, match, _ in incoming(graph, target, skipped, args.caller_package, args.caller):
-        total += 1
-        if total > limit:
-            continue
+    hits = incoming_page(graph, target, skipped, limit, (source or {}).get("modOwners"), args.caller_package, args.caller)
+    for caller, site, match, _ in hits.pop("results"):
         if trace is None or trace.fn != caller:
             trace = asset_values.Trace(graph, caller, native)
         rows.append(dict(caller=caller.describe(), site=site, match=match,
                          control=trace.control(site["statement"], args.depth),
                          **map_operands(trace, site, signature, selected, args.depth)))
-    return dict(result, mode="incoming", total=total, results=rows, truncated=total > limit, skipped=dict(skipped))
+    return dict(result, mode="incoming", **hits, results=rows, skipped=dict(skipped))

@@ -49,6 +49,17 @@ class McpTests(unittest.TestCase):
         self.assertEqual(tools["users"]["properties"]["depth"]["minimum"], 1)
         self.assertIn(0, tools["compare"]["properties"]["depth"]["enum"])
 
+    def test_short_page_default_matches_discovery_and_respects_explicit_limit(self):
+        schemas = {t["name"]: t["inputSchema"] for t in mcp_tools.tools()}
+        with patch.object(shared, "execute", return_value={}) as run:
+            for name in mcp_tools._SHORT_PAGES:
+                default = schemas[name]["properties"]["limit"]["default"]
+                mcp_tools.call(name, {}, None)
+                self.assertEqual(run.call_args.args[0]["limit"], default)
+                mcp_tools.call(name, {"limit": 27}, None)
+                self.assertEqual(run.call_args.args[0]["limit"], 27)
+        self.assertNotIn("default", describe()["bindings"]["parameters"]["limit"])
+
     def test_cross_references_use_published_mcp_names(self):
         descriptions = {t["name"]: t["description"] for t in mcp_tools.tools()}
         self.assertLessEqual(mcp_tools._HINTS.keys(), descriptions.keys())

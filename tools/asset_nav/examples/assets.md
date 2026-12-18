@@ -62,7 +62,11 @@ python -m tools.asset_nav search bShowAllTasks --value false --type BP_VoyageTas
 
 - `objects` lists readable exports. Select one for `props` or `get` by
   zero-based `--export`, exact `--object` name or `--cdo` (class default
-  object). Ambiguous selections require a more specific selector.
+  object). An ambiguous selection shows up to five candidate export numbers,
+  names and types. For identically named widget slots, compare the local
+  `Content` references. A saved project can contain both the editor widget
+  tree and the generated class tree. Pass the chosen number as `--export N`
+  or MCP `export`. Recheck the number in each package or build.
 - `props` lists visible top-level fields. `get` returns declarations nearest
   first. Each `depth` indexes the `chain` of objects starting with the
   selected export. Check `found` and `stoppedAt` before interpreting absence.

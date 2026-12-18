@@ -8,6 +8,8 @@ from pathlib import Path
 import re
 import tempfile
 
+from .selection import PackagePage
+
 
 TYPED_PATH = re.compile(r"[\w.]+\'(/[^']+)\'")
 KINDS = ("object", "soft", "typed", "table", "import", "soft-path")
@@ -82,8 +84,9 @@ def package_key(db, name):
     if not rows:
         raise ValueError(f"Unknown package {name!r}. Use find to search for a fragment.")
     if len(rows) != 1:
-        raise ValueError(f"Ambiguous package {name!r}. Use a full name. Matches include "
-                         + ", ".join(row[1] for row in rows[:5]))
+        raise ValueError(f"Ambiguous package {name!r}: {len(rows)} matches. Use a full package path. "
+                         + ", ".join(row[1] for row in rows[:5])
+                         + (f" (+{len(rows) - 5} more, use find)" if len(rows) > 5 else ""))
     return rows[0]
 
 
@@ -110,11 +113,11 @@ def _hop(db, source, target, count, witness):
                 occurrences=count, example=_evidence(db, witness))
 
 
-def _walk(db, start, reverse, goal, depth, kind, limit):
+def _walk(db, start, reverse, goal, depth, kind, limit, owners):
     queue = deque([(start, 0)])
     seen = {start[0]}
     previous = {}
-    results = []
+    hits = PackagePage(limit, owners)
     while queue:
         node, distance = queue.popleft()
         if goal and node == goal:
@@ -134,27 +137,31 @@ def _walk(db, start, reverse, goal, depth, kind, limit):
             queue.append((other, distance + 1))
             if goal:
                 previous[other] = node, count, witness
-            elif len(results) < limit:
+            else:
                 source, target = (other, node) if reverse else (node, other)
-                results.append(dict(depth=distance + 1, **_hop(db, source, target, count, witness)))
+                hits.add(name, (distance + 1, source, target, count, witness))
     if goal:
         return dict(found=False, hops=[])
-    return dict(total=len(seen) - 1, results=results, truncated=len(seen) - 1 > len(results))
+    result = hits.result()
+    result["results"] = [dict(depth=d, **_hop(db, src, dst, count, witness))
+                         for d, src, dst, count, witness in result["results"]]
+    return result
 
 
-def query(db, action, names, *, depth=1, kind=None, limit=20):
+def query(db, action, names, *, depth=1, kind=None, limit=20, owners=None):
     if action == "find":
-        rows = db.execute("""SELECT name,status FROM packages
-                             WHERE instr(lower(name),lower(?))>0 ORDER BY name""", names).fetchall()
-        return dict(total=len(rows), truncated=len(rows) > limit,
-                    results=[dict(name=name, status=status) for name, status in rows[:limit]])
+        hits = PackagePage(limit, owners)
+        for name, status in db.execute("""SELECT name,status FROM packages
+                WHERE instr(lower(name),lower(?))>0 ORDER BY name""", names):
+            hits.add(name, dict(name=name, status=status))
+        return hits.result()
     start = package_key(db, names[0])
     goal = package_key(db, names[1]) if len(names) == 2 else None
     info = dict(package=start[1], status=start[2])
     if goal:
         info.update(destination=goal[1], destinationStatus=goal[2])
     if action in ("refs", "users", "path"):
-        return dict(**info, depth=depth, **_walk(db, start, action == "users", goal, depth, kind, limit))
+        return dict(**info, depth=depth, **_walk(db, start, action == "users", goal, depth, kind, limit, owners))
     if goal:
         rows = db.execute("SELECT rowid FROM refs WHERE src=? AND target=? ORDER BY ordinal,field",
                           (start[0], goal[1]))

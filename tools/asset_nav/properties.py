@@ -5,6 +5,7 @@ import json
 import re
 
 from .graph import package_key
+from .selection import PackagePage
 
 
 def create(db):
@@ -228,7 +229,7 @@ def _literal(value):
     return json.loads(value, parse_int=Decimal, parse_float=Decimal)
 
 
-def _search(db, field, typ, value, local, overrides, limit, full):
+def _search(db, field, typ, value, local, overrides, limit, full, owners):
     # Propagate each declaration through descendants until another local
     # value shadows it. UNION also bounds cycles. Filter values afterwards
     # so a non-matching override cannot expose a matching ancestor.
@@ -267,25 +268,36 @@ def _search(db, field, typ, value, local, overrides, limit, full):
     JOIN objects d ON d.id=h.origin JOIN packages base ON base.id=d.src
     JOIN bases b ON b.child=h.child LEFT JOIN hits shadow ON shadow.child=b.parent
     WHERE {where} ORDER BY p.name,o.ordinal""", parameters)
-    results = []
-    total = 0
+    hits = PackagePage(limit, owners)
     for row in rows:
-        total += 1
-        if len(results) < limit:
-            raw, = db.execute("SELECT value FROM properties WHERE owner=? AND key=?", (row[9], root)).fetchone()
-            results.append(dict(**_describe(row[:5]), source=row[5], sourceOrdinal=row[6],
-                                origin=_origin(not row[7], row[8]),
-                                **_display(_nested(raw, parts), full)))
-    return dict(field=field, total=total, truncated=total > len(results), results=results)
+        hits.add(row[0], row)
+    result = hits.result()
+    results = []
+    for row in result["results"]:
+        raw, = db.execute("SELECT value FROM properties WHERE owner=? AND key=?", (row[9], root)).fetchone()
+        results.append(dict(**_describe(row[:5]), source=row[5], sourceOrdinal=row[6],
+                            origin=_origin(not row[7], row[8]), **_display(_nested(raw, parts), full)))
+    return dict(result, field=field, results=results)
 
 
-def query(db, args):
+def _export_hint(db, row):
+    key, _, ordinal, name, typ, default = row
+    label = f"#{ordinal} {name} ({typ})" + (" CDO" if default else "")
+    # Saved UMG assets can have identically named slots in two widget trees.
+    content = db.execute("""SELECT json_extract(value,'$.ObjectName') FROM properties
+                            WHERE owner=? AND key='Content'""", (key,)).fetchone()
+    if content and isinstance(content[0], str):
+        label += f" Content={content[0][:160]}"
+    return label
+
+
+def query(db, args, *, owners=None):
     limit = args.limit or 20
     if db.execute("SELECT 1 FROM packages WHERE indexed=0 LIMIT 1").fetchone() or not db.execute(
             "SELECT 1 FROM bases LIMIT 1").fetchone():
         raise ValueError("Property indexing is unfinished. Resume the build or inspect the asset directly.")
     if args.action == "search":
-        return _search(db, args.names[0], args.type, args.value, args.local, args.overrides, limit, args.full)
+        return _search(db, args.names[0], args.type, args.value, args.local, args.overrides, limit, args.full, owners)
     src, package, status = package_key(db, args.names[0])
     rows = db.execute("""SELECT o.id,p.name,o.ordinal,o.name,o.type,o.is_default
                          FROM objects o JOIN packages p ON o.src=p.id
@@ -298,7 +310,11 @@ def query(db, args):
         return dict(**info, total=len(matches), truncated=len(matches) > limit,
                     results=[_describe(r[1:]) for r in matches[:limit]])
     if len(matches) != 1:
+        examples = "; ".join(_export_hint(db, row) for row in matches[:5])
+        if len(matches) > 5:
+            examples += f" (+{len(matches) - 5} more)"
         raise ValueError(f"{len(matches)} matching readable exports in {package} ({status}). "
-                         "Use objects, then choose --export, --object or --cdo.")
+                         + (f"{examples}. Choose --export N (MCP: export=N), or narrow with objects."
+                            if matches else "Use objects to check names, types and export numbers."))
     field = args.names[1] if args.action == "get" else None
     return dict(**info, **_lookup(db, matches[0][0], field, limit, args.full))

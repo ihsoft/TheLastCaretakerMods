@@ -2,6 +2,7 @@
 
 from . import blueprint_delegates, call_sites, calls, kismet, values
 from .graph import package_key
+from .selection import PackagePage
 
 
 ACTIONS = {"calltree": "Trace Blueprint calls from a receiver and function",
@@ -126,23 +127,17 @@ def arguments(command):
                            help="follow delegate arguments across this many Blueprint calls (0 for local only)")
 
 
-def _results(cursor, limit, resolver=None, target=None):
+def _results(cursor, limit, resolver=None, target=None, owners=None):
     keys = [c[0] for c in cursor.description]
-    rows = []
-    total = 0
+    hits = PackagePage(limit, owners)
     for row in cursor:
-        if resolver is None and total >= limit:
-            total += 1
-            continue
         item = dict(zip(keys, row))
         key = item.pop("object_id", None)
         if resolver and item["kind"] in ("subscribe", "unsubscribe") and not item["handler"]:
             if not resolver.expand(item, key, target, limit):
                 continue
-        total += 1
-        if total <= limit:
-            rows.append(item)
-    result = dict(total=total, truncated=total > limit, results=rows)
+        hits.add(item.get("package"), item)
+    result = hits.result()
     if resolver and resolver.limited:
         result.update(truncated=True, propagationLimitReached=True)
     return result
@@ -155,7 +150,7 @@ def operation_rows(db, filters, params):
         WHERE {' AND '.join(filters)} ORDER BY p.name,o.ordinal,a.rowid""", params)
 
 
-def query(db, args):
+def query(db, args, *, owners=None):
     if db.execute("SELECT 1 FROM packages WHERE indexed=0 LIMIT 1").fetchone():
         raise ValueError("Logic indexing is unfinished. Resume the build or inspect the export directly.")
     action, limit = args.action, args.limit or 20
@@ -198,4 +193,4 @@ def query(db, args):
         filters.append("a.kind=?")
         params.append(KINDS[action])
     rows = operation_rows(db, filters, params)
-    return dict(**info, **_results(rows, limit, resolver, args.names[0]))
+    return dict(**info, **_results(rows, limit, resolver, args.names[0], None if local else owners))

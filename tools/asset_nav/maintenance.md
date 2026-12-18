@@ -2,6 +2,22 @@
 
 [AssetNav query index](AGENTS.md)
 
+## Maintenance policy
+
+AssetNav is in maintenance mode. Prioritize incorrect answers, missing
+evidence that affects a mod decision, compatibility after game or reader
+updates, and recurring problems with discovery or result size. Start with
+the smallest reproducible query, its Steam build and the selected project
+or cooked mod. Check coverage and compare the result with the underlying
+asset or registration before changing the analysis.
+
+Extend the tool when a concrete mod task justifies it. Follow the
+[validation guidance](#validation) and keep static evidence separate from
+runtime observations. After a game update, use the [comparison workflow](examples/updates.md#compare-steam-builds)
+before deciding which readers or queries need attention.
+
+## Implementation
+
 | Responsibility | Owner |
 | --- | --- |
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](../voyage_tools/inspection.py) |
@@ -13,6 +29,7 @@
 | Local query workers, process lifetime and shutdown | [server.py](server.py) |
 | Query definitions, typed input and discovery | [operations.py](operations.py) |
 | Shared query execution and snapshot selection | [queries.py](queries.py) |
+| Bounded pages and priority for selected packages | [selection.py](selection.py) |
 | On-demand refresh, writer coordination and input rechecks | [refresh.py](refresh.py) |
 | Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
@@ -87,6 +104,27 @@ fresh session in the same checkout has all tools. Distinguish two outcomes.
 After either operation, repeat the MCP call in the affected chat. Record
 whether the original session stayed loaded. A successful CLI query or a
 tool listing alone cannot verify recovery.
+
+## Result limits
+
+The MCP tools `bindings`, `callers`, `reads`, `writes`, `arguments`, `effects`,
+`field_usage`, `function_usage` and `event_usage` default to five rows per
+group. Use `limit: 20` to request the usual CLI and Python page size. A
+row can contain nested evidence. Check truncation at each level.
+
+For combined queries, `selectedTotal` counts matches from selected packages
+within a group. These matches precede stock rows, preserving order within
+each group. `total` covers both sources. A selected package can shadow a
+stock package, so query stock separately to inspect the original.
+
+- `find`, `users` and `refs` rank the package found. Compare `depth` for
+  graph distance. The shortest path and its hop order stay unchanged.
+- `search` ranks the package containing the object, even for an inherited
+  value. For code, the operation or incoming caller determines the package.
+  Check this distinction when a mod passes a handler to a stock helper.
+- Blueprint lookups and the three usage queries apply priority to
+  cross-package matches. Local statement order, call chains, native
+  evidence and template chains retain their original order.
 
 ## Python queries
 

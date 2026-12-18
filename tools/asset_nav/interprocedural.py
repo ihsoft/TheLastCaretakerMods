@@ -49,8 +49,9 @@ def _persistent(trace, site, dest):
 
 
 class Analysis:
-    def __init__(self, graph, native, args):
+    def __init__(self, graph, native, args, owners=None):
         self.graph, self.native, self.args = graph, native, args
+        self.owners = owners
         self.limit = args.limit or 20
         self.cache = {}
         self.joins = set()
@@ -202,12 +203,10 @@ class Analysis:
     def incoming(self, frame, param, root=False):
         trace = frame.trace
         filters = (self.args.caller_package, self.args.caller) if root else ()
-        rows, total = [], 0
-        for caller, site, match, _ in operands.incoming(self.graph, trace.fn, self.skipped, *filters):
-            total += 1
-            if len(rows) >= self.limit:
-                self.truncated = True
-                continue
+        hits = operands.incoming_page(self.graph, trace.fn, self.skipped, self.limit, self.owners, *filters)
+        self.truncated |= hits["truncated"]
+        rows = []
+        for caller, site, match, _ in hits.pop("results"):
             row = dict(caller=caller.describe(), site=site, match=match)
             rows.append(row)
             if caller in frame.active or len(frame.active) > self.args.hops or self.remaining <= 0:
@@ -232,9 +231,9 @@ class Analysis:
             source = conditions.operand_source(value)
             if source["kind"] == "parameter" and source.get("direction") == "in":
                 row["forwarded"] = self.incoming(parent, parent.trace.params[source["name"]])
-        if not total:
+        if not hits["total"]:
             self.stop("no-caller")
-        return dict(total=total, results=rows, truncated=total > len(rows))
+        return dict(hits, results=rows)
 
     def origins(self, root):
         args, trace = self.args, root.trace
@@ -330,7 +329,7 @@ class Analysis:
 
 def query(db, args, game, source):
     graph, target, native, result = operands.prepare(db, args, game, source)
-    analysis = Analysis(graph, native, args)
+    analysis = Analysis(graph, native, args, (source or {}).get("modOwners"))
     root = Frame(analysis.trace(target), {}, (target,), {})
     if target.name.startswith("ExecuteUbergraph_") and target.entry is None:
         raise ValueError("Select an ExecuteUbergraph event with --entry")

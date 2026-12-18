@@ -23,7 +23,12 @@ The CLI starts a [shared local server](catalog.md#shared-query-server) on demand
 Use `server status` to check active requests. In a restricted shell, use
 `python -m tools.asset_nav --direct QUERY ...` to run with the same freshness checks.
 
-Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
+In combined lookups, `selectedTotal` counts matching rows from selected
+projects or mods before limiting. Those rows come first. Check `total` and
+`truncated` before ruling out stock sites. Some [MCP queries](maintenance.md#result-limits)
+start with five rows per group. Increase `limit` or narrow the source package.
+
+Check coverage, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
 and relevant code. No rebuild is required for research. Verify runtime behavior separately.
 The historical mods named in the [repository rule](../../docs/repository-hygiene-rule.md#repository-work)
@@ -56,7 +61,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | Which package is it? | `find FRAGMENT`, then `view PACKAGE` for offline browsing | [Graph](examples/assets.md#stock-asset-graph) |
 | Who could be affected by an override? | `users PACKAGE --depth 2` for consumers, `refs PACKAGE` for dependencies | [Consumers](examples/assets.md#stock-asset-graph) |
 | Which field links two packages? | `path FROM TO`, then `evidence FROM TO` per hop. Check `unresolved PACKAGE` for missing targets. | [References](examples/assets.md#stock-asset-graph) |
-| Which exports and properties exist? | `objects PACKAGE`, `props PACKAGE --object NAME` | [Exports](examples/assets.md#stock-asset-properties) |
+| Which exports and properties exist? | `objects PACKAGE`, `props PACKAGE --object NAME`. For duplicate names, compare the candidates and use `--export N` | [Exports](examples/assets.md#stock-asset-properties) |
 | Where does a stored value come from? | `get PACKAGE FIELD --cdo` for defaults, `get PACKAGE FIELD --object NAME` on the owner for instance overrides | [HUD vs full screen](examples/widgets.md#check-nested-widget-overrides) |
 | Which assets use or override a value? | `search FIELD --value VALUE` or `search FIELD --overrides` | [Templates](examples/assets.md#stock-asset-properties) |
 | How might I reach a widget instance? | `access ROOT_PACKAGE WIDGET_PACKAGE` | [Instance paths](examples/widgets.md#instance-access-paths) |
@@ -107,4 +112,4 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
   Check [coverage](catalog.md#read-coverage-and-diagnostics) and [native diagnostics](catalog.md#build-native-evidence)
   before retrying or [replacing it](catalog.md#replace-a-catalog).
 - For direct [Python queries](maintenance.md#python-queries), use `describe()` and `execute(request)`.
-  For changes to AssetNav itself, see [implementation and tests](maintenance.md).
+  For changes to AssetNav itself, follow the [maintenance policy](maintenance.md#maintenance-policy).

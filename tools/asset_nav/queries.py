@@ -140,7 +140,7 @@ def _query(db, args, game, source):
                     coverage=coverage, **result)
     if args.action in PROPERTY_ACTIONS or args.action in logic.ACTIONS:
         module = properties if args.action in PROPERTY_ACTIONS else logic
-        result = module.query(db, args)
+        result = module.query(db, args, owners=source.get("modOwners"))
         return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
                     coverage=coverage, **result)
     if args.action == "view":
@@ -150,6 +150,6 @@ def _query(db, args, game, source):
         output = graph.export_view(db, args.names[0], source, coverage, folder)
         return dict(view=str(output), coverage=coverage)
     result = graph.query(db, args.action, args.names, kind=args.kind, depth=args.depth,
-                         limit=args.limit or 20)
+                         limit=args.limit or 20, owners=source.get("modOwners"))
     return dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=source["cueCommit"],
                 coverage=coverage, kind=args.kind, **result)

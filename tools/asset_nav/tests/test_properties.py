@@ -54,6 +54,18 @@ class PropertyTests(unittest.TestCase):
                     overrides=False, full=False, export=None, object=None, cdo=False)
         return props.query(self.db, SimpleNamespace(**(args | kwargs)))
 
+    def test_duplicate_slot_names_report_both_trees_without_guessing(self):
+        for ordinal, tree in ((2, "Widget"), (3, "Widget_C")):
+            key, = self.db.execute("""UPDATE objects SET name='Slot',type='CanvasPanelSlot'
+                WHERE src=(SELECT id FROM packages WHERE name='/Game/Owner') AND ordinal=? RETURNING id""",
+                                   (ordinal,)).fetchone()
+            self.db.execute("INSERT INTO properties VALUES (?, 'Content', json_object('ObjectName',?))",
+                            (key, f"{tree}:WidgetTree.Lines"))
+        with self.assertRaises(ValueError) as error:
+            self.query("get", ["Owner", "Choice"], object="Slot")
+        for clue in ("#2 Slot", "#3 Slot", "Widget:WidgetTree", "Widget_C:WidgetTree", "--export"):
+            self.assertIn(clue, str(error.exception))
+
     def test_class_default_super_and_instance_template_preserve_provenance(self):
         result = self.query("get", ["Owner", "Visible"], object="FromClass")
         self.assertEqual(result["declarations"], [{"depth": 2, "value": True}])

@@ -4,7 +4,8 @@ import json
 
 from . import behavior, blueprint_delegates, logic, native
 from .graph import package_key
-from .usage import matches_owner, native_gap, page, resolve_field
+from .selection import page
+from .usage import matches_owner, native_gap, resolve_field
 
 
 def _sites(db, name):
@@ -59,12 +60,7 @@ def _blueprint(db, sites, declaring, name, args, owners, targets, limit):
     result = dict(package=package, depth=args.depth)
     resolver = blueprint_delegates.Resolver(db, args.depth) if args.depth else None
     for kind, items in groups.items():
-        # Preserve package/export/statement order within each source tier.
-        if owners:
-            items.sort(key=lambda s: s["package"].casefold() not in owners)
-        group = result[kind] = page(items, limit)
-        if owners:
-            group["selectedTotal"] = sum(s["package"].casefold() in owners for s in items)
+        group = result[kind] = page(items, limit, owners)
         for site in group["results"]:
             key = site.pop("object_id")
             if resolver and site["kind"] in ("subscribe", "unsubscribe") and not site["handler"]:

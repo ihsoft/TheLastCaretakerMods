@@ -67,6 +67,23 @@ class ModTests(unittest.TestCase):
     def query(self, line):
         return cli.query(cli.arguments(line.split()))
 
+    def test_selected_packages_can_displace_earlier_stock_hits_before_limiting(self):
+        self.index("Example", {"Z": complete("Z", template("Base"), function(virtual("OldCall")),
+                                             dict(AssetPathName="/Game/Base.Base"))})
+        for query, key in (("find Game", "name"), ("search Label", "package"),
+                           ("callers OldCall", "package"), ("users Old --depth 2", "source")):
+            with self.subTest(query=query):
+                result = self.query(query + " --mod Example --limit 1")
+                self.assertEqual(result["selectedTotal"], 1)
+                self.assertTrue(result["truncated"])
+                self.assertEqual(result["results"][0][key], "/Game/Z")
+                self.assertEqual(result["modPackages"], {"/Game/Z": "Example"})
+                stock = self.query(query + " --limit 1")
+                self.assertNotIn("selectedTotal", stock)
+                self.assertEqual(result["total"], stock["total"] + 1)
+        path = self.query("path Z Old --depth 2 --mod Example")
+        self.assertEqual([hop["target"] for hop in path["hops"]], ["/Game/Base", "/Game/Old"])
+
     def test_update_keeps_read_errors_and_overrides_separate_and_skips_stale_snapshots(self):
         failed = PackageInspection("/Game/Base", 1, {}, (ExportIssue(0, "ParserException", "bad slot"),), 0)
         self.index("Example", {"Base": failed, "Extra": complete("Extra")})

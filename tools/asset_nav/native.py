@@ -182,15 +182,18 @@ def _lineage(db, subject):
     mapped = db.execute("SELECT name,parent,cpp FROM class_types WHERE name=? OR cpp=?",
                         (subject, subject)).fetchall()
     if len(mapped) > 1:
-        raise ValueError(f"Ambiguous class name {subject!r}")
+        choices = ", ".join(f"{name} ({cpp})" if cpp else name for name, _, cpp in mapped)
+        raise ValueError(f"Ambiguous class name {subject!r}. Check the USMAP and C++ names: {choices}.")
     if mapped and (mapped[0][2] or not mapped[0][0].endswith("_C")):
         current = mapped[0]
     else:
         if subject.lower().endswith("_c") and "/" not in subject:
             packages = db.execute("""SELECT p.name FROM objects o JOIN packages p ON o.src=p.id
-                WHERE o.default_path IS NOT NULL AND o.name=? COLLATE NOCASE""", (subject,)).fetchall()
+                WHERE o.default_path IS NOT NULL AND o.name=? COLLATE NOCASE ORDER BY p.name""", (subject,)).fetchall()
             if len(packages) != 1:
-                raise ValueError(f"Use the full Blueprint package for {subject!r}")
+                choices = ", ".join(row[0] for row in packages[:5])
+                raise ValueError(f"{len(packages)} generated classes match {subject!r}. "
+                                 "Use the full Blueprint package. " + (choices or "Use find to locate it."))
             subject = packages[0][0]
         src, package, _ = package_key(db, subject)
         selector = None

@@ -4,15 +4,16 @@ from collections import Counter
 import json
 
 from . import behavior, calls, logic, native, native_fields, operands, values
-from .usage import native_gap, operations, page
+from .selection import page
+from .usage import native_gap, operations
 
 
-def _other_scripts(db, name, selected, limit):
+def _other_scripts(db, name, selected, limit, providers):
     rows = db.execute("""SELECT p.name,o.ordinal,o.name,s.state,o.id
         FROM scripts s JOIN objects o ON o.id=s.object_id JOIN packages p ON p.id=o.src
         WHERE o.name=? COLLATE NOCASE ORDER BY p.name,o.ordinal""", (name,))
     return page([dict(package=p, ordinal=i, function=n, state=state)
-                 for p, i, n, state, key in rows if not selected or key != selected.key], limit)
+                 for p, i, n, state, key in rows if not selected or key != selected.key], limit, providers)
 
 
 def _native_callers(db, owner, name, entry, limit):
@@ -48,7 +49,7 @@ def _native(db, report, declaration, limit):
                 delegateOperations=behavior._contained_sites(db, entry, limit))
 
 
-def _blueprint(graph, fn, limit):
+def _blueprint(graph, fn, limit, providers):
     scope, gaps = graph.scope(fn)
     if fn.entry is not None and gaps and not scope:
         raise ValueError("Cannot trace entry: " + ", ".join(sorted(gaps)))
@@ -75,7 +76,8 @@ def _blueprint(graph, fn, limit):
     body = dict(**fn.describe(), state=fn.state, parameters=values.signature(graph.db, fn.key),
                 gaps=sorted(gaps), calls=page(outgoing, limit),
                 writes=page(writes, limit), delegateOperations=page(delegates, limit))
-    return dict(status="resolved", blueprint=body, blueprintCallers=page(incoming, limit),
+    callers = page(incoming, limit, providers, lambda row: row["source"]["package"])
+    return dict(status="resolved", blueprint=body, blueprintCallers=callers,
                 skippedCallers=dict(skipped), native=dict(status="blueprint-implementation"))
 
 
@@ -83,6 +85,7 @@ def query(db, args, game, source):
     report = native.checked_report(db, game, source)
     subject, name = args.names
     limit = args.limit or 20
+    providers = source.get("modOwners")
     chain, stop = native._lineage(db, subject)
     graph = calls.Graph(db)
     fn = reason = None
@@ -95,7 +98,7 @@ def query(db, args, game, source):
     others = [dict(owner=d["owner"], name=d["name"]) for d in declarations if d not in matches]
     result = dict(evidence="static", lineage=chain, stoppedAt=stop, logicCoverage=logic.counts(db),
                   reflection=report["status"], declarations=matches, sameNameDeclarations=page(others, limit),
-                  sameNameBlueprints=_other_scripts(db, name, fn, limit))
+                  sameNameBlueprints=_other_scripts(db, name, fn, limit, providers))
     if reason == "ambiguous-function":
         return dict(result, status="ambiguous", reason=reason)
     if bool(fn and fn.name.startswith("ExecuteUbergraph_")) != (args.entry is not None):
@@ -103,16 +106,16 @@ def query(db, args, game, source):
     if fn:
         # A registered base event can have a Blueprint override. Its native body
         # and direct callers belong to the base, even when the names agree.
-        return dict(result, **_blueprint(graph, fn, limit))
+        return dict(result, **_blueprint(graph, fn, limit, providers))
     if len(matches) > 1:
         return dict(result, status="ambiguous")
     filters = ["a.kind='call'", "a.target=?", "a.reference LIKE '/Script/%'", "a.owner IS NOT NULL"]
     owners = {c["name"].casefold() for c in chain if c["source"] == "USMAP"}
     sites = [s for s in operations(db, filters, (name,)) if s["owner"].casefold() in owners]
     if not matches:
-        return dict(result, status="no-declaration", observedCalls=page(sites, limit),
+        return dict(result, status="no-declaration", observedCalls=page(sites, limit, providers),
                     native=dict(status="unavailable", reason=native_gap(report) or "No registered declaration"))
     declaration, = matches
     callers = [s for s in sites if s["owner"].casefold() == declaration["owner"].casefold()]
-    return dict(result, status="resolved", blueprintCallers=page(callers, limit),
+    return dict(result, status="resolved", blueprintCallers=page(callers, limit, providers),
                 native=_native(db, report, declaration, limit))

@@ -11,6 +11,12 @@ from .operations import describe
 OPERATIONS = describe()
 NAMES = {op.replace("-", "_"): op for op in OPERATIONS}
 
+# These queries can include nested traces or several independently paged groups.
+# Keep the same evidence per row and allow an explicit limit on every call.
+_SHORT_PAGES = {"bindings", "callers", "reads", "writes", "arguments", "effects",
+                "field_usage", "function_usage", "event_usage"}
+_PAGE_SIZE = 5
+
 # Keep MCP names out of the CLI and Python operation descriptions.
 _HINTS = {
     "projects": "Use `project_diff` to check which paths appear in a cooked snapshot.",
@@ -75,7 +81,12 @@ def tools():
         description = OPERATIONS[op]["description"]
         if name in _HINTS:
             description += ". " + _HINTS[name]
-        result.append(dict(name=name, description=description, inputSchema=_schema(OPERATIONS[op]["parameters"])))
+        schema = _schema(OPERATIONS[op]["parameters"])
+        if name in _SHORT_PAGES:
+            schema["properties"]["limit"].update(
+                default=_PAGE_SIZE, description="Rows per group. Increase when truncated. "
+                "Selected project or mod sites come first in cross-package lookups.")
+        result.append(dict(name=name, description=description, inputSchema=schema))
     return result
 
 
@@ -85,6 +96,8 @@ def call(name, arguments, progress):
         if "op" in arguments:
             raise ValueError("Use the tool name to select the query")
         request = dict(arguments, op=NAMES[name])
+        if name in _SHORT_PAGES:
+            request.setdefault("limit", _PAGE_SIZE)
         try:
             result = shared.execute(request, progress=progress)
         except shared.NotConnected as error:
