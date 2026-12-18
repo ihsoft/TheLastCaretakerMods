@@ -16,10 +16,12 @@ python -m tools.asset_nav --direct projects
 python -m tools.asset_nav server stop
 ```
 
-- `server status` shows the process ID, active query count and idle timeout
-  when running. Neither control command starts a server or resets its timer.
-  The server exits after 15 minutes without queries. `server stop` requests
-  shutdown after active work finishes. Wait for `offline` before replacing
+- `server status` shows the process ID, idle timeout and `active` count.
+  This includes accepted queries waiting for a worker or a shared index.
+  Both controls remain available when all query workers are busy.
+- Neither control command starts a server or resets its timer. The server
+  exits after 15 minutes without queries. `server stop` lets accepted work
+  finish, including queued queries. Wait for `offline` before replacing
   reader assemblies that a worker may have loaded.
 - `--direct` goes **before** the query name. The CLI also runs locally with a
   warning if it cannot connect before dispatch, for example when a sandbox

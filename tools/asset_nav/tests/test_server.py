@@ -14,19 +14,26 @@ from tools.asset_nav import cli, queries, server, shared
 class Reply:
     def __init__(self):
         self.frames = []
+        self.closed = False
 
     def send_bytes(self, data):
+        if self.closed:
+            raise BrokenPipeError()
         self.frames.append(json.loads(data))
+
+    def close(self):
+        self.closed = True
 
 
 class ServerTests(unittest.TestCase):
     def setUp(self):
         self.worker = server.Server(shared.FOLDER)
+        self.jobs = self.enterContext(ThreadPoolExecutor(2))
         self.request = dict(protocol=shared.PROTOCOL, query=dict(op="find", fragment="Widget"))
 
     def control(self, action):
         pipe = Reply()
-        self.worker._request(pipe, dict(protocol=shared.PROTOCOL, control=action))
+        self.worker._request(pipe, dict(protocol=shared.PROTOCOL, control=action), self.jobs)
         return pipe.frames[0]["result"]
 
     def test_other_reads_continue_and_stop_drains_an_active_query(self):
@@ -40,14 +47,15 @@ class ServerTests(unittest.TestCase):
             return request["fragment"]
 
         first, other, rejected = Reply(), Reply(), Reply()
-        with patch.object(queries, "execute", side_effect=execute), ThreadPoolExecutor(1) as pool:
-            task = pool.submit(self.worker._request, first, self.request)
+        with patch.object(queries, "execute", side_effect=execute):
+            task = self.worker._request(first, self.request, self.jobs)
             try:
                 self.assertTrue(started.wait(5))
-                self.worker._request(other, dict(protocol=shared.PROTOCOL, query=dict(op="find", fragment="HUD")))
+                message = dict(protocol=shared.PROTOCOL, query=dict(op="find", fragment="HUD"))
+                self.worker._request(other, message, self.jobs).result(5)
                 self.assertEqual(other.frames, [dict(result="HUD")])
                 self.assertEqual(self.control("stop")["active"], 1)
-                self.worker._request(rejected, self.request)
+                self.worker._request(rejected, self.request, self.jobs)
                 self.assertEqual(rejected.frames, [dict(restart=True)])
             finally:
                 release.set()
@@ -61,9 +69,42 @@ class ServerTests(unittest.TestCase):
         self.assertEqual(last, self.worker.last)
         with patch.object(server, "_sources", return_value={}), patch.object(queries, "execute") as run:
             reply = Reply()
-            self.worker._request(reply, self.request)
+            self.worker._request(reply, self.request, self.jobs)
             self.assertEqual(reply.frames, [dict(restart=True)])
             run.assert_not_called()
+
+    def test_status_and_stop_respond_while_an_accepted_query_is_queued(self):
+        started, release = Event(), Event()
+
+        def execute(request, *, progress):
+            started.set()
+            self.assertTrue(release.wait(5))
+            return dict(done=True)
+
+        with (patch.object(queries, "execute", side_effect=execute),
+              patch.object(server.connection, "deliver_challenge"),
+              patch.object(server.connection, "answer_challenge"),
+              ThreadPoolExecutor(1) as jobs, ThreadPoolExecutor(1) as incoming):
+            def deliver(**params):
+                pipe = Reply()
+                pipe.poll = lambda timeout: True
+                pipe.recv_bytes = lambda limit: json.dumps(dict(protocol=shared.PROTOCOL, **params)).encode()
+                incoming.submit(self.worker._handle, pipe, jobs).result(2)
+                return pipe
+
+            try:
+                first = deliver(query=self.request["query"])
+                self.assertTrue(started.wait(2))
+                second = deliver(query=dict(op="projects"))
+                self.assertEqual(deliver(control="status").frames[0]["result"]["active"], 2)
+                self.assertEqual(deliver(control="stop").frames[0]["result"]["state"], "stopping")
+                self.assertFalse(first.closed or second.closed)
+                self.assertEqual(deliver(query=self.request["query"]).frames, [dict(restart=True)])
+            finally:
+                release.set()
+        for reply in (first, second):
+            self.assertTrue(reply.closed)
+            self.assertEqual(reply.frames, [dict(result=dict(done=True))])
 
     def test_only_a_query_can_start_the_worker(self):
         with patch.object(shared, "_connect", return_value=None), patch.object(shared, "_start") as start:

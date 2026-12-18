@@ -37,6 +37,13 @@ def _send(pipe, **message):
     pipe.send_bytes(json.dumps(message).encode())
 
 
+def _error(pipe, error):
+    try:
+        _send(pipe, error=f"{type(error).__name__}: {error}")
+    except OSError:
+        traceback.print_exc()
+
+
 class Server:
     def __init__(self, folder, *, idle=900):
         self.folder = folder
@@ -53,7 +60,8 @@ class Server:
                     pid=os.getpid(), active=self.active, idleSeconds=self.idle,
                     protocol=shared.PROTOCOL)
 
-    def _request(self, pipe, message):
+    def _request(self, pipe, message, jobs):
+        """Handle controls here. Return a future when a query takes ownership of the pipe."""
         if not isinstance(message, dict) or message.get("protocol") != shared.PROTOCOL:
             raise ValueError("Incompatible AssetNav protocol. Stop the old server.")
         if "control" in message:
@@ -74,8 +82,11 @@ class Server:
                 self.condition.notify_all()
                 _send(pipe, restart=True)
                 return
+            job = jobs.submit(self._query, pipe, request)
             self.active += 1
+            return job
 
+    def _query(self, pipe, request):
         def report(text):
             try:
                 _send(pipe, progress=text)
@@ -86,29 +97,33 @@ class Server:
         try:
             result = queries.execute(request, progress=report)
             _send(pipe, result=result)
+        except (BrokenPipeError, ConnectionResetError):
+            pass
+        except Exception as error:
+            _error(pipe, error)
         finally:
             with self.condition:
                 self.active -= 1
                 self.last = time.monotonic()
                 self.condition.notify_all()
+            pipe.close()
 
-    def _handle(self, pipe):
-        with pipe:
-            try:
-                connection.deliver_challenge(pipe, self.key)
-                connection.answer_challenge(pipe, self.key)
-                if not pipe.poll(5):
-                    return
-                message = json.loads(pipe.recv_bytes(shared.REQUEST_LIMIT))
-                self._request(pipe, message)
-            except (AuthenticationError, EOFError, BrokenPipeError, ConnectionResetError):
+    def _handle(self, pipe, jobs):
+        job = None
+        try:
+            connection.deliver_challenge(pipe, self.key)
+            connection.answer_challenge(pipe, self.key)
+            if not pipe.poll(5):
                 return
-            except Exception as error:
-                # Contain a failed request. The caller gets a diagnostic, not a dead worker.
-                try:
-                    _send(pipe, error=f"{type(error).__name__}: {error}")
-                except OSError:
-                    traceback.print_exc()
+            message = json.loads(pipe.recv_bytes(shared.REQUEST_LIMIT))
+            job = self._request(pipe, message, jobs)
+        except (AuthenticationError, EOFError, BrokenPipeError, ConnectionResetError):
+            return
+        except Exception as error:
+            _error(pipe, error)
+        finally:
+            if job is None:
+                pipe.close()
 
     def _watch(self, address):
         with self.condition:
@@ -145,13 +160,15 @@ class Server:
             temp.replace(endpoint)
             try:
                 Thread(target=self._watch, args=(listener.address,), daemon=True).start()
-                with ThreadPoolExecutor(max_workers=12) as pool:
+                # Never queue authentication, status or stop behind a catalog build.
+                # Drain incoming connections before closing the query pool.
+                with ThreadPoolExecutor(max_workers=12) as jobs, ThreadPoolExecutor(max_workers=4) as incoming:
                     while True:
                         pipe = listener.accept()
                         if self.stopping and not self.active:
                             pipe.close()
                             break
-                        pool.submit(self._handle, pipe)
+                        incoming.submit(self._handle, pipe, jobs)
             finally:
                 endpoint.unlink(missing_ok=True)
 
