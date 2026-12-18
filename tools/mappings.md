@@ -88,9 +88,15 @@ declarations and validates the extensions with the Python reader.
 Use `--install-for-uassetgui` to copy the validated result to
 `%LOCALAPPDATA%\UAssetGUI\Mappings\Voyage-<build>.usmap`. The default leaves
 both the GUI and registry untouched. On a changed layout, investigate the
-reported stage before registration. The optional
-[live verification tools](toolchain-maintenance.md#mapping-dumper-fallback)
-are independent of generation.
+reported stage before registration. Check missing cooked definitions against
+the package headers and the coverage report.
+
+[jmap](toolchain-maintenance.md#mapping-dumper-fallback) is an alternative
+for a specific unresolved runtime question, such as the value of a native
+class default after initialization. Follow the
+[live comparison rules](../docs/game-derived-data-rule.md). A class absent
+from a main-menu snapshot may load with a save. Compare the relevant
+declaration by package and name. Total counts alone cannot establish accuracy.
 
 For a saved candidate, `python -B tools/new_voyage_mappings.py --validate <usmap>`
 checks the header, length and required names against the adjacent manifest.

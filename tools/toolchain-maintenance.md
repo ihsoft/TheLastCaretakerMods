@@ -188,8 +188,9 @@ and inspect its failure report before opening source.
 
 ## Mapping dumper fallback
 
-The [offline producer](mappings.md) does not use these tools. For an
-explicitly requested independent live comparison, follow the
+The [offline producer](mappings.md) runs independently of jmap. A producer
+failure calls for diagnosing the failed stage. Use jmap only when an
+explicitly requested live comparison is necessary under the
 [stock-session rules](../docs/game-derived-data-rule.md). Python callers can
 use `tools.voyage_tools.mapping_verification.capture(game, dumper, output)`
 with the path to the published dumper. To rebuild the optional pair, run

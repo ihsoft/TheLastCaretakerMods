@@ -20,10 +20,13 @@ tool log/manifest, minimal reproducer, then source.
 ## Tool boundary
 
 The public scripts in [the tool catalog](../tools/tool-catalog.md) select the
-published retoc, jmap, UAssetAPI/UAssetGUI, CUE4Parse and executable-inspection
+published retoc, UAssetAPI/UAssetGUI, CUE4Parse and executable-inspection
 tools needed for each operation. Run the selected public interface first and
 evaluate its result. Normal callers do not compare tool commits, sizes, or
 hashes in advance; the shared [hash-usage rule](hash-usage-rule.md) applies.
+
+For mappings, follow the [offline workflow](../tools/mappings.md). The
+[live comparison rules](game-derived-data-rule.md) govern exceptional use of jmap.
 
 If a tool fails or produces unexpected output, inspect its diagnostics before
 changing the asset contract. The reviewed mapping still has its structural,

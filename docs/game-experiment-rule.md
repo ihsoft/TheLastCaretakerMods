@@ -11,7 +11,8 @@ is independent of experiments and requires no gameplay test.
   A request to test a mod in game, an isolated launch, or access to a save does
   not authorize starting or closing the process. Include any planned automatic
   restart in the agreement; otherwise stop and ask before another launch or
-  closure. This also applies when starting the game to generate mappings.
+  closure. This also applies to an optional
+  [live mapping comparison](game-derived-data-rule.md).
   Do not interrupt an existing game session without the user's permission.
 - Install all new DML mods' container files together directly in
   `Voyage/Content/Paks/LogicMods` so DML can discover them. A virtual actor path

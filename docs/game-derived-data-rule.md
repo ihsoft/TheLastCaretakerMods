@@ -68,8 +68,13 @@
   shipping executable and explicitly selected stock containers. Record
   coverage and uncertain EATR flags in the manifest. Installed mods can stay
   in place. Do not seed a new build from a prior mapping or profile.
-- For an explicitly requested live verification only, use a verified stock
-  session. Before launching Voyage, check the installation for active mod containers (including
+- Reserve jmap for an explicitly requested live comparison when a specific
+  question remains after offline inspection. Routine generation, validation
+  and registration need no live dump. A snapshot reflects the types loaded
+  in that session. It can omit cooked declarations and include transient
+  types. A difference alone does not establish which mapping is correct.
+- For a live comparison, use a verified stock session. Before launching
+  Voyage, check the installation for active mod containers (including
   loose triplets in `Content/Paks`, `LogicMods`, and `~mods`), mod plugin
   descriptors and native mod loaders. A mod manager's disabled list alone
   does not establish this. If the game is already running, establish that it
