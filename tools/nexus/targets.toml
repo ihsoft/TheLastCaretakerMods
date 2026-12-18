@@ -19,7 +19,7 @@ files = { 7 = "8502264" }
 
 [mods.ScopeFix]
 page = 206
-files = { 7 = "8501769", 8 = "8631507" }
+files = { 8 = "8631507" }
 
 [mods.ElectrifiedBoat]
 page = 237
