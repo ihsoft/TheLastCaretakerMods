@@ -4,6 +4,7 @@ import time
 from urllib.error import HTTPError
 
 from .dependencies import check_dependencies
+from .gallery import check_gallery
 from .planner import plan
 
 
@@ -37,7 +38,7 @@ def public_status(api, mod_id, target, result, deadline):
                 reason = f"Waiting for public primary {primary_id}"
             else:
                 result["has_description"] = bool((page["description"] or "").strip())
-                return
+                return page
         if not pause(deadline):
             result.update(action="await-public", reason=reason)
             return
@@ -81,5 +82,10 @@ def verify(api, mod_id, release, target, primary, wait, published=None):
         version = next(v for v in chain if v["id"] == result["version_id"])
         if version["description"] != f"For Update {update}":
             raise ValueError(f"Expected file description for Update {update}")
-    public_status(api, mod_id, target, result, deadline)
+    page = public_status(api, mod_id, target, result, deadline)
+    if page is not None and published is None:
+        gallery = check_gallery(release.mod, target, page)
+        result["gallery"] = gallery
+        if gallery["action"] == "review-gallery" and result["action"] == "verified":
+            result["action"] = "review-gallery"
     return result

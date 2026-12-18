@@ -70,7 +70,7 @@ create empty folders or placeholder scripts to complete the table.
 | `Assets/` | Review/editing copies, external authoring inputs and distributable files such as `<Mod>.ini`; saved Unreal assets belong in `Project/Content/`. |
 | `Settings/` | Settings schemas, bindings or focused template checks when the configuration requires them. |
 | `Build/` | Necessary separate packaging inputs and justified local adapters, checks or explicit source-update commands under [shared mechanics](#shared-mechanics-and-mod-owned-contracts); never build output. |
-| `slideshow/` | Publication media, when available. |
+| `Nexus/` | [Page texts, publication settings and Slideshow images](nexus-publication-knowledge.md#mod-owned-page-files), when available. |
 | `game-build.json` | Accepted source-build pin when a game-bound contract requires it; provenance and update handling remain with the [game-derived data rule](game-derived-data-rule.md). |
 
 For Voyage Tools producers, the build script lives at the mod root and names

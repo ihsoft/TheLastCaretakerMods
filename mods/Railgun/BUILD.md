@@ -17,7 +17,7 @@ owns installation, game acceptance and candidate selection.
 | `Assets/` | Model review/editing copy and distributed INI template. |
 | `Settings/` | Runtime settings schema and bindings. |
 | `Build/` | Content plugin descriptor. |
-| `slideshow/` | Publication images. |
+| `Nexus/` | [Page texts, publication settings and Slideshow images](../../docs/nexus-publication-knowledge.md#mod-owned-page-files). |
 
 [EditorSupport.json](Project/EditorSupport.json) declares the native
 `RailgunSupport` plugin. Its `Voyage` module preserves `/Script/Voyage` identities;

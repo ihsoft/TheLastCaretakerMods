@@ -12,12 +12,11 @@ class UpdateSelection(unittest.TestCase):
         if command == "publish":
             argv.extend(["--version", "11"])
         with patch("sys.argv", argv), patch("sys.stderr"), patch(
-                "tools.nexus.__main__.targets_path") as path, patch(
+                "tools.nexus.__main__.load_config") as load, patch(
                 "tools.nexus.__main__.run") as run:
             branches = updates if branches is None else branches
-            files = ", ".join(f'{u} = "file{u}"' for u in branches)
-            path.return_value.read_text.return_value = (
-                f"supported_updates = {updates}\n[mods.Example]\nfiles = {{ {files} }}")
+            files = {str(u): f"file{u}" for u in branches}
+            load.return_value = dict(supported_updates=updates, mods={"Example": dict(files=files)})
             main()
             return run.call_args.args[0].update
 

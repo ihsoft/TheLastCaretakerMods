@@ -1,0 +1,15 @@
+dependencies = []
+page = 235
+files = { 8 = "8631798" }
+
+[gallery.images]
+"Cover.png" = "495"
+"HalfLoadedAmmoDemo.png" = "494"
+"MakingAmmoDemo.png" = "496"
+"LoadedBatteryDemo.png" = "497"
+"ScopedShotDemo.jpg" = "498"
+"WiredAndConsumingDemo.png" = "499"
+"AmmoFabricatorDemo.png" = "501"
+"RailgunBuildDemo.png" = "503"
+"TechTreeDemo.png" = "504"
+"DamagedStationDemo.png" = "1000"

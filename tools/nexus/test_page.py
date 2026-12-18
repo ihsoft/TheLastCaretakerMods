@@ -77,6 +77,30 @@ class PageTests(unittest.TestCase):
         self.assertEqual(self.edit(True)["action"], "unchanged")
         self.assertFalse(self.writes)
 
+    def test_local_preview_rejects_stale_edits_and_sends_only_differences(self):
+        folder = self.root / "mods" / "Example" / "Nexus"
+        folder.mkdir(parents=True)
+        (folder / "description.bbcode").write_bytes((self.draft / "description.bbcode").read_bytes())
+        summary = folder / "summary.txt"
+
+        def local(apply=False):
+            return edit_page(self.api, "1", "Example", 42, local=True, apply=apply, root=self.root)
+
+        summary.write_text("New", encoding="utf-8")
+        self.assertEqual(list(local()["diff"]), ["summary"])
+        summary.write_text("Revised", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Review page --local"):
+            local(True)
+        local()
+        self.summary = "Other"
+        with self.assertRaisesRegex(ValueError, "Review page --local"):
+            local(True)
+        self.assertFalse(self.writes)
+        local()
+        self.assertEqual(local(True)["action"], "updated")
+        self.assertEqual(local()["action"], "unchanged")
+        self.assertEqual(self.writes, [{"summary": "Revised"}])
+
     def test_only_changed_field_and_keep_independent_remote_edit(self):
         self.description = "Edited elsewhere"
         (self.draft / "summary.txt").write_text(" Short \n text  ", encoding="utf-8")

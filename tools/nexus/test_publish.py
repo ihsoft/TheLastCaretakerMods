@@ -13,9 +13,9 @@ from urllib.parse import urlsplit
 
 from .api import Nexus
 from .dependencies import requirements
-from .publish import publish
+from .publish import preview_publication, publish
 from .release import Release, REPO
-from .targets import bind_file, targets_path
+from .targets import bind_file, load_config, publication_path, targets_path
 from .test_planner import version
 from .verify import verify
 
@@ -32,6 +32,7 @@ class Server:
         self.dependencies = []
         self.dlc = []
         self.description = "[b]Example[/b]"
+        self.summary = "Example"
         self.public_delay = 0
         self.scans = []
 
@@ -48,7 +49,12 @@ class Server:
             result = self.read(path)
         else:
             self.writes.append(path)
-            if method == "PUT" and path.endswith("/dependencies/ranges"):
+            if method == "PATCH" and path == "mods/1":
+                self.patch = json.loads(request.data)
+                self.summary = self.patch.get("summary", self.summary)
+                self.description = self.patch.get("description", self.description)
+                result = {}
+            elif method == "PUT" and path.endswith("/dependencies/ranges"):
                 self.dependencies = json.loads(request.data)["dependency_definitions"]
                 result = {}
             elif method == "PUT":
@@ -61,7 +67,7 @@ class Server:
                 self.lose = None
                 raise TimeoutError("Lost response")
         response = io.BytesIO(json.dumps(result).encode())
-        response.status = 204 if method == "PUT" and path.endswith("/dependencies/ranges") else 200
+        response.status = 204 if method in ("PATCH", "PUT") else 200
         return response
 
     def read(self, path):
@@ -71,6 +77,7 @@ class Server:
                 self.public_delay -= 1
                 primary = version(8, "a", True)
             return dict(data=dict(id="1", status="published", version=str(self.page),
+                                  game_scoped_id="42", gallery_images=[], primary_image=None,
                                   description=self.description, main_file_version=primary))
         if path == "mod-file-versions/110":
             row = next(v for chain in self.chains.values() for v in chain if v["id"] == "110")
@@ -81,8 +88,12 @@ class Server:
             return dict(dlc_dependency_definitions=self.dlc, dependency_definitions=[
                 dict(ranges=[dict(min_version=dict(id=r["min_version_id"]), max_version=None)
                              for r in d["ranges"]]) for d in self.dependencies])
+        if path == "/v1/games/thelastcaretaker/mods/42.json":
+            return dict(uid=1, mod_id=42, status="published", summary=self.summary)
         if path == "mods/1":
-            return dict(data=dict(id="1", status="published", version=str(self.page)))
+            return dict(data=dict(id="1", status="published", version=str(self.page),
+                                  game_scoped_id=42, description=self.description,
+                                  name="Example", category={}, tags=[]))
         if path == "mods/1/files":
             return dict(data=dict(mod_files=[dict(id=f, versions_count=len(v))
                                              for f, v in self.chains.items()]))
@@ -145,21 +156,90 @@ class PublicationRecovery(unittest.TestCase):
                                ["One.", "Two."], path)
         self.api = Nexus("test")
         self.api.http = self.server = Server()
-        self.config = targets_path(self.root)
+        self.shared = targets_path(self.root)
+        self.shared.parent.mkdir(parents=True)
+        self.shared.write_bytes(b'supported_updates = [7, 8]\r\n\r\n'
+                                b'[dependencies.DML]\r\nmin_version_id = "123"\r\n')
+        self.config = publication_path(self.root, "Example")
         self.config.parent.mkdir(parents=True)
-        self.config.write_bytes(b'supported_updates = [7, 8]\r\n\r\n'
-                                b'[dependencies.DML]\r\nmin_version_id = "123"\r\n'
-                                b'[mods.Example]\r\ndependencies = []\r\npage = 42\r\nfiles = { 7 = "a" } # keep\r\n')
+        self.config.write_bytes(b'dependencies = []\r\npage = 42\r\nfiles = { 7 = "a" } # keep\r\n')
+        self.summary = self.config.with_name("summary.txt")
+        self.summary.write_text(self.server.summary, encoding="utf-8")
+        self.config.with_name("description.bbcode").write_text(self.server.description, encoding="utf-8")
         self.journal = self.root / "Tmp/Nexus/Example.json"
 
     def send(self, update=7, wait=0):
         target = self.target()
         return publish(self.api, "1", self.release, target, 7, update, self.root, wait=wait)
 
+    def preview(self, update=7):
+        return preview_publication(self.api, "1", self.release, self.target(), 7, update, self.root)
+
     def target(self):
-        config = tomllib.loads(self.config.read_text())
+        config = load_config(self.root)
         return dict(config["mods"]["Example"], requirements=requirements(config, "Example"),
                     supported_updates=config["supported_updates"])
+
+    def test_only_configured_mods_and_unique_pages(self):
+        other = publication_path(self.root, "Unpublished")
+        other.parent.mkdir(parents=True)
+        other.with_name("summary.txt").write_text("Draft", encoding="utf-8")
+        self.assertEqual(list(load_config(self.root)["mods"]), ["Example"])
+        other.write_bytes(self.config.read_bytes())
+        with self.assertRaisesRegex(ValueError, "duplicate Nexus page"):
+            load_config(self.root)
+
+    def test_review_binds_both_texts_and_update_before_upload(self):
+        self.summary.write_text("New summary", encoding="utf-8")
+        with self.assertRaisesRegex(ValueError, "Review plan"):
+            self.send()
+        self.assertEqual(list(self.preview()["page_text"]["diff"]), ["summary"])
+        with self.assertRaisesRegex(ValueError, "Review plan"):
+            self.send(8)
+        self.server.description = "Manual change"
+        with self.assertRaisesRegex(ValueError, "Review plan"):
+            self.send()
+        self.assertFalse(self.server.writes)
+
+    def test_lost_page_response_after_upload_never_repeats_writes(self):
+        self.summary.write_text("New summary\n", encoding="utf-8")
+        self.preview()
+        self.server.lose = "mods/1"
+        result = self.send()
+        self.assertEqual(result["page_text"], dict(action="updated", fields=["summary"]))
+        self.assertEqual(self.server.patch, {"summary": "New summary"})
+        writes = self.server.writes.copy()
+        self.assertEqual(self.send()["page_text"]["action"], "unchanged")
+        self.assertEqual(self.server.writes, writes)
+
+    def test_page_conflict_after_file_registration_can_resume_without_upload(self):
+        self.summary.write_text("New", encoding="utf-8")
+        self.preview(8)
+
+        def edit_during_upload(*args):
+            bind_file(*args)
+            self.server.summary = "Edited elsewhere"
+
+        with patch("tools.nexus.publish.bind_file", side_effect=edit_during_upload):
+            with self.assertRaisesRegex(ValueError, "recorded.*Page changed"):
+                self.send(8)
+        self.assertEqual(self.target()["files"]["8"], "b")
+        self.assertEqual(self.server.summary, "Edited elsewhere")
+        writes = self.server.writes.copy()
+        self.assertEqual(self.preview(8)["action"], "update-page")
+        self.assertEqual(self.send(8)["action"], "verified")
+        self.assertEqual(self.server.writes, writes + ["mods/1"])
+
+    def test_replan_after_new_chain_created_before_binding(self):
+        self.interrupt("mod-files", 8)
+        writes = self.server.writes.copy()
+        self.summary.write_text("Updated", encoding="utf-8")
+        self.assertEqual(self.preview(8)["file_id"], "b")
+        self.assertEqual(self.server.writes, writes)
+        self.assertNotIn("8", self.target()["files"])
+        self.assertEqual(self.send(8)["action"], "verified")
+        self.assertEqual(self.server.writes.count("mod-files"), 1)
+        self.assertEqual(self.server.summary, "Updated")
 
     def test_explicit_dependency_after_lost_put_response(self):
         self.config.write_bytes(self.config.read_bytes().replace(b"dependencies = []",
@@ -204,8 +284,12 @@ class PublicationRecovery(unittest.TestCase):
         self.assertEqual(self.server.writes.count("uploads/session/finalise"), 1)
 
     def test_first_release_after_game_cutover(self):
-        other = b'\r\n[mods.Other]\r\npage = 57\r\nfiles = { 7 = "c" }\r\n'
-        self.config.write_bytes(self.config.read_bytes().replace(b"[7, 8]", b"[8]") + other)
+        other = publication_path(self.root, "Other")
+        other.parent.mkdir(parents=True)
+        data = b'dependencies = []\npage = 57\nfiles = { 7 = "c" }\n'
+        other.write_bytes(data)
+        shared = self.shared.read_bytes().replace(b"[7, 8]", b"[8]")
+        self.shared.write_bytes(shared)
         target = self.target()
         self.assertEqual(target["files"], {"7": "a"})
         result = publish(self.api, "1", self.release, target, 8, 8, self.root)
@@ -215,7 +299,8 @@ class PublicationRecovery(unittest.TestCase):
         self.assertEqual(result["action"], "review-files")
         self.assertEqual(result["unexpected_files"], {"a": "9"})
         self.assertEqual(self.target()["files"], {"8": "b"})
-        self.assertTrue(self.config.read_bytes().endswith(other))
+        self.assertEqual(other.read_bytes(), data)
+        self.assertEqual(self.shared.read_bytes(), shared)
         self.assertEqual(self.server.chains["a"][0]["category"], "main")
         self.assertNotIn("archive_existing_file", self.server.body)
         self.assertTrue(self.server.body["primary_mod_manager_download"])
@@ -243,7 +328,7 @@ class PublicationRecovery(unittest.TestCase):
         self.assertTrue(self.server.body["update_mod_version"])
         self.assertFalse(self.server.body["primary_mod_manager_download"])
         self.assertTrue(self.server.chains["a"][0]["is_primary"])
-        self.assertEqual(tomllib.loads(self.config.read_text())["mods"]["Example"]["files"],
+        self.assertEqual(tomllib.loads(self.config.read_text())["files"],
                          {"7": "a", "8": "b"})
         writes = self.server.writes.copy()
         self.send(8)
@@ -253,7 +338,7 @@ class PublicationRecovery(unittest.TestCase):
 
     def test_registration_preserves_other_edits_and_line_endings(self):
         original = self.config.read_bytes()
-        other = b'\r\n[mods.Other]\r\npage = 57\r\nfiles = { 7 = "c" }\r\n'
+        other = b'\r\n# Later comment\r\n'
 
         def save_after_edit(*args):
             self.config.write_bytes(original + other)
@@ -280,7 +365,7 @@ class PublicationRecovery(unittest.TestCase):
 
     def test_failed_registration_retries_without_more_posts(self):
         original = self.config.read_bytes()
-        with patch("tools.nexus.targets.try_lock", return_value=None):
+        with patch("tools.nexus.publish.bind_file", side_effect=OSError("Busy")):
             with self.assertRaisesRegex(ValueError, "Recovery state"):
                 self.send(8)
         self.assertEqual(self.config.read_bytes(), original)

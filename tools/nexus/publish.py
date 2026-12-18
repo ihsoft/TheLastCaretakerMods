@@ -6,8 +6,8 @@ import time
 from http.client import HTTPException
 from urllib.error import HTTPError
 
-from tools.unreal_coordination import try_lock
 from tools.voyage_tools.paths import REPO
+from .page import LocalPage, page_lock
 from .planner import plan
 from .dependencies import check_dependencies
 from .targets import bind_file, published_files
@@ -107,7 +107,7 @@ def read_after_write(api, mod_id, release, target, primary, update, state):
     raise ValueError("Publication not visible yet. Recheck with the same command")
 
 
-def execute(api, mod_id, release, target, primary, update, path):
+def publication_state(path, mod_id, release, target, primary, update):
     identity = dict(mod_id=mod_id, update=update, primary=primary, number=release.number,
                     sha256=release.sha256, notes=release.notes, requirements=target["requirements"],
                     supported_updates=target["supported_updates"])
@@ -116,6 +116,25 @@ def execute(api, mod_id, release, target, primary, update, path):
         state = json.loads(path.read_text(encoding="utf-8"))
         if state["identity"] != identity:
             raise ValueError("A different publication is unresolved")
+    return identity, state
+
+
+def preview_publication(api, mod_id, release, target, primary, update, root=REPO):
+    # A resumed upload can already have a new file ID absent from publication.toml.
+    path = root / "Tmp" / "Nexus" / f"{release.mod}.json"
+    with page_lock(root, release.mod):
+        _, state = publication_state(path, mod_id, release, target, primary, update)
+        result, _ = reconcile(api, mod_id, release, target, primary, update, state)
+        check_dependencies(api, result, target["requirements"])
+        comparison = LocalPage(api, mod_id, release.mod, target["page"], root)
+        result["page_text"] = comparison.preview([release.number, update])
+        if comparison.changes and result["action"] == "verified":
+            result["action"] = "update-page"
+        return result
+
+
+def execute(api, mod_id, release, target, primary, update, path):
+    identity, state = publication_state(path, mod_id, release, target, primary, update)
     result, snapshot = reconcile(api, mod_id, release, target, primary, update, state)
     if result["action"] in ("verified", "await-scan"):
         return result
@@ -155,14 +174,11 @@ def execute(api, mod_id, release, target, primary, update, path):
 
 
 def publish(api, mod_id, release, target, primary, update, root=REPO, *, wait=300):
-    folder = root / "Tmp" / "Nexus"
-    folder.mkdir(parents=True, exist_ok=True)
-    path = folder / f"{release.mod}.json"
-    lock = try_lock(path.with_suffix(".lock"))
-    if lock is None:
-        raise ValueError(f"Publication already running for {release.mod}")
-    with lock:
+    path = root / "Tmp" / "Nexus" / f"{release.mod}.json"
+    with page_lock(root, release.mod):
         try:
+            comparison = LocalPage(api, mod_id, release.mod, target["page"], root)
+            comparison.check_review([release.number, update])
             result = execute(api, mod_id, release, target, primary, update, path)
             check_dependencies(api, result, target["requirements"], write=True)
             if str(update) not in target["files"] or result.get("retire_updates"):
@@ -173,13 +189,19 @@ def publish(api, mod_id, release, target, primary, update, root=REPO, *, wait=30
             if path.exists():
                 raise ValueError(f"{exc}. Recovery state: {path}") from exc
             raise
-        # The writes are resolved. A timeout or failed public check only needs status.
+        # File registration is complete. A page failure must not force another upload.
+        try:
+            page_text = comparison.apply(api)
+        except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
+            raise ValueError(f"Nexus version {result['version_id']} recorded. "
+                             f"Check page --local --mod {release.mod} before retrying: {exc}") from exc
         files = published_files(target, update, result["file_id"])
         try:
             final = verify(api, mod_id, release, dict(target, files=files), primary, wait, result)
         except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
             raise ValueError(f"Nexus version {result['version_id']} recorded. "
                              f"Recheck with status --mod {release.mod}: {exc}") from exc
+        final["page_text"] = page_text
         for key in ("registered_update", "retire_updates"):
             if key in result:
                 final[key] = result[key]

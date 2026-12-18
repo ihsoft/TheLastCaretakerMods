@@ -117,8 +117,9 @@ without building the catalog.
   read when defining or changing a package layout, or diagnosing unexpected
   packaging or Vortex deployment. A routine successful public producer supplies
   the structural ZIP result without a separate layout review.
-- [Nexus publication](docs/nexus-publication-knowledge.md): check or publish
-  retained releases, plan branch changes, edit page text and recover interrupted uploads.
+- [Nexus publication](docs/nexus-publication-knowledge.md): maintain a mod's
+  page texts and settings, publish retained releases, plan branch changes
+  and recover interrupted uploads.
 - [Vehicle and HUD patterns](docs/vehicle-and-hud-modding-patterns-knowledge.md):
   actor lifecycle, map displays and overlays, action-card layout, and nested UI opacity.
 - [Stock HUD message cards](docs/voyage-hud-messages-knowledge.md): display

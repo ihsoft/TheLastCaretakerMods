@@ -36,6 +36,10 @@ creates `mods/<Mod>/` with only:
 - `CHANGELOG.md`: an empty `Next` section for future player-facing release
   notes; it is publication input and never part of the release ZIP.
 
+When preparing a Nexus page, start the [mod's page texts](nexus-publication-knowledge.md#mod-owned-page-files)
+from the shared template. A draft can exist before the mod has a published
+page. Leave publication settings out of the initial scaffold.
+
 The scaffold does not create `BUILD.md`, `game-build.json`, provenance
 files, build scripts, an Unreal project, or a generic backlog. Add each only
 when the chosen implementation needs it. Keep durable local constraints in

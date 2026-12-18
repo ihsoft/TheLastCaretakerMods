@@ -18,7 +18,9 @@ test, separate finalization request or publication is required.
    available. Otherwise build and validate the candidate through the mod's
    public workflow.
 2. Set `version.txt` to the selected number and finalize the player-facing
-   [changelog](#changelog) for that exact ZIP.
+   [changelog](#changelog) for that exact ZIP. For a mod with a Nexus page,
+   check its [local page files](nexus-publication-knowledge.md#mod-owned-page-files)
+   against the release, including the manual install paths and dependencies.
 3. Use the [shared installer](../tools/release-installation.md#release-installation)
    to create `artifacts/installations/<Mod>-V<N>/` with the ZIP and its original
    manifest. Give the user the retained ZIP path and leave the release changes
@@ -36,14 +38,17 @@ only when the user separately requests publication.
 Use the prepared release's retained ZIP, number and
 numbered changelog section. Compare the target with the public files on the
 mod's Nexus page and resolve any conflicting file identity before upload.
+Review the page text diff in `plan` as part of the release. Merge any
+unexpected remote edits locally and repeat the comparison before publishing.
 A public listing for the exact file and version, or the user's explicit
 confirmation that he published that file, establishes publication. The local
 number, archive directory and installer output establish only local state.
 
 Keep the active game Updates in [targets.toml](../tools/nexus/targets.toml)
 under `supported_updates`, with the primary Update first. Update this list
-when the main or beta channel changes. Keep each mod's `files` at its last
-published state until that mod is published again.
+when the main or beta channel changes. Keep `files` in each mod's
+`Nexus/publication.toml` at its last published state until that mod is
+published again.
 
 Default to the mod's sole existing branch if still supported. With multiple
 branches, ask which to update unless the user already specified the target.

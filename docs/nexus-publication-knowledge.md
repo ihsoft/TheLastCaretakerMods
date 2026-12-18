@@ -1,15 +1,81 @@
 # Nexus releases and mod pages
 
 Use the [Python CLI](../tools/nexus/__main__.py) from the repository root
-for published pages owned by the account and listed in
-[targets.toml](../tools/nexus/targets.toml). Only `publish` and `page --apply`
+for published pages owned by the account. Only `publish` and `page --apply`
 change Nexus. Use each only for the release or page edit the user requested.
-Page edits are independent of file publication.
 
-Pass a plain text file containing the personal API key before the subcommand.
+The public `gallery` check needs no API key. For other commands, pass a
+plain text file containing the personal API key before the subcommand.
 Keep the key outside the repository and out of command arguments and logs.
 Replace angle-bracket placeholders, including `<mod>` with the configured
 repository name. Each output line is JSON for one mod.
+
+## Mod-owned page files
+
+Maintain the player-facing text in `mods/<Mod>/Nexus/` in UTF-8. The files
+describe the current mod across its supported branches. They stay outside
+the release ZIP.
+
+- Write `summary.txt` separately in plain text, up to 350 characters after
+  whitespace normalization.
+- For a new page, copy the [description template](../tools/nexus/description.template.bbcode)
+  to `description.bbcode`. Select the install instructions that match the ZIP,
+  fill in the mod-specific details and remove all `{{...}}` notes, placeholders
+  and unused alternatives. Keep ordinary line breaks and check the exact
+  INI and plugin paths. Follow the template for emphasis and section order.
+- Keep publication images in `Nexus/Slideshow/` under the mod. Name the
+  primary image `Cover.png` (or `Cover.jpg` for JPEG) and give the other
+  files descriptive names such as `TechTreeDemo.png`. Keep the original
+  image format. Media can exist before the first publication. Once images
+  are public, [bind the gallery](#check-the-gallery) in `publication.toml`.
+- Add `publication.toml` only after confirming the published page and its
+  existing file chains. The CLI discovers mods by this file alone. Texts
+  without it remain drafts. For a first listing see [manual page preparation](#manual-page-preparation).
+
+A publication file contains the numeric page ID from the game URL, explicit
+dependency names and an inline table mapping Update numbers to **file IDs**.
+Use the chain ID, which stays the same across versions of that file.
+This example uses illustrative IDs.
+
+```toml
+page = 123
+dependencies = ["DML"]
+files = { 8 = "1234567" }
+
+[gallery.images]
+"Cover.png" = "321"
+"TechTreeDemo.png" = "317"
+```
+
+Use `dependencies = []` for a standalone mod. Keep only the active game
+Updates (primary first) and shared dependency version ranges in
+[targets.toml](../tools/nexus/targets.toml). A page must belong to one
+configured mod. Changing the global Updates leaves existing bindings intact.
+
+## Check the gallery
+
+```text
+python -B -m tools.nexus gallery
+python -B -m tools.nexus gallery --mod <mod>
+```
+
+Use `gallery` for all configured mods or select one with `--mod`. It reads
+the public page without credentials, a retained ZIP or image downloads.
+`image_ids` gives the current Nexus order and `cover_id` identifies the
+public primary image. Confirm each match before recording its ID.
+
+In `[gallery.images]`, map quoted filenames to quoted image IDs in the
+intended display order. Keep that order when editing the TOML. The CLI
+recognizes the cover by its filename regardless of position. To keep an
+unpublished alternative, add `[gallery]` with a line such as
+`local_only = ["CoverAlternate.png"]` above `[gallery.images]`.
+
+The check compares filenames, IDs, relative order and the selected cover.
+It cannot detect a replacement that keeps the same local name and remote ID.
+Review `differences` for missing or unbound files, unrecognized Nexus IDs,
+order changes or a different cover. A mismatch returns `review-gallery`
+and a nonzero exit code. Invalid or ambiguous bindings return `blocked`.
+The CLI never uploads, reorders or deletes images.
 
 ## Check published releases
 
@@ -20,26 +86,36 @@ python -B -m tools.nexus --key-file <path> status --mod <mod> --wait 300
 
 Omit `--mod` to check all configured mods. `verified` covers the latest
 retained ZIP against the Nexus archive, page version, changelog, requirements,
-scan state, active files and the primary shown without credentials.
+scan state, active files, local page texts, gallery and the primary shown without credentials.
 The latest release can be an alternative, or even archived after a branch
 closes. Compare `public_primary_id` with `primary_version_id`, not necessarily
 with `version_id`. This check does not download every alternative or prove
 game compatibility. `has_description` reports whether public page text exists.
+`page_text.fields` lists differences against the maintained texts. The CLI
+reads the individual v1 summary and v3 full description, since the v3 batch
+summary can lag a saved edit.
 
 ## Publish a retained release
 
 Follow the [release rule](release-and-installation-rule.md#publish-a-prepared-release)
 for the exact ZIP, release number, changelog, active Updates and branch choice.
-The CLI accepts single-part uploads up to 100 MiB. Configure each mod's
-`dependencies` explicitly, using the named version ranges in `targets.toml`.
-Use an empty list for a mod with no requirements.
+The CLI accepts single-part uploads up to 100 MiB.
 
 ```text
 python -B -m tools.nexus --key-file <path> plan --mod <mod> --update <update>
 python -B -m tools.nexus --key-file <path> publish --mod <mod> --version <number> --update <update>
 ```
 
-Review the planned action, primary flag, target Update and requirements.
+Review the planned action, primary flag, target Update, requirements and
+`page_text.diff`. The diff runs from Nexus to the local texts. If the ZIP
+is already verified and only text differs, the plan says `update-page`.
+Use the [page command](#edit-page-text) for an independent text edit.
+
+For a release with changed texts, `plan` saves the comparison for that
+release number and Update. `publish` checks it before uploading, registers
+the verified file and dependencies, then sends only changed page fields
+and reads them back. An unchanged page needs no text write.
+
 `--version` is the retained release number as an integer. Omit `--update`
 only for a sole supported existing branch. A `new-version` requests archival
 of the predecessor in that chain. A `new-file` starts a separate chain.
@@ -61,27 +137,51 @@ can mean the file already exists.
 | --- | --- |
 | `await-scan` or `await-public` | Run `status --mod <mod> --wait 300` to resume checking without another write. `--wait` sets the polling budget in seconds per mod, defaulting to 300 for publication and 0 for status. |
 | `review-files` | Inspect `unexpected_files` against the intended active branches. Confirm any manual archival with another status check. |
+| `review-page` | The release checks passed but local page text differs. Inspect `page_text.fields` and preview with `page --local`. |
+| `review-gallery` | Inspect `gallery.differences` and [check the gallery](#check-the-gallery) separately. File publication does not change images. |
 | `missing-dependencies` or `add-changelog` | Check the configured ranges or numbered notes before resuming the authorized publication. Conflicting requirements and unexpected DLC need review. |
 | `blocked` | Read the reason. Resolve ownership, target, file identity or other reported conflicts before retrying. |
 
 If a write leaves `Tmp/Nexus/<mod>.json`, keep this recovery file and
-the exact release inputs. Resume the same authorized `publish` command
+the exact release inputs. If you need to refresh the text comparison,
+run `plan` for the same release and Update. It can recognize a new chain
+from the interrupted attempt before its ID is in `publication.toml`.
+Resume the same authorized `publish` command
 with the same arguments. If the outcome is still uncertain, inspect the
 remote file and notes. Never delete the checkpoint to force another upload.
+If registration succeeded but the page update failed, inspect `page --local`
+and resolve the text separately. Run `status` to check the complete result.
 
 ## Edit page text
 
 ```text
 python -B -m tools.nexus --key-file <path> page --mod <mod>
+python -B -m tools.nexus --key-file <path> page --mod <mod> --local
+python -B -m tools.nexus --key-file <path> page --mod <mod> --local --apply
+```
+
+The first command shows current metadata. Edit the [mod-owned files](#mod-owned-page-files),
+preview with `--local` and review the diff before applying. This updates
+the page without uploading a file or changing the release number.
+
+Each mod has one temporary comparison at `Tmp/Nexus/<mod>.page.json`.
+`plan` and `page --local` replace it for their respective operations.
+`status` leaves it alone. If either text changes locally or remotely after
+the preview, review a fresh diff before writing. Check for manual edits
+already present at preview time and merge them into the local files as
+needed. Neither command can infer the intent of those edits.
+
+### Export a separate draft
+
+```text
 python -B -m tools.nexus --key-file <path> page --mod <mod> --export Tmp/Nexus/<draft>
 python -B -m tools.nexus --key-file <path> page --mod <mod> --from Tmp/Nexus/<draft>
 python -B -m tools.nexus --key-file <path> page --mod <mod> --from Tmp/Nexus/<draft> --apply
 ```
 
-The first command shows current metadata. Export to a new temporary
-directory. Edit `summary.txt` or `description.bbcode` in UTF-8. The summary
-allows up to 350 characters after whitespace normalization. Use ordinary
-line breaks in the full BBCode description. Neither field can be cleared.
+Export to a new temporary directory to inspect a remote edit or prepare
+a separate draft. Keep any accepted edits in the mod-owned files as well.
+Neither field can be cleared.
 Leave `original.json` intact as the comparison baseline. The name, category
 and tags are read-only in this CLI.
 

@@ -1,0 +1,12 @@
+dependencies = []
+page = 228
+files = { 8 = "8631888" }
+
+[gallery]
+local_only = ["CoverAlternate.png"]
+
+[gallery.images]
+"Cover.png" = "889"
+"MaxSpeedDemo.png" = "692"
+"TwoSocketsDemo.png" = "693"
+"FourPodsAttachedDemo.png" = "903"

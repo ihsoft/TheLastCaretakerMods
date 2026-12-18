@@ -1,0 +1,7 @@
+dependencies = ["DML"]
+page = 237
+files = { 8 = "8631741" }
+
+[gallery.images]
+"Cover.png" = "508"
+"SideSocketOnBoatDemo.png" = "507"

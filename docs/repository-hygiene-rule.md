@@ -51,6 +51,10 @@ and repository helpers. A small operation can stay in one file.
   Unapplied JSON is a proposal, not a completed project change.
 - When a mod change alters the [player-facing release notes](release-and-installation-rule.md#changelog),
   update its `CHANGELOG.md` in the same proposed commit.
+- For mods with [Nexus page files](nexus-publication-knowledge.md#mod-owned-page-files),
+  check the local summary, description and dependencies when features, controls,
+  settings, requirements, installation or removal change. Update affected
+  files alongside the mod. This does not authorize a remote edit.
 - When changing C++ editor tooling, follow the
   [shared helper conventions](../tools/toolchain-maintenance.md#shared-generator-helpers)
   for named constants and semantic reflected-pin roles.

@@ -43,11 +43,8 @@ def write_error(operation, exc):
     return ValueError(f"{operation} HTTP {exc.code}: {detail}")
 
 
-class Nexus:
-    def __init__(self, key):
-        if not key or not key.isascii() or any(c.isspace() for c in key):
-            raise ValueError("Invalid Nexus key file")
-        self.key = key
+class PublicNexus:
+    def __init__(self):
         self.http = build_opener(NoRedirect, HTTPSHandler(context=tls_context()))
         self.http.addheaders = [("User-Agent", "TheLastCaretakerMods/0.1 (Nexus releases)")]
 
@@ -55,12 +52,20 @@ class Nexus:
         with self.http.open(Request(url, headers=headers), timeout=20) as response:
             return json.load(response)
 
-    def get(self, path):
-        return self.read("https://api.nexusmods.com/v3/" + path, {"apikey": self.key})
-
     def public_page(self, page):
         url = f"https://api.nexusmods.com/v3/games/thelastcaretaker/mods/{page}"
         return self.read(url, {})["data"]
+
+
+class Nexus(PublicNexus):
+    def __init__(self, key):
+        if not key or not key.isascii() or any(c.isspace() for c in key):
+            raise ValueError("Invalid Nexus key file")
+        super().__init__()
+        self.key = key
+
+    def get(self, path):
+        return self.read("https://api.nexusmods.com/v3/" + path, {"apikey": self.key})
 
     def page_summary(self, mod_id, page):
         # v3 details omit the summary and mods/batch can still show the pre-PATCH text.
