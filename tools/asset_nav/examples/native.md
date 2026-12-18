@@ -214,6 +214,48 @@ unresolved pointers, most aggregate data, helper side effects and unreflected
 functions remain outside this search. A native write gives evidence about
 game behavior. It grants no asset-level write access.
 
+## Event usage by owner
+
+Use `event-usage CLASS EVENT` for a multicast delegate. Choose the class that
+exposes the event, which can differ from the class receiving the callback.
+In MCP use `event_usage` with `class_or_package` and `event`.
+
+```powershell
+python -m tools.asset_nav event-usage VoyageModuleComponent OnModulePowerStateChanged --project BuildableLazarusRack --limit 1
+python -m tools.asset_nav event-usage VoyageBaseInventoryComponent OnInventoryChanged
+```
+
+- For the chamber, compare `blueprint.subscribe` and `blueprint.unsubscribe`.
+  Both show `HandleChamberPower` even with one row per group. Sites in selected
+  projects or cooked mods come first. Compare `selectedTotal` with `total`
+  to see how much comes from those packages. Add `--package BP_LazarusSeedChamber`
+  to restrict Blueprint sites while retaining native operations.
+- For the HUD, check `native.subscribe` for `PlayerInventoryChanged`.
+  Compare `source.argument` with the vault callback and `immediateCall.owner`
+  with the class you intend to refresh. Follow [function usage](#function-usage-by-owner)
+  on that owner. A matching event and callback name alone cannot identify
+  the inventory or prove delivery.
+
+### Interpret event evidence
+
+- Check `status` and `sameNameDeclarations`. An unmapped Blueprint can yield
+  `observed` from an exact class export reference. For `no-declaration`,
+  `ambiguous` or `not-multicast`, check the owner and try `bindings NAME`.
+- Check `blueprint.clear` for bulk removals and `blueprint.broadcast` for
+  sends. When a handler is passed through helpers, read
+  [propagation.routes](blueprints.md#blueprint-delegate-arguments). The default
+  depth is four calls. Use `--depth 0` for local handlers only.
+- `componentBindings` follows a named component property through its
+  registered object type to the event declaration. `unresolved` keeps
+  uncertain matches separate. Creating a delegate with a matching handler
+  name alone does not count as subscribing.
+- `native.subscribe` and `native.unsubscribe` require a resolved event owner.
+  Read `callbackMatch` separately for receiver evidence and `functionContexts`
+  for [enclosing methods](#find-the-enclosing-method). Keep `candidates` and
+  `counterpartHints` separate from resolved sites. See [native evidence](#read-the-evidence).
+  Each group has its own result limit. Counts describe static sites. Neither
+  their difference nor an empty group establishes a live subscription.
+
 ## Native calls and subscriptions
 
 Use `native` with a class or Blueprint package and an exact method name.

@@ -40,8 +40,9 @@ from the same index and continue the investigation.
 - Before reusing a method or triggering a refresh, check [function-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
   for existing callers, signature, flags and side effects. For a widget, use
   `access` to locate a candidate receiver and verify the live instance separately.
-- For missing events, check forwarded `bindings` and [reflected callbacks and native subscriptions](tools/asset_nav/AGENTS.md#reflection-and-native-code)
-  with `native-sites` even when Blueprint search is empty. Verify live behavior separately.
+- For missing or duplicate notifications, use [event-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
+  on the event owner to compare subscriptions and removals. With only a handler name,
+  check `bindings` and `native-sites` even when Blueprint search is empty. Verify delivery in game.
 - After a game update, [compare packages and USMAP layouts](tools/asset_nav/AGENTS.md#updates-and-maintenance).
   Check cooked read errors and direct overrides first. Even an unchanged package
   can use a changed parent or embedded struct. Verify the affected mod sources.

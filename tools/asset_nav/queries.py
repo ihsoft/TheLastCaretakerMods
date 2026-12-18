@@ -4,7 +4,8 @@ from contextlib import closing, ExitStack
 import sqlite3
 
 from . import access as asset_access, catalog, compare as asset_compare, graph, interprocedural
-from . import field_usage, function_usage, logic, mods, native, operands, overlay, projects, properties, refresh, schemas
+from . import event_usage, field_usage, function_usage, logic, mods, native, operands, overlay, projects
+from . import properties, refresh, schemas
 from .operations import parse_request
 from tools.voyage_tools import Game
 
@@ -130,6 +131,8 @@ def _query(db, args, game, source):
             module = field_usage
         elif args.action == "function-usage":
             module = function_usage
+        elif args.action == "event-usage":
+            module = event_usage
         elif args.action == "effects" or (args.action == "origins" and args.hops):
             module = interprocedural
         result = module.query(db, args, game, source)

@@ -28,15 +28,16 @@ _HINTS = {
     "arguments": "Trace the value reaching a use with `origins`.",
     "reads": "Use `field_usage` to separate owners or `native_field` for native reads.",
     "writes": "Try `field_usage` for callers of native writers, `native_field` for stores and `effects` for indirect Blueprint changes.",
-    "bindings": "Check `native_sites` for native subscriptions even if Blueprint results are empty.",
-    "fields": "Use `field_usage` for code accesses and `get` for stored values.",
+    "bindings": "With the event owner, use `event_usage`. For a callback name, check `native_sites` even if Blueprint results are empty.",
+    "fields": "Use `event_usage` for multicast delegates, `field_usage` for code accesses and `get` for stored values.",
+    "event_usage": "Include project or mod for its sites first. Check handlers with `function_usage`. Verify active subscriptions in game.",
     "field_usage": "If a value reverts, check a writer with `function_usage` before calling it. Use `get` for instance overrides.",
     "function_usage": "Check `effects` for indirect Blueprint changes, `native_sites` for registrations and `access` for widget receivers. Verify in game.",
     "method": "Use `function_usage` for one owner's callers and `native_sites` for callback registrations.",
     "methods": "Check `function_usage` before calling a candidate from a mod. Include project or mod to find its own calls.",
     "native": "Use `function_usage` for direct callers and `native_field` for other methods accessing a field.",
     "native_field": "Use `field_usage` for Blueprint uses and `native` for method context.",
-    "native_sites": "Use `native` for the enclosing method and `bindings` for Blueprint subscriptions.",
+    "native_sites": "Use `event_usage` with the event owner to include Blueprint subscriptions, or `native` for the enclosing method.",
 }
 
 

@@ -2,25 +2,14 @@
 
 import json
 
-from . import logic, native, native_fields
-from .usage import native_gap, operations, page
-
-
-def _matches(site, declaring):
-    if (site["owner"] or "").casefold() != declaring["name"].casefold():
-        return False
-    ref = (site["reference"] or "").casefold()
-    if "package" not in declaring:
-        return ref.startswith("/script/")
-    path, _, export = ref.rpartition(".")
-    return path == declaring["package"].casefold() and export in (
-        str(declaring["ordinal"]), declaring["name"].casefold())
+from . import native, native_fields
+from .usage import matches_owner, native_gap, operations, page, resolve_field
 
 
 def _blueprint(sites, declaring, limit):
     reads, writes, unresolved = [], [], []
     for site in sites:
-        if _matches(site, declaring):
+        if matches_owner(site, declaring):
             (reads if site["kind"] == "read" else writes).append(site)
         elif not site["owner"] or (not site["reference"] and site["owner"].casefold() == declaring["name"].casefold()):
             unresolved.append(site)
@@ -60,27 +49,11 @@ def query(db, args, game, source):
     report = native.checked_report(db, game, source)
     subject, name = args.names
     limit = args.limit or 20
-    chain, stop = native._lineage(db, subject)
-    declarations = list(native.fields(db, chain, name, targets="objectFields" in report))
-    selected = {d["owner"].casefold() for d in declarations}
-    others = [dict(owner=owner, name=field, type=typ) for owner, field, typ in db.execute(
-        "SELECT owner,name,type FROM class_fields WHERE name=? ORDER BY owner,slot", (name,))
-        if owner.casefold() not in selected]
-    result = dict(evidence="static", lineage=chain, stoppedAt=stop,
-                  sameNameDeclarations=page(others, limit), logicCoverage=logic.counts(db))
     filters = ["a.target=?", "a.kind IN ('read','write')", "a.token='EX_InstanceVariable'"]
     sites = list(operations(db, filters, (name,)))
-    # Saved and cooked mod classes can lack a stock schema. Keep exact owner
-    # evidence without inferring a USMAP declaration from the spelling alone.
-    observed = [item for item in chain if not item["mapped"] and "package" in item
-                and any(_matches(site, item) for site in sites)]
-    if len(declarations) + len(observed) != 1:
-        return dict(result, status="ambiguous" if declarations or observed else "no-declaration",
-                    declarations=declarations, observedOwners=observed)
-    if observed:
-        return dict(result, status="observed", observedOwner=observed[0], field=name,
-                    blueprint=_blueprint(sites, observed[0], limit), native=dict(status="no-declaration"))
-    field, = declarations
-    declaring = next(item for item in chain if item["mapped"] and item["name"] == field["owner"])
-    return dict(result, status="resolved", declaration=field,
-                blueprint=_blueprint(sites, declaring, limit), native=_native(db, report, field, limit))
+    declaring, result = resolve_field(db, report, subject, name, sites, limit)
+    if declaring:
+        result["blueprint"] = _blueprint(sites, declaring, limit)
+        result["native"] = (_native(db, report, result["declaration"], limit)
+                            if "declaration" in result else dict(status="no-declaration"))
+    return result

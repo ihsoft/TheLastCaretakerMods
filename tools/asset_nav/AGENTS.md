@@ -90,7 +90,8 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | What does a callback call and where is it registered? | `native CLASS CALLBACK`, `native-sites CALLBACK` | [Dispatch](examples/native.md#native-calls-and-subscriptions) |
 | Which method adds or removes callbacks? | `native-sites CALLBACK` gives `functionContexts` by `functionRva`. For other operations in that method, check `native OWNER METHOD` → `results[].containedSites` | [Fabricator example](examples/native.md#find-the-enclosing-method) |
 | Does a subscription use an argument or a stored object? | In `native OWNER METHOD`, compare each operation's `source`, `weakReference` and `event` | [Trace the source](examples/native.md#trace-the-event-source) |
-| Which callbacks subscribe to an event? | `native-sites EVENT --event`. Review weaker matches separately with `--candidate-event`. | [Evidence](examples/native.md#read-the-evidence) |
+| Who listens to this event? Could the handler have been removed? | `event-usage CLASS EVENT` compares Blueprint and native operations. Add `--project ID` or `--mod ID` for its sites first. Use `--package PACKAGE` to narrow Blueprint results | [Power and inventory](examples/native.md#event-usage-by-owner) |
+| I only know the event name. Which owners should I check? | `bindings EVENT` and `native-sites EVENT --event`. Review tentative matches separately with `--candidate-event` | [Evidence](examples/native.md#read-the-evidence) |
 
 ## Updates and maintenance
 
