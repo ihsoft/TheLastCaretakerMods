@@ -12,6 +12,7 @@ from .game import BuildCheck, BuildMismatch, Game
 from .loose import CookedPackage, read_cooked
 from .mesh_import import MeshRecipeContext, MeshSource
 from .reflection import Mappings
+from .native import diagnose_tool
 from .native_stubs import NativeStubs
 from .paths import ToolPaths
 from .release import Candidate
@@ -27,7 +28,7 @@ from .model_preview import preview_model
 from . import cli
 
 __all__ = ["export_model", "export_materials", "preview_model", "Setting", "read_settings", "validate_settings",
-           "create_pak", "verify_container", "retain_release", "recover_installation",
+           "diagnose_tool", "create_pak", "verify_container", "retain_release", "recover_installation",
            "create_mod", "installation_status",
            "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",

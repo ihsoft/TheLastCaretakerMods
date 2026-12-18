@@ -144,9 +144,6 @@ without building the catalog.
 
 ## Entry points outside shared docs
 
-- [PowerShell execution](tools/powershell-execution.md): required shared launcher
-  when running Windows PowerShell scripts, including commands in older examples;
-  host selection and module-path isolation are owned by the tool.
 - [Tool index](tools/tool-index.md): choose a public script by intent and read its
   supported interface before inspecting implementations.
 - [Shared tool dependency map](tools/graphify.md): before replacing or removing

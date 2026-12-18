@@ -5,6 +5,7 @@ import json
 import math
 import os
 from pathlib import Path
+import subprocess
 import sys
 import tempfile
 import time
@@ -104,10 +105,6 @@ def engine_slot(operation, *, root=None, processes=None, notify=emit, timeout=No
 
 
 def main():
-    if __package__:
-        from .run_powershell import run_command
-    else:
-        from run_powershell import run_command
     parser=argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--operation',required=True)
     parser.add_argument('--timeout',type=float)
@@ -117,7 +114,7 @@ def main():
     if not command:parser.error('Provide an executable and arguments after --')
     try:
         with engine_slot(args.operation, timeout=args.timeout):
-            return run_command(command)
+            return subprocess.call(command)
     except (OSError, ValueError, RuntimeError) as error:
         print(f'Unreal queue: {error}', file=sys.stderr)
         return 1

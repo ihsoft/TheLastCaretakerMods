@@ -2,7 +2,7 @@
 
 Graphify is an optional local map of relationships in the `tools/` source tree. Before removing or replacing a shared tool API, or changing a mechanism used by several modules, check its direct and indirect consumers in the current graph when available. It also helps when tracing callers and dependencies through several steps. For an exact name, path, literal string, or one-file question, start with `rg` and the source instead. The tool's own public guides and repository rules remain the authority for supported operations.
 
-The graph is a navigation aid, never a gate. Before relying on it, refresh it after relevant source changes and check the cited source lines. If the graph is absent, stale, incomplete, ambiguous, or returns no useful path, continue with `rg`, the relevant public guide, and focused source inspection. A missing edge does not prove that two components are unrelated. This matters especially for generated code, dynamic calls, Unreal C++, PowerShell, and links across languages.
+The graph is a navigation aid, never a gate. Before relying on it, refresh it after relevant source changes and check the cited source lines. If the graph is absent, stale, incomplete, ambiguous, or returns no useful path, continue with `rg`, the relevant public guide, and focused source inspection. A missing edge does not prove that two components are unrelated. This matters especially for generated code, dynamic calls, Unreal C++ and links across languages.
 
 Install `graphifyy` with `uv tool install graphifyy`. Run queries from the
 repository root through the Python entry point. It owns the graph path and
@@ -26,4 +26,4 @@ query. Retry after the edit or inspect the relevant source directly.
 Use `python -B tools/query_graph.py report` to refresh clustering, the Markdown
 report and HTML separately. The outputs stay under ignored `Tmp/`.
 
-Open `Tmp/tools/graphify-research/graphify-out/graph.html` to browse the graph. Graphify can partially parse Unreal C++ and omit symbols in some PowerShell scripts.
+Open `Tmp/tools/graphify-research/graphify-out/graph.html` to browse the graph. Graphify can miss symbols when parsing Unreal C++.

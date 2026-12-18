@@ -62,10 +62,9 @@ check. Mention one only when a Git operation or explicit handoff needs that
 exact revision. Do not embed commit IDs in release manifests or ordinary build
 reports as generic provenance.
 
-Legacy names such as `Get-VoyageBuildFingerprint.ps1` use "fingerprint" for a
-semantic installed-game identity: Steam build ID, `Voyage.exe` file version,
-and the documented game Update. They do not authorize hashing the executable
-or adding digests to compatibility metadata.
+A game fingerprint describes the installed game through semantic fields
+such as the Steam build ID, `Voyage.exe` file version and documented Update.
+Do not hash the executable or add digests to compatibility metadata.
 
 ## Prefer direct contracts
 

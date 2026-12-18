@@ -146,8 +146,7 @@
   or speculative convenience work when it offers only a small improvement
   without a repeated failure, material risk reduction, or clear user need;
   work performed merely to keep improving the pipeline is itself a failure mode.
-- Smoke-test public scripts through their documented entry point. For existing
-  Windows PowerShell scripts, use the [shared launcher](../tools/powershell-execution.md).
+- Smoke-test public scripts through their documented entry point.
 - Never launch an Unreal Engine build producer, `Build.bat`, UnrealBuildTool, or
   an `UnrealEditor-Cmd.exe` build/generate/cook step in the restricted sandbox,
   not even as a first probe. Request outside-sandbox execution for the initial
@@ -180,7 +179,7 @@
   manually audit every game contract, tool version, or mapping before that run.
   Each game-bound mod keeps its pinned Steam build ID in `mods/<Mod>/game-build.json`;
   `version.txt` identifies the mod release. On a pin mismatch the Python API
-  warns and continues. Retry PowerShell producers with `-IgnorePinnedGameVersion`.
+  warns and continues.
   Only comparison with the previous accepted build is waived. The
   producer must record the installed game's actual build ID, use current stock
   inputs, and retain structural, provenance, and package checks. Do not relabel

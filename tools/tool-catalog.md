@@ -6,7 +6,6 @@ failure handling.
 | Intent | Public entry point | Guide |
 | --- | --- | --- |
 | Query shared tool dependencies with incremental refresh | `query_graph.py` | [Graphify](graphify.md) |
-| Launch a Windows PowerShell script in the fixed repository environment | `run_powershell.py` | [PowerShell execution](powershell-execution.md) |
 | Wait for a shared Unreal execution slot and run a producer | `unreal_coordination.py` | [Unreal coordination](unreal-coordination.md) |
 | Build or attach native editor support for content and C++ projects, or recover its installation | `UnrealEditorSupport/prepare.py` | [Unreal editor support](unreal-editor-support.md) |
 | Inspect, export or explicitly import project Texture2D/SoundWave resources | `unreal_assets.py resources` | [Project resources](unreal-resources.md) |
@@ -116,13 +115,13 @@ failure handling.
 | Verify or publish a retained Nexus release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | `python -m tools.voyage_tools native` | [Executable inspection](executable-inspection.md) |
 | Diagnose one native instruction window | `Inspect-VoyageNativeMemberAccess.py` | [Executable inspection](executable-inspection.md) |
-| Bound a failing native process | `Invoke-VoyageBoundedTool.ps1` | [Toolchain validation](toolchain-validation.md) |
-| Publish or repair canonical binaries | `Publish-*.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
+| Bound a failing native process | `python -B -m tools.voyage_tools diagnose` | [Toolchain validation](toolchain-validation.md) |
+| Publish or repair canonical binaries | `python -B -m tools.voyage_tools.prepare` | [Toolchain maintenance](toolchain-maintenance.md) |
 | Prepare or repair UAssetAPI and UAssetGUI | `python -m tools.uasset prepare both` | [Fork maintenance](uasset.md#prepare-the-forks) |
 | Export UAssetAPI source for development | `python -m tools.uasset source <output>` | [Fork maintenance](uasset.md#prepare-the-forks) |
 | Install a mapping for interactive GUI diagnostics | `python -m tools.uasset install-mapping <usmap>` | [Diagnostics](uasset.md#diagnostics) |
 | Test GUI JSON conversion | `python -m tools.uasset roundtrip <asset> <usmap>` | [JSON round trip](uasset.md#json-round-trip) |
 | Stress-inspect GUI asset parsing | `UAssetGUI.exe --portable stress-open` | [Stress inspection](uasset.md#stress-inspection) |
-| Run toolchain regressions | `Test-*.ps1` | [Toolchain validation](toolchain-validation.md) |
+| Run toolchain regressions | `python -B -m unittest discover -s tools/voyage_tools/tests -t .` | [Toolchain validation](toolchain-validation.md) |
 | Coordinate Git mutations | `commit_repository_changes.py` | [Git coordination](repository-git-coordination.md) |
 | Start or finish an explicit agent-work measurement | `measure-agent-work.py` | [Agent work measurement](agent-work-measurement.md) |

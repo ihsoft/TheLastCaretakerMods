@@ -37,19 +37,40 @@ use the [portable JSON round trip](uasset.md#json-round-trip) or
 
 ## Bounded native diagnostic
 
-After a native tool hangs, crashes, or grows unexpectedly, use the bounded
-runner instead of repeating an unbounded call:
+If a native tool hangs, crashes or grows unexpectedly, reproduce the problem
+on disposable inputs with a timeout and a hard memory limit for its process
+tree. The command and the ordinary producer share their process and log
+handling. Only the diagnostic requests a hard memory limit.
 
-```powershell
-.\tools\Invoke-VoyageBoundedTool.ps1 `
-  -Executable '.\.tools\bin\retoc.exe' `
-  -Arguments @('--version') `
-  -MemoryLimitMB 256 -TimeoutSeconds 10
+```sh
+python -B -m tools.voyage_tools diagnose --timeout 10 --memory-mib 256 .tools/bin/retoc.exe --version
 ```
 
-It accepts a literal executable path and argument array, limits the process
-tree, and writes stdout, stderr, and a compact report below `Tmp/tool-runs/` by
-default. Check `status`, `exitCode`, `stdoutPath`, `stderrPath`, and `reportPath`.
-`-AllowFailure` is for an expected diagnostic failure; inspect the returned
-status explicitly. The report records arguments, so do not pass secrets. This
-runner is resource containment, not authorization for filesystem mutation.
+Use the exact executable path (`.tools/bin/retoc` on Linux). Put diagnostic
+options before it. The remaining arguments go directly to the executable.
+The working directory defaults to the repository root. Use `--cwd` to
+reproduce a different working directory. Defaults are 60 seconds and 1024 MiB.
+The command records arguments, so keep secrets out of them. The executable
+retains the caller's filesystem permissions.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import diagnose_tool
+
+report = diagnose_tool(Path(".tools/bin/retoc.exe"), "--version", timeout=10, memory_mib=256)
+```
+
+- Python returns `status` (`passed`, `exit-failed` or `timeout`) and the
+  native `exitCode` when available. The CLI exits nonzero on failure.
+  Setup and launch errors raise an exception. The runner stores the command,
+  result and output under `Tmp/tool-runs/`. Follow `reportPath`, `stdoutPath`
+  and `stderrPath` for details. Large output stays on disk.
+- Windows requires 64-bit Python. A Job Object controls the process and
+  descendants before the first instruction of the target runs. Its reported
+  `peakMemoryBytes` can include a denied allocation across processes.
+  Inspect the actual exit and logs to diagnose a memory failure.
+- Linux requires a writable delegated cgroup v2 subtree with the memory
+  controller enabled for children and `cgroup.kill`. The runner uses a new
+  child of the nearest suitable ancestor, sets `memory.max` and disables
+  swap there when supported. The diagnostic stops if containment is unavailable.
+  Ordinary producers do not require cgroup delegation.

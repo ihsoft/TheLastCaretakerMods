@@ -79,8 +79,8 @@ int32 CookInventory(TArray<FString> Packages, const FString& Params)
         }
         Seen.Add(FName(*Package));
     }
-    // Voyage Tools omits package versions but writes tagged properties. The legacy
-    // PowerShell producer still uses the stock cooker's original switch semantics.
+    // Voyage Tools omits package versions but writes tagged properties.
+    // Other callers retain the stock cooker's switch semantics.
     const bool bProjectCook = FParse::Param(*Params, TEXT("VoyageProjectCook"));
     const bool bUnversioned = FParse::Param(*Params, UnversionedSwitch);
     if (bProjectCook)

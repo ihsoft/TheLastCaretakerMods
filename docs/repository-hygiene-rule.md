@@ -10,9 +10,7 @@ even when another chat makes the request easy to understand.
 
 ## Script implementation
 
-Write new repository and mod scripts in Python 3. Existing PowerShell entry
-points keep their documented interfaces. When Python needs one of them, use
-the [shared launcher](../tools/powershell-execution.md).
+Write new repository and mod scripts in Python 3.
 
 Keep argument handling in the CLI and put the operation in named functions.
 Use classes where data and behavior belong together, and modules where logic

@@ -4,9 +4,6 @@ Choose the current task, then read only the linked guide. The
 [tool catalog](tool-catalog.md) lists commands by intent. Shared repository
 rules remain in the [repository index](../AGENTS.md).
 
-For Windows PowerShell commands, use the [shared script launcher](powershell-execution.md),
-including when a guide shows an older direct `.ps1` invocation.
-
 | Task | Guide |
 | --- | --- |
 | Explore relationships across shared tool source files | [Graphify for shared tools](graphify.md) |
@@ -35,6 +32,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Supply missing primary asset defaults for a reviewed game build | [Primary asset profile](mappings.md#primary-asset-profile) |
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
+| Diagnose a native tool under time and memory limits | [Native diagnostics](toolchain-validation.md#bounded-native-diagnostic) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |
 | Register a manually published mod, publish or verify a release, check a gallery, plan a branch change or edit page text | [Nexus CLI](../docs/nexus-publication-knowledge.md) |

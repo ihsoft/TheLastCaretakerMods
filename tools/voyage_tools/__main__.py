@@ -7,7 +7,8 @@ from tools.AssetPackaging.pak_files import mappings
 from . import asset_query, executable, materials
 from .exporters import MODES
 from .native import read
-from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod, create_pak,
+from .paths import REPO
+from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod, create_pak, diagnose_tool,
                recover_installation, retain_release, verify_container,
                installation_status, preview_model, validate_settings)
 
@@ -17,6 +18,12 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     asset_query.arguments(actions)
     executable.arguments(actions)
+    diagnostic = actions.add_parser("diagnose", help="Run one native diagnostic with time and tree memory limits")
+    diagnostic.add_argument("--memory-mib", type=int, default=1024)
+    diagnostic.add_argument("--timeout", type=float, default=60)
+    diagnostic.add_argument("--cwd", type=Path, default=REPO)
+    diagnostic.add_argument("executable", type=Path)
+    diagnostic.add_argument("arguments", nargs=argparse.REMAINDER)
     pak = actions.add_parser("pak", help="Pack mapped files and verify the PAK")
     pak.add_argument("manifest", type=Path)
     pak.add_argument("--output", type=Path, required=True)
@@ -56,6 +63,9 @@ def main():
     args = parser.parse_args()
     if hasattr(args, "operation"):
         result = args.operation(Game.open(), args)
+    elif args.action == "diagnose":
+        result = diagnose_tool(args.executable, *args.arguments, memory_mib=args.memory_mib,
+                               timeout=args.timeout, cwd=args.cwd)
     elif args.action == "pak":
         result = create_pak(mappings(args.manifest), args.output)
     elif args.action == "verify-container":
@@ -91,6 +101,8 @@ def main():
         result = installation_status(Game.open(game_root=args.game_root), install_manifest=args.install_manifest,
                                      summary=args.summary)
     cli.print_result(result)
+    if args.action == "diagnose" and result["status"] != "passed":
+        raise SystemExit(1)
     if args.action == "inspect" and result.get("status") in ("partial", "failed"):
         raise SystemExit(1)
 

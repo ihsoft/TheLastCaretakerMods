@@ -148,11 +148,10 @@ game is a reported blocker for a phase that needs it closed, not a reason to
 inspect game contracts manually.
 
 Run the mod's public builder before manually inspecting game contracts. When
-the installed Steam build differs from `game-build.json`, Python builders
-warn and continue. Retry PowerShell builders with `-IgnorePinnedGameVersion`.
-Both paths record the actual build ID and require fresh inputs and package checks. Missing current
-mappings are a separate prerequisite; resolve them and retry. Analyze the
-specific failing contract only when these inexpensive paths fail.
+the installed Steam build differs from `game-build.json`, the builder warns
+and continues. It records the actual build ID and requires fresh inputs and
+package checks. If mappings for the current build are missing, resolve them
+and retry before investigating individual game contracts.
 
 Keep any gameplay observations separate from build provenance. The original
 manifest preserves the game build ID and final ZIP digest under the shared
