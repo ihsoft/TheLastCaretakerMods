@@ -13,7 +13,7 @@ $publishHint = 'Run tools\Publish-VoyageAssetInspectorBinary.ps1 explicitly.'
 
 $cueManifestPath = Join-Path $bundle 'publish-manifest.json'
 if (-not (Test-Path -LiteralPath $cueManifestPath -PathType Leaf)) {
-    throw 'Canonical CUE4Parse manifest is missing. Run tools\Publish-Cue4ParseBinary.ps1.'
+    throw 'Canonical CUE4Parse manifest is missing. Run python -m tools.voyage_tools.prepare cue4parse'
 }
 $cue = Get-Content -LiteralPath $cueManifestPath -Raw | ConvertFrom-Json
 if ($cue.kind -cne 'Voyage canonical CUE4Parse bundle' -or

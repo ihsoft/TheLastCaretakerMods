@@ -124,7 +124,7 @@ internal static class Program
                     if (selected == null && mesh.StaticMaterials[i].MaterialInterface is { IsNull: false } original)
                         selected = original;
                     UMaterialInterface? material = selected?.Load<UMaterialInterface>();
-                    var fallbackName = mesh.StaticMaterials[i].MaterialSlotName.Text;
+                    var fallbackName = mesh.StaticMaterials[i].MaterialSlotName?.Text ?? $"Slot_{i}";
                     var builder = materialFactory.Get(material, fallbackName);
                     result[i] = new MaterialBinding(builder,
                         material == null ? null : ModelMaterialFactory.PackagePath(material.GetPathName()),
@@ -172,8 +172,8 @@ internal static class Program
                 var bindings = ResolveMaterials(mesh, component);
                 var nanite = geometryMode == "Nanite" ? ValidateNaniteDecode(mesh) : null;
                 using var dto = new CUE4Parse_Conversion.Dto.StaticMeshDto(
-                    mesh, EMeshQuality.Highest,
-                    geometryMode == "Nanite" ? ENaniteMeshFormat.NaniteOnly : ENaniteMeshFormat.NoNanite);
+                    mesh, new ExportOptions(meshQuality: EMeshQuality.Highest,
+                        naniteMeshFormat: geometryMode == "Nanite" ? ENaniteMeshFormat.NaniteOnly : ENaniteMeshFormat.NoNanite));
                 var lod = dto.LODs.FirstOrDefault() ?? throw new InvalidDataException($"No exportable mesh LOD: {mesh.GetPathName()}");
                 if (geometryMode == "Nanite" && (!lod.IsNanite || nanite == null))
                     throw new InvalidDataException($"Nanite-only export unexpectedly fell back: {mesh.GetPathName()}");

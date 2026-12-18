@@ -41,7 +41,7 @@ if ((Test-Path -LiteralPath $output) -or (Test-Path -LiteralPath $evidence)) { t
 if (-not (Test-Path -LiteralPath $BlenderPath -PathType Leaf)) { throw "Blender executable not found: $BlenderPath" }
 $bundle = Join-Path $repo '.tools\bin\VoyageMaterialLibrary'
 $manifestFile = Join-Path $bundle 'publish-manifest.json'
-if (-not (Test-Path -LiteralPath $manifestFile)) { throw 'Publish once with tools/VoyageMaterialLibrary/Publish.ps1; normal export never builds tools.' }
+if (-not (Test-Path -LiteralPath $manifestFile)) { throw 'Run python -m tools.voyage_tools.prepare material. A normal export never builds tools.' }
 $manifest = Get-Content -LiteralPath $manifestFile -Raw | ConvertFrom-Json
 if ($manifest.kind -cne 'VoyageMaterialLibrary') { throw 'Unexpected exporter interface.' }
 foreach ($file in $manifest.files) {

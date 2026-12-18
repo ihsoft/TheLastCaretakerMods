@@ -51,14 +51,8 @@ internal sealed class ModelMaterialFactory
             return builders[key] = missing;
         }
 
-        var chain = new List<UUnrealMaterial>();
-        for (UUnrealMaterial? current = material; current != null; current = (current as UMaterialInstance)?.Parent)
-        {
-            if (chain.Count >= 64 || chain.Any(x => x.GetPathName() == current.GetPathName()))
-                throw new InvalidDataException($"Cyclic/too-deep material parent chain: {key}");
-            chain.Add(current);
-        }
-        if (chain.Count == 0 || chain[^1] is not UMaterial master)
+        var chain = MaterialInputs.ParentChain(material);
+        if (chain[^1] is not UMaterial master)
             throw new InvalidDataException($"Unresolved master material: {key}");
         var parameters = new CMaterialParams2();
         material.GetParams(parameters, EMaterialDepth.AllLayers);
@@ -76,10 +70,11 @@ internal sealed class ModelMaterialFactory
         report.Warnings.Add(materialMode == "BakeReconstructed"
             ? "Reconstructed bake from cooked parameters and known recipes; the stripped Unreal expression graph is not executed."
             : "Approximation, not Unreal shader baking. Layer mixing, world/object coordinates, UV math, vertex data, animation and runtime effects are not evaluated.");
-        foreach (var pair in parameters.Textures.OrderBy(x => x.Key, StringComparer.Ordinal))
+        foreach (var (name, texture) in MaterialInputs.Textures(parameters, key))
         {
-            report.TextureParameters[pair.Key] = PackagePath(pair.Value.GetPathName());
-            textureSources.TryAdd(PackagePath(pair.Value.GetPathName()), pair.Value);
+            var path = PackagePath(texture.GetPathName());
+            report.TextureParameters[name] = path;
+            textureSources.TryAdd(path, texture);
         }
         TextureRecord Resolve(string path)
         {
@@ -126,10 +121,10 @@ internal sealed class ModelMaterialFactory
             record.Format = texture.Format.ToString();
             record.Srgb = texture.SRGB;
             record.IsNormal = texture.IsNormalMap;
-            var pixels = texture.Decode() ?? throw new InvalidDataException("No decodable resident mip.");
+            var pixels = texture.Decode(MaterialInputs.Png) ?? throw new InvalidDataException("No decodable resident mip.");
             record.Width = pixels.Width;
             record.Height = pixels.Height;
-            record.Png = pixels.Encode(ETextureFormat.Png, false, out _);
+            record.Png = pixels.Encode(MaterialInputs.Png, out _);
             record.Sha256 = Convert.ToHexString(SHA256.HashData(record.Png));
             if (PixelFormatUtils.IsHDR(pixels.PixelFormat)) record.Warning = "HDR quantized to PNG for glTF; original radiance range is not preserved.";
         }

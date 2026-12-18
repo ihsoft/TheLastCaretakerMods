@@ -22,6 +22,6 @@
     <PackageReference Include="Serilog.Sinks.Console" Version="6.1.1" />
   </ItemGroup>
   <Target Name="RequireCanonicalCue4Parse" BeforeTargets="ResolveReferences" Condition="'$(Cue4ParseProject)' == ''">
-    <Error Condition="!Exists('$(Cue4ParseBinary)')" Text="Canonical CUE4Parse bundle is missing. Run tools\Publish-Cue4ParseBinary.ps1." />
+    <Error Condition="!Exists('$(Cue4ParseBinary)')" Text="Canonical CUE4Parse bundle is missing. Run python -m tools.voyage_tools.prepare cue4parse" />
   </Target>
 </Project>

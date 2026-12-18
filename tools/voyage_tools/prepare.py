@@ -1,6 +1,7 @@
 """Prepare the local Voyage tools without starting a mod build."""
 
 import argparse
+from pathlib import Path
 
 from . import cli
 from .toolchain import prepare_tools
@@ -11,12 +12,15 @@ def main():
         "Requires Python with pip, Git, Cargo and the .NET 10 SDK for a first build. "
         "Uses PATH and optional cargo_home and rustup_home in voyage.local.toml."))
     parser.add_argument("tools", nargs="*", metavar="TOOL", type=str.lower,
-                        help="retoc or cue4parse (default: both)")
+                        help="retoc, cue4parse (default pair), model or material")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild even if already installed")
     parser.add_argument("--acl", action="store_true", help="Include the Windows ACL animation decoder in CUE4Parse")
+    parser.add_argument("--sources", type=Path, help="Build from clean local forks under this directory")
+    parser.add_argument("--output", type=Path, help="Build a private selection in a fresh directory under Tmp")
     args = parser.parse_args()
     with cli.report_errors():
-        cli.print_result(prepare_tools(*args.tools, rebuild=args.rebuild, acl=args.acl))
+        cli.print_result(prepare_tools(*args.tools, rebuild=args.rebuild, acl=args.acl,
+                                       sources=args.sources, output=args.output))
 
 
 if __name__ == "__main__":

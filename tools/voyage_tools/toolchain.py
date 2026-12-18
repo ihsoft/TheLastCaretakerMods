@@ -5,6 +5,7 @@ from datetime import UTC, datetime
 from importlib import metadata
 from importlib.util import find_spec
 import os
+import re
 from pathlib import Path
 import shutil
 import stat
@@ -19,7 +20,7 @@ from tools.unreal_coordination import try_lock
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
-from .native import BIN, executable_name, published_binary, read, write
+from .native import BIN, EXPORTERS, executable_name, published_binary, published_exporter, read, write
 from .package_header import LIBRARY as HEADER_LIBRARY, published_header_library
 from .paths import REPO, ToolPaths
 
@@ -31,6 +32,11 @@ RETOC_REF = "refs/tags/v0.1.5-rc4"
 # UE 5.8 FastGeo, retained ray-tracing fields and ownerless field paths.
 CUE_REF = "8ebf6c340cd93690dabf7d8bbacf2e0b3f8255ec"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
+
+
+# Stage the reader before either exporter, regardless of argument order.
+_TARGETS = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
+            "cue4parse": ("CUE4Parse",), **{key: (project,) for key, project in EXPORTERS.items()}}
 
 
 def require_build_tools() -> None:
@@ -65,7 +71,23 @@ def _run(work: Path, *args, env=None, timeout=None) -> str:
     return result.stdout.strip()
 
 
-def _checkout(folder: Path, origin: str, upstream: str, revision: str):
+def _local_revision(work, repo, origin, upstream):
+    """Resolve HEAD once. Build only tracked content from that exact commit."""
+    def git(*args):
+        return _run(work, "git", "-c", f"safe.directory={repo.as_posix()}", "--no-optional-locks",
+                    "-C", repo, *args)
+
+    if (git("remote", "get-url", "origin") != origin or
+            git("remote", "get-url", "upstream") != upstream):
+        raise ValueError(f"Expected {origin} and {upstream} as origin and upstream in {repo}")
+    revision = git("rev-parse", "HEAD")
+    if git("status", "--porcelain", "-uno"):
+        raise ValueError(f"Tracked changes in {repo}. Commit or set them aside before publication.")
+    base = git("merge-base", revision, "upstream/master") if origin == CUE_ORIGIN else None
+    return revision, base
+
+
+def _checkout(folder: Path, origin: str, upstream: str, revision: str, *, local=None):
     """Use a private checkout so updates never disturb local fork work or consume untracked files."""
     folder.mkdir()
     _run(folder, "git", "init", "--quiet")
@@ -74,7 +96,8 @@ def _checkout(folder: Path, origin: str, upstream: str, revision: str):
     for name, url in (("origin", origin), ("upstream", upstream)):
         if _run(folder, "git", "remote", "get-url", name) != url:
             raise RuntimeError(f"Unexpected {name} URL for {folder.name}")
-    _run(folder, "git", "fetch", "--quiet", "--no-tags", "--depth=1", "origin", revision)
+    options = ("-c", f"safe.directory={local.as_posix()}") if local else ()
+    _run(folder, "git", *options, "fetch", "--quiet", "--no-tags", "--depth=1", local or "origin", revision)
     _run(folder, "git", "checkout", "--quiet", "--detach", "FETCH_HEAD")
     if _run(folder, "git", "status", "--porcelain"):
         raise RuntimeError(f"Unexpected changes in fresh {folder.name} checkout")
@@ -136,7 +159,7 @@ def _retoc_version(exe, work):
     return version
 
 
-def _build_retoc(work: Path, stage: Path, paths: ToolPaths):
+def _build_retoc(work: Path, stage: Path, paths: ToolPaths, *, local=None):
     source = work / "retoc"
     env = os.environ.copy()
     for variable in ("CARGO_HOME", "RUSTUP_HOME"):
@@ -148,8 +171,9 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths):
     cargo = shutil.which("cargo", path=env.get("PATH"))
     if not cargo:
         raise RuntimeError("Install Rust with Cargo on PATH or set [paths].cargo_home in voyage.local.toml")
-    print(f"Building retoc from {RETOC_REF}", file=sys.stderr, flush=True)
-    _checkout(source, RETOC_ORIGIN, RETOC_UPSTREAM, RETOC_REF)
+    revision = _local_revision(work, local, RETOC_ORIGIN, RETOC_UPSTREAM)[0] if local else RETOC_REF
+    print(f"Building retoc from {local or revision}", file=sys.stderr, flush=True)
+    _checkout(source, RETOC_ORIGIN, RETOC_UPSTREAM, revision, local=local)
     target = work / "target"
     _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
          "--target-dir", target, env=env)
@@ -165,7 +189,7 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths):
     shutil.copy2(target / "release" / HEADER_LIBRARY, library)
     exe = stage / executable_name("retoc")
     shutil.copy2(target / "release" / exe.name, exe)
-    write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+    write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary", localSource=bool(local),
           headerLibrary=dict(file=library.name, length=library.stat().st_size, abi=1),
           versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size,
           publishedAtUtc=datetime.now(UTC).isoformat()))
@@ -202,12 +226,12 @@ def _acl_environment(source: Path):
     return dict(os.environ, PATH=str(Path(cmake).parent) + os.pathsep + os.environ["PATH"])
 
 
-def _build_cue(work: Path, stage: Path, *, acl=False):
+def _build_cue(work: Path, stage: Path, *, acl, local, revision):
     if not shutil.which("dotnet"):
         raise RuntimeError("Install the .NET 10 SDK and make dotnet available on PATH")
     print("Building CUE4Parse for .NET 10" + (" with ACL" if acl else ""), file=sys.stderr, flush=True)
     source = work / "CUE4Parse"
-    _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, CUE_REF)
+    _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, revision[0], local=local)
     env = _acl_environment(source) if acl else None
     project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
     ET.SubElement(ET.SubElement(project, "PropertyGroup"), "TargetFramework").text = "net10.0"
@@ -237,14 +261,14 @@ def _build_cue(work: Path, stage: Path, *, acl=False):
             shutil.copy2(path, folder / path.name)
     write(folder / "publish-manifest.json", dict(
         kind="Voyage canonical CUE4Parse bundle", sourceRepository=CUE_ORIGIN, upstreamRepository=CUE_UPSTREAM,
-        sourceCommit=CUE_REF, upstreamBaseCommit=CUE_BASE,
+        sourceCommit=revision[0], upstreamBaseCommit=revision[1],
         targetFramework="net10.0", assemblyVersion=_assembly_version(folder), nativeBackend=acl,
         microsoftBclMemoryVersion=BCL_MEMORY, publishedAtUtc=datetime.now(UTC).isoformat(),
         files=[dict(path=p.name, length=p.stat().st_size) for p in sorted(folder.iterdir())]))
     cue_bundle(folder)
 
 
-def _validate(name: str, folder: Path, work: Path):
+def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE_BASE)):
     if name == "retoc":
         exe = published_binary("retoc", folder=folder)
         if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
@@ -253,10 +277,12 @@ def _validate(name: str, folder: Path, work: Path):
         # Loading it here would lock the file during rollback on Windows.
         _run(work, sys.executable, "-I", "-c", "import ctypes, sys; ctypes.CDLL(sys.argv[1]).voyage_header_v1",
              library, timeout=15)
+    elif name in EXPORTERS:
+        published_exporter(name, folder=folder)
     else:
         bundle = cue_bundle(folder / "CUE4Parse")
         manifest = read(bundle / "publish-manifest.json")
-        if manifest["sourceCommit"] != CUE_REF or manifest["upstreamBaseCommit"] != CUE_BASE:
+        if (manifest["sourceCommit"], manifest["upstreamBaseCommit"]) != cue_revision:
             raise ValueError(f"CUE4Parse revision differs from the selected fork or upstream base: {bundle}")
         if _assembly_version(bundle) != manifest["assemblyVersion"]:
             raise ValueError(f"Wrong CUE4Parse assembly version: {bundle}")
@@ -284,7 +310,50 @@ def _check_inspection(work, paths):
     print(output, file=sys.stderr)
 
 
-def _prepare(work, requested, rebuild, *, acl=False):
+def _build_exporter(work, stage, name, reader, *, local=None):
+    project = EXPORTERS[name]
+    source = work / "CUE4Parse"
+    manifest = read(reader / "publish-manifest.json")
+    revision = manifest["sourceCommit"]
+    if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{40}", revision):
+        raise ValueError(f"Expected a CUE4Parse commit to fetch for conversion in {reader}")
+    if not source.exists():
+        if local and _local_revision(work, local, CUE_ORIGIN, CUE_UPSTREAM)[0] != revision:
+            raise ValueError(f"Conversion source differs from {reader}. Prepare cue4parse and {name} together.")
+        _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, revision, local=local)
+
+    print(f"Publishing {project}", file=sys.stderr, flush=True)
+    bundle = stage / project
+    csproj = REPO / "tools" / project / (project + ".csproj")
+    _run(work, "dotnet", "publish", csproj, "-c", "Release", "--nologo", "-v", "quiet",
+         "--artifacts-path", work / "dotnet", "-p:RestoreLockedMode=true",
+         f"-p:CueBundle={reader}", f"-p:CueConversion={source / 'CUE4Parse-Conversion'}", "-o", bundle)
+    write(bundle / "publish-manifest.json", dict(
+        kind=project, publishedAtUtc=datetime.now(UTC).isoformat(),
+        cueCommit=revision, nativeBackend=manifest["nativeBackend"],
+        files=[dict(path=p.relative_to(bundle).as_posix(), length=p.stat().st_size)
+               for p in sorted(bundle.rglob("*")) if p.is_file()]))
+    exe = published_exporter(name, folder=stage)
+    if name == "material":
+        _run(work, exe, "--self-test", work / "material-tests", timeout=60)
+
+
+def _can_reuse(name, work, *, acl):
+    try:
+        _validate(name, BIN, work)
+        if name == "retoc":
+            return not read(BIN / "retoc.manifest.json").get("localSource")
+        reader = read(BIN / "CUE4Parse/publish-manifest.json")
+        if name == "cue4parse":
+            return not acl or reader["nativeBackend"]
+        exporter = read(BIN / EXPORTERS[name] / "publish-manifest.json")
+        return (exporter["cueCommit"] == reader["sourceCommit"] and
+                exporter["nativeBackend"] == reader["nativeBackend"])
+    except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
+        return False
+
+
+def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
     paths = ToolPaths.load()
     _python_packages(work)
     if "cue4parse" in requested:
@@ -292,35 +361,43 @@ def _prepare(work, requested, rebuild, *, acl=False):
     stage = work / "bin"
     stage.mkdir()
     result = {}
-    for name in requested:
-        targets = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
-                   "cue4parse": ("CUE4Parse",)}[name]
-        for filename in targets:
-            target = BIN / filename
-            _check_tree(target)
-            if target.exists() and target.is_dir() != (name != "retoc"):
-                raise ValueError(f"Unexpected installation target: {target}")
-        if not rebuild:
-            try:
-                _validate(name, BIN, work)
-                if name == "cue4parse" and acl:
-                    if not read(BIN / "CUE4Parse/publish-manifest.json")["nativeBackend"]:
-                        raise ValueError("ACL backend requested")
-            except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
-                pass
-            else:
-                result[name] = "reused"
-                continue
+    local_cue = sources / "CUE4Parse" if sources else None
+    cue_revision = (CUE_REF, CUE_BASE)
+    if local_cue and "cue4parse" in requested:
+        cue_revision = _local_revision(work, local_cue, CUE_ORIGIN, CUE_UPSTREAM)
+    for name, files in _TARGETS.items():
+        if name not in requested:
+            continue
+        if not output:
+            for filename in files:
+                target = BIN / filename
+                _check_tree(target)
+                if target.exists() and target.is_dir() != (name != "retoc"):
+                    raise ValueError(f"Unexpected installation target: {target}")
+        new_reader = result.get("cue4parse") == "built"
+        force = rebuild or sources or output or (name in EXPORTERS and new_reader)
+        if not force and _can_reuse(name, work, acl=acl):
+            result[name] = "reused"
+            continue
         if name == "retoc":
-            _build_retoc(work, stage, paths)
+            _build_retoc(work, stage, paths, local=sources / "retoc" if sources else None)
+        elif name == "cue4parse":
+            _build_cue(work, stage, acl=acl, local=local_cue, revision=cue_revision)
         else:
-            _build_cue(work, stage, acl=acl)
+            root = stage if new_reader else BIN
+            _build_exporter(work, stage, name, cue_bundle(root / "CUE4Parse"), local=local_cue)
         result[name] = "built"
+    if output:
+        for name in requested:
+            _validate(name, stage, work, cue_revision=cue_revision)
+        output.parent.mkdir(parents=True, exist_ok=True)
+        stage.rename(output)
+        return result
     entries = [(path, BIN / path.name) for path in stage.iterdir()]
     if entries:
         with _replace(entries, work / "previous-tools"):
             for name in requested:
-                _validate(name, BIN, work)
+                _validate(name, BIN, work, cue_revision=cue_revision)
             if result.get("cue4parse") == "built":
                 _check_inspection(work, paths)
     return result
@@ -334,15 +411,29 @@ def _remove_readonly(function, path, error):
     function(path)
 
 
-def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False) -> dict[str, str]:
-    """Prepare retoc and CUE4Parse by default."""
+def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False,
+                  sources: Path | None = None, output: Path | None = None) -> dict[str, str]:
+    """Publish the selected tools, defaulting to retoc and CUE4Parse.
+
+    sources selects clean local forks instead of the pinned remote sources.
+    output builds a private set under Tmp without replacing shared binaries.
+    """
     requested = tuple(dict.fromkeys(names or ("retoc", "cue4parse")))
     if acl and "cue4parse" not in requested:
         raise ValueError("The ACL backend requires cue4parse in the requested tools")
-    if set(requested) - {"retoc", "cue4parse"}:
+    if set(requested) - _TARGETS.keys():
         raise ValueError(f"Unknown Voyage tools: {requested}")
+    if sources is not None:
+        sources = Path(sources).resolve(strict=True)
+    if output is not None:
+        output = Path(os.path.abspath(output))
+        if REPO / "Tmp" not in output.parents:
+            raise ValueError("Choose a fresh directory below Tmp for private tool builds")
+        _check_path(REPO, output)
     with preparation_work() as work:
-        return _prepare(work, requested, rebuild, acl=acl)
+        if output and output.exists():
+            raise FileExistsError(f"Choose a fresh private output directory: {output}")
+        return _prepare(work, requested, rebuild, acl=acl, sources=sources, output=output)
 
 
 @contextmanager

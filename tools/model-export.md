@@ -75,4 +75,4 @@ structural export as gameplay or visual-parity evidence.
 If the wrapper fails, inspect its compact error and returned evidence path
 before opening exporter source. A mapping or published-binary failure follows
 the relevant guide in [tool index](tool-index.md). For deliberate source changes,
-use `VoyageModelExporter/Publish.ps1`, then validate through the public wrapper.
+use `python -m tools.voyage_tools.prepare model --rebuild`, then validate through the public wrapper.

@@ -13,7 +13,8 @@ python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
 The first command selects retoc and CUE4Parse. Specify one or more names to
-select tools explicitly.
+select tools explicitly. The optional `model` and `material` exporters are
+only prepared when requested.
 `--rebuild` forces compilation of the selected binaries. The equivalent Python
 API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
@@ -34,11 +35,45 @@ The result reports `built` or `reused` for each tool.
 - `prepare retoc` builds the CLI and the [header library](voyage_tools/retoc_header/lib.rs)
   from the same retoc checkout. The preparer stages the library crate beside
   that checkout and builds it offline using the CLI's Cargo lockfile and cache.
-  Use this command after a standalone CLI publication to restore the full
-  package for [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
+  The pair supports [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.
+
+### Exporters and private builds
+
+Run these from the repository root. Choose a new output directory for each
+private run.
+
+```text
+python -m tools.voyage_tools.prepare model material --rebuild
+python -m tools.voyage_tools.prepare retoc --sources .tools --output Tmp/VoyageTools/retoc-test
+python -m tools.voyage_tools.prepare cue4parse model material --sources .tools --output Tmp/VoyageTools/reader-test
+```
+
+- Each exporter uses the installed CUE4Parse bundle and the conversion
+  sources from its exact Git revision. Include `cue4parse` in the selection
+  to prepare the reader first and build against it in the same transaction.
+  Add `--acl` when rebuilding a reader that needs the decoder.
+- `--sources .tools` selects clean local `retoc` and/or `CUE4Parse` forks.
+  The preparer checks the remotes and tracked state and builds private
+  checkouts of their commits. Untracked and ignored files stay out.
+  If the conversion checkout and installed reader differ, select them
+  together. A subsequent default setup restores pinned tools after a local
+  retoc publication or a different CUE4Parse revision.
+- `--output` writes the selected binaries and manifests to a fresh folder
+  under `Tmp/`. It leaves the binaries under `.tools/bin/` alone. Python
+  package setup remains shared. Private runs validate the staged files
+  and skip the stock controls that read the installed bundle.
+  Both `--sources` and `--output` force a build. The Python equivalent is
+  `prepare_tools("retoc", sources=Path(".tools"), output=Path("Tmp/VoyageTools/retoc-test"))`.
+- Exporter builds require the .NET 10 SDK and locked NuGet packages.
+  They share [conversion settings](VoyageExporter/VoyageExporter.props)
+  and include SkiaSharp for Linux. Windows builds copy the optional
+  `.tools/bin/oo2core_9_win64.dll` when present. Material publication runs
+  the built-in self-test. After source changes, rebuild explicitly and
+  check a real [model](model-export.md) or [material](material-export.md).
+  The material wrappers still require Windows PowerShell.
 
 ### Optional fork maintenance
 
@@ -55,20 +90,20 @@ fetches only the ACL and RTM submodules at the revisions in their parents
 and checks that the resulting native library actually exposes ACL.
 
 An ordinary setup reuses a valid ACL bundle. A fresh build without `--acl`
-and the standalone PowerShell publisher produce a managed-only reader.
+produces a managed-only reader.
 Use `--rebuild --acl` to force a rebuild with the decoder. Changing the
 reader revision or ACL mode requires a fresh [AssetNav catalog](asset_nav/catalog.md#replace-a-catalog).
 Start a new Python process after replacing loaded assemblies.
 
 ## Reader controls
 
-After building a new CUE4Parse bundle, Python setup runs the
+When installing a newly built CUE4Parse bundle, Python setup runs the
 [stock controls](voyage_tools/check_inspection.py) in a separate process
 inside the publication transaction. A failed check restores the previous
 selection. Reuse skips this check. Setup reports a skip when the configured
 game directory is unavailable or its Steam build differs from the sample.
-Run the controls directly after a standalone publication or to investigate
-an update with the installed game and its reviewed mapping.
+Run the controls directly to investigate an update with the installed
+game and its reviewed mapping.
 
 ```text
 python -m tools.voyage_tools.check_inspection
@@ -98,10 +133,12 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | --- | --- |
 | `VoyageAssetInspector.exe` | `Publish-VoyageAssetInspectorBinary.ps1` |
 | `VoyageExecutableInspector.exe` | `Publish-VoyageExecutableInspectorBinary.ps1` |
-| `retoc.exe` | `Publish-RetocBinary.ps1` |
+| retoc CLI and header library | `python -m tools.voyage_tools.prepare retoc` |
 | `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `python -m tools.uasset prepare api` |
-| `CUE4Parse/` | `Publish-Cue4ParseBinary.ps1` |
+| `CUE4Parse/` | `python -m tools.voyage_tools.prepare cue4parse` |
+| `VoyageModelExporter/` | `python -m tools.voyage_tools.prepare model` |
+| `VoyageMaterialLibrary/` | `python -m tools.voyage_tools.prepare material` |
 | `UAssetGUI.exe` | `python -m tools.uasset prepare gui` |
 | `VoyageStaticMeshBuilder/` | `VoyageStaticMeshBuilder/Publish-VoyageStaticMeshBuilder.ps1` |
 | `VoyageStaticMeshValidator.exe` | `VoyageStaticMeshValidator/Publish.ps1` |
@@ -110,9 +147,8 @@ After validating and committing changes to VoyageAssetInspector, pass
 `-Rebuild` to its publisher to replace an existing valid binary. By default
 the publisher reuses that binary.
 
-Run commands from the repository root through the
-[shared PowerShell launcher](powershell-execution.md), unless the entry point
-explicitly documents another host. Unreal build, generation, and cook stages
+Run commands from the repository root. Use the
+[shared PowerShell launcher](powershell-execution.md) for `.ps1` entries. Unreal build, generation, and cook stages
 must start outside the restricted sandbox; a UBT `Trace*.uba` access denial is
 a launch-permission failure. Pass `-GameRoot` when the game is installed outside
 the configured default location.
@@ -130,8 +166,8 @@ git -C .tools/CUE4Parse switch --track origin/codex/ue58-fastgeo
 ```
 
 Check the desired revision against `CUE_REF` in the
-[preparer](voyage_tools/toolchain.py) before publication. The standalone
-publisher checks the remotes and tracked changes and records the merge base
+[preparer](voyage_tools/toolchain.py) before publication. With `--sources`,
+the preparer checks the remotes and tracked changes and records the merge base
 with `upstream/master`. A shallow checkout needs enough history to resolve it.
 Do not recreate fork changes as local edits or publication-time patches.
 
@@ -143,9 +179,8 @@ empty ownerless paths still serialize as null. Rebuild and test
 the private StaticMesh validator and single-file AssetInspector separately
 after changing the shared bundle. They carry their own copies of the reader.
 
-`Build-RetocUe58Compatibility.ps1` and
-`build_jmap.py --output-root <new-directory>` are lower-level development builders.
-Use their public publishers for a canonical binary.
+For retoc development use the [private build](#exporters-and-private-builds)
+and the [reader/writer controls](toolchain-validation.md#retoc-import-compatibility).
 
 When repacking raw IoStore chunks to a temporary output name, pass
 `retoc pack-raw <input> <temporary.utoc> --container-name <final-stem>`.

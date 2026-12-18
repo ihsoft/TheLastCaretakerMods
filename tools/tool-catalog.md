@@ -97,6 +97,7 @@ failure handling.
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
+| Build model and material exporters or test a local toolchain fork | `python -m tools.voyage_tools.prepare model material`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |

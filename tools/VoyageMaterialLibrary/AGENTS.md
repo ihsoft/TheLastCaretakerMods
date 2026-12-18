@@ -11,5 +11,5 @@ exporters. Start with the operation-specific wrapper; all require an explicit
 - [Toolchain maintenance](../toolchain-maintenance.md): publication and binary
   repair boundaries.
 
-Run the wrapper before reading source. This directory's `Publish.ps1` is only
-for deliberate tool development.
+Run the wrapper before reading source. After deliberate source changes,
+run `python -m tools.voyage_tools.prepare material --rebuild` from the repository root.

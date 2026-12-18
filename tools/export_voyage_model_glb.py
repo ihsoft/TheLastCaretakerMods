@@ -18,7 +18,7 @@ from tools.voyage_tools.build import BuildRun, _check_path
 from tools.voyage_tools.container import pack
 from tools.voyage_tools.game import Game
 from tools.voyage_tools.mapping_capture import fingerprint, resolve
-from tools.voyage_tools.native import read, write
+from tools.voyage_tools.native import published_exporter, write
 from tools.voyage_tools.paths import REPO, ToolPaths
 from tools.voyage_tools.project import copy_project
 from tools.voyage_tools.project_mod import cook_selection
@@ -55,16 +55,8 @@ def export_model(asset, output, material_mode, *, geometry_mode='Ordinary', proj
     _check_path(REPO, evidence)
     if output.exists() or evidence.exists():
         raise FileExistsError(f'Output or evidence already exists: {output}')
-    bundle = REPO / '.tools/bin/VoyageModelExporter'
-    manifest = bundle / 'publish-manifest.json'
-    if not manifest.is_file():
-        raise FileNotFoundError('Publish the VoyageModelExporter bundle before exporting a model')
-    meta = read(manifest)
-    if meta['kind'] != 'VoyageModelExporter' or any(not (bundle / f['path']).is_file() for f in meta['files']):
-        raise ValueError(f'Incomplete or incompatible model exporter: {bundle}')
-    executable = bundle / ('VoyageModelExporter.exe' if os.name == 'nt' else 'VoyageModelExporter')
-    if not executable.is_file():
-        raise FileNotFoundError(f'No published model exporter for this platform: {executable}')
+    executable = published_exporter('model')
+    manifest = executable.parent / 'publish-manifest.json'
     paths = ToolPaths.load()
     game = Game.open(paths, game_root=game_root)
     mapping = resolve(game)

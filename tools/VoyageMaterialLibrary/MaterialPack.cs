@@ -25,13 +25,7 @@ internal static partial class Program
     {
         var material = provider.LoadPackage(asset).GetExports().OfType<UMaterialInterface>().SingleOrDefault()
             ?? throw new InvalidDataException($"Not one Material/MaterialInstance: {asset}");
-        var chain = new List<UUnrealMaterial>();
-        for (UUnrealMaterial? current = material; current != null; current = (current as UMaterialInstance)?.Parent)
-        {
-            if (chain.Count >= 64 || chain.Any(x => x.GetPathName() == current.GetPathName()))
-                throw new InvalidDataException($"Cyclic/too-deep material parent chain: {asset}");
-            chain.Add(current);
-        }
+        var chain = MaterialInputs.ParentChain(material);
         if (chain[^1] is not UMaterial master) throw new InvalidDataException($"Unresolved master material: {asset}");
         var parameters = new CMaterialParams2();
         material.GetParams(parameters, EMaterialDepth.AllLayers);
@@ -45,16 +39,16 @@ internal static partial class Program
         report.Warnings.Add(materialMode == "BakeReconstructed"
             ? "Reconstructed bake from cooked parameters and known recipes; the stripped Unreal expression graph is not executed."
             : "Approximation, not Unreal shader baking. Layer mixing, world/object coordinates, UV math, vertex data, animation and runtime effects are not evaluated.");
-        foreach (var pair in parameters.Textures.OrderBy(x => x.Key, StringComparer.Ordinal))
+        foreach (var (name, texture) in MaterialInputs.Textures(parameters, asset))
         {
-            var path = pair.Value.GetPathName();
-            report.Textures[pair.Key] = path;
-            textureSources.TryAdd(path, pair.Value);
+            var path = texture.GetPathName();
+            report.Textures[name] = path;
+            textureSources.TryAdd(path, texture);
         }
         TextureRecord Resolve(string path)
         {
             if (!textureCache.TryGetValue(path, out var texture))
-                textureCache[path] = texture = Decode(parameters.Textures.Values.First(t => t.GetPathName() == path));
+                textureCache[path] = texture = Decode(textureSources[path]);
             return texture;
         }
         var builder = MakeMaterial(report, parameters, Resolve, materialMode);

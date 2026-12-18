@@ -1,5 +1,6 @@
 """Publication safety without a network, .NET SDK or Rust toolchain."""
 
+from contextlib import nullcontext
 from pathlib import Path
 import tempfile
 import unittest
@@ -50,7 +51,7 @@ class ToolchainTests(unittest.TestCase):
         bundle.mkdir()
         (bundle / "marker").write_text("old")
 
-        def build(work, stage, *, acl):
+        def build(work, stage, *, acl, local, revision):
             self.assertFalse(acl)
             (stage / "CUE4Parse").mkdir()
             (stage / "CUE4Parse/marker").write_text("new")
@@ -80,7 +81,7 @@ class ToolchainTests(unittest.TestCase):
                 toolchain._validate("cue4parse", self.bin, self.root)
 
     def test_requesting_acl_upgrades_managed_only_and_reuses_an_acl_bundle(self):
-        def build(work, stage, *, acl):
+        def build(work, stage, *, acl, local, revision):
             self.assertTrue(acl)
             (stage / "CUE4Parse").mkdir()
             write(stage / "CUE4Parse/publish-manifest.json", {"nativeBackend": True})
@@ -100,7 +101,7 @@ class ToolchainTests(unittest.TestCase):
 
     def test_reuse_without_compilers_and_repair_only_invalid_selection(self):
         version = "retoc_cli 0.1.5"
-        def build(work, stage, paths):
+        def build(work, stage, paths, *, local):
             exe = stage / executable_name("retoc")
             exe.write_bytes(b"retoc")
             (stage / toolchain.HEADER_LIBRARY).write_bytes(b"codec")
@@ -152,3 +153,65 @@ class ToolchainTests(unittest.TestCase):
             toolchain._build_retoc(self.root, stage, paths)
         self.assertTrue((stage / executable_name("retoc")).exists())
         self.assertEqual(toolchain.published_header_library(stage), stage / toolchain.HEADER_LIBRARY)
+
+    def test_private_selection_uses_staged_reader_even_when_exporter_requested_first(self):
+        output = self.root / "candidate"
+        (self.bin / "keep").write_text("installed")
+
+        def build_reader(work, stage, **kwargs):
+            (stage / "CUE4Parse").mkdir()
+            (stage / "CUE4Parse/marker").write_text("candidate")
+
+        def build_exporter(work, stage, name, reader, **kwargs):
+            self.assertEqual((reader / "marker").read_text(), "candidate")
+            (stage / toolchain.EXPORTERS[name]).mkdir()
+
+        with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
+              patch.object(toolchain, "preparation_work", return_value=nullcontext(self.root)),
+              patch.object(toolchain, "load_coreclr"), patch.object(toolchain, "_validate"),
+              patch.object(toolchain, "cue_bundle", side_effect=lambda path: path),
+              patch.object(toolchain, "_build_cue", side_effect=build_reader),
+              patch.object(toolchain, "_build_exporter", side_effect=build_exporter),
+              patch.object(toolchain, "_check_inspection") as check):
+            result = toolchain.prepare_tools("model", "cue4parse", output=output)
+            self.assertEqual(result, {"cue4parse": "built", "model": "built"})
+            self.assertEqual({p.name for p in output.iterdir()}, {"CUE4Parse", "VoyageModelExporter"})
+            self.assertEqual(list(self.bin.iterdir()), [self.bin / "keep"])
+            check.assert_not_called()
+            with self.assertRaises(FileExistsError):
+                toolchain.prepare_tools("model", output=output)
+
+    def test_conversion_must_match_reader_before_compiling(self):
+        reader = self.bin / "CUE4Parse"
+        reader.mkdir()
+        write(reader / "publish-manifest.json", dict(sourceCommit=toolchain.CUE_REF))
+        with (patch.object(toolchain, "_local_revision", return_value=("other", "base")),
+              patch.object(toolchain, "_checkout") as checkout,
+              self.assertRaisesRegex(ValueError, "Prepare cue4parse and model together")):
+            toolchain._build_exporter(self.root, self.bin, "model", reader, local=self.root / "fork")
+        checkout.assert_not_called()
+
+    def test_dirty_checkout_is_rejected_before_build(self):
+        with (patch.object(toolchain, "_run", side_effect=[
+                toolchain.RETOC_ORIGIN, toolchain.RETOC_UPSTREAM, "head", "M Cargo.toml"]),
+              self.assertRaisesRegex(ValueError, "Tracked changes")):
+            toolchain._local_revision(self.root, self.root, toolchain.RETOC_ORIGIN, toolchain.RETOC_UPSTREAM)
+
+    def test_exporter_reuse_checks_reader_and_nested_native_dependencies(self):
+        bundle = self.bin / "VoyageModelExporter"
+        (bundle / "runtimes").mkdir(parents=True)
+        names = [executable_name(bundle.name), bundle.name + ".dll", bundle.name + ".runtimeconfig.json",
+                 "CUE4Parse.dll", "runtimes/native"]
+        for name in names:
+            (bundle / name).write_bytes(b"ok")
+        write(bundle / "publish-manifest.json", dict(kind=bundle.name, cueCommit="one", nativeBackend=False,
+              files=[dict(path=name, length=2) for name in names]))
+        reader = self.bin / "CUE4Parse"
+        reader.mkdir()
+        with patch.object(toolchain, "BIN", self.bin):
+            for revision, native, reuse in [("two", False, False), ("one", True, False), ("one", False, True)]:
+                write(reader / "publish-manifest.json", dict(sourceCommit=revision, nativeBackend=native))
+                self.assertEqual(toolchain._can_reuse("model", self.root, acl=False), reuse)
+            (bundle / "runtimes/native").write_bytes(b"truncated")
+            with self.assertRaisesRegex(ValueError, "prepare model"):
+                toolchain.published_exporter("model", folder=self.bin)

@@ -180,12 +180,12 @@ internal static partial class Program
                 ?? throw new InvalidDataException($"Not one Material/MaterialInstance: {asset}");
             var parameters = new CMaterialParams2();
             material.GetParams(parameters, EMaterialDepth.AllLayers);
-            foreach (var pair in parameters.Textures.OrderBy(x => x.Key, StringComparer.Ordinal))
+            foreach (var (name, texture) in MaterialInputs.Textures(parameters, asset))
             {
-                var path = pair.Value.GetPathName();
+                var path = texture.GetPathName();
                 if (!sources.TryGetValue(path, out var source))
-                    sources[path] = source = new PreviewTextureSource { Texture = pair.Value };
-                source.Consumers.Add(new TextureConsumerRecord { Material = asset, Parameter = pair.Key });
+                    sources[path] = source = new PreviewTextureSource { Texture = texture };
+                source.Consumers.Add(new TextureConsumerRecord { Material = asset, Parameter = name });
             }
         }
         var decoded = sources.OrderBy(x => x.Key, StringComparer.Ordinal).Select(entry =>
@@ -271,9 +271,9 @@ internal static partial class Program
             if (source is not UTexture2D texture) throw new NotSupportedException("Only Texture2D can become a glTF PNG.");
             record.Format = texture.Format.ToString(); record.Srgb = texture.SRGB;
             record.IsNormal = texture.IsNormalMap;
-            var pixels = texture.Decode() ?? throw new InvalidDataException("No decodable resident mip.");
+            var pixels = texture.Decode(MaterialInputs.Png) ?? throw new InvalidDataException("No decodable resident mip.");
             record.Width = pixels.Width; record.Height = pixels.Height;
-            record.Png = pixels.Encode(ETextureFormat.Png, false, out _);
+            record.Png = pixels.Encode(MaterialInputs.Png, out _);
             record.Sha256 = Convert.ToHexString(SHA256.HashData(record.Png));
             if (PixelFormatUtils.IsHDR(pixels.PixelFormat)) record.Warning = "HDR quantized to PNG for glTF; original radiance range is not preserved.";
         }

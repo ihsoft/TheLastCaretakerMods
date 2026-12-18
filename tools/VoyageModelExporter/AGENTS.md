@@ -13,5 +13,5 @@ python -B tools/export_voyage_model_glb.py --asset '/Game/Path/Asset' --material
 - [GLB tools](../glb-tools.md): inspect or preview the resulting file.
 - [Toolchain maintenance](../toolchain-maintenance.md): publication boundary.
 
-Run the wrapper before reading source. This directory's `Publish.ps1` is only
-for deliberate tool development.
+Run the wrapper before reading source. After deliberate source changes,
+run `python -m tools.voyage_tools.prepare model --rebuild` from the repository root.
