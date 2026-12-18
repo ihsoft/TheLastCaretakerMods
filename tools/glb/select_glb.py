@@ -3,21 +3,16 @@ import argparse
 import copy
 import json
 from pathlib import Path
-import struct
 
 import numpy as np
 
+from glb_binary import encode_glb
 from inspect_glb import inspect, read_accessor, read_glb, require
 
 
 def write_glb(path, doc, binary):
-    encoded = json.dumps(doc, separators=(',', ':')).encode('utf-8')
-    encoded += b' ' * (-len(encoded) % 4)
-    binary += b'\0' * (-len(binary) % 4)
     with path.open('xb') as stream:
-        stream.write(struct.pack('<4sII', b'glTF', 2, 28 + len(encoded) + len(binary)))
-        stream.write(struct.pack('<II', len(encoded), 0x4E4F534A) + encoded)
-        stream.write(struct.pack('<II', len(binary), 0x004E4942) + binary)
+        stream.write(encode_glb(doc, binary))
 
 
 def select(source, output, axis, side, plane=0.0, material_slot=None):

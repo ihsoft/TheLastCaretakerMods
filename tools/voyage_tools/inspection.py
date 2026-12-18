@@ -305,7 +305,9 @@ class AssetReader:
     @contextmanager
     def static_mesh(self, package: str, *, decode_nanite=False):
         """Keep bulk data available during a strict read of the named mesh export."""
-        file = self._export_file(virtual_path(package))
+        if not package.startswith("/"):
+            raise ValueError("Expected an exact virtual StaticMesh package")
+        file = self._export_file(self.resolve(package))
         from CUE4Parse import Globals
         from CUE4Parse.UE4.Assets.Exports.StaticMesh import UStaticMesh
 
@@ -326,6 +328,18 @@ class AssetReader:
             finally:
                 self._provider.ReadNaniteData = nanite
                 Globals.FatalObjectSerializationErrors = strict
+
+    def mesh_info(self, package: str, *, decode_nanite=False) -> dict:
+        """Detach slot, rendering and shipping facts while bulk data is still available."""
+        from .static_mesh import mesh_info
+
+        try:
+            with self.static_mesh(package, decode_nanite=decode_nanite) as mesh:
+                return mesh_info(mesh, decode_nanite=decode_nanite)
+        except ValueError:
+            raise
+        except Exception as error:
+            raise ValueError(f"Cannot inspect StaticMesh {package} in {self.containers}: {error}") from error
 
     def load(self, package: str) -> InspectedAsset:
         path = stock_path(package)

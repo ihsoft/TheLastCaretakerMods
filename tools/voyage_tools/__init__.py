@@ -19,9 +19,13 @@ from .toolchain import prepare_tools
 from .settings import Setting, read_settings, validate_settings
 from .skeleton import create_mod
 from .status import installation_status
+from .exporters import export_model
+from .materials import export_materials
+from .model_preview import preview_model
 from . import cli
 
-__all__ = ["Setting", "read_settings", "validate_settings", "create_mod", "installation_status",
+__all__ = ["export_model", "export_materials", "preview_model", "Setting", "read_settings", "validate_settings",
+           "create_mod", "installation_status",
            "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
            "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",

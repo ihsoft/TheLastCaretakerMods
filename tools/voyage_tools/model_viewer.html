@@ -1,0 +1,208 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'unsafe-inline' data:; style-src 'unsafe-inline'; img-src blob: data:; connect-src blob: data:">
+<title>__TITLE__ · Voyage</title>
+<style>
+*{box-sizing:border-box}
+html,body{height:100%;width:100%}
+body{margin:0;background:radial-gradient(ellipse at 50% 46%,#3c4853 0%,#222d38 49%,#101720 93%);color:#f5f8fc;font:14px 'Segoe UI',system-ui,sans-serif;overflow:hidden;user-select:none}
+canvas{position:fixed;inset:0;width:100%;height:100%;outline:0;touch-action:none;cursor:grab}
+canvas:active{cursor:grabbing}
+header,footer{position:fixed;left:2.8vw;right:2.8vw;display:flex;justify-content:space-between;pointer-events:none;gap:14px}
+header{top:4vh;align-items:flex-start}footer{bottom:4vh;align-items:center}
+h1{font-size:clamp(22px,2.4vw,38px);font-weight:600;letter-spacing:-.035em;line-height:1.15;margin:10px 0 9px;overflow-wrap:anywhere}
+.brand{color:#8be1d9;display:flex;align-items:center;gap:9px;font-size:11px;font-weight:650;letter-spacing:.18em}
+.brand span{color:#adbdca;letter-spacing:.14em;border-left:1px solid #506270;padding-left:11px}
+#stats,.hint{font-size:13px;color:#c1cdd7;font-variant-numeric:tabular-nums}
+nav,.hint{display:flex;gap:4px;align-items:center}
+nav{padding:4px;border:1px solid #ffffff26;background:#0f1923cf;box-shadow:0 4px 14px #0002;border-radius:12px;pointer-events:auto}
+button{display:flex;gap:8px;align-items:center;justify-content:center;cursor:pointer;border:0;background:none;color:#cedae4;padding:10px 16px;font:inherit;font-weight:500;border-radius:8px;white-space:nowrap}
+button:hover{background:#31424f;color:white}button:focus-visible{outline:2px solid #91e8de}
+button[aria-pressed=true]{background:#a2ede4;color:#102b30}
+svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linejoin:round;stroke-linecap:round}
+.hint{gap:16px}.hint span{white-space:nowrap;display:flex;align-items:center;gap:6px}
+#views button{padding:8px 13px;font-size:13px}
+#views #reset{color:#a2ede4}#views i{height:18px;width:1px;background:#ffffff38}
+#message{position:fixed;top:50%;left:50%;transform:translate(-50%,-50%);padding:16px 24px;background:#0e1722e8;border:1px solid #ffffff26;color:#cfebe8;border-radius:10px;max-width:90vw}
+#message[role=alert]{color:#ffd1be;user-select:text}
+@media(max-width:780px){.hint{display:none}footer{justify-content:center}header{top:18px}footer{bottom:18px}button{font-size:13px;padding:9px}#stats{font-size:11px}}
+@media(max-width:585px){header{align-items:center;flex-direction:column;text-align:center;gap:12px}.brand{justify-content:center;font-size:10px}h1{margin:5px 0}#views button{padding:8px 11px}}
+</style>
+</head>
+<body>
+<canvas tabindex="0" aria-label="3D model. Drag to orbit, right drag to pan, scroll to zoom. R resets the view."></canvas>
+<header>
+<section>
+<div class="brand"><svg viewBox="0 0 24 24"><path d="M12 2 2.5 7v10L12 22l9.5-5V7ZM2.5 7l9.5 5 9.5-5M12 12v10"/></svg>VOYAGE <span>MODEL VIEWER</span></div>
+<h1>__TITLE__</h1><div id="stats"></div>
+</section>
+<nav aria-label="Shading">
+<button id="materials" aria-pressed="true" title="Show PBR materials (M)"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M7 12a5 5 0 0 1 5-5M12 21a9 9 0 0 0 9-9 15 15 0 0 1-9 9" fill="currentColor"/></svg>Materials</button>
+<button id="geometry" aria-pressed="false" title="Neutral surface (G)"><svg viewBox="0 0 24 24"><path d="M12 2 2 9l4 11h12l4-11ZM2 9l10 4 10-4M12 2v11L6 20m6-7 6 7"/></svg>Geometry</button>
+</nav>
+</header>
+<footer>
+<div class="hint"><span><svg viewBox="0 0 24 24"><ellipse cx="12" cy="12" rx="10" ry="5" transform="rotate(-25 12 12)"/><circle cx="12" cy="12" r="2"/></svg>Drag to orbit</span><span>Scroll to zoom</span><span>Right drag to pan</span></div>
+<nav aria-label="Camera" id="views">
+<button id="front">Front</button><button id="side">Side</button><button id="top">Top</button><i></i>
+<button id="reset" title="Reset view (R)"><svg viewBox="0 0 24 24"><path d="M4 10a8 8 0 1 1 1 7M4 4v6h6"/></svg>Reset</button>
+</nav>
+</footer>
+<div id="message" role="status">Loading model…</div>
+<!-- __LICENSE__ -->
+<script type="importmap">__IMPORTS__</script>
+<script id="model" type="application/octet-stream">__MODEL__</script>
+<script type="module">
+const el = id => document.getElementById(id);
+const message = el('message');
+try {
+  const [T, {GLTFLoader}, {OrbitControls}, {RoomEnvironment}] = await Promise.all(
+    ['three','gltf','controls','environment'].map(name => import(name)));
+  const canvas = document.querySelector('canvas');
+  const renderer = new T.WebGLRenderer({canvas, alpha:true, antialias:true});
+  renderer.setPixelRatio(Math.min(devicePixelRatio,2));
+  renderer.toneMapping = T.ACESFilmicToneMapping;
+  renderer.toneMappingExposure = .93;
+  renderer.shadowMap.enabled = true;
+  renderer.shadowMap.type = T.VSMShadowMap;
+  const scene = new T.Scene();
+  const room = new RoomEnvironment();
+  const pmrem = new T.PMREMGenerator(renderer);
+  scene.environment = pmrem.fromScene(room, .04).texture;
+  scene.environmentIntensity = .43;
+  pmrem.dispose();
+  room.dispose();
+  function light(color, power, x, y, z) {
+    const lamp = new T.DirectionalLight(color, power);
+    lamp.position.set(x,y,z);
+    scene.add(lamp);
+    return lamp;
+  }
+  const key = light(0xfff5e9,2.4,3.5,7,4.5);
+  key.castShadow = true;
+  key.shadow.mapSize.set(1024,1024);
+  key.shadow.radius = 5;
+  key.shadow.blurSamples = 12;
+  Object.assign(key.shadow.camera,{left:-.95,right:.95,top:.95,bottom:-.95,near:6,far:12});
+  key.shadow.camera.updateProjectionMatrix();
+  key.shadow.normalBias = .002;
+  key.shadow.bias = -.0001;
+  light(0xc6dbff,.58,-5,2,1);
+  light(0xe5f8ff,2,-1,4,-5);
+  const payload = el('model');
+  const packed = atob(payload.textContent);
+  payload.remove();
+  const bytes = new Uint8Array(packed.length);
+  for (let i=0; i<packed.length; i++) bytes[i]=packed.charCodeAt(i);
+  const stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('gzip'));
+  const buffer = await new Response(stream).arrayBuffer();
+  const manager = new T.LoadingManager();
+  const missing = [];
+  manager.onError = url => missing.push(url);
+  const {scene:model} = await new GLTFLoader(manager).parseAsync(buffer,'');
+  if (missing.length) throw Error('Could not load all textures in this model.');
+  const box = new T.Box3().setFromObject(model,true);
+  const size = box.getSize(new T.Vector3());
+  const span = Math.max(size.x,size.y,size.z);
+  if (!(span>0)) throw Error('The selected scene has no visible geometry.');
+  const pivot = new T.Group();
+  pivot.position.copy(box.getCenter(new T.Vector3())).multiplyScalar(-1/span);
+  pivot.scale.setScalar(1/span);
+  pivot.add(model);
+  scene.add(pivot);
+  const meshes = new Map(), materials = new Set();
+  let triangles = 0;
+  model.traverse(obj => {
+    if (!obj.isMesh) return;
+    const g = obj.geometry;
+    triangles += (g.index || g.attributes.position).count/3;
+    obj.castShadow = obj.receiveShadow = true;
+    meshes.set(obj, obj.material);
+    materials.add(obj.material);
+  });
+  el('stats').textContent = triangles.toLocaleString('en-US') + ' triangles   ·   ' +
+    materials.size + (materials.size===1?' material':' materials') + '   ·   ' + size.y.toFixed(2) + ' m high';
+  const floor = new T.Mesh(new T.PlaneGeometry(4,4), new T.ShadowMaterial({opacity:.16}));
+  floor.rotation.x = -Math.PI/2;
+  floor.position.y = -size.y / (2*span) - .001;
+  floor.receiveShadow = true;
+  scene.add(floor);
+  const clay = new T.MeshStandardMaterial({color:0x8497a9,roughness:.67,metalness:0,side:T.DoubleSide});
+  const camera = new T.OrthographicCamera(-1,1,1,-1,.01,50);
+  const controls = new OrbitControls(camera,canvas);
+  controls.minZoom = .3;
+  controls.maxZoom = 18;
+  controls.zoomToCursor = true;
+  controls.screenSpacePanning = true;
+  const draw = () => {
+    renderer.render(scene,camera);
+    renderer.shadowMap.autoUpdate = false;
+  };
+  controls.addEventListener('change',draw);
+  function shade(textured) {
+    meshes.forEach((original,mesh) => { mesh.material = textured ? original : clay; });
+    el('materials').setAttribute('aria-pressed',textured);
+    el('geometry').setAttribute('aria-pressed',!textured);
+    renderer.shadowMap.needsUpdate = true;
+    draw();
+  }
+  el('materials').onclick = () => shade(true);
+  el('geometry').onclick = () => shade(false);
+  function resize() {
+    const w=innerWidth,h=innerHeight;
+    renderer.setSize(w,h,false);
+    const roomY = w<586 ? 1.85 : (w<781 || h<550 ? 1.74 : 1.58);
+    const half = Math.max(roomY,1.48*h/w)/2;
+    camera.top=half; camera.bottom=-half; camera.left=-half*w/h; camera.right=half*w/h;
+    camera.updateProjectionMatrix();
+    draw();
+  }
+  const angles = {front:[0,0,1], side:[1,0,0], top:[0,1,.0001], reset:[1.25,1,1.7]};
+  function view(name) {
+    controls.target.set(0,0,0);
+    camera.position.set(...angles[name]).normalize().multiplyScalar(4);
+    camera.zoom = 1;
+    camera.updateProjectionMatrix();
+    controls.update();
+    draw();
+  }
+  for (const name of Object.keys(angles)) el(name).onclick = () => view(name);
+  addEventListener('resize',resize);
+  addEventListener('keydown',event => {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+    const key = event.key.toLowerCase();
+    if (key.startsWith('arrow')) {
+      event.preventDefault();
+      const offset = camera.position.clone().sub(controls.target);
+      const orbit = new T.Spherical().setFromVector3(offset);
+      if (key==='arrowleft') orbit.theta-=.12;
+      if (key==='arrowright') orbit.theta+=.12;
+      if (key==='arrowup') orbit.phi-=.12;
+      if (key==='arrowdown') orbit.phi+=.12;
+      orbit.makeSafe();
+      camera.position.copy(controls.target).add(offset.setFromSpherical(orbit));
+      controls.update();
+    }
+    if (key==='m' || key==='g') shade(key==='m');
+    else if (key==='r') view('reset');
+    else if (key==='+' || key==='-' || key==='=') {
+      camera.zoom = T.MathUtils.clamp(camera.zoom*(key==='-' ? .85 : 1/.85),controls.minZoom,controls.maxZoom);
+      camera.updateProjectionMatrix();
+      draw();
+    }
+  });
+  view('reset');
+  resize();
+  message.remove();
+  document.body.dataset.ready = 'true';
+} catch (error) {
+  message.setAttribute('role','alert');
+  message.textContent='Could not display this model. ' + error.message.slice(0,250);
+  console.error(error);
+}
+</script>
+</body>
+</html>

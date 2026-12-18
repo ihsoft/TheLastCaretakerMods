@@ -12,7 +12,7 @@ from unittest.mock import Mock
 from ..blueprint_import import _accept, _asset_file, pending
 from ..mesh_geometry import MeshGeometry, write_glb
 from ..mesh_import import MATERIAL_GENERATOR, MeshSource, _material_plan, pending_meshes
-from ..static_mesh import _inspect, _ray_tracing, MESH_CLASS, validate_meshes
+from ..static_mesh import _inspect, _ray_tracing, MESH_CLASS, mesh_info, validate_meshes
 
 
 def row(build="10", generator="StaticMesh"):
@@ -145,6 +145,24 @@ def render():
 
 
 class PackedMeshTests(unittest.TestCase):
+    def test_inspection_distinguishes_skipped_geometry_from_selected_proxy_buffers(self):
+        data = render()
+        data.Bounds = None
+        for lod in data.LODs:
+            lod.VertexBuffer.NumTexCoords = 2
+            lod.Sections = [Obj(NumTriangles=2), Obj(NumTriangles=3)]
+            lod.ColorVertexBuffer = None
+            lod.SkipLod = not lod.VertexBuffer.NumVertices
+        data.LODs[0].PositionVertexBuffer = None
+        data.LODs[0].VertexBuffer = None
+        slot = Obj(MaterialSlotName="Stock", MaterialInterface=Obj(ResolvedObject=None))
+        mesh = Obj(RenderData=data, Properties=[], StaticMaterials=[slot], Owner=Obj(Provider=Obj(Versions=None)))
+        info = mesh_info(mesh)
+        self.assertEqual(info["rayTracing"]["selectedLod"], 1)
+        self.assertIsNone(info["renderingLods"][0]["vertices"])
+        self.assertEqual(info["renderingLods"][1]["triangles"], 5)
+        self.assertEqual(info["materials"], [dict(slot="Stock", material=None)])
+
     def test_shared_proxy_clamps_to_available_render_lods_and_requires_selected_lod(self):
         data = render()
         self.assertEqual(_ray_tracing(data, 0, None)["selectedLod"], 1)

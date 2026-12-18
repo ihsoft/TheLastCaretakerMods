@@ -12,10 +12,45 @@ mesh instances in an Actor Blueprint. The helpers here operate on external files
 | --- | --- | --- |
 | Inspect a GLB or owning model registry | `glb/inspect_glb.py` | Python 3.10+ and NumPy |
 | Select a mesh part by a local plane | `glb/select_glb.py` | Python 3.10+ and NumPy |
-| Preview the actual GLB | `glb/preview_glb.py` | Blender 5.0+ |
+| Create an interactive offline HTML | `python -m tools.voyage_tools preview-model` | [Viewer setup](#interactive-preview) |
+| Render a GLB to PNG | `glb/preview_glb.py` | Blender 5.0+ |
 | Render imported materials as labeled swatches | `glb/preview_material_glb.py` | Blender 5.0+ |
 | Convert an authored Blender hierarchy to GLB | `glb/export_blender_glb.py` | Blender 5.0+ |
 | Verify a material-library GLB | `glb/verify_material_library.py` | Python 3.10+ and Pillow |
+
+## Interactive preview
+
+From the repository root, prepare the optional viewer once per Python
+environment, then choose an existing GLB and a fresh HTML path below `Tmp/`.
+
+```text
+python -m tools.voyage_tools.prepare viewer
+python -m tools.voyage_tools preview-model Tmp/Example/model.glb --output Tmp/Example/model.html --title "Example"
+```
+
+Open the resulting `previewUrl` locally in a WebGL 2 browser. The HTML
+embeds Three.js, geometry and textures. It can open offline on another
+computer without the original GLB. Treat it as game-derived output when the
+model comes from the game.
+
+```python
+from tools.voyage_tools import preview_model
+
+result = preview_model("Tmp/Example/model.glb", "Tmp/Example/model.html", title="Example")
+```
+
+Use **Materials** (M) for glTF PBR shading or **Geometry** (G) for a uniform
+surface with the same camera. Drag or use arrow keys to orbit, right drag to
+pan, scroll or use +/- to zoom and press R to restore the starting view.
+
+The viewer accepts self-contained rigid GLB 2 scenes supported by the
+inspector, including [model exports](model-export.md) and
+[material panels](material-export.md). The preview keeps indexed geometry,
+vertex attributes, hierarchy and texture transforms. It omits diagnostic
+source images and unused geometry buffers. Image resolution is limited to
+1024 pixels on the shorter side and 8192 on the longer side. The source
+stays untouched. The viewer does not run Unreal shaders or reproduce
+gameplay effects. Animated scenes and unsupported extensions fail explicitly.
 
 ## Normal calls
 
@@ -79,9 +114,9 @@ path. The operation reopens its result and checks selected corner attributes
 against the current input, then returns JSON with `status: passed`, selection
 coordinates and source/selected triangle counts as evidence, not fixed criteria.
 A failure after writing retains the output for diagnosis; only a successful
-exit establishes completion. Import a reviewed result through the
-[StaticMesh producer](static-mesh-assets.md) as an explicit authoring step;
-ordinary mod builds cook maintained project assets.
+exit establishes completion. For a reviewed result, choose the
+[appropriate import path](static-mesh-assets.md#build-staticmesh-assets)
+according to who owns the source geometry.
 
 When changing selection or its shared reader, run:
 

@@ -80,9 +80,9 @@ editor when they fall outside this interface.
 For example, UI textures can select `TC_EDITOR_ICON`, `TEXTUREGROUP_UI`,
 `TMGS_NO_MIPMAPS` and `TF_DEFAULT` where those choices suit their consumer.
 The tool does not impose a universal UI or audio policy. Use Unreal Details
-for settings not exposed by this bounded interface. Mesh imports have their own
-[StaticMesh tool](static-mesh-assets.md); this tool does not import model scenes,
-create materials, wire Blueprints or cook a release.
+for settings not exposed by this bounded interface. For model scenes,
+see [GLB model import](unreal-glb-import.md). For meshes derived from the
+game, use [the project producer](release-build.md#derived-staticmeshes).
 
 All destinations, types and settings are checked before the first import.
 Unknown fields, duplicate destinations, redirects, incorrect create/replace

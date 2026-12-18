@@ -6,7 +6,7 @@ repository root. This also applies to older examples beginning with
 parameters, replace the host prefix.
 
 ```powershell
-python -B tools/run_powershell.py tools/Test-VoyageStaticMesh.ps1 -ShowSchema
+python -B tools/run_powershell.py tools/Get-VoyageBuildFingerprint.ps1 -GameRoot '<Voyage installation>'
 ```
 
 Use the available Python 3 executable; when `python` is not on `PATH`, use its

@@ -19,6 +19,14 @@ class ToolchainTests(unittest.TestCase):
         self.bin = self.root / "installed"
         self.bin.mkdir()
 
+    def test_viewer_preparation_does_not_require_game_or_native_build_tools(self):
+        work = self.root / "viewer"
+        work.mkdir()
+        with (patch.object(toolchain, "_python_packages", side_effect=AssertionError("native dependencies")),
+              patch.object(ToolPaths, "load", side_effect=AssertionError("workstation paths")),
+              patch.object(toolchain, "_can_reuse", return_value=True)):
+            self.assertEqual(toolchain._prepare(work, ("viewer",), False), {"viewer": "reused"})
+
     def test_unprepared_build_reports_one_command_before_paths_or_unreal(self):
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "find_spec", return_value=None),
               patch.object(ToolPaths, "load", side_effect=AssertionError("configuration read too soon"))):

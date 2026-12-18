@@ -1,193 +1,67 @@
-# StaticMesh preparation and inspection
-
-Use these tools when authored GLB geometry must become editor or cooked Voyage
-`StaticMesh` assets, or when an exact cooked mesh must be inspected. They are
-independent: inspection works on stock assets and containers produced by any
-builder.
-
-| Task | Public entry point | Result |
-| --- | --- | --- |
-| Import, build, and cook authored GLB meshes | `New-VoyageStaticMeshAssets.ps1` | Loose cooked packages and a build manifest |
-| Import editor meshes, optionally into a project | `New-VoyageStaticMeshAssets.ps1 -OutputKind Uncooked [-ProjectFile ...]` | Selected `.uasset` packages, reopen result and a build manifest |
-| Inspect cooked mesh data and evaluate explicit criteria | `Test-VoyageStaticMesh.ps1` | `inspection.json` and `validation.json` |
-
-Use [model export](model-export.md) instead when the desired result is an
-editable GLB representation of a stock asset. Neither StaticMesh tool assembles
-a mod container or proves runtime rendering.
+# StaticMesh authoring and inspection
 
 ## Build StaticMesh assets
 
-For a Nanite mesh with ray-tracing support, plan the cook and final package
-check under the [shipping rule](../docs/voyage-cooked-asset-toolchain-rule.md#shipping-nanite-staticmeshes).
+The maintained Unreal project owns editable meshes. Choose the operation
+by what should happen on the next game update.
 
-Create a JSON manifest. Relative source paths resolve from the manifest's
-directory. This minimal request uses the builder's documented defaults:
+- For authored geometry, [import the GLB](unreal-glb-import.md) into a working
+  project. This brings in a rigid assembly with materials and an Actor Blueprint.
+  Review the hierarchy and its dependencies before accepting the project files.
+  Use the editor for mesh-specific settings and edits to existing assets.
+- For geometry derived from the game, declare
+  [`mod.derive_static_mesh`](release-build.md#derived-staticmeshes) in the
+  producer. A recipe returns a `MeshSource` with its material bindings. The
+  pipeline checks the game build, refreshes the source when needed and handles
+  material stubs.
+- For an editable copy of a stock mesh or assembly outside Unreal, use
+  [model export](model-export.md). For local face selection see
+  [GLB selection](glb-tools.md#select-whole-triangles).
 
-```json
-{
-  "schemaVersion": 1,
-  "assets": [
-    {
-      "id": "sample",
-      "source": "sample.glb",
-      "destination": {
-        "packagePath": "/Game/Mods/Example/SM_Sample",
-        "objectName": "SM_Sample"
-      }
-    }
-  ]
-}
-```
-
-Run the producer from the repository root. Unreal Editor work must start
-outside the restricted sandbox. Put a mod's selected output below its own
-`Tmp/<Mod>/` directory:
-
-```powershell
-python -B tools/unreal_coordination.py --operation 'Import meshes' -- `
-  powershell.exe -File tools/New-VoyageStaticMeshAssets.ps1 `
-  -Manifest 'Tmp\Example\static-mesh-request.json' `
-  -OutputRoot 'Tmp\Example\static-mesh-assets'
-```
-
-Use `-ShowExample` for a minimal request and `-ShowSchema` for the complete
-field reference. Important per-asset controls include:
-
-- `sourceMesh` for selecting one mesh from a multi-mesh GLB;
-- import settings for normals, tangents, UV precision, lightmap UV generation,
-  and degenerate removal;
-- independent Nanite enablement, precision, trimming, and fallback policy;
-- independent ray-tracing support;
-- `DefaultEngine` materials or exact `ExternalReferences` bindings;
-- optional triangle-count assertions owned by the caller.
-
-The default `-OutputKind Cooked` output contains `Content/...` loose cooked companions,
-`build-result.json`, and `output-manifest.json`. Preserve every emitted
-companion when packaging the asset. The compact command result gives these
-manifest paths and the output root. Internal Unreal workspace, DDC, and logs
-are removed after success. A failed run preserves its diagnostic directory
-below `Tmp/tools/VoyageStaticMeshBuilder/` and reports `failure.json`.
-
-Schema version 1 accepts GLB input and `/Game` destinations. An ambiguous GLB
-fails with its discovered mesh names; set `sourceMesh` to one exact name and
-retry.
-
-Neither output mode includes materials or textures imported from the GLB.
-It preserves the imported material-slot names, then replaces every slot with
-the engine default or an explicit reference to an existing Unreal material.
-That reference may identify a stock game or engine material, or a custom
-material supplied by another package. The builder serializes its identity but
-does not include the referenced material; the eventual container must provide
-every non-stock dependency separately.
-
-### Editor packages
-
-Add `-OutputKind Uncooked` to the same public call to skip cooking and return
-complete editor mesh packages under `Content/...`, plus `build-result.json`
-and `output-manifest.json`. The result identifies `outputKind: Uncooked`.
-The same import, Nanite, fallback, ray-tracing and material-binding controls
-apply. Only the requested mesh packages are emitted; temporary material stubs
-and other imported dependencies are excluded.
-
-Add `-ProjectFile '<project>/Voyage.uproject'` to install the selected packages
-into that project's `Content/` directory. This option requires `Uncooked`.
-The target must supply referenced materials or suitable editor stubs; bindings
-preserve material identity, not shader appearance. Only selected mesh packages
-are replaced. Existing destination companions or linked project paths are
-rejected. The project must be separate from the fresh output/evidence directories.
-
-The producer checks for concurrent edits before replacing destination files and
-keeps their previous bytes under its diagnostic directory while it works. A
-failure leaves that directory and `project-backup/` available for inspection;
-`absent-files.txt` identifies new destination paths. Review current edits before
-restoring those backups or removing partially created files. Successful runs
-remove this scratch. Complete replacement does not merge previous LOD, collision
-or socket data.
-
-In a fresh Unreal process, the private host reopens each saved `StaticMesh`,
-checks that its source mesh description loads and that material slots resolve.
-With `ProjectFile`, it mounts the target project's Content and resolves its
-materials. Without it, the check uses the private host and generated material
-stubs. This does not start the target project's gameplay modules or configuration.
-The result is recorded in `build-result.json`; it does not compare vertices or
-triangles, establish visual fidelity, or prove cooked/runtime behavior.
-
-For a maintained mod, commit the imported editor package and let the ordinary
-project build cook it; GLB import is a separate authoring or source-refresh step.
-When investigating rendering or changing representation settings, consult
-[StaticMesh cooking and validation](../docs/static-mesh-cooking-knowledge.md)
-for appropriate evidence. Such investigation is not a mandatory per-build check.
+The [project build](release-build.md) cooks the accepted assets and checks
+the final container. There is no separate loose-package producer or batch
+manifest for overwriting project meshes.
 
 ## Inspect or validate a cooked StaticMesh
 
-The validator reads either stock game containers or one exact candidate UTOC.
-For a candidate, the requested asset must resolve from that UTOC; a stock
-fallback with the same virtual path is reported as a source error.
+Use [Voyage Tools](release-build.md#prepare-a-checkout) from the repository
+root. Supply an exact virtual package without an object suffix. The default
+source is the installed stock game. With `--container`, only that UTOC can
+supply the mesh. Stock packages remain available as dependencies.
 
-```json
-{
-  "schemaVersion": 1,
-  "source": {
-    "kind": "utoc",
-    "utoc": "container/Example_P.utoc"
-  },
-  "assets": [
-    {
-      "id": "sample",
-      "package": "/Game/Mods/Example/SM_Sample",
-      "decodeNanite": true,
-      "expectations": [
-        { "fact": "/nanite/present", "equals": true },
-        { "fact": "/rayTracing/proxyPresent", "equals": true },
-        { "fact": "/rayTracing/proxyLodCount", "min": 1 },
-        { "fact": "/rayTracing/usingRenderingLods", "equals": true },
-        { "fact": "/renderingLods/0/vertices", "min": 1 }
-      ]
-    }
-  ]
-}
+```text
+python -m tools.voyage_tools mesh /Game/AssetSets/Vehicles/Gyrocopter/Mesh/Gyro_MooringPlate
+python -m tools.voyage_tools mesh /Game/Mods/Example/SM_Example --container Tmp/Example/Example_P.utoc --decode-nanite
 ```
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass `
-  -File tools\Test-VoyageStaticMesh.ps1 `
-  -RequestPath 'Tmp\Example\static-mesh-validation.json' `
-  -OutputDirectory 'Tmp\Example\static-mesh-validation'
+The JSON result includes material slots, local bounds when available, rendering
+LOD counts and Nanite presence. Each LOD lists sections, triangles, vertices,
+UV channels, colors and whether the reader skipped it. A missing buffer has an
+unknown count. Add `--decode-nanite` to require a full page decode and at
+least one leaf triangle. Its `decodedTriangles` count is independent of the
+ordinary rendering LODs.
+
+For a Nanite mesh with ray tracing enabled, both the inspector and the
+[shipping check](../docs/voyage-cooked-asset-toolchain-rule.md#shipping-nanite-staticmeshes)
+require a usable proxy. `rayTracing` identifies the selected LOD and its
+vertex count. A shared proxy uses the selected rendering buffers. A separate
+proxy uses its own buffers, including streamed data. Missing or inconclusive
+evidence fails the operation. See [cooking notes](../docs/static-mesh-cooking-knowledge.md)
+for the boundaries of each representation.
+
+For additional criteria, use the detached result directly in Python. One
+reader can serve several packages in the same container.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import Game
+
+with Game.open().open_assets(Path("Tmp/Example/Example_P.utoc")) as reader:
+    mesh = reader.mesh_info("/Game/Mods/Example/SM_Example", decode_nanite=True)
+if len(mesh["materials"]) != 2:
+    raise ValueError("The example requires two material slots")
 ```
 
-The example assumes shared rendering buffers and a selected minimum LOD of 0.
-Use the actual selected LOD for the candidate. For a separate RT proxy,
-inspect proxy LOD 0 and its own buffer payload. The report's ownership flags
-and on-disk size alone do not establish its vertex count. If the report lacks
-that evidence, obtain it from the cooked payload before accepting the mesh.
-Successful Nanite decoding covers a separate representation.
-
-Use `-ShowExample` and `-ShowSchema` before reading implementation. Relative
-UTOC and GLB paths resolve from the request directory. `inspection.json`
-contains observed facts. `validation.json` contains only evaluation requested
-by the caller; without criteria its status is `not-requested`.
-
-Exit codes are part of the public result:
-
-| Code | Meaning | Next action |
-| --- | --- | --- |
-| `0` | Inspection completed; requested policy passed or no policy was requested | Read the two compact reports |
-| `2` | Request or validator setup error | Correct the request or repair the published validator named by the error |
-| `3` | Asset missing, unsupported, unreadable, or owned by the wrong source | Inspect the affected asset error and container identity |
-| `4` | Facts were read but a caller-selected criterion failed | Compare the failed criterion with the consumer's actual requirement |
-
-Complete Nanite decoding and source comparison are opt-in because they are more
-expensive than structural inspection. Current GLB comparison covers local,
-untransformed geometry and explicitly selected `POSITION`, `NORMAL`, `COLOR_0`,
-and `TEXCOORD_n` attributes. It does not establish transformed instances,
-sparse or Draco input support, shader fidelity, collision, game rendering, or
-measured performance. Schema version 1 supports one `StaticMesh` export per
-cooked package.
-
-## Tool repair boundary
-
-Normal calls consume published bundles and never compile tool source. If a
-wrapper reports a missing, stale, or invalid bundle, use the publisher named in
-[toolchain maintenance](toolchain-maintenance.md), then retry the same public
-call. Inspect builder, validator, parser, or commandlet source only when that
-repair path fails or the public result is unexpected.
+For routine releases reuse the [packed mesh result](release-build.md#packed-staticmesh-checks).
+Declare `mod.require_static_mesh` when a mod needs a minimum decoded triangle
+count. Authoring and buffer checks cannot prove runtime appearance or performance.

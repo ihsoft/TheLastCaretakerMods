@@ -9,6 +9,8 @@ import tomllib
 REPO = Path(__file__).resolve().parents[2]
 CONFIG = "voyage.local.toml"
 _EXAMPLES = {
+    "blender": ("C:/Program Files/Blender Foundation/Blender 5.2/blender.exe" if os.name == "nt"
+                else "/usr/bin/blender", "Blender 5 executable"),
     "game_root": ("D:/SteamLibrary/steamapps/common/Voyage" if os.name == "nt"
                   else "/mnt/SteamLibrary/steamapps/common/Voyage", "contains Voyage/Content/Paks"),
     "engine_root": ("D:/UnrealEngine/UE_5.8" if os.name == "nt"
@@ -63,7 +65,7 @@ class ToolPaths:
             message = [f"Add the missing settings to {config} under [paths] (create the section if missing)."]
         else:
             message = [f"Create {config} in the repository root."]
-        message.append("Replace the example paths with local installation directories, then retry.")
+        message.append("Replace the examples with local paths, then retry.")
         if not existing:
             message.append("[paths]")
         for name in missing:

@@ -6,6 +6,13 @@ can be the current game, an exact local mod container, or the maintained Unreal
 project of a repository mod. The wrapper validates its published exporter and
 returns a compact result plus paths to detailed ignored evidence.
 
+The same operation is available as `tools.voyage_tools.export_model(asset,
+output, material_mode, ...)`. The [material API](material-export.md#python-api)
+shares the game and mapping selection and destination checks.
+
+Use [interactive preview](glb-tools.md#interactive-preview) to review the
+result with its PBR materials or neutral shading without repeating the export.
+
 ## Normal call
 
 ```powershell
@@ -29,7 +36,7 @@ python -B tools/export_voyage_model_glb.py `
   --output 'Tmp/Example/SM_Example-preview.glb'
 ```
 
-The wrapper copies the maintained project into the output's evidence directory,
+The exporter copies the maintained project to a disposable workspace,
 cooks the selected package with the shared mod pipeline, packs a temporary
 container, and reads that container alongside the current stock game. Use
 `--engine` to override the local engine_root setting.

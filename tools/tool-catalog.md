@@ -75,16 +75,12 @@ failure handling.
 | Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav build` | [AssetNav catalog](asset_nav/catalog.md#stock-package-catalog) |
 | Extract one cooked package | `python -m tools.voyage_tools extract PACKAGE` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `export_voyage_model_glb.py` | [Model export](model-export.md) |
-| Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |
-| Inspect or validate cooked StaticMesh assets | `Test-VoyageStaticMesh.ps1` | [StaticMesh tools](static-mesh-assets.md) |
-| Export stock material samples | `Export-VoyageMaterialsGlb.ps1` | [Material export](material-export.md) |
-| Render material previews | `Export-VoyageMaterialPreview.ps1` | [Material export](material-export.md) |
-| Package one material | `Export-VoyageMaterialPack.ps1` | [Material export](material-export.md) |
-| Package a material batch | `Export-VoyageMaterialBundle.ps1` | [Material export](material-export.md) |
-| Check material export destinations and existing-output protection without game data | `VoyageMaterialLibrary/Test-OutputPaths.ps1` | [Output-path regression](material-export.md#output-path-regression) |
+| Inspect cooked StaticMesh slots, rendering LODs, Nanite and ray tracing | `python -m tools.voyage_tools mesh PACKAGE` | [StaticMesh tools](static-mesh-assets.md) |
+| Export material samples, a contact sheet, a pack or a bundle | `python -m tools.voyage_tools materials`, `export_materials()` | [Material export](material-export.md) |
 | Inspect a GLB or owning model registry | `glb/inspect_glb.py` | [GLB tools](glb-tools.md) |
 | Select whole triangles on one side of a mesh-local plane | `glb/select_glb.py` | [GLB selection](glb-tools.md#select-whole-triangles) |
-| Preview a GLB | `glb/preview_glb.py` | [GLB tools](glb-tools.md) |
+| View a rigid GLB offline with PBR materials or neutral geometry | `python -m tools.voyage_tools preview-model`, `preview_model()` | [Interactive GLB](glb-tools.md#interactive-preview) |
+| Render a GLB to PNG | `glb/preview_glb.py` | [GLB tools](glb-tools.md) |
 | Preview imported material swatches | `glb/preview_material_glb.py` | [GLB tools](glb-tools.md) |
 | Convert an authored Blender hierarchy to GLB | `glb/export_blender_glb.py` | [GLB tools](glb-tools.md) |
 | Verify a material-library GLB | `glb/verify_material_library.py` | [GLB tools](glb-tools.md) |

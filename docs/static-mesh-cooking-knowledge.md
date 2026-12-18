@@ -63,19 +63,16 @@ separate Unreal packages referenced by that mesh. A geometry-only producer
 cannot retain those references safely unless it also assigns deterministic
 package identities and emits every generated dependency.
 
-The current repository producer therefore preserves slot names but does not
-cook materials or textures imported from the GLB. Engine-default replacement
-and explicit references to already existing Unreal materials are predictable
-contracts; neither recreates the embedded GLB appearance. An external material
-reference can be serialized correctly even when an offline reader cannot
-resolve the referenced package. Validate reference identity and ensure the
-final game installation supplies every non-stock dependency separately.
+A [derived mesh](../tools/release-build.md#derived-staticmeshes) binds slots to
+existing material packages. An editor stub can preserve that identity even if
+the offline reader cannot resolve the external package. The final installation
+must supply every referenced material. The [rigid GLB importer](../tools/unreal-glb-import.md)
+instead imports materials and keeps their required runtime dependencies with
+the authored project.
 
-Source-to-cooked comparison must state its coordinate, transform, instancing,
-attribute, and compression assumptions. The current repository comparison path
-uses local untransformed GLB geometry and caller-selected tolerances. Evidence
-from that path must not be generalized to transformed nodes, instances, sparse
-accessors, Draco compression, collision, shader behavior, or runtime rendering.
+Source-to-cooked comparisons need explicit coordinate, transform, instancing,
+attribute and compression assumptions. A local geometry match cannot establish
+shader behavior, collision or runtime appearance.
 
 Use the focused [StaticMesh tool guide](../tools/static-mesh-assets.md) for the
 public preparation and inspection commands.

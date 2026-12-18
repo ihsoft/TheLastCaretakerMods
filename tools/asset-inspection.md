@@ -33,6 +33,10 @@ path occurs in stock. Stock packages can supply dependencies during
 inspection and extraction. Unrelated installed mods remain excluded.
 This selection does not establish runtime priority.
 
+For cooked geometry, use [`mesh`](static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh)
+with the same container selection. It reads bulk data and checks the selected
+ray-tracing buffers for Nanite meshes with ray tracing enabled.
+
 `schema` reads the reviewed USMAP directly, without mounting the game.
 It returns local declarations for an exact short name, including duplicate
 definitions and ordered enum aliases. Use `--field NAME` to find owners

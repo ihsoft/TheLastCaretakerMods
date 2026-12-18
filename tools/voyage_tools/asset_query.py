@@ -78,6 +78,11 @@ def schema(game, args):
 
 
 def arguments(actions):
+    mesh = actions.add_parser("mesh", help="Inspect a cooked StaticMesh and check its shipping buffers")
+    mesh.add_argument("package", help="Exact Unreal package name")
+    mesh.add_argument("--container", type=Path, help="Require the mesh in this mod .utoc")
+    mesh.add_argument("--decode-nanite", action="store_true", help="Require and decode Nanite triangles")
+    mesh.set_defaults(operation=inspect_mesh)
     types = actions.add_parser("schema", help="Read USMAP type or enum declarations or find owners of a field")
     types.add_argument("name", nargs="?")
     types.add_argument("--field", help="Exact declared field name")
@@ -102,6 +107,12 @@ def arguments(actions):
             selection.add_argument("--export", type=int, help="Read one original export ordinal")
             parser.add_argument("--pseudo", action="store_true", help="Also render Blueprint pseudocode under Tmp")
         parser.set_defaults(operation=run)
+
+
+def inspect_mesh(game, args):
+    with game.open_assets(args.container) as reader:
+        return dict(steamBuildId=game.steam_build_id, containers=list(map(str, reader.containers)),
+                    package=args.package, **reader.mesh_info(args.package, decode_nanite=args.decode_nanite))
 
 
 def run(game, args):

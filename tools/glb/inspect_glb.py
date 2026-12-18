@@ -85,8 +85,11 @@ def read_accessor(doc, binary, index):
 
 
 def inspect(path):
-    doc, binary = read_glb(path)
+    return inspect_data(path, *read_glb(path))
 
+
+def inspect_data(path, doc, binary):
+    """Validate an already loaded model so other consumers can keep the same bytes."""
     def image_content(index):
         require(isinstance(index, int) and 0 <= index < len(doc.get('images', [])), 'Invalid material-pipeline image index')
         view = doc['bufferViews'][doc['images'][index]['bufferView']]

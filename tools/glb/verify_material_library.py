@@ -1,4 +1,4 @@
-"""Read-only integrity check for Export-VoyageMaterialsGlb output, including every PNG."""
+"""Read-only integrity check for Voyage material sample GLBs, including every PNG."""
 import argparse
 import hashlib
 import io

@@ -17,6 +17,7 @@ from xml.etree import ElementTree as ET
 from tools.python_packages import local_packages, use_local_packages
 from tools.unreal_coordination import try_lock
 
+from . import viewer_assets
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
@@ -36,7 +37,8 @@ CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 # Stage the reader before either exporter, regardless of argument order.
 _TARGETS = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
-            "cue4parse": ("CUE4Parse",), **{key: (project,) for key, project in EXPORTERS.items()}}
+            "cue4parse": ("CUE4Parse",), "viewer": (viewer_assets.BUNDLE,),
+            **{key: (project,) for key, project in EXPORTERS.items()}}
 
 
 def require_build_tools() -> None:
@@ -277,6 +279,8 @@ def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE
         # Loading it here would lock the file during rollback on Windows.
         _run(work, sys.executable, "-I", "-c", "import ctypes, sys; ctypes.CDLL(sys.argv[1]).voyage_header_v1",
              library, timeout=15)
+    elif name == "viewer":
+        viewer_assets.validate(folder)
     elif name in EXPORTERS:
         published_exporter(name, folder=folder)
     else:
@@ -341,6 +345,8 @@ def _build_exporter(work, stage, name, reader, *, local=None):
 def _can_reuse(name, work, *, acl):
     try:
         _validate(name, BIN, work)
+        if name == "viewer":
+            return True
         if name == "retoc":
             return not read(BIN / "retoc.manifest.json").get("localSource")
         reader = read(BIN / "CUE4Parse/publish-manifest.json")
@@ -354,8 +360,9 @@ def _can_reuse(name, work, *, acl):
 
 
 def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
-    paths = ToolPaths.load()
-    _python_packages(work)
+    if set(requested) != {"viewer"}:
+        paths = ToolPaths.load()
+        _python_packages(work)
     if "cue4parse" in requested:
         load_coreclr()
     stage = work / "bin"
@@ -381,6 +388,8 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
             continue
         if name == "retoc":
             _build_retoc(work, stage, paths, local=sources / "retoc" if sources else None)
+        elif name == "viewer":
+            viewer_assets.prepare(work, stage, _run)
         elif name == "cue4parse":
             _build_cue(work, stage, acl=acl, local=local_cue, revision=cue_revision)
         else:

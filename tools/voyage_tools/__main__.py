@@ -2,9 +2,11 @@
 import argparse
 from pathlib import Path
 
-from . import asset_query, executable
+from . import asset_query, executable, materials
+from .exporters import MODES
+from .native import read
 from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod,
-               installation_status, validate_settings)
+               installation_status, preview_model, validate_settings)
 
 
 def main():
@@ -12,6 +14,16 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     asset_query.arguments(actions)
     executable.arguments(actions)
+    preview = actions.add_parser("preview-model", help="Create an offline interactive HTML from a rigid GLB")
+    preview.add_argument("glb", type=Path)
+    preview.add_argument("--output", type=Path, required=True)
+    preview.add_argument("--title")
+    samples = actions.add_parser("materials", help="Export material samples, a contact sheet, pack or bundle")
+    samples.add_argument("packages", nargs="*", help="Exact virtual material packages")
+    samples.add_argument("--file", type=Path, help="A JSON array of packages in place of positional arguments")
+    samples.add_argument("--output", type=Path, required=True)
+    samples.add_argument("--material-mode", choices=MODES, required=True)
+    samples.add_argument("--profile", choices=materials.PROFILES, help="Single material pack only")
     new = actions.add_parser("new-mod", help="Create a documentation-only mod skeleton")
     new.add_argument("name")
     new.add_argument("--summary", required=True)
@@ -28,6 +40,15 @@ def main():
     args = parser.parse_args()
     if hasattr(args, "operation"):
         result = args.operation(Game.open(), args)
+    elif args.action == "preview-model":
+        result = preview_model(args.glb, args.output, title=args.title)
+    elif args.action == "materials":
+        if bool(args.packages) == bool(args.file):
+            samples.error("Supply packages or --file")
+        packages = read(args.file) if args.file else args.packages
+        if not isinstance(packages, list):
+            samples.error("Expected a JSON array of packages")
+        result = materials.export_materials(packages, args.output, args.material_mode, profile=args.profile)
     elif args.action == "new-mod":
         result = create_mod(args.name, args.summary)
     elif args.action == "validate-settings":

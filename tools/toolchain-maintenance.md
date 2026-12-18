@@ -13,8 +13,12 @@ python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
 The first command selects retoc and CUE4Parse. Specify one or more names to
-select tools explicitly. The optional `model` and `material` exporters are
-only prepared when requested.
+select tools explicitly. The `model` and `material`
+exporters and the [interactive GLB viewer](glb-tools.md#interactive-preview)
+are optional. `python -m tools.voyage_tools.prepare viewer` installs the
+pinned Three.js modules and their license alongside NumPy and Pillow in
+an interpreter-specific directory. It requires network access on first
+setup. Viewer-only setup skips the native build tools and game configuration.
 `--rebuild` forces compilation of the selected binaries. The equivalent Python
 API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
@@ -73,7 +77,6 @@ python -m tools.voyage_tools.prepare cue4parse model material --sources .tools -
   `.tools/bin/oo2core_9_win64.dll` when present. Material publication runs
   the built-in self-test. After source changes, rebuild explicitly and
   check a real [model](model-export.md) or [material](material-export.md).
-  The material wrappers still require Windows PowerShell.
 
 ### Optional fork maintenance
 
@@ -123,8 +126,7 @@ independent of Voyage samples.
 
 ## Repair a published binary
 
-The publishers below serve standalone tools and PowerShell
-producers. Canonical binaries live below ignored `.tools/bin/`. If a wrapper reports
+Canonical binaries live below ignored `.tools/bin/`. If a wrapper reports
 one missing or invalid, run the publisher it names. Publishers own source
 identity, clean-tree, dependency, and output checks; use their compact result
 and diagnostic path before inspecting a checkout under ignored `.tools/`.
@@ -138,18 +140,10 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageModelExporter/` | `python -m tools.voyage_tools.prepare model` |
 | `VoyageMaterialLibrary/` | `python -m tools.voyage_tools.prepare material` |
 | `UAssetGUI.exe` | `python -m tools.uasset prepare gui` |
-| `VoyageStaticMeshBuilder/` | `VoyageStaticMeshBuilder/Publish-VoyageStaticMeshBuilder.ps1` |
-| `VoyageStaticMeshValidator.exe` | `VoyageStaticMeshValidator/Publish.ps1` |
 
-[Asset inspection](asset-inspection.md) uses CUE4Parse directly.
-[Executable inspection](executable-inspection.md) shares the Python mapping
-reader. Neither requires publishing an inspector.
-
-Run commands from the repository root. Use the
-[shared PowerShell launcher](powershell-execution.md) for `.ps1` entries. Unreal build, generation, and cook stages
-must start outside the restricted sandbox; a UBT `Trace*.uba` access denial is
-a launch-permission failure. Pass `-GameRoot` when the game is installed outside
-the configured default location.
+[Asset inspection](asset-inspection.md) and [StaticMesh checks](static-mesh-assets.md)
+share CUE4Parse. [Executable inspection](executable-inspection.md) uses the
+Python mapping reader. Run publishers from the repository root.
 
 ## Development-only source preparation
 
@@ -173,9 +167,10 @@ When updating the fork, check upstream's handling of UE 5.8 FastGeo bulk
 strides, HLOD identifiers and shadow enums. Check that StaticMesh render data
 retains the ray tracing proxy and its rendering LOD flag. Check that
 `FFieldPath` preserves nonempty paths with null owners in JSON while
-empty ownerless paths still serialize as null. Rebuild and test
-the private StaticMesh validator and any affected exporters separately
-after changing the shared bundle. They carry their own copies of the reader.
+empty ownerless paths still serialize as null. After changing the reader,
+exercise the [mesh inspector](static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh).
+Rebuild and test affected exporters separately because they carry their own
+copies of the reader.
 
 For retoc development use the [private build](#exporters-and-private-builds)
 and the [reader/writer controls](toolchain-validation.md#retoc-import-compatibility).

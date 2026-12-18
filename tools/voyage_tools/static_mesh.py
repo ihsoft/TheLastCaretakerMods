@@ -99,6 +99,31 @@ def _inspect(mesh, minimum):
     return result
 
 
+def _lod_info(lod):
+    positions, vertices = lod.PositionVertexBuffer, lod.VertexBuffer
+    return dict(sections=len(lod.Sections), triangles=sum(s.NumTriangles for s in lod.Sections),
+                vertices=positions.NumVertices if positions is not None else None,
+                uvChannels=vertices.NumTexCoords if vertices is not None else None,
+                hasVertexColors=bool(lod.ColorVertexBuffer and lod.ColorVertexBuffer.NumVertices),
+                skipLod=lod.SkipLod)
+
+
+def mesh_info(mesh, *, decode_nanite=False):
+    """Include the same selected proxy and buffer checks used for shipping."""
+    result = _inspect(mesh, 1 if decode_nanite else None)
+    render = mesh.RenderData
+    result["renderingLods"] = [_lod_info(lod) for lod in render.LODs]
+    result["materials"] = []
+    for slot in mesh.StaticMaterials or ():
+        ref = slot.MaterialInterface.ResolvedObject if slot.MaterialInterface is not None else None
+        result["materials"].append(dict(slot=str(slot.MaterialSlotName),
+                                        material=str(ref.GetPathName()) if ref is not None else None))
+    if render.Bounds is not None:
+        origin, extent = render.Bounds.Origin, render.Bounds.BoxExtent
+        result["bounds"] = dict(origin=[origin.X, origin.Y, origin.Z], extent=[extent.X, extent.Y, extent.Z])
+    return result
+
+
 def validate_meshes(game, container, packages, rows, requirements):
     meshes = {p for p in packages if rows.get(p, {}).get("class") == MESH_CLASS}
     missing = requirements.keys() - meshes
