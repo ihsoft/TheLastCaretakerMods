@@ -161,9 +161,9 @@ listed item flags are necessary checks, not a complete sufficient condition.
 
 ## Reproducing the inspection
 
-Use the public interfaces in [asset inspection](../tools/asset-inspection.md): fingerprint
-with `Get-VoyageBuildFingerprint.ps1`, then inspect the exact stock assets above
-with `Get-VoyageAssetSummary.ps1` (`Calls` focus). Use
+Follow [asset inspection](../tools/asset-inspection.md) to inspect the stock
+assets above with `Get-VoyageAssetSummary.ps1` (`Calls` focus). The inspection
+already identifies the installed Steam build. Use
 `Inspect-VoyageAsset.ps1` for pseudocode and mapping queries
 `mappings:VoyageItem` and `mappings-enum:EVoyageInventoryType`.
 

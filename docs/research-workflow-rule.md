@@ -25,10 +25,11 @@ backlog only when those pointers are insufficient.
    checks the build and re-extracts affected stock inputs during its run covers
    this step. General engine behavior instead follows its engine,
    serialization, and structural evidence.
-3. Use a reviewed mapping through `new_voyage_mappings.py --resolve` when reflection data
-   is needed. Generate a new mapping only after the resolver reports that no
-   reviewed entry matches a genuinely new Steam build ID; follow the exceptional
-   procedure in the [mapping guide](../tools/mappings.md).
+3. When reflection data is needed, use the reviewed mapping selected by
+   `python -B tools/new_voyage_mappings.py --resolve`. For an unmatched new
+   Steam build or a demonstrated defect in the current entry, follow the
+   [game-derived data rules](game-derived-data-rule.md) and the
+   [offline mapping guide](../tools/mappings.md).
 4. Before an experiment, state the hypothesis, the one contract or variable to
    change, the distinguishable outcomes, and the decision supported by each
    outcome. If observation can answer the question, an in-game experiment is

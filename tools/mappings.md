@@ -5,17 +5,15 @@
 Voyage Tools builds resolve reviewed mappings directly in Python. To resolve
 the mapping from the command line, run
 
-```powershell
+```text
 python -B tools/new_voyage_mappings.py --resolve
 ```
 
 It reads the installed Steam build ID, searches only the reviewed tracked
 registry under `mappings/Voyage/`, checks the header, length and required names, and returns
-the exact mapping and manifest paths, file size and engine versions. Consumers such as
-`Get-VoyageAssetJson.ps1` and non-list `Inspect-VoyageAsset.ps1` call it
-automatically when no explicit mapping is supplied. A new agent should neither
-walk mapping directories nor inspect generation scripts on this successful
-path.
+the exact mapping and manifest paths, file size and engine versions.
+Use the returned path directly. Asset inspection resolves the reviewed
+mapping automatically when needed.
 
 If no reviewed entry matches, the resolver exits non-zero without generating a
 replacement. Confirm the Steam build ID before producing a new candidate.
@@ -24,7 +22,7 @@ replacement. Confirm the Steam build ID before producing a new candidate.
 
 Run once after a confirmed update or to repair a demonstrated defect.
 
-```powershell
+```text
 python -B tools/new_voyage_mappings.py
 ```
 
@@ -32,8 +30,7 @@ This command uses the installed Steam build on disk. It requires neither a
 running game nor an older USMAP. Installed mod folders can stay in place.
 Select the installation through `voyage.local.toml` or `--game-root`. Use
 `--output-root` for another candidate parent. Python callers use
-`mapping_capture.capture(game, output)` directly. The PowerShell adapter
-accepts legacy live options only to warn that they no longer apply.
+`mapping_capture.capture(game, output)` directly.
 
 Prerequisites are the existing Win64 `pefile` and `capstone` packages (also
 supported from `.tools/energy-inspection-python/`), Python.NET, .NET 10 and
@@ -68,6 +65,10 @@ These bits do not determine serialization slots or asset dependencies.
 Runtime-only transient types have no stock declaration. Short-name lookups
 can conflate duplicate declarations. Use `Mappings.schemas` and
 `Mappings.enum_definitions` with package and name to distinguish them.
+Keep same-named definitions in their original order. For duplicate enum
+errors or missing PPTH and EATR in UAssetAPI or UAssetGUI, check
+[reader compatibility](uasset.md#voyage-release-compatibility) before
+regenerating the mapping.
 
 `coverage.headers` counts object exports, their distinct classes, cooked
 declarations, Blueprint DataAsset classes and native type imports. The audit
@@ -122,7 +123,7 @@ in memory before reading configuration. It does not emit keys or extracted
 configuration files. Changes to unrecognized rules or initializer layouts
 require review. To refresh just the profile for an existing reviewed mapping, run
 
-```powershell
+```text
 python -B tools/new_voyage_mappings.py --primary-assets-only
 ```
 
@@ -146,14 +147,15 @@ in display order. An unrecognized formatter requires fresh evidence.
 
 ## `register_voyage_mappings.py`
 
-Pass the generation directory. Registration checks the capture's Steam build
+Replace `<directory>` with the generator's `candidateDirectory` path.
+Registration checks the capture's Steam build
 and engine version against the candidate, verifies the native class set and
 shared base fields against the USMAP, and stores the normalized profile.
 If those checks fail, review the capture and the editor contract before
 publishing. Do not fill missing defaults from another build.
 
-```powershell
-python -B tools/register_voyage_mappings.py --candidate-directory $candidateDirectory
+```text
+python -B tools/register_voyage_mappings.py --candidate-directory "<directory>"
 ```
 
 For `--primary-assets-only`, registration updates only `primaryAssets` in the
@@ -172,8 +174,8 @@ For a reviewed correction to the same build, first check that the tracked
 entry is clean. Review the coverage, attribute limitations and primary asset
 profile against the existing entry. Then run
 
-```powershell
-python -B tools/register_voyage_mappings.py --candidate-directory <directory> --replace-existing
+```text
+python -B tools/register_voyage_mappings.py --candidate-directory "<directory>" --replace-existing
 python -B tools/new_voyage_mappings.py --resolve
 ```
 

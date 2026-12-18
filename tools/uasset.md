@@ -7,6 +7,35 @@ development or to investigate a specific question those tools cannot answer.
 Mod builds, cooked verification and mapping generation work independently of
 these publications.
 
+## Voyage release compatibility
+
+For full Voyage mappings use [UAssetAPI v1.1.0-rc4](https://github.com/ihsoft/UAssetAPI/releases/tag/v1.1.0-rc4)
+or [UAssetGUI v1.1.1-rc4](https://github.com/ihsoft/UAssetGUI/releases/tag/v1.1.1-rc4)
+or a build that includes the same fixes. The GUI embeds its own API. Updating
+the standalone DLL leaves the GUI unchanged. Download the attached ZIP for
+the product you use and supply a USMAP matching the game's Steam build.
+For a repository checkout, use the [publisher](#prepare-the-forks).
+
+RC3 can throw `NullReferenceException` while reading PPTH when different
+packages declare the same enum name. The reader can catch the exception
+and continue with both PPTH and EATR in `Usmap.FailedExtensions`. An older
+mapping without those extensions can load successfully in the same reader.
+Upgrade the reader and keep both declarations in the USMAP.
+
+With RC4 and PPTH, use `EnumMap["/Game/A.Status"]` to select a particular
+declaration. `EnumMap["Status"]` still selects the first one in file order.
+Both keys refer to the same object, so `EnumMap.Count` includes aliases.
+Use the [Python reader](mappings.md#capture-mappings) for declaration counts
+and ordered enum entries, including names sharing a numeric value.
+
+EATR supplies one flag set per property declaration. RC4 applies it to
+every slot of a static array and preserves the indices of later fields
+across gaps. The [generator's flag limitations](mappings.md#capture-mappings)
+still apply. For UE5 assets using Large World Coordinates, RC4 also reads
+and writes the reflected fields of `Vector_NetQuantize`, `Vector_NetQuantize10`,
+`Vector_NetQuantize100` and `Vector_NetQuantizeNormal`. An outer zero mask
+can supply the whole vector without a payload.
+
 ## Prepare the forks
 
 From the repository root, select the product you need. Python 3.11 or later,
@@ -55,8 +84,10 @@ For a standalone Python diagnostic, load the published assembly with
 `from tools.uasset import load_uasset_api` and `load_uasset_api()` in a
 fresh process. Pass a candidate's `UAssetAPI` directory to test that bundle.
 Check `Usmap.FailedExtensions` before relying on package or attribute lookups.
-If the list contains `PPTH` or `EATR`, verify the publication revision and
-check the source data with the [Python mapping reader](mappings.md).
+If the list contains `PPTH` or `EATR`, check [reader compatibility](#voyage-release-compatibility)
+and compare the source data with the [Python mapping reader](mappings.md).
+For repository builds, check `sourceCommit` in the publication manifest
+and `apiCommit` for the GUI. RC3 and RC4 share API assembly version `2.0.0.0`.
 
 For interactive GUI use, the following Windows command validates a USMAP
 against its adjacent mapping manifest and installs it in
