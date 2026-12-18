@@ -41,9 +41,15 @@ number, archive directory and installer output establish only local state.
 
 Keep the active game Updates in [targets.toml](../tools/nexus/targets.toml)
 under `supported_updates`, with the primary Update first. Update this list
-when the main or beta channel changes. Keep historical file IDs.
-With one active Update, use it by default. With multiple active Updates,
-the user must name the target in the publication request. Ask if omitted.
+when the main or beta channel changes. Keep each mod's `files` at its last
+published state until that mod is published again.
+
+Default to the mod's sole existing branch if still supported. With multiple
+branches, ask which to update unless the user already specified the target.
+Pass an explicit `--update` for a new branch. After verifying the release,
+record its file ID and retain the mod's other supported branches. If the
+user switched to only one Update, keep only that branch for this mod.
+Removing a local binding does not archive a file on Nexus.
 Reject inactive targets. Never infer compatibility from the ZIP or release number.
 
 A new release for one Update

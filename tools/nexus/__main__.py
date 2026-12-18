@@ -7,6 +7,7 @@ import tomllib
 from http.client import HTTPException
 
 from .api import Nexus
+from .dependencies import check_dependencies, requirements
 from .planner import plan, transition
 from .publish import publish
 from .release import retained
@@ -25,6 +26,8 @@ def run(args, config):
             if target["page"] not in owners:
                 raise ValueError("Not a published page owned by this account")
             mod_id = owners[target["page"]]
+            target = dict(target, requirements=requirements(config, mod),
+                          supported_updates=config["supported_updates"])
             if args.command == "publish":
                 release = retained(mod)
                 if release.number != args.version:
@@ -37,10 +40,11 @@ def run(args, config):
                 else:
                     result = plan(retained(mod), target, snapshot, api.archive, primary,
                                   getattr(args, "update", None))
+                    check_dependencies(api, result, target["requirements"])
         except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
             result = dict(action="blocked", reason=str(exc))
             errors = True
-        if result["action"] == "await-scan":
+        if result["action"] in ("await-scan", "missing-dependencies", "review-files"):
             errors = True
         print(json.dumps(dict(mod=mod, **result)), flush=True)
     return int(errors)
@@ -71,12 +75,19 @@ def main():
                                      help="Exact reviewed release number")
             if specific:
                 command.add_argument("--update", type=int, choices=updates,
-                                     required=len(updates) > 1,
-                                     default=updates[0] if len(updates) == 1 else None,
-                                     help="Required when multiple game Updates are active")
+                                     help="Defaults to the mod's sole existing active branch")
             if name == "transition":
                 command.add_argument("--to", type=int, required=True, choices=updates[1:] or updates)
-        return run(parser.parse_args(), config)
+        args = parser.parse_args()
+        if args.command in ("plan", "publish") and args.update is None:
+            files = config["mods"][args.mod]["files"]
+            if len(files) != 1:
+                parser.error(f"{args.mod}: specify --update to select the publication branch")
+            args.update = int(next(iter(files)))
+            if args.update not in updates:
+                parser.error(f"{args.mod}: Update {args.update} is inactive. "
+                             "Specify --update for the new branch")
+        return run(args, config)
     except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
         parser.error(str(exc))
 

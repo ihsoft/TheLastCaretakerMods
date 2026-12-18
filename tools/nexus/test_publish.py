@@ -12,6 +12,7 @@ from unittest.mock import patch
 from urllib.parse import urlsplit
 
 from .api import Nexus
+from .dependencies import requirements
 from .publish import publish
 from .release import Release, REPO
 from .targets import bind_file, targets_path
@@ -27,6 +28,7 @@ class Server:
         self.lose = None
         self.available = False
         self.manifest_delay = 0
+        self.dependencies = []
 
     def open(self, request, timeout):
         url = urlsplit(request.full_url)
@@ -40,7 +42,10 @@ class Server:
             result = self.read(path)
         else:
             self.writes.append(path)
-            if method == "PUT":
+            if method == "PUT" and path.endswith("/dependencies/ranges"):
+                self.dependencies = json.loads(request.data)["dependency_definitions"]
+                result = {}
+            elif method == "PUT":
                 self.content = request.data
                 self.headers = dict(request.header_items())
                 result = {}
@@ -50,10 +55,14 @@ class Server:
                 self.lose = None
                 raise TimeoutError("Lost response")
         response = io.BytesIO(json.dumps(result).encode())
-        response.status = 200
+        response.status = 204 if method == "PUT" and path.endswith("/dependencies/ranges") else 200
         return response
 
     def read(self, path):
+        if path.endswith("/dependencies/ranges"):
+            return dict(dependency_definitions=[
+                dict(ranges=[dict(min_version=dict(id=r["min_version_id"]), max_version=None)
+                             for r in d["ranges"]]) for d in self.dependencies])
         if path == "mods/1":
             return dict(data=dict(id="1", status="published", version=str(self.page)))
         if path == "mods/1/files":
@@ -121,12 +130,36 @@ class PublicationRecovery(unittest.TestCase):
         self.config = targets_path(self.root)
         self.config.parent.mkdir(parents=True)
         self.config.write_bytes(b'supported_updates = [7, 8]\r\n\r\n'
-                                b'[mods.Example]\r\npage = 42\r\nfiles = { 7 = "a" } # keep\r\n')
+                                b'[dependencies.DML]\r\nmin_version_id = "123"\r\n'
+                                b'[mods.Example]\r\ndependencies = []\r\npage = 42\r\nfiles = { 7 = "a" } # keep\r\n')
         self.journal = self.root / "Tmp/Nexus/Example.json"
 
     def send(self, update=7):
-        target = tomllib.loads(self.config.read_text())["mods"]["Example"]
+        target = self.target()
         return publish(self.api, "1", self.release, target, 7, update, self.root)
+
+    def target(self):
+        config = tomllib.loads(self.config.read_text())
+        return dict(config["mods"]["Example"], requirements=requirements(config, "Example"),
+                    supported_updates=config["supported_updates"])
+
+    def test_explicit_dependency_after_lost_put_response(self):
+        self.config.write_bytes(self.config.read_bytes().replace(b"dependencies = []",
+                                                                 b'dependencies = ["DML"]'))
+        path = "mod-file-versions/110/dependencies/ranges"
+        self.interrupt(path, 8)
+        self.assertTrue(self.server.body["show_requirements_pop_up"])
+        self.assertEqual(self.send(8)["dependencies"], ["DML"])
+        self.assertEqual(self.server.writes.count(path), 1)
+        self.assertEqual(self.server.dependencies, [{"ranges": [
+            {"min_version_id": "123", "max_version_id": None}]}])
+
+    def test_unexpected_dependency_is_not_overwritten(self):
+        self.server.dependencies = [{"ranges": [{"min_version_id": "999"}]}]
+        with self.assertRaisesRegex(ValueError, "requirements differ"):
+            self.send()
+        self.assertFalse(self.server.body["show_requirements_pop_up"])
+        self.assertFalse(any(p.endswith("/dependencies/ranges") for p in self.server.writes))
 
     def interrupt(self, path, update=7):
         self.server.lose = path
@@ -153,11 +186,16 @@ class PublicationRecovery(unittest.TestCase):
         self.assertEqual(self.server.writes.count("uploads/session/finalise"), 1)
 
     def test_first_release_after_game_cutover(self):
-        self.config.write_bytes(self.config.read_bytes().replace(b"[7, 8]", b"[8]"))
-        target = tomllib.loads(self.config.read_text())["mods"]["Example"]
+        other = b'\r\n[mods.Other]\r\npage = 57\r\nfiles = { 7 = "c" }\r\n'
+        self.config.write_bytes(self.config.read_bytes().replace(b"[7, 8]", b"[8]") + other)
+        target = self.target()
+        self.assertEqual(target["files"], {"7": "a"})
         result = publish(self.api, "1", self.release, target, 8, 8, self.root)
         self.assertEqual(result["registered_update"], 8)
         self.assertEqual(result["primary_update"], 8)
+        self.assertEqual(result["retire_updates"], [7])
+        self.assertEqual(self.target()["files"], {"8": "b"})
+        self.assertTrue(self.config.read_bytes().endswith(other))
         self.assertEqual(self.server.chains["a"][0]["category"], "main")
         self.assertNotIn("archive_existing_file", self.server.body)
         self.assertTrue(self.server.body["primary_mod_manager_download"])

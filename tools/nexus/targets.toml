@@ -1,38 +1,51 @@
-# Active game Updates, primary first. Keep historical file IDs below.
+# Active game Updates, primary first. Each mod keeps its bindings until publication.
 supported_updates = [8]
 
+# Nexus #77, Dml UE5.8 v0.6 and later in the same file chain.
+[dependencies.DML]
+min_version_id = "35600983917630"
+
 [mods.StableGyro]
+dependencies = []
 page = 228
 files = { 7 = "8501706" }
 
 [mods.BoatHUDTotalResources]
+dependencies = []
 page = 198
 files = { 8 = "8631537" }
 
 [mods.ContainerLidLabel]
+dependencies = ["DML"]
 page = 250
 files = { 7 = "8502381" }
 
 [mods.DonkLiftKeyboardControl]
+dependencies = []
 page = 197
 files = { 7 = "8502264" }
 
 [mods.ScopeFix]
+dependencies = []
 page = 206
 files = { 8 = "8631507" }
 
 [mods.ElectrifiedBoat]
+dependencies = ["DML"]
 page = 237
 files = { 7 = "8502192" }
 
 [mods.MoreMacros]
+dependencies = []
 page = 518
 files = { 7 = "8598903" }
 
 [mods.Railgun]
+dependencies = []
 page = 235
 files = { 7 = "8501604" }
 
 [mods.TheNorthPack]
+dependencies = ["DML"]
 page = 462
 files = { 7 = "8503434" }

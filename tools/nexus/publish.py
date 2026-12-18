@@ -9,6 +9,7 @@ from urllib.error import HTTPError
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools.paths import REPO
 from .planner import plan
+from .dependencies import check_dependencies
 from .targets import bind_file
 
 
@@ -38,6 +39,7 @@ def create_file(api, mod_id, preview, upload_id):
     body = {key: preview[key] for key in (
         "name", "version", "file_category", "primary_mod_manager_download", "update_mod_version")}
     body.update(upload_id=upload_id, allow_mod_manager_download=True,
+                show_requirements_pop_up=preview["show_requirements_pop_up"],
                 description=f"For Update {preview['update']}")
     if preview["action"] == "new-file":
         result = api.post("mod-files", dict(body, mod_id=mod_id))
@@ -106,7 +108,8 @@ def read_after_write(api, mod_id, release, target, primary, update, state):
 
 def execute(api, mod_id, release, target, primary, update, path):
     identity = dict(mod_id=mod_id, update=update, primary=primary, number=release.number,
-                    sha256=release.sha256, notes=release.notes)
+                    sha256=release.sha256, notes=release.notes, requirements=target["requirements"],
+                    supported_updates=target["supported_updates"])
     state = {}
     if path.exists():
         state = json.loads(path.read_text(encoding="utf-8"))
@@ -160,7 +163,8 @@ def publish(api, mod_id, release, target, primary, update, root=REPO):
     with lock:
         try:
             result = execute(api, mod_id, release, target, primary, update, path)
-            if str(update) not in target["files"]:
+            check_dependencies(api, result, target["requirements"], write=True)
+            if str(update) not in target["files"] or result.get("retire_updates"):
                 bind_file(root, release.mod, target, update, result["file_id"])
                 result["registered_update"] = update
             path.unlink(missing_ok=True)

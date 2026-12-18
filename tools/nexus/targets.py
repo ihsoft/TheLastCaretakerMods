@@ -27,17 +27,22 @@ def bind_file(root, mod, target, update, file_id):
         config = tomllib.loads(text)
         current = config["mods"][mod]
         key = str(update)
-        if current["page"] != target["page"] or update not in config["supported_updates"]:
+        updates = config["supported_updates"]
+        if (current["page"] != target["page"] or update not in updates
+                or updates != target["supported_updates"]):
             raise ValueError(f"Target changed for {mod} Update {update}")
         files = current["files"]
-        if files.get(key) == file_id:
+        desired = {u: fid for u, fid in target["files"].items() if int(u) in updates}
+        desired[key] = file_id
+        if files == desired:
             return
-        if key in files or file_id in files.values():
+        if (files != target["files"] or files.get(key, file_id) != file_id
+                or any(u != key and fid == file_id for u, fid in files.items())):
             raise ValueError(f"Conflicting file binding for {mod} Update {update}")
 
         # Preserve comments, whitespace and line endings. Require the result to
-        # parse to exactly the original configuration plus this one binding.
-        files[key] = file_id
+        # parse to the original configuration with only this mod's table changed.
+        current["files"] = desired
         section = re.search(rf"(?m)^[ \t]*\[mods\.{re.escape(mod)}\][ \t]*(?:#.*)?\r?$", text)
         if not section:
             raise ValueError(f"Missing [mods.{mod}] section")
@@ -45,10 +50,8 @@ def bind_file(root, mod, target, update, file_id):
             text, section.end())
         if not field:
             raise ValueError(f"Expected inline files table for {mod}")
-        old = field[1].rstrip()
-        pos = field.start(1) + len(old)
-        addition = (", " if old else " ") + f"{update} = {json.dumps(file_id)}"
-        updated = text[:pos] + addition + text[pos:]
+        entries = ", ".join(f"{u} = {json.dumps(fid)}" for u, fid in desired.items())
+        updated = text[:field.start(1)] + f" {entries} " + text[field.end(1):]
         if tomllib.loads(updated) != config:
             raise ValueError(f"Unexpected configuration change for {mod}")
         out = tempfile.NamedTemporaryFile(dir=path.parent, delete=False)

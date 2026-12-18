@@ -68,6 +68,14 @@ class Nexus:
         except HTTPError as exc:
             raise write_error(f"POST {path}", exc) from exc
 
+    def set_dependencies(self, path, definitions):
+        request = Request("https://api.nexusmods.com/v3/" + path, method="PUT",
+                          headers={"apikey": self.key, "Content-Type": "application/json"},
+                          data=json.dumps({"dependency_definitions": definitions}).encode())
+        with self.http.open(request, timeout=60) as response:
+            if response.status != 204:
+                raise ValueError(f"Unexpected dependency response: {response.status}")
+
     def upload(self, filename, content):
         # Nexus signs the hex digest in the session and the base64 digest in PUT.
         digest = hashlib.md5(content, usedforsecurity=False).digest()
