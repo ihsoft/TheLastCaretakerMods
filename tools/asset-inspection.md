@@ -1,83 +1,78 @@
 # Game asset inspection and extraction
 
-Select the narrowest public query that answers the question. Run it before
-opening implementation files or full asset JSON. `-Source Game` is the default
-and uses only stock containers even when mods are installed. Pass `-GameRoot`
-only when the installation is outside the configured default location.
+Run `python -m tools.voyage_tools` from the repository root with the
+[prepared dependencies](release-build.md#prepare-a-checkout). The commands
+identify the installed Steam build through the shared game configuration.
+They read files without launching the game.
 
-For questions that cross packages or functions, start with the
-[AssetNav query index](asset_nav/AGENTS.md). Select [saved projects](asset_nav/AGENTS.md#saved-projects)
-or [cooked mod snapshots](asset_nav/AGENTS.md#cooked-mods)
-explicitly to include them alongside the game. Use the focused
-queries below to verify a particular export or continue without a catalog.
+Use [AssetNav](asset_nav/AGENTS.md) for relationships across packages,
+inherited values, candidate overrides and comparisons. Its saved projects and
+mod snapshots are explicit selections. For a fresh check, an unindexed mod,
+or a missing catalog, open the package directly as shown here.
 
 ## Find an asset or query mappings
 
-In package export mode, `VoyageAssetInspector` returns zero when it finds
-packages and writes every requested JSON. A package load or output error
-returns a nonzero status after the remaining matches have been processed.
-If only Blueprint pseudocode formatting fails, the JSON remains usable and
-the inspector records the formatter diagnostic in `errors.txt`.
-
-`Inspect-VoyageAsset.ps1` supports these query shapes:
-
-| Need | Example `-Query` |
-| --- | --- |
-| Find package names without parsing exports | `list:BP_Forklift` |
-| Inspect one Blueprint and request pseudocode | `BP_Forklift_Possesable` |
-| Find classes by direct parent in a narrow subtree | `parent:VoyageModuleResourceWidget\|Voyage/Content/UI/` |
-| Find serialized references in a narrow subtree | `references:AddModuleWidget\|Voyage/Content/UI/` |
-| Inspect a reflected class, property, or enum | `mappings:VoyageVehicleForkliftPawn`, `mappings-property:ThrottleInput`, `mappings-enum:EModuleResourceType` |
-
-```powershell
-.\tools\Inspect-VoyageAsset.ps1 -Query 'list:BP_Forklift'
+```text
+python -m tools.voyage_tools find BP_ModuleCable_Mooring
+python -m tools.voyage_tools find --container Tmp/example/Example_P.utoc
+python -m tools.voyage_tools schema --field MaxLengthBase
+python -m tools.voyage_tools schema ModulesConnectCable
+python -m tools.voyage_tools schema EVoyageInventoryType
 ```
 
-Parent and reference searches load matching packages; keep their path filters
-narrow. A zero-result reference search returns `no-match`, not a tool failure;
-use `-RequireMatch` when absence should fail. The tool returns result and
-diagnostic paths below `Tmp/inspection/` by default. Open those files only as
-needed for the specific question.
+`find` matches a case-insensitive path fragment in the selected inventory.
+An empty fragment selects everything. It reads no exports. A count of zero
+is a valid result. Use an exact returned path for `inspect` or `extract`.
+Both also accept extensionless Unreal names such as `/Game/Folder/Name`.
+For a nonstandard plugin mount, use the exact inventory path including
+the extension. Ambiguous asset and map names require the extension.
 
-For exceptional inspection of one mod's content, add `-Source Mod
--ModContainer <exact.utoc>`. This excludes unrelated installed mods and does
-not populate the reusable stock cache. It does not by itself prove which
-duplicate provider wins at runtime.
+By default only stock packages can match. Add `--container <exact.utoc>`
+to select one mod. Its inventory determines ownership even when the same
+path occurs in stock. Stock packages can supply dependencies during
+inspection and extraction. Unrelated installed mods remain excluded.
+This selection does not establish runtime priority.
+
+`schema` reads the reviewed USMAP directly, without mounting the game.
+It returns local declarations for an exact short name, including duplicate
+definitions and ordered enum aliases. Use `--field NAME` to find owners
+or to narrow one type. For an inherited field use AssetNav `fields` or
+`Game.open().reflection.find_property(type_name, field_name)` in Python.
 
 ## Compact Blueprint structure
 
-Use `Get-VoyageAssetSummary.ps1` for a Blueprint's class, functions, calls,
-members, soft objects, or components:
-
-```powershell
-.\tools\Get-VoyageAssetSummary.ps1 `
-  -Query '/Game/Blueprints/Modules/Utility/Boat/BP_Steering' `
-  -Focus Calls -FunctionName GetInteractText -AsJson
+```text
+python -m tools.voyage_tools inspect /Game/Blueprints/Cables/BP_ModuleCable_Mooring --field MaxLengthBase
+python -m tools.voyage_tools inspect /Game/Blueprints/Equipment/ToolAbilities/BP_ToolAbility_Maintenance_Dismantle --function CanInteractWith
 ```
 
-`Overview` is the default focus. Other focuses are `Functions`, `Calls`,
-`Members`, `SoftObjects`, `Components`, and explicit `All`. The compact result
-and `summaryPath` are the interface; use the full summary only when the focused
-result is insufficient. A cooked Blueprint summary is not proof of native
-runtime dispatch or ownership.
+The default view lists exports by original ordinal. Use `--view functions`,
+`--view components`, `--view references` or `--view logic`. The latter two
+use AssetNav's cross-package reference and Kismet decoders directly.
+`--function NAME` narrows calls, field accesses and bindings to one readable
+function. Missing bytecode is reported as unavailable. Use the catalog for
+[call paths and event entries](asset_nav/AGENTS.md#blueprint-behavior).
+Use `--field NAME` for a single serialized property across readable exports.
+`result.overrides(name)` provides the same operation in Python, preserving
+explicit null and zero values. For an individual object's serialized values
+pass `--export ORDINAL`.
+A missing override alone says nothing about the inherited value.
 
 ## Complete asset JSON or package inventory
 
-Use `Get-VoyageAssetJson.ps1` only when the complete serialized export is
-needed. Consume its returned `jsonPath` instead of locating or copying files
-inside the tool's cache:
+`find` and `inspect` show up to 25 rows by default. Change the display
+limit with `--limit N`. Use `--save` for a complete inventory selection
+(`inventoryPath`) or all readable exports and diagnostics (`jsonPath`).
+The `exports` object uses original zero-based indices as JSON keys.
+`--pseudo` saves the inspection too and returns a path per generated class.
+A formatter error is reported separately as `pseudoError`. Keep the valid
+JSON and inspect its bytecode. The CLI prints diagnostics and exits with
+status 1 on a partial or failed read.
 
-```powershell
-.\tools\Get-VoyageAssetJson.ps1 `
-  'Voyage/Content/Blueprints/BP_VoyageCableUpdater.uasset' -AsJson
-```
-
-`-ListPackages` returns `packageListPath` without parsing every export. For
-one exact mod container, add `-Source Mod -ModContainer <exact.utoc>`; mod
-queries are diagnostic and uncached. The tool checks package ownership, but
-the JSON result alone does not establish runtime override priority. If asset
-loading or validation fails, inspect the reported failure before touching the
-cache or trying a manual extraction.
+Saved files live under fresh `Tmp/inspection/` directories and include source
+identity. Keep the enclosing inspection with its pseudocode. Check the Steam
+build before reusing output. Mod results remain diagnostic. The retired
+stock JSON and summary cache is left untouched. Neither command reads it.
 
 ## Strict Python inspection
 
@@ -85,20 +80,18 @@ For a known Blueprint, [reader.load()](release-build.md#read-game-and-candidate-
 provides the existing convenience API with the parser's normal error policy.
 It can return JSON for a partially read object. Use `reader.inspect(path)`
 when you need explicit gaps, original export indices, maps or plugin content.
-Pass an exact path from `reader.inventory()` in the same session.
+Pass an exact inventory path or an Unreal package name.
 
 ```python
 from tools.voyage_tools import Game
 
 with Game.open().open_assets() as reader:
-    for path in sorted(reader.inventory()):
-        if path.endswith("/BP_ModuleCable_Mooring.uasset"):
-            result = reader.inspect(path)
-            print(result.name, result.status, result.declared_exports)
-            for ordinal, obj in result.exports.items():
-                print(ordinal, obj.get("Type"))
-            for issue in result.issues:
-                print(issue.ordinal, issue.error, issue.detail)
+    result = reader.inspect("/Game/Blueprints/Cables/BP_ModuleCable_Mooring")
+    print(result.name, result.status, result.declared_exports)
+    for ordinal, obj in result.exports.items():
+        print(ordinal, obj.get("Type"))
+    for issue in result.issues:
+        print(issue.ordinal, issue.error, issue.detail)
 ```
 
 The Python result remains usable after the session closes. `name` is the
@@ -169,19 +162,25 @@ Verify the relevant export with [strict inspection](#strict-python-inspection).
 
 ## Extract an exact cooked package
 
-Use `Extract-VoyagePackage.ps1` when another tool requires actual legacy
-`.uasset/.uexp` files rather than a structural report:
-
-```powershell
-.\tools\Extract-VoyagePackage.ps1 `
-  -Filter 'Vehicles/BP_Forklift_Possesable' `
-  -RetocEngineVersion UE5_8 `
-  -OutputRoot '.\Tmp\Example\forklift-extraction'
+```text
+python -m tools.voyage_tools extract /Game/Blueprints/Cables/BP_ModuleCable_Mooring
+python -m tools.voyage_tools extract /Game/Blueprints/Cables/BP_ModuleCable_Mooring --container Tmp/example/MooringCable60m_P.utoc
 ```
 
-The result supplies `outputPath`, `manifestPath`, source mode, and asset count.
-`-Source Game` is stock-only; `-Source Mod -ModContainer <exact.utoc>` selects
-one mod plus stock dependencies for diagnosis. A successful extraction must
-contain at least one asset. Use the returned manifest to check game and source
-identity before reusing saved output. Do not relabel an older extraction as
-current or treat parsing as a gameplay test.
+Use this when another tool needs the loose header and export stream.
+The result includes the header and extraction manifest paths. Retoc receives
+the selected containers and the complete mounted path. The tool verifies the
+single extracted package and its companion stream. Use the manifest to check
+the Steam build, source and dependency mounts. Files are temporary.
+
+From Python use `reader.extract(package, fresh_directory)` to get the header
+path. A `Game.open().open_assets(catalog_only=True)` session supports
+`find`, `resolve`, `inventory` and `extract` without a mapping or deserializing
+exports. Use a normal session for `inspect`, `load` and `pseudocode`.
+For a stock Blueprint with unversioned properties, the matching USMAP
+alone may be insufficient for a [loose read](#read-a-loose-cooked-package).
+The mooring cable is one example. Keep a loose-read failure visible and
+verify using the [mounted reader](#strict-python-inspection) with its stock
+dependencies. To test a conversion, read back the actual repacked container
+and compare its numbered exports to the selected source. Successful extraction
+alone does not establish readability or gameplay.

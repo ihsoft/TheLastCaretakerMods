@@ -2,6 +2,7 @@
 import argparse
 from pathlib import Path
 
+from . import asset_query, executable
 from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod,
                installation_status, validate_settings)
 
@@ -9,6 +10,8 @@ from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod,
 def main():
     parser = argparse.ArgumentParser(prog="python -m tools.voyage_tools", description=__doc__)
     actions = parser.add_subparsers(dest="action", required=True)
+    asset_query.arguments(actions)
+    executable.arguments(actions)
     new = actions.add_parser("new-mod", help="Create a documentation-only mod skeleton")
     new.add_argument("name")
     new.add_argument("--summary", required=True)
@@ -23,7 +26,9 @@ def main():
     compare.add_argument("--release-manifest", type=Path, help="Voyage Tools candidate and its ZIP")
     status.add_argument("--allow-dirty-source", action="store_true")
     args = parser.parse_args()
-    if args.action == "new-mod":
+    if hasattr(args, "operation"):
+        result = args.operation(Game.open(), args)
+    elif args.action == "new-mod":
         result = create_mod(args.name, args.summary)
     elif args.action == "validate-settings":
         result = validate_settings(args.schema.resolve(), args.ini.resolve())
@@ -36,6 +41,8 @@ def main():
         result = installation_status(Game.open(game_root=args.game_root), install_manifest=args.install_manifest,
                                      summary=args.summary)
     cli.print_result(result)
+    if args.action == "inspect" and result.get("status") in ("partial", "failed"):
+        raise SystemExit(1)
 
 
 if __name__ == "__main__":

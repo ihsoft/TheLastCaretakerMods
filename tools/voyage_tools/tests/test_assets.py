@@ -42,12 +42,12 @@ class StockTests(unittest.TestCase):
         for name in ("global", "pakchunk0-Windows", "Other_P"):
             (paks / f"{name}.utoc").touch()
 
-        def extract(folder, *args):
+        def extract(folder, *args, binary=None):
             self.assertNotIn(paks / "Other_P.utoc", args)
             self.assertIn(paks / "global.utoc", args)
             self.assertIn(paks / "pakchunk0-Windows.utoc", args)
-            name = args[args.index("--filter") + 1]
-            header = args[-1] / f"Voyage/Content/{name}.uasset"
+            header = args[-1] / args[args.index("--filter") + 1]
+            name = header.stem
             header.parent.mkdir(parents=True)
             header.write_bytes(b"header")
             header.with_suffix(".uexp").write_bytes(name.encode())

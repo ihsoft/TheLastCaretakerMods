@@ -97,10 +97,10 @@ class Game:
     def enums(self) -> dict[str, dict[int, str]]:
         return self.reflection.enums
 
-    def open_assets(self, container: Path | None = None):
+    def open_assets(self, container: Path | None = None, *, catalog_only=False):
         """Read stock packages or only the named mod's packages with stock dependencies."""
         from .inspection import open_assets
-        return open_assets(self, container)
+        return open_assets(self, container, catalog_only=catalog_only)
 
     def check_version(self, mod: Path, *, ignore_pinned_game_version: bool = False) -> BuildCheck:
         manifest = mod / "game-build.json"

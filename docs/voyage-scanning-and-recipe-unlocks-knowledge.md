@@ -162,18 +162,17 @@ listed item flags are necessary checks, not a complete sufficient condition.
 ## Reproducing the inspection
 
 Follow [asset inspection](../tools/asset-inspection.md) to inspect the stock
-assets above with `Get-VoyageAssetSummary.ps1` (`Calls` focus). The inspection
-already identifies the installed Steam build. Use
-`Inspect-VoyageAsset.ps1` for pseudocode and mapping queries
-`mappings:VoyageItem` and `mappings-enum:EVoyageInventoryType`.
+assets above with `python -m tools.voyage_tools inspect PACKAGE --view logic`.
+Use `--pseudo` for pseudocode. Query `schema VoyageItem` and
+`schema EVoyageInventoryType` through the same CLI.
 
 The scan ability's pseudocode emitter rejected `WeakObjectProperty` in this
 inspection; its serialized bytecode still parsed. Inspect the specific
-function through `Get-VoyageAssetJson.ps1` in that case, rather than treating
-missing pseudocode as missing behavior. The equipment and vault-add logic
+function through `inspect PACKAGE --function NAME` and its export through
+`--export ORDINAL` in that case. The equipment and vault-add logic
 pseudocode were available.
 
-For native confirmation, `Invoke-VoyageExecutableInspector.ps1` locates
+For native confirmation, `python -m tools.voyage_tools native` locates
 `MarkItemScanned` and the two property registration records. Follow the
 resolved exec call with bounded `Inspect-VoyageNativeMemberAccess.py` windows
 as documented in [executable inspection](../tools/executable-inspection.md).

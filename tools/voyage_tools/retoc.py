@@ -6,19 +6,32 @@ import re
 from .native import published_binary, run_tool
 
 
-def _run(log: Path, *args) -> str:
-    return run_tool(log, published_binary("retoc"), *args)
+def _run(log: Path, *args, binary=None) -> str:
+    return run_tool(log, binary or published_binary("retoc"), *args)
 
 
 def extract_package(log: Path, containers: list[Path], package: str, output: Path) -> None:
-    """Limit lookup to the stock mounts selected by the asset reader."""
     from .assets import stock_path
-    if not containers:
-        raise ValueError("Expected stock containers")
-    relative = stock_path(package).split("/Content/", 1)[1].removesuffix(".uasset")
-    selection = [arg for path in containers for arg in ("--include-container", path)]
-    _run(log, "to-legacy", "--version", "UE5_8", "--filter", relative,
-         "--no-shaders", *selection, containers[0].parent, output)
+    extract_path(log, containers, stock_path(package), output)
+
+
+def extract_path(log: Path, containers: list[Path], path: str, output: Path, *,
+                 binary=None, version="UE5_8") -> Path:
+    """Convert one exact mounted header, including its bulk files and ScriptObjects."""
+    if not containers or not path.endswith((".uasset", ".umap")) or any(
+            part in ("", ".", "..") or ":" in part or "\\" in part for part in path.split("/")):
+        raise ValueError(f"Expected a mounted package path: {path}")
+    # retoc takes a substring. Include the mount root and extension to exclude
+    # same-named assets in another mount and longer names such as BP_X_Child.
+    selection = [arg for source in containers for arg in ("--include-container", source)]
+    _run(log, "to-legacy", "--version", version, "--filter", path,
+         "--no-shaders", *selection, containers[0].parent, output, binary=binary)
+    header = output / path
+    headers = [p for p in output.rglob("*") if p.suffix in (".uasset", ".umap")]
+    if headers != [header] or not all(p.is_file() and p.stat().st_size
+                                      for p in (header, header.with_suffix(".uexp"))):
+        raise ValueError(f"Expected only {path} and its export stream in {output}")
+    return header
 
 
 def extract_script_objects(log: Path, container: Path, output: Path) -> Path:
@@ -30,8 +43,8 @@ def extract_script_objects(log: Path, container: Path, output: Path) -> Path:
     return files[0]
 
 
-def encode(log: Path, stage: Path, container: Path) -> None:
-    _run(log, "to-zen", "--version", "UE5_8", stage, container)
+def encode(log: Path, stage: Path, container: Path, *, binary=None) -> None:
+    _run(log, "to-zen", "--version", "UE5_8", stage, container, binary=binary)
     for ext in (".pak", ".ucas", ".utoc"):
         if not container.with_suffix(ext).stat().st_size:
             raise ValueError(f"Empty companion {ext} for {container}")

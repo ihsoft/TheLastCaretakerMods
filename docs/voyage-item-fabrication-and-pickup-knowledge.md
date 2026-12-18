@@ -262,7 +262,7 @@ debits and compensation explicitly, and obtain gameplay validation. Do not
 transplant executable addresses into runtime code.
 
 Reproduce by locating the reflected native registration with
-`Invoke-VoyageExecutableInspector.ps1`, then following the bounded thunk,
+`python -m tools.voyage_tools native`, then following the bounded thunk,
 constructor/vtable and implementation with `Inspect-VoyageNativeMemberAccess.py`.
 Raw inspection output follows the [artifact lifecycle](artifact-lifecycle-rule.md).
 Exact addresses and extracted inputs retain their build provenance; recheck the
@@ -346,8 +346,8 @@ Floating-point rounding and native partial-transfer behavior have not
 been established by this static inspection. Never silently accept extra items
 or discard rejected ones to compensate for a failed boundary test.
 
-Reproduce with `Get-VoyageAssetSummary.ps1` for the exact refinery's components
-and `ValidateItem` function, `Get-VoyageAssetJson.ps1` for component defaults and
-implemented interfaces, and `Inspect-VoyageAsset.ps1` for bounded pseudocode and
-the `VoyageBaseInventoryComponent` / `VoyageInventoryWeightLimitedComponent`
-mapping queries. Raw evidence follows the artifact lifecycle.
+Use [focused inspection](../tools/asset-inspection.md) on the refinery with
+`--view components` and `--function ValidateItem`. Read exact exports for
+component defaults and interfaces. Use `--pseudo` for pseudocode and `schema`
+for `VoyageBaseInventoryComponent` and `VoyageInventoryWeightLimitedComponent`.
+Raw evidence follows the artifact lifecycle.

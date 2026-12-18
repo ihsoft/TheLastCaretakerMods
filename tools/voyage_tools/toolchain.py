@@ -289,7 +289,7 @@ def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE
 
 
 def _check_inspection(work, paths):
-    from .check_inspection import STEAM_BUILD
+    from .check_inspection import REVIEWED_BUILDS
     from .game import Game
 
     if paths.optional("game_root") is None:
@@ -300,7 +300,7 @@ def _check_inspection(work, paths):
     except FileNotFoundError as error:
         print(f"Skipping inspection controls: {error}", file=sys.stderr)
         return
-    if build != STEAM_BUILD:
+    if build not in REVIEWED_BUILDS:
         print(f"Skipping inspection controls: review sample for Steam build {build}", file=sys.stderr)
         return
     # An in-process assembly load would lock the new DLL during rollback on Windows.

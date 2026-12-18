@@ -5,8 +5,17 @@ from contextlib import contextmanager
 import json
 from pathlib import Path
 import sys
+from uuid import uuid4
 
+from .build import _check_path
 from .installation import InstallOptions
+from .paths import REPO
+
+
+def inspection_output(action):
+    folder = REPO / "Tmp/inspection" / f"{action}-{uuid4().hex}"
+    _check_path(REPO, folder)
+    return folder
 
 
 @contextmanager

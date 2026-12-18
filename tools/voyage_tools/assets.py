@@ -155,8 +155,6 @@ def extract_package(reader, folder: Path, package: str, index: int = 0) -> Stock
     retoc.extract_package(folder / f"extract-{index}", selected, package, output)
     header = output / virtual
     export = header.with_suffix(".uexp")
-    if not all(p.is_file() and p.stat().st_size for p in (header, export)):
-        raise ValueError(f"Missing extracted stock package: {header}")
     write(output / "extraction-manifest.json", dict(source="Game", steamBuildId=reader.steam_build_id,
           selectedContainers=list(map(str, selected)), virtualPath=virtual))
     return StockAsset(package, header, export, objects, reader.mapping)

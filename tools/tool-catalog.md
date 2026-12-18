@@ -48,12 +48,13 @@ failure handling.
 | Validate a changed settings schema or default INI | `python -B -m tools.voyage_tools validate-settings` | [INI preparation](mod-setup.md#runtime-ini-preparation) |
 | Get the installed Steam build ID | `new_voyage_mappings.py --fingerprint` | [Mappings](mappings.md) |
 | Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
-| Find or inspect cooked assets | `Inspect-VoyageAsset.ps1` | [Asset inspection](asset-inspection.md) |
+| Find or inspect cooked assets | `python -m tools.voyage_tools find` or `inspect` | [Asset inspection](asset-inspection.md) |
 | Find persistent IDs in a Voyage world save (`.sav`) by item, class or cell | `voyage_save.py find` | [Find actors](voyage-save.md#find-actors) |
 | Inspect or compare an actor and its replacement links across saves | `voyage_save.py actor` | [Inspect an actor](voyage-save.md#inspect-an-actor) |
 | Unpack a compressed Voyage world slot to GVAS | `voyage_save.py unpack` | [Unpack](voyage-save.md#unpack) |
-| Summarize a Blueprint | `Get-VoyageAssetSummary.ps1` | [Asset inspection](asset-inspection.md) |
-| Retrieve one asset JSON or package inventory | `Get-VoyageAssetJson.ps1` | [Asset inspection](asset-inspection.md) |
+| Find field owners or inspect USMAP type and enum declarations | `python -m tools.voyage_tools schema` | [Asset inspection](asset-inspection.md#find-an-asset-or-query-mappings) |
+| Summarize a Blueprint | `python -m tools.voyage_tools inspect PACKAGE --view logic` | [Asset inspection](asset-inspection.md) |
+| Retrieve one asset JSON or package inventory | `python -m tools.voyage_tools inspect PACKAGE --save` or `find --save` | [Asset inspection](asset-inspection.md) |
 | Index saved Unreal assets without a build or installation | `python -m tools.asset_nav index-project ID` or `index-project --all` | [Project catalogs](asset_nav/examples/projects.md#index-a-project) |
 | Find source dependencies, inspect stubs and compare project and build inventories | `python -m tools.asset_nav projects`, `project-users PACKAGE`, `project-diff ID` or append `--project ID` to an asset query | [AssetNav saved projects](asset_nav/AGENTS.md#saved-projects) |
 | Index a cooked mod or refresh its snapshot | `python -m tools.asset_nav index-mod ID FILE.utoc [FILE.utoc ...]` | [Mod catalogs](asset_nav/examples/mods.md#index-a-build) |
@@ -72,7 +73,7 @@ failure handling.
 | Browse an offline snapshot of the stock graph | `python -m tools.asset_nav view <package>` | [AssetNav graph](asset_nav/examples/assets.md#stock-asset-graph) |
 | Compare stock catalogs and locate mod evidence for review | `python -m tools.asset_nav compare <before> [after]` | [AssetNav comparisons](asset_nav/examples/updates.md#compare-steam-builds) |
 | Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav build` | [AssetNav catalog](asset_nav/catalog.md#stock-package-catalog) |
-| Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
+| Extract one cooked package | `python -m tools.voyage_tools extract PACKAGE` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `export_voyage_model_glb.py` | [Model export](model-export.md) |
 | Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |
 | Inspect or validate cooked StaticMesh assets | `Test-VoyageStaticMesh.ps1` | [StaticMesh tools](static-mesh-assets.md) |
@@ -101,6 +102,7 @@ failure handling.
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |
+| Test both retoc import layouts against a stock package | `python -m tools.voyage_tools.check_retoc` | [Compatibility](toolchain-validation.md#retoc-import-compatibility) |
 | Verify CUE4Parse against installed stock samples | `python -m tools.voyage_tools.check_inspection` | [Reader controls](toolchain-maintenance.md#reader-controls) |
 | Build and package a mod candidate | [Mod producers](release-build.md#release-producers) | [Release build](release-build.md) |
 | Refresh editable stock Blueprints and build the saved project | `PatchMod.build(refresh_blueprints=True)` | [Importing editable stock Blueprints](release-build.md#importing-editable-stock-blueprints) |
@@ -117,7 +119,7 @@ failure handling.
 | Validate, install (including a complete packaged INI), or retain a release | `Install-VoyageRelease.ps1` | [Release installation](release-installation.md) |
 | Restore an interrupted installation | `Restore-VoyageReleaseInstallation.ps1` | [Release installation](release-installation.md) |
 | Verify or publish a retained Nexus release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
-| Inspect the shipping executable | `Invoke-VoyageExecutableInspector.ps1` | [Executable inspection](executable-inspection.md) |
+| Inspect the shipping executable | `python -m tools.voyage_tools native` | [Executable inspection](executable-inspection.md) |
 | Diagnose one native instruction window | `Inspect-VoyageNativeMemberAccess.py` | [Executable inspection](executable-inspection.md) |
 | Bound a failing native process | `Invoke-VoyageBoundedTool.ps1` | [Toolchain validation](toolchain-validation.md) |
 | Publish or repair canonical binaries | `Publish-*.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |

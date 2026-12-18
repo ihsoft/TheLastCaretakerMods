@@ -160,21 +160,13 @@
 - A tracked wrapper's normal path must not restore/build a .NET project through
   `dotnet run`. Consume a manifest-validated published binary from
   `.tools/bin/`; reserve source-project execution for explicit tool development.
-- Normal Blueprint structure, function, call, member-reference, soft-object,
-  and SCS-component questions call `Get-VoyageAssetSummary.ps1` with the asset
-  identity and the narrowest applicable `-Focus`; use its compact result and
-  returned `summaryPath` instead of searching the full export JSON. Call
-  `Get-VoyageAssetJson.ps1` when the complete serialized export is actually
-  required and consume only its returned `jsonPath`. Their default `Game` source mounts
-  and caches only stock game containers; use explicit `Mod` source with one
-  exact mod container only for exceptional debugging, and never cache or
-  promote that output. Request the complete inventory through `-ListPackages`
-  and consume only its returned `packageListPath`; do not discover `_catalog`
-  manually. The central game store, its layout, indexing, provenance sidecars,
-  reuse, and invalidation are private to the tool: do not inspect them to locate
-  an asset, choose or override a store root, or manually copy, move, merge,
-  promote, rewrite, or delete entries. If the tool fails or returns an unexpected
-  result, stop normal research and diagnose the tool before touching its store.
+- Start with [AssetNav](../tools/asset_nav/AGENTS.md) for indexed relationships.
+  For individual packages or gaps, use [focused inspection](../tools/asset-inspection.md)
+  with the narrowest applicable view. Preserve original export indices and
+  diagnostics. Use the returned path when complete JSON or an inventory is needed.
+  The default source is stock. Select one explicit mod container for diagnostic
+  reads and keep its results out of stock data. Do not inspect, rewrite, move,
+  promote or delete the retired shared JSON cache to locate an asset.
 - Durable cooked-asset contracts and boundaries live in
   [toolchain knowledge](../docs/voyage-cooked-asset-toolchain-knowledge.md); the
   workflow and validation ladder live in

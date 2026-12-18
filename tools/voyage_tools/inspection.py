@@ -51,6 +51,17 @@ class PackageInspection:
     issues: tuple[ExportIssue, ...]
     json_bytes: int
 
+    def overrides(self, field: str):
+        """Yield serialized values only. Absence, null and zero are different results."""
+        for ordinal, obj in self.exports.items():
+            fields = obj.get("Properties")
+            if fields is None:
+                continue
+            if not isinstance(fields, dict):
+                raise ValueError(f"Unexpected Properties in {self.name} export {ordinal}")
+            if field in fields:
+                yield ordinal, obj.get("Name"), fields[field]
+
     @property
     def status(self) -> str:
         if self.issues:
@@ -139,13 +150,14 @@ class InspectedAsset:
 
 
 class AssetReader:
-    def __init__(self, game, provider, sources, mapping, containers, *, cue_commit=None, acl=False):
+    def __init__(self, game, provider, sources, mapping, containers, *, cue_commit=None, acl=False, mod_container=None):
         self._game = game
         self.steam_build_id = game.steam_build_id
         self._provider = provider
         self._sources = sources
         self.mapping = mapping
         self.containers = containers
+        self.mod_container = mod_container
         self.cue_commit = cue_commit
         self.acl = acl
 
@@ -157,6 +169,59 @@ class AssetReader:
         if not paths:
             raise ValueError(f"Empty package inventory: {self.containers}")
         return paths
+
+    def find(self, text: str = "") -> list[str]:
+        """Return exact inventory paths in deterministic order without loading exports."""
+        needle = text.casefold()
+        return sorted(path for path in self.inventory() if needle in path.casefold())
+
+    def resolve(self, package: str) -> str:
+        """Accept an inventory path or an extensionless Unreal package name."""
+        if self._provider is None:
+            raise RuntimeError("Asset reader is closed")
+        if not package.startswith("/"):
+            return self._file(package).Path
+        mount, _, tail = package[1:].partition("/")
+        if not mount or not tail:
+            raise ValueError(f"Expected an exact Unreal package without extension: {package}")
+        root = {"Game": "Voyage/Content", "Engine": "Engine/Content"}.get(mount, f"Voyage/Plugins/{mount}/Content")
+        paths = [f"{root}/{tail}.{ext}" for ext in ("uasset", "umap")]
+        matches = [p for p in paths if any(source.Files.ContainsKey(p) for source in self._sources)]
+        if len(matches) != 1:
+            raise ValueError(f"Expected exactly one {package} in {self.containers}. Use find for the mounted path.")
+        return self._file(matches[0]).Path
+
+    def extract(self, package: str, output: Path) -> Path:
+        """Extract an owned legacy package without requiring readable exports or a USMAP."""
+        from . import retoc
+        from .native import write
+
+        path = self.resolve(package)
+        selected = self.containers
+        mod = self.mod_container is not None
+        if mod:
+            # The mod supplies the package. Stock supplies ScriptObjects and imports.
+            global_file, *dependencies = stock_containers(self._game)
+            selected = [global_file, *selected, *dependencies]
+        output.mkdir(parents=True, exist_ok=False)
+        header = retoc.extract_path(output / "retoc", selected, path, output / "package")
+        write(output / "extraction-manifest.json", dict(
+            source="Mod" if mod else "Game", steamBuildId=self.steam_build_id,
+            selectedContainers=list(map(str, selected)), virtualPath=path))
+        return header
+
+    def pseudocode(self, package: str) -> dict[str, str]:
+        """Render Blueprint classes with the same reader and mapping used for inspection."""
+        file = self._export_file(self.resolve(package))
+        from CUE4Parse.UE4.Objects.UObject import UClass
+        from System import Exception as ClrError
+
+        with _strict_read():
+            try:
+                objects = self._provider.LoadPackage(file).GetExports()
+                return {str(o.Name): o.DecompileBlueprintToPseudo() for o in objects if isinstance(o, UClass)}
+            except ClrError as error:
+                raise ValueError(_issue(file.Path, None, error).detail) from error
 
     def _file(self, path):
         # Never fall back to a stock package with the same name as a missing patch.
@@ -229,8 +294,8 @@ class AssetReader:
         return exports
 
     def inspect(self, path: str) -> PackageInspection:
-        """Strictly read an exact inventory path, including maps and plugins."""
-        file = self._export_file(path)
+        """Read an exact package or inventory path, including maps and plugins."""
+        file = self._export_file(self.resolve(path) if path.startswith("/") else path)
         from Newtonsoft.Json import JsonConvert
         from System import Exception as ClrError
 
@@ -321,11 +386,11 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False):
         container = container.resolve(strict=True)
         if not container.is_file() or container.suffix.lower() != ".utoc":
             raise ValueError(f"Expected one mod .utoc: {container}")
-    stock = [] if catalog_only and container else sorted(stock_containers(game))
+    stock = sorted(stock_containers(game))
     if container in stock:
         raise ValueError(f"Expected a mod container, got stock: {container}")
     selected = [container] if container else stock
-    mounted = stock + ([container] if container else [])
+    mounted = selected if catalog_only else stock + ([container] if container else [])
     mapping = None if catalog_only else mappings(game.steam_build_id)
     manifest = _load_runtime()
     from System import StringComparer
@@ -337,7 +402,7 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False):
     provider = DefaultFileProvider(DirectoryInfo(str(mounted[0].parent)), SearchOption.TopDirectoryOnly,
                                    VersionContainer(EGame.GAME_UE5_8), StringComparer.OrdinalIgnoreCase)
     reader = AssetReader(game, provider, [], mapping, selected, cue_commit=manifest["sourceCommit"],
-                         acl=manifest["nativeBackend"])
+                         acl=manifest["nativeBackend"], mod_container=container)
     try:
         provider.ReadScriptData = True
         if mapping:

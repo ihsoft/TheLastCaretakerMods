@@ -67,12 +67,11 @@ in the [tool catalog](../tools/tool-catalog.md):
   new offline candidate with `new_voyage_mappings.py` for an unmatched Steam
   build or demonstrated mapping defect, then validate it with
   `new_voyage_mappings.py --validate <usmap>`;
-- cache an asset as versioned JSON with `Get-VoyageAssetJson.ps1`;
-- answer ordinary Blueprint structure questions with
-  `Get-VoyageAssetSummary.ps1`, selecting only the needed focus and opening the
-  full returned summary only when the compact records are insufficient;
-- extract an exact loose package with `Extract-VoyagePackage.ps1`;
-- inspect packages and reflection with `Inspect-VoyageAsset.ps1`;
+- use [AssetNav](../tools/asset_nav/AGENTS.md) for indexed Blueprint behavior
+  and dependency questions. Use [Voyage Tools](../tools/asset-inspection.md)
+  for live inventory, focused reads, USMAP declarations and exact package
+  extraction. Request complete export JSON only when necessary. Check read
+  errors and source ownership before interpreting missing fields.
 - publish retoc, jmap and CUE4Parse through their
   [dedicated publishers](../tools/toolchain-maintenance.md#repair-a-published-binary),
   then consume the published tools under `.tools/bin/`;
@@ -81,17 +80,9 @@ in the [tool catalog](../tools/tool-catalog.md):
   `upstream`, record the upstream base, and make comments and commit messages
   understandable outside this repository. Publishers consume one exact clean
   fork commit; they must not apply local source patches during publication;
-- publish the tracked Inspector through `Publish-VoyageAssetInspectorBinary.ps1`;
-  both inspection wrappers resolve `.tools/bin/VoyageAssetInspector.exe` with
-  `Get-VoyageAssetInspectorBinary.ps1`. Runtime paths check provenance and never
-  build or restore. The framework-dependent EXE requires .NET 10 and external
-  reviewed mappings; source/dependency changes invalidate it, not a new query;
-- run native name, address, and member-offset correlation through
-  `Invoke-VoyageExecutableInspector.ps1`; it resolves the validated EXE and
-  returns compact game-version evidence while retaining the detailed report.
-  Publish through `Publish-VoyageExecutableInspectorBinary.ps1` only after an
-  intentional committed source change. Its output does not prove reflected
-  ownership, call relations, or lifecycle;
+- run [native inspection](../tools/executable-inspection.md) against the
+  installed build and keep its identity with any saved addresses. A static
+  reference alone does not establish ownership or runtime dispatch.
 - build or prepare fork source only while deliberately changing a dependency
   checkpoint or diagnosing an unexpected publisher/tool result;
 - create the common schema-4 manifest for an ordinary triplet and ZIP, or

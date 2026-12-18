@@ -131,7 +131,7 @@ build; these general format observations remain usable until evidence disagrees.
   selects the default key; it does not mean the AES key is zero or absent.
   UnrealPak without that key fails with `Failed to find requested encryption
   key 00000000000000000000000000000000`.
-- The repository's `VoyageAssetInspector` Game provider registers stock
+- The [stock asset reader](../tools/asset-inspection.md) registers stock
   `.utoc` containers only. Successful package extraction through that route
   does not establish access to the PAK or its `AssetRegistry.bin`.
 - The game contains a 32-byte key callback. UE 5.8's

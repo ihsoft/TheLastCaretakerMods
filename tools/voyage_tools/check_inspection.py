@@ -3,12 +3,12 @@
 from .game import Game
 
 
-STEAM_BUILD = "27024100"
+REVIEWED_BUILDS = ("27024100", "27464364")
 
 
 def check(game):
-    if game.steam_build_id != STEAM_BUILD:
-        raise ValueError(f"Review inspection controls for Steam build {game.steam_build_id}, expected {STEAM_BUILD}")
+    if game.steam_build_id not in REVIEWED_BUILDS:
+        raise ValueError(f"Review inspection controls for Steam build {game.steam_build_id}, reviewed {REVIEWED_BUILDS}")
 
     with game.open_assets() as reader:
         cable = "/Game/Blueprints/Cables/BP_ModuleCable_Mooring"
@@ -78,7 +78,7 @@ def check(game):
             raise ValueError(f"Review strict reading of {path} (possible parser fix or hidden error). "
                              f"Exports {sorted(result.exports)}, issues {result.issues}")
 
-        return f"Inspection controls passed for Steam {STEAM_BUILD}, CUE4Parse {reader.cue_commit}"
+        return f"Inspection controls passed for Steam {game.steam_build_id}, CUE4Parse {reader.cue_commit}"
 
 
 if __name__ == "__main__":

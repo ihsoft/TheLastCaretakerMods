@@ -101,7 +101,7 @@ When installing a newly built CUE4Parse bundle, Python setup runs the
 [stock controls](voyage_tools/check_inspection.py) in a separate process
 inside the publication transaction. A failed check restores the previous
 selection. Reuse skips this check. Setup reports a skip when the configured
-game directory is unavailable or its Steam build differs from the sample.
+game directory is unavailable or its Steam build has no reviewed sample.
 Run the controls directly to investigate an update with the installed
 game and its reviewed mapping.
 
@@ -109,7 +109,7 @@ game and its reviewed mapping.
 python -m tools.voyage_tools.check_inspection
 ```
 
-The direct check requires the sample's Steam build. It compares ordinary
+The direct check requires a reviewed Steam build. It compares ordinary
 and strict Blueprint reads, verifies a plugin mount and checks that
 ownerless Kismet field paths retain their names on reads and writes.
 It also checks FastGeo geometry, lighting, vegetation and, when enabled,
@@ -131,8 +131,6 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 
 | Binary or bundle | Publisher |
 | --- | --- |
-| `VoyageAssetInspector.exe` | `Publish-VoyageAssetInspectorBinary.ps1` |
-| `VoyageExecutableInspector.exe` | `Publish-VoyageExecutableInspectorBinary.ps1` |
 | retoc CLI and header library | `python -m tools.voyage_tools.prepare retoc` |
 | `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `python -m tools.uasset prepare api` |
@@ -143,9 +141,9 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageStaticMeshBuilder/` | `VoyageStaticMeshBuilder/Publish-VoyageStaticMeshBuilder.ps1` |
 | `VoyageStaticMeshValidator.exe` | `VoyageStaticMeshValidator/Publish.ps1` |
 
-After validating and committing changes to VoyageAssetInspector, pass
-`-Rebuild` to its publisher to replace an existing valid binary. By default
-the publisher reuses that binary.
+[Asset inspection](asset-inspection.md) uses CUE4Parse directly.
+[Executable inspection](executable-inspection.md) shares the Python mapping
+reader. Neither requires publishing an inspector.
 
 Run commands from the repository root. Use the
 [shared PowerShell launcher](powershell-execution.md) for `.ps1` entries. Unreal build, generation, and cook stages
@@ -176,7 +174,7 @@ strides, HLOD identifiers and shadow enums. Check that StaticMesh render data
 retains the ray tracing proxy and its rendering LOD flag. Check that
 `FFieldPath` preserves nonempty paths with null owners in JSON while
 empty ownerless paths still serialize as null. Rebuild and test
-the private StaticMesh validator and single-file AssetInspector separately
+the private StaticMesh validator and any affected exporters separately
 after changing the shared bundle. They carry their own copies of the reader.
 
 For retoc development use the [private build](#exporters-and-private-builds)

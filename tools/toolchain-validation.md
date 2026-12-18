@@ -11,17 +11,23 @@ python -B -m unittest discover -s tools/voyage_tools/tests -t .
 
 ## retoc import compatibility
 
-Run `Test-RetocImportCompatibility.ps1` only when changing or diagnosing the
-retoc reader/writer. Supply the candidate and the preserved control binaries
-required by its interface. Consume its compact result and open `reportPath`
-only for a failed case. The test does not install a mod or prove game behavior.
+For a retoc reader/writer change, exercise both legacy import layouts on
+one stock Blueprint from the installed build. Run against the published
+tool or supply a [private publication](toolchain-maintenance.md#exporters-and-private-builds).
 
-```powershell
-.\tools\Test-RetocImportCompatibility.ps1 `
-  -CandidateRetoc '<candidate-retoc.exe>' `
-  -UpstreamRetoc '<upstream-control.exe>' `
-  -LegacyRetoc '<legacy-control.exe>'
+```text
+python -m tools.voyage_tools.check_retoc
+python -m tools.voyage_tools.check_retoc --candidate Tmp/VoyageTools/retoc-test
 ```
+
+The candidate writes UE5_7 and UE5_8 split packages and converts both
+back to UE5_8 containers. The export streams must agree and the expanded
+header must be larger. The installed retoc verifies the rebuilt containers
+and inventories. Strict CUE4Parse readback must match every original stock
+export by ordinal. A failure names the diagnostic directory under
+`Tmp/VoyageTools/`. Review the sample if its imports or readability change.
+This check covers the two current writer profiles and the game's data.
+It neither compares historical binary builds nor installs a mod.
 
 ## UAssetGUI JSON round trip
 
