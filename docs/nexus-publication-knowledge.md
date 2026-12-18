@@ -106,8 +106,11 @@ python -B -m tools.nexus gallery
 python -B -m tools.nexus gallery --mod <mod>
 ```
 
-Use `gallery` for all configured mods or select one with `--mod`. It reads
-the public page without credentials, a retained ZIP or image downloads.
+Use `gallery` for all configured mods or select one with `--mod`. It needs
+no API key or retained ZIP. Both `gallery` and `status` fetch bound images
+from the public gallery without credentials and compare them in memory.
+Image comparison uses the same [Pillow setup](#register-a-published-mod)
+as registration.
 `image_ids` gives the current Nexus order and `cover_id` identifies the
 public primary image. Confirm each match before recording its ID.
 
@@ -118,10 +121,15 @@ unpublished alternative, add `[gallery]` with a line such as
 `local_only = ["CoverAlternate.png"]` above `[gallery.images]`.
 
 The check compares filenames, IDs, relative order and the selected cover.
-It cannot detect a replacement that keeps the same local name and remote ID.
-Review `differences` for missing or unbound files, unrecognized Nexus IDs,
-order changes or a different cover. A mismatch returns `review-gallery`
-and a nonzero exit code. Invalid or ambiguous bindings return `blocked`.
+`content_checked` counts bound pairs present on both sides. The check skips
+`local_only` images and reports missing or unbound files separately.
+`differences.content` identifies each mismatched filename and Nexus ID with
+either the two image sizes or the mean absolute RGB difference. To tolerate
+recompression, matching uses a 64 × 48 grid and accepts a mean difference
+of up to 5 per channel on a 0–255 scale. Small edits can go undetected.
+
+A mismatch returns `review-gallery` and a nonzero exit code. Invalid bindings
+or an image that cannot be downloaded or decoded return `blocked`.
 The CLI never uploads, reorders or deletes images.
 
 ## Check published releases

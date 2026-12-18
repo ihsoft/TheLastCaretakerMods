@@ -445,6 +445,24 @@ class PublicationRecovery(unittest.TestCase):
         sleep.assert_called_once()
         self.assertEqual(self.target()["files"]["8"], "b")
 
+    def test_status_reports_changed_cover_even_when_id_and_release_match(self):
+        self.send()
+        writes = self.server.writes.copy()
+        folder = self.config.parent / "Slideshow"
+        folder.mkdir()
+        (folder / "Cover.png").touch()
+        target = dict(self.target(), gallery={"images": {"Cover.png": "55"}})
+        page = self.api.public_page(42)
+        page.update(primary_image=dict(url="cover"), gallery_images=[dict(id="55", url="cover")])
+        with patch.object(self.api, "public_page", return_value=page), \
+                patch.object(self.api, "gallery_image", return_value=b"image"), \
+                patch("tools.nexus.gallery.publication_path", return_value=self.config), \
+                patch("tools.nexus.match_images.samples", side_effect=[((1, 1), b"A"), ((1, 1), b"Z")]):
+            result = verify(self.api, "1", self.release, target, 7, 0)
+        self.assertEqual(result["action"], "review-gallery")
+        self.assertEqual(result["gallery"]["differences"]["content"]["Cover.png"]["id"], "55")
+        self.assertEqual(self.server.writes, writes)
+
     def test_status_checks_file_description_and_dlc_without_writes(self):
         self.send()
         writes = self.server.writes.copy()

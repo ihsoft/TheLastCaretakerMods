@@ -1,5 +1,6 @@
-"""Identify Slideshow originals from the public, possibly recompressed images."""
+"""Match public gallery images to originals and verify existing bindings."""
 
+from http.client import HTTPException
 from io import BytesIO
 import sys
 
@@ -9,7 +10,7 @@ from .targets import publication_path
 
 
 def samples(source):
-    # The regular gallery check needs only IDs. Defer Pillow to registration.
+    # Commands that do not compare images do not need Pillow.
     vendor = str(REPO / ".tools" / "nexus-python")
     if vendor not in sys.path:
         sys.path.append(vendor)
@@ -31,6 +32,43 @@ def samples(source):
         raise ValueError(f"Cannot decode gallery image: {exc}") from exc
 
 
+def public_samples(api, page, row):
+    return samples(BytesIO(api.gallery_image(page["game_scoped_id"], row["url"])))
+
+
+def content_difference(local, remote):
+    size, pixels = local
+    remote_size, other = remote
+    if size != remote_size:
+        return dict(local_size=size, remote_size=remote_size)
+    # Nexus may transcode an original to WebP. Allow small RGB deviations.
+    delta = sum(abs(a - b) for a, b in zip(pixels, other, strict=True)) / len(pixels)
+    if delta > 5:
+        return dict(mean_rgb_difference=round(delta, 4))
+    return None
+
+
+def verify_gallery(api, mod, target, page, root=REPO):
+    result = check_gallery(mod, target, page, root)
+    differences = result["differences"]
+    folder = publication_path(root, mod).parent / "Slideshow"
+    rows = {row["id"]: row for row in page["gallery_images"]}
+    result["content_checked"] = 0
+    for name, image_id in target.get("gallery", {}).get("images", {}).items():
+        if name in differences.get("missing_local", ()) or image_id not in rows:
+            continue
+        try:
+            local = samples(folder / name)
+            remote = public_samples(api, page, rows[image_id])
+        except (OSError, HTTPException, ValueError) as exc:
+            raise ValueError(f"Cannot check {name} (Nexus image {image_id}): {exc}") from exc
+        result["content_checked"] += 1
+        if difference := content_difference(local, remote):
+            differences.setdefault("content", {})[name] = dict(id=image_id, **difference)
+            result["action"] = "review-gallery"
+    return result
+
+
 def match_gallery(api, mod, page, root):
     folder = publication_path(root, mod).parent / "Slideshow"
     files = slideshow_files(folder)
@@ -42,13 +80,11 @@ def match_gallery(api, mod, page, root):
     local = {p.name: samples(p) for p in files}
     images = {}
     for row in rows:
-        content = api.gallery_image(page["game_scoped_id"], row["url"])
-        size, remote = samples(BytesIO(content))
+        remote = public_samples(api, page, row)
         # Keep all candidates within the compression tolerance. A close second
         # must not win or lose just because of file order or a previous match.
-        candidates = [name for name, (shape, pixels) in local.items()
-                      if size == shape and sum(abs(a - b) for a, b in zip(pixels, remote))
-                      <= 5 * len(remote)]
+        candidates = [name for name, original in local.items()
+                      if content_difference(original, remote) is None]
         if len(candidates) != 1 or candidates[0] in images:
             raise ValueError(f"Image {row['id']} needs a unique Slideshow match: {candidates}")
         images[candidates[0]] = row["id"]

@@ -7,7 +7,7 @@ from pathlib import Path
 
 from .api import Nexus, PublicNexus
 from .dependencies import requirements
-from .gallery import check_gallery
+from .match_images import verify_gallery
 from .page import LocalPage, edit_page
 from .planner import transition
 from .publish import preview_publication, publish
@@ -45,7 +45,7 @@ def run(args, config):
                 target = dict(target, requirements=requirements(config, mod),
                               supported_updates=config["supported_updates"])
             if args.command == "gallery":
-                result = check_gallery(mod, target, api.public_page(target["page"]))
+                result = verify_gallery(api, mod, target, api.public_page(target["page"]))
             elif args.command == "page":
                 result = edit_page(api, mod_id, mod, target["page"], export=args.export,
                                    draft=args.draft, local=args.local, apply=args.apply)
@@ -96,7 +96,7 @@ def main():
         registration.add_argument("--apply", action="store_true",
                                   help="Create local settings and missing texts without writing to Nexus")
         for name, help_text in (
-            ("gallery", "Check local images, gallery order and cover against public Nexus pages"),
+            ("gallery", "Compare image content, gallery order and cover with public Nexus pages"),
             ("status", "Compare retained releases, page text and gallery with Nexus"),
             ("plan", "Preview the retained ZIP and local page text for publication"),
             ("publish", "Publish or resume a numbered release and synchronize reviewed page text"),

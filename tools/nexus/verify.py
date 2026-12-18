@@ -4,7 +4,7 @@ import time
 from urllib.error import HTTPError
 
 from .dependencies import check_dependencies
-from .gallery import check_gallery
+from .match_images import verify_gallery
 from .planner import plan
 
 
@@ -84,7 +84,7 @@ def verify(api, mod_id, release, target, primary, wait, published=None):
             raise ValueError(f"Expected file description for Update {update}")
     page = public_status(api, mod_id, target, result, deadline)
     if page is not None and published is None:
-        gallery = check_gallery(release.mod, target, page)
+        gallery = verify_gallery(api, release.mod, target, page)
         result["gallery"] = gallery
         if gallery["action"] == "review-gallery" and result["action"] == "verified":
             result["action"] = "review-gallery"
