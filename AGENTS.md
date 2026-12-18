@@ -20,6 +20,9 @@ do not load every document just because it is indexed here.
 
 When a mod decision depends on the installed game, use the
 [AssetNav query index](tools/asset_nav/AGENTS.md) to choose a focused check.
+Prefer the `assetnav` MCP tools when available. Query names use underscores
+in MCP, for example `native_sites`. If the tools are missing, use the CLI
+from the same index and continue the investigation.
 
 - Before overriding a shared asset, check [consumers and instance overrides](tools/asset_nav/AGENTS.md#assets-and-instances)
   with `users` and `get`. For UI, identify the owning widget and instance.

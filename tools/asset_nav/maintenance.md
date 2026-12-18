@@ -7,6 +7,8 @@
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](../voyage_tools/inspection.py) |
 | Package entry point | [`__main__.py`](__main__.py) |
 | Command line, JSON output and exit codes | [cli.py](cli.py) |
+| Codex connection and MCP stdio transport | [project configuration](../../.codex/config.toml) and [mcp.py](mcp.py) |
+| MCP tool schemas and query results | [mcp_tools.py](mcp_tools.py) |
 | Shared client, startup coordination and progress | [shared.py](shared.py) |
 | Local query workers, process lifetime and shutdown | [server.py](server.py) |
 | Query definitions, typed input and discovery | [operations.py](operations.py) |
@@ -35,6 +37,32 @@
 | Dispatch wrappers, direct transfers and calls | [dispatch.py](dispatch.py) |
 | Native delegate sites, event fields and guards | [delegates.py](delegates.py) |
 | Local register tracing for delegate arguments | [flow.py](flow.py) |
+
+## Codex MCP
+
+Codex loads the project configuration in a trusted checkout. The launcher
+uses `python` on PATH and finds the Git root from the working directory.
+Use a [supported Voyage Python environment](../release-build.md#python-builds).
+The bridge uses the Python standard library. The underlying queries still
+need their normal game and reader inputs.
+
+- Run `codex mcp get assetnav --json` in this checkout to check registration.
+  Verify the connection by calling `projects` with a saved project ID.
+  If an existing session lacks the tools, try a new project session or
+  [use the CLI](AGENTS.md). The standalone stdio entry point from the root
+  is `python -B -m tools.asset_nav.mcp`.
+- Tool discovery uses [the query declarations](operations.py) without
+  launching a worker. Only queries are exposed. Keep manual builds, container
+  registration and server controls in the CLI. Queries can refresh local
+  catalogs and `view` writes an HTML snapshot.
+- The first query connects to the [shared server](catalog.md#shared-query-server).
+  A pre-dispatch connection failure allows local execution. The tool timeout
+  is 900 seconds to accommodate a full rebuild. A supplied MCP progress token
+  receives progress messages. Cancelling a call suppresses later responses
+  for that call while shared work can finish for other clients.
+- Check `isError` before using a result. The text block contains the JSON
+  result on success. Clients supporting `structuredContent` also receive the
+  same object directly. An empty result still needs the usual coverage checks.
 
 ## Python queries
 

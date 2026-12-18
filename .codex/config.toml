@@ -1,0 +1,14 @@
+[mcp_servers.assetnav]
+command = "python"
+# A thread may start in a mod directory. Import from the checkout that owns it.
+args = ["-B", "-P", "-c", '''
+from pathlib import Path
+import sys
+
+here = Path.cwd()
+root = next(p for p in (here, *here.parents) if (p / ".git").exists())
+sys.path.insert(0, str(root))
+from tools.asset_nav.mcp import serve
+serve(sys.stdin.buffer, sys.stdout.buffer)
+''']
+tool_timeout_sec = 900

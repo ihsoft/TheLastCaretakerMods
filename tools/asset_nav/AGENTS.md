@@ -1,8 +1,16 @@
 # AssetNav query index
 
-From the repository root use the [Voyage Tools Python environment](../release-build.md#python-builds).
-Run `python -m tools.asset_nav` followed by one query below. Replace uppercase
-arguments and append `--help` for options. **Omitting the command starts a build.**
+In Codex, look for the `assetnav` MCP tools. Each query below has a tool
+with hyphens changed to underscores. Pass named arguments from its schema.
+For example, call `users` with `{"asset":"BP_VoyageTaskListWidget","depth":2}`
+or `projects` with `{"project":"CaretakerGPS"}`. Check the returned coverage.
+Use [connection diagnostics](maintenance.md#codex-mcp) if needed.
+
+For CLI access and manual maintenance, use the
+[Voyage Tools Python environment](../release-build.md#python-builds) from the
+repository root. Run `python -m tools.asset_nav` followed by one query below.
+Replace uppercase arguments and append `--help` for options.
+**Omitting the command starts a build.**
 Asset queries default to the installed game's stock assets. Use a full virtual package
 path if a short name is ambiguous. Open a linked example only as needed.
 
