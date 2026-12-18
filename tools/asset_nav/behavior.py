@@ -9,7 +9,7 @@ from .registration import UnsupportedRegistration
 from tools.voyage_tools.paths import REPO
 
 
-VERSION = 3
+VERSION = 4
 
 
 def _inspect(db, path, mappings):
@@ -54,6 +54,7 @@ def _inspect(db, path, mappings):
                  inlineRemovals=sum(s["form"] == "inline" for s in indexed),
                  namedEvents=sum("event" in s for s in indexed),
                  candidateEvents=sum("eventCandidate" in s for s in indexed),
+                 sourceKinds=dict(Counter(s["source"]["kind"] for s in indexed if "source" in s)),
                  weakReferences=sum("weakReference" in s for s in indexed),
                  weakFieldOffsets=sum("receiverFieldOffset" in s.get("weakReference", {}) for s in indexed),
                  counterpartPairs=sum("counterpartHint" in s and s["operation"] == "remove" for s in indexed),

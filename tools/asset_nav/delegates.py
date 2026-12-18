@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 import re
 import struct
 
-from .flow import Flow, PRESERVED, Value
+from .flow import Flow, INPUTS, PRESERVED, Value, input_field
 
 
 # Load callback literal, construct FName, pass member address, receiver and
@@ -296,7 +296,7 @@ def _inline(image, flow, i, factories, names):
         value = Value("unknown", count)
     value = Value(value.kind, value.index, value.offset + data_offset)
     if value.offset > 0:
-        return callback, value, check[1], dec
+        return callback, value, check[1], (count, reg, data_offset), dec
 
 
 def _source(image, flow, index, literal, value, targets, methods, mappings):
@@ -319,6 +319,52 @@ def _member(typ, mappings, fields, offset):
         if event:
             return typ, event
         typ = mappings.classes[typ].parent
+
+
+def _input_source(keys, methods, index):
+    """Only infer Win64 argument positions for unambiguous reflected pointer inputs."""
+    if len(keys) != 1:
+        return
+    owner, name = keys[0]
+    method = methods[keys[0]]
+    if method.get("signature") != "decoded" or method.get("returnType") not in ("void", "Bool"):
+        return  # Avoid hidden result buffers and unknown argument layouts.
+    if not method["static"] and index == 0:
+        return dict(kind="instance", owner=owner, name=name, receiverType=owner, register="rcx")
+    slot = index if method["static"] else index - 1
+    params = method["parameters"]
+    if slot >= len(params):
+        return
+    for param in params[:slot+1]:
+        typ = re.fullmatch(r"Object<(\w+)>", param["type"])
+        if not typ or param["out"] or param["reference"] or "arraySize" in param:
+            return
+    return dict(kind="parameter", owner=owner, name=name, parameter=params[slot]["name"],
+                parameterType=typ[1], register=INPUTS[index])
+
+
+def _field_source(base, keys, methods, mappings, table, weak):
+    origin = _input_source(keys, methods, base.index)
+    if not origin:
+        return
+    typ = origin.get("parameterType") or origin.get("receiverType")
+    field = _member(typ, mappings, table, base.offset)
+    if field:
+        owner, (name, target) = field
+        return dict(kind="field", base=origin, fieldOwner=owner, field=name, fieldType=target,
+                    fieldOffset=hex(base.offset), fieldKind="WeakObject" if weak else "Object")
+
+
+def _object_origin(flow, use, local, keys, methods, mappings, resolvers, pointers, weak):
+    value = flow.site_origin(use, local)
+    if not value:
+        return local, None, None
+    if value.kind == "input":
+        return value, _input_source(keys, methods, value.index), None
+    is_weak = value.kind == "call" and flow.rows[value.index][3] in resolvers
+    base = input_field(flow.rows, flow.incoming, value, is_weak)
+    source = _field_source(base, keys, methods, mappings, weak if is_weak else pointers, is_weak) if base else None
+    return value, source, base
 
 
 def _candidate(classes, mappings, pointers, fields, offset, displacement):
@@ -384,7 +430,10 @@ def sites(image, owners, methods, targets, mappings):
     seen = set()
     for start, end in _functions(image, operations, comparisons):
         rows = list(image.instructions(start, end-start))
-        flow = Flow(rows)
+        if not rows:
+            continue
+        flow = Flow(rows, complete=rows[-1][0] + rows[-1][1] == end)
+        keys = targets.get(start, ())
         for i, (pc, _, op, arg) in enumerate(rows):
             if op != "call":
                 continue
@@ -394,13 +443,14 @@ def sites(image, owners, methods, targets, mappings):
                 if not match:
                     continue
                 (name, literal), value, receiver = match
+                use = (i, "rcx", 0)
                 site = dict(operation=operations[arg], helperRva=image.rva(int(arg, 16)),
                             siteRva=image.rva(pc), form="direct")
             elif arg in comparisons:
                 match = _inline(image, flow, i, factories, names)
                 if not match:
                     continue
-                (name, literal), value, receiver, dec = match
+                (name, literal), value, receiver, use, dec = match
                 site = dict(operation="remove", siteRva=image.rva(rows[dec][0]),
                             comparisonRva=image.rva(pc), form="inline")
             else:
@@ -412,35 +462,41 @@ def sites(image, owners, methods, targets, mappings):
             site["receiverRegister" if receiver in PRESERVED else "receiverOperand"] = receiver
             operation_index = i if site["form"] == "direct" else dec
             source = _source(image, flow, operation_index, literal, value, targets, methods, mappings)
-            if value.kind == "call" and rows[value.index][3] in resolvers:
+            value, origin, base = _object_origin(flow, use, value, keys, methods, mappings, resolvers, pointers, weak)
+            source = source or origin
+            same_base = base and flow.incoming.get(i, {}).get(receiver) == Value("input", base.index)
+            is_weak = value.kind == "call" and rows[value.index][3] in resolvers
+            offset = base.offset if same_base else None
+            if is_weak:
                 getter = rows[value.index]
                 weak_ref = site["weakReference"] = dict(callRva=image.rva(getter[0]),
                                                         getterRva=image.rva(int(getter[3], 16)))
-                offset = flow.weak_field(i, value.index, receiver)
+                offset = offset or flow.weak_field(i, value.index, receiver)
                 if offset:
                     weak_ref["receiverFieldOffset"] = hex(offset)
-                    if not source:
-                        candidate = _candidate(names[name], mappings, weak, fields, offset, value.offset)
-                        if candidate:
-                            site["eventCandidate"] = dict(candidate, fieldKind="WeakObject")
+            elif not offset:
+                offset = flow.receiver_field(i, value, receiver)
             if source:
                 site["source"] = source
-                typ = source.get("resultType") or source.get("receiverType")
+                typ = (source.get("resultType") or source.get("receiverType")
+                       or source.get("parameterType") or source.get("fieldType"))
                 event = _member(typ, mappings, fields, value.offset)
                 if event:
                     site["eventOwner"], site["event"] = event
-            elif offset := flow.receiver_field(i, value, receiver):
-                candidate = _candidate(names[name], mappings, pointers, fields, offset, value.offset)
+            elif offset:
+                candidate = _candidate(names[name], mappings, weak if is_weak else pointers, fields, offset, value.offset)
                 if candidate:
+                    if is_weak:
+                        candidate["fieldKind"] = "WeakObject"
                     site["eventCandidate"] = candidate
             following = rows[i+1:i+3]
             if (receiver in PRESERVED and site["form"] == "direct" and len(following) == 2
                     and following[0][2:] == ("mov", f"rcx, {receiver}")
                     and following[1][2] == "call" and following[1][3].startswith("0x")):
                 dest = int(following[1][3], 16)
-                keys = targets.get(dest, ())
-                if len(keys) == 1 and keys[0][1] == name:
-                    site["immediateCall"] = dict(owner=keys[0][0], name=name, callRva=image.rva(following[1][0]),
+                called = targets.get(dest, ())
+                if len(called) == 1 and called[0][1] == name:
+                    site["immediateCall"] = dict(owner=called[0][0], name=name, callRva=image.rva(following[1][0]),
                                                  targetRva=image.rva(dest))
             candidates[name].append(site)
     _counterparts(candidates, names)

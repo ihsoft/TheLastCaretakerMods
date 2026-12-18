@@ -162,6 +162,89 @@ class DelegateTests(unittest.TestCase):
         self.assertNotIn("eventCandidate", remove)
 
 
+class OriginTests(unittest.TestCase):
+    def setUp(self):
+        self.key = ("Panel", "SetSource")
+        self.arg = dict(name="Input", type="Object<Inventory>", out=False, reference=False)
+        self.method = dict(signature="decoded", static=False, parameters=[self.arg], returnType="void")
+        self.methods = {self.key: self.method}
+
+    def test_parameter_survives_calls_and_loops_only_when_all_paths_agree(self):
+        code = rows("mov r13, rdx", "je 0x4", "call 0x80", "jne 0x2",
+                    "lea rcx, [r13 + 0x18]", "call 0x50")
+
+        def source():
+            return delegates._object_origin(Flow(code), (5, "rcx", 0), Value("unknown", 5, 24),
+                                            [self.key], self.methods, None, set(), {}, {})[1]
+
+        self.assertEqual(source()["parameter"], "Input")
+        for op, arg in (("mov", "r13, rcx"), ("xor", "r13d, r13d"), ("add", "r13, 8"), ("jmp", "rax")):
+            code[2] = (2, 1, op, arg)
+            self.assertIsNone(source())
+        code[2] = (2, 1, "call", "0x80")
+        code[4] = (4, 1, "lea", "rcx, [rdx + 0x18]")
+        self.assertIsNone(source())  # Volatile RDX is lost on the call path.
+
+    def test_spill_is_lost_on_alias_store_call_or_stack_change(self):
+        code = rows("mov qword ptr [rsp + 0x28], rdx", "test rdx, rdx", "mov rbx, qword ptr [rsp + 0x28]",
+                    "lea rcx, [rbx + 0x48]", "call 0x60")
+        def origin():
+            flow = Flow(code)
+            return flow.site_origin((4, "rcx", 0), flow.before(4, "rcx"))
+
+        self.assertEqual(origin(), Value("input", 1, 72))
+        for op, arg in (("call", "0x80"), ("mov", "byte ptr [rdi], 1"), ("sub", "rsp, 0x20")):
+            code[1] = (1, 1, op, arg)
+            self.assertIsNone(origin())
+
+    def test_indirect_jump_requires_a_complete_tail_epilogue(self):
+        code = rows("push rdi", "sub rsp, 0x20", "mov rdi, rcx", "mov rbx, qword ptr [rdi + 0x50]",
+                    "lea rcx, [rbx + 0x18]", "call 0x40", "add rsp, 0x20", "pop rdi",
+                    "jmp qword ptr [rax + 0x100]")
+        mappings = SimpleNamespace(classes={"Panel": SimpleNamespace(parent=None)})
+
+        def source(complete=True):
+            flow = Flow(code, complete=complete)
+            return delegates._object_origin(flow, (5, "rcx", 0), flow.before(5, "rcx"), [self.key],
+                                            self.methods, mappings, set(), {("Panel", 80): ("Item", "Entry")}, {})[1]
+
+        self.assertEqual(source()["field"], "Item")
+        self.assertIsNone(source(complete=False))
+        code[6] = (6, 1, "test", "rax, rax")
+        self.assertIsNone(source())
+
+    def test_inline_weak_source_needs_a_typed_field_on_the_enclosing_object(self):
+        code = rows("lea rbx, [rcx + 0x88]", "mov rcx, rbx", "call 0x80", "mov r15, rax",
+                    "je 0x6", "call 0x40", "lea r14, [r15 + 0x10]", "movsxd rbp, dword ptr [r14 + 0x10]")
+        mappings = SimpleNamespace(classes={"Panel": SimpleNamespace(parent="Base"),
+                                            "Base": SimpleNamespace(parent=None)})
+        weak = {("Base", 136): ("Stored", "Inventory")}
+        def trace(keys):
+            return delegates._object_origin(Flow(code), (7, "r14", 8), Value("unknown", 7, 24),
+                                            keys, self.methods, mappings, {"0x80"}, {}, weak)
+        value, source, base = trace([self.key])
+        self.assertEqual(value, Value("call", 2, 24))
+        self.assertEqual(base, Value("input", 0, 136))
+        self.assertEqual((source["fieldOwner"], source["field"], source["fieldKind"]),
+                         ("Base", "Stored", "WeakObject"))
+        self.assertIsNone(trace([self.key, ("Other", "Setup")])[1])
+        weak.clear()
+        self.assertIsNone(trace([self.key])[1])
+        code[5] = (5, 1, "mov", "r15, rax")
+        self.assertEqual(trace([self.key])[2], base)  # Another copy of the same lookup.
+        code[5] = (5, 1, "mov", "r15, rdi")
+        self.assertIsNone(trace([self.key])[2])
+
+    def test_ambiguous_abi_does_not_supply_a_parameter_type(self):
+        def source():
+            return delegates._input_source([self.key], self.methods, 1)
+        self.assertEqual(source()["parameterType"], "Inventory")
+        for changes in (dict(returnType="Struct<Large>"), dict(signature="partial"),
+                        dict(parameters=[dict(self.arg, reference=True)]), dict(static=True)):
+            self.methods[self.key] = dict(self.method, **changes)
+            self.assertIsNone(source())
+
+
 class StorageTests(unittest.TestCase):
     def setUp(self):
         self.db = sqlite3.connect(":memory:")

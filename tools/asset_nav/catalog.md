@@ -153,7 +153,9 @@ the Python environment or `.tools/energy-inspection-python/`. See
 Compare `directHelperCalls` with `delegateSites` to identify calls with
 unresolved arguments. Subtract `inlineRemovals` from the removal count for
 that comparison. `namedEvents` and `candidateEvents` count separate sets
-of sites. `weakReferences` counts lookups, including `weakFieldOffsets`
+of sites. `sourceKinds` counts operations by [source evidence](examples/native.md#trace-the-event-source).
+A known source type can still leave the event unresolved.
+`weakReferences` counts operations using weak lookups, including `weakFieldOffsets`
 with a traced receiver field. `counterpartPairs` counts pairs once.
 `counterpartEventHints` counts sites without a resolved event whose
 counterpart has one. These diagnostics overlap the site counts.

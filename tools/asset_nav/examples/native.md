@@ -128,6 +128,32 @@ new component instances, or prove which branches run. Check each site's
 own evidence separately. Follow the [asset mod rules](../../../docs/research-workflow-rule.md#native-behavior-in-asset-mods)
 when deciding whether a reflected method is useful to the mod.
 
+## Trace the event source
+
+Compare the operations in `results[].containedSites.results` for these setters.
+
+```powershell
+python -m tools.asset_nav native VoyageHudCraftQueueWidget SetFabricator
+python -m tools.asset_nav native VoyageInventoryWidget SetInventorySource
+python -m tools.asset_nav native-sites StartFabricationDelegate --event
+```
+
+- In `SetFabricator`, the additions use the `InFabricator` parameter.
+  For example, `StartFabricationDelegate` targets `OnFabricationEvent`.
+  The removals use a weak lookup on the widget. Compare
+  `weakReference.callRva` and `receiverFieldOffset`. A common lookup
+  and matching delegate offsets alone cannot establish the stored object's
+  class or justify copying event names from the additions.
+- In `SetInventorySource`, follow `source.base` to the widget and
+  `source.field` to its weak `SourceInventory` field. The declared field
+  type identifies several events. For `OnInventoryMaxWeightLimitChanged`,
+  the callback name and field type still leave the event unresolved.
+  Check the site's `event` before treating a name as an event.
+
+The source of the delegate and the object receiving the callback can differ.
+Use the source to locate relevant assets and reflected methods. A native
+field offset alone supplies no Blueprint access path.
+
 ## Read the evidence
 
 - `dispatch.thunkRva` identifies the Unreal dispatch wrapper. A recognized
@@ -149,13 +175,17 @@ when deciding whether a reflected method is useful to the mod.
   the latter, `comparisonRva` locates the receiver lookup and `siteRva`
   locates the count decrement on the matched path. A search for a pair
   alone cannot establish removal.
-- `source.kind` identifies a returned object (`return`) or a prior call on
-  the same object (`receiver`). `eventOwner` declares the matching multicast
-  field, which may be inherited. Only rely on a local null check when
-  `condition` is present. Earlier conditions and caller behavior remain
-  open. Local tracing stops at register clobbers and control flow joins.
-  A branch to the field load itself still executes that load. A branch
-  that can bypass the load breaks the trace.
+- `source.kind` can identify a returned object (`return`), a prior call on
+  the same object (`receiver`), the enclosing method's instance (`instance`),
+  an object argument (`parameter`) or a reflected object field (`field`).
+  For a field, inspect `base`, `fieldOwner`, `fieldKind` and `fieldType`.
+  `eventOwner` declares the matching multicast field, which may be inherited.
+  Only rely on a local null check when `condition` is present.
+- Entry arguments require a unique reflected target and a supported Win64
+  signature. The analysis follows register copies, short stack spills and
+  matching origins across branches within one function. Conflicting inputs,
+  unsupported instructions and calls that can overwrite a value limit the
+  trace. The actual argument at the caller and live object identity remain open.
 - `eventCandidate` uses a possible callback owner's object field and that
   field's declared type to interpret the two member offsets. The assumed
   receiver class still needs independent verification. These results are
@@ -163,9 +193,9 @@ when deciding whether a reflected method is useful to the mod.
   unknown. Try the callback name and inspect the source when in doubt.
 - `weakReference` records a recognized weak pointer lookup. Its optional
   `receiverFieldOffset` identifies the field address passed to the lookup.
-  To get an `eventCandidate` with `fieldKind: WeakObject`, the field's
-  declared type must also lead to a unique matching multicast field.
-  For example, inspect `SourceInventory` in the `BuildUI` results.
+  A weak field identified only through a possible callback owner can
+  supply an `eventCandidate` with `fieldKind: WeakObject`. A field traced
+  to a typed method input can supply a `source` directly.
 - `counterpartHint` links a possible add/remove pair by `siteRva`. It
   requires one indexed native callback owner, one add and one removal at
   the same member offset, and no conflicting local evidence. Its nested

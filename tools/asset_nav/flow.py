@@ -1,6 +1,8 @@
 """Local Win64 register provenance for delegate arguments in decoded functions."""
 
+from collections import deque
 from dataclasses import dataclass
+from functools import cached_property
 import re
 
 
@@ -24,11 +26,125 @@ class Value:
     offset: int = 0
 
 
-class Flow:
-    """Walk backwards along fallthrough edges. Stop at joins and unknown writes."""
+INPUTS = ("rcx", "rdx", "r8", "r9")
+_SLOT = re.compile(r"qword ptr \[rsp \+ (0x[0-9a-f]+|\d+)\]")
 
-    def __init__(self, rows):
+
+def _advance(state, index, op, arg):
+    """Propagate pointer identities only. A stack spill expires at any possible aliasing write."""
+    if op == "call":
+        return {k: v for k, v in state.items() if k in PRESERVED} | {"rax": Value("call", index)}
+    if op.startswith("j") or op in ("test", "cmp", "bt", "nop", "comiss", "ucomiss"):
+        return state
+    dst, _, src = arg.partition(", ")
+    if (op not in ("mov", "movabs", "movzx", "movsx", "movsxd", "lea", "add", "sub", "inc", "dec",
+                   "xor", "and", "or", "not", "neg", "shl", "shr", "sar", "bsr", "movd", "movq",
+                   "push", "pop", "movaps", "movups", "movss", "movsd", "movdqa", "movdqu")
+            and not op.startswith(("cmov", "set")) and not dst.startswith("xmm")):
+        return {}
+    if op == "movsd" and "xmm" not in arg:
+        return {}  # String move implicitly writes RSI and RDI.
+    if op in ("push", "pop") or dst in ("rsp", "esp", "sp", "spl") or "[" in dst:
+        result = {k: v for k, v in state.items() if isinstance(k, str)}
+        if op == "mov" and (slot := _SLOT.fullmatch(dst)) and src in state:
+            result[int(slot[1], 0)] = state[src]
+        if op == "pop":
+            result.pop(_ALIASES.get(dst, dst), None)
+        return result
+    result = state.copy()
+    result.pop(_ALIASES.get(dst, dst), None)
+    if not _REGISTER.fullmatch(dst):
+        return result
+    if op == "mov" and src in state:
+        result[dst] = state[src]
+    elif op == "mov" and (slot := _SLOT.fullmatch(src)):
+        key = int(slot[1], 0)
+        if key in state:
+            result[dst] = state[key]
+    elif op == "mov" and src.startswith("qword ptr ["):
+        result[dst] = Value("load", index)
+    elif op == "lea" and (member := _MEMBER.fullmatch(src)) and member[1] in state:
+        base = state[member[1]]
+        result[dst] = Value(base.kind, base.index, base.offset + int(member[2], 0))
+    elif op == "add" and dst in state and re.fullmatch(r"0x[0-9a-f]+|\d+", src):
+        base = state[dst]
+        result[dst] = Value(base.kind, base.index, base.offset + int(src, 0))
+    return result
+
+
+def _tail_call(rows, i):
+    if i != len(rows) - 1 or not re.fullmatch(r"qword ptr \[r\w+ \+ (0x[0-9a-f]+|\d+)\]", rows[i][3]):
+        return False
+    j = i - 1
+    while j >= 0 and rows[j][2] == "pop" and rows[j][3] in PRESERVED:
+        j -= 1
+    return j >= 0 and j < i - 1 and rows[j][2] == "add" and rows[j][3].startswith("rsp, ")
+
+
+def origins(rows):
+    """Keep the same definition and displacement on every incoming edge, including back edges."""
+    if not rows:
+        return {}
+    positions = {row[0]: i for i, row in enumerate(rows)}
+    incoming = {0: {reg: Value("input", i) for i, reg in enumerate(INPUTS)}}
+    pending = deque([0])
+    while pending:
+        i = pending.popleft()
+        _, _, op, arg = rows[i]
+        if op in ("ret", "int3", "ud2"):
+            continue
+        successors = []
+        if op.startswith("j"):
+            if not arg.startswith("0x"):
+                # An indirect tail call after the Win64 frame has been restored
+                # exits this function. Do not treat a jump table as an exit.
+                if op == "jmp" and _tail_call(rows, i):
+                    continue
+                return {}  # An indirect jump could introduce an edge anywhere.
+            target = int(arg, 16)
+            if target in positions:
+                successors.append(positions[target])
+            elif rows[0][0] <= target < rows[-1][0] + rows[-1][1]:
+                return {}
+        if op != "jmp" and i + 1 < len(rows):
+            successors.append(i + 1)
+        state = _advance(incoming[i], i, op, arg)
+        for j in successors:
+            if j not in incoming:
+                incoming[j] = state
+            else:
+                prior = incoming[j]
+                common = {k: v for k, v in prior.items() if state.get(k) == v}
+                if len(common) == len(prior):
+                    continue
+                incoming[j] = common
+            pending.append(j)
+    return incoming
+
+
+def input_field(rows, incoming, value, weak):
+    """Return the incoming base and field offset for a pointer load or weak lookup."""
+    state = incoming.get(value.index, {})
+    if weak:
+        base = state.get("rcx")
+        if base and base.kind == "input" and base.offset:
+            return base
+    elif value.kind == "load":
+        src = rows[value.index][3].partition(", qword ptr ")[2]
+        member = _MEMBER.fullmatch(src)
+        base = state.get(member[1]) if member else state.get(src.removeprefix("[").removesuffix("]"))
+        if base and base.kind == "input":
+            offset = base.offset + (int(member[2], 0) if member else 0)
+            if offset:
+                return Value("input", base.index, offset)
+
+
+class Flow:
+    """Recognize sites locally, then cross-check object origins across control flow."""
+
+    def __init__(self, rows, *, complete=True):
         self.rows = rows
+        self.complete = complete
         self.joins = {int(arg, 16) for _, _, op, arg in rows if op.startswith("j") and arg.startswith("0x")}
         self.cache = {}
 
@@ -37,6 +153,20 @@ class Flow:
         if key not in self.cache:
             self.cache[key] = self._trace(index, register)
         return self.cache[key]
+
+    @cached_property
+    def incoming(self):
+        return origins(self.rows) if self.complete else {}
+
+    def site_origin(self, use, local):
+        """Require agreement with the displacement used to recognize the site."""
+        at, register, displacement = use
+        base = self.incoming.get(at, {}).get(register)
+        if base and base.offset + displacement == local.offset:
+            value = Value(base.kind, base.index, local.offset)
+            spill = local.kind == "load" and _SLOT.fullmatch(self.rows[local.index][3].partition(", ")[2])
+            if local.kind == "unknown" or local == value or spill:
+                return value
 
     def receiver_field(self, index, value, receiver):
         """Source pointer loaded from an unchanged receiver before the site."""
