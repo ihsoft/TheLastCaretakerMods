@@ -63,6 +63,40 @@ class CompareTests(unittest.TestCase):
         self.enterContext(patch.object(schemas, "mappings", side_effect=lambda b: self.repo / f"{b}.usmap"))
         self.enterContext(patch.object(Mappings, "read", side_effect=lambda p: mapping(p.stem == "2")))
 
+    def test_eatr_flags_do_not_create_layout_changes_or_affected_users(self):
+        def widget(flags, *, parent="Base", slots=7, index=5, size=1, kind="Int"):
+            padding = SimpleNamespace(name="SlotPadding", type=PropertyType("Struct", "Margin"),
+                                      index=4, array_size=1, flags=flags)
+            value = Property("Value", PropertyType(kind), index, size)
+            return Schema("Widget", parent, Properties([padding, value]), slots)
+
+        def types(owner, struct_flags):
+            margin = SimpleNamespace(name="Margin", parent=None, slots=0, properties=Properties([]),
+                                     flags=struct_flags)
+            child = Schema("Child", "Widget", Properties([]), 0)
+            return Mappings({"Child": child, "Widget": owner, "Margin": margin}, {})
+
+        left = types(widget(0x201), 0x8000)
+        for flags, struct_flags in ((0x1, 0x8000), (0x201, 0), (None, None)):
+            with self.subTest(flags=flags, struct_flags=struct_flags):
+                right = types(widget(flags), struct_flags)
+                diff = schemas.Comparison(left, right)
+                self.assertEqual(diff.changes, {})
+                self.assertFalse(diff.before.paths("Child"))
+                self.assertFalse(diff.after.paths("Child"))
+                selected = schemas.Comparison(left, right, "Widget")
+                self.assertEqual(selected.report(1)["summary"], {"unchanged": 1})
+                self.assertTrue(selected.after.paths("Child"))
+
+        for edit, fields in ((dict(index=6), ["shifted"]), (dict(size=2), ["changed"]),
+                             (dict(kind="Float"), ["changed"]), (dict(parent="Other"), []),
+                             (dict(slots=8), [])):
+            with self.subTest(edit=edit):
+                right = types(widget(None, **edit), None)
+                diff = schemas.Comparison(left, right)
+                self.assertEqual([f["change"] for f in diff.changes["Widget"]["fields"]], fields)
+                self.assertTrue(diff.after.paths("Child"))
+
     def test_nested_schema_shift_is_visible_even_when_package_evidence_is_equal(self):
         self.reviewed()
         for build in ("1", "2"):

@@ -23,19 +23,19 @@ def _layout(schema):
 
 
 def _difference(old, new):
-    if old and new and (old.parent, old.slots, tuple(old.properties)) == (
-            new.parent, new.slots, tuple(new.properties)):
-        return
+    # EATR metadata can differ or be absent without changing the serialized layout.
     left, right = _fields(old), _fields(new)
     fields = []
     for name in dict.fromkeys([*right, *left]):
         a, b = left.get(name), right.get(name)
-        if a == b:
-            continue
         change = "added" if not a else "removed" if not b else "changed"
         if a and b and a.type == b.type and a.array_size == b.array_size:
+            if a.index == b.index:
+                continue
             change = "shifted"
         fields.append(dict(field=name, change=change, before=_slot(a), after=_slot(b)))
+    if not fields and _layout(old) == _layout(new):
+        return
     return dict(change="added" if not old else "removed" if not new else "changed",
                 before=_layout(old), after=_layout(new), fields=fields)
 
