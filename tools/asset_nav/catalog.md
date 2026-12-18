@@ -2,9 +2,30 @@
 
 [AssetNav query index](AGENTS.md)
 
-Use [index-project](examples/projects.md#index-a-project) for saved editor assets
-or [index-mod](examples/mods.md#index-a-build) for independent cooked snapshots.
-Stock builds and comparisons leave these snapshots separate.
+## Automatic refresh
+
+Run a query against the installed game directly. AssetNav creates a missing
+catalog, resumes matching work or replaces a stale catalog before answering.
+Allow several minutes and room for a second database on the first request
+after an update. Other queries needing the same work wait for the writer
+and recheck the inputs. A failed refresh never authorizes a stale answer.
+
+- Stock queries leave mod and project snapshots alone. `--project ID` reads
+  the [saved project](examples/projects.md#index-a-project) on demand.
+  `projects` and `project-users` cover eligible local projects.
+- Register [cooked containers](examples/mods.md#index-a-build) with `index-mod`
+  once per ID and Steam build. Mod queries refresh registered paths only.
+  For a moved build, register the new paths under the same ID.
+- Check `missing`, `stale` and `excludedStale` in group results. A failed
+  snapshot contributes no relationships. A query depending on that
+  specific snapshot fails. Continue with [focused inspection](../asset-inspection.md)
+  if inputs are unavailable or results are inconclusive.
+- [Update comparisons](examples/updates.md#compare-steam-builds) with an
+  implicit target refresh the installed side only. Two explicit build IDs
+  select retained data. A layout-only `schema-diff` uses no catalog.
+  Named `--run` catalogs always require manual maintenance.
+- A finished `partial` pass is usable with known gaps. Only explicit
+  `build --retry` schedules retries for those packages.
 
 ## Stock package catalog
 
@@ -20,8 +41,8 @@ python -m tools.asset_nav find Mooring --run sample
   A named `--run` uses a separate directory under `Tmp/tools/AssetNav/`.
   Pass the same name to every command for that catalog.
 - `--limit` bounds package attempts for this invocation. Progress commits in
-  batches of 50. Resume with `build` to finish pending work. Graph queries
-  see committed batches. Blueprint logic and reflection require the completed pass.
+  batches of 50. Resume with `build` to finish pending work. Named `--run`
+  graph queries see committed batches. Blueprint logic and reflection require the completed pass.
   Property queries also require template resolution.
 - `--retry` adds previously partial and failed packages after pending work.
   Each is attempted at most once per invocation, fewest attempts first.
@@ -43,11 +64,11 @@ Schema 5 additionally needs packages with subscriptions or unsubscriptions.
 Schema 4 also needs packages with Function or supported delegate binding
 exports. Schema 3 needs all packages.
 
-The reflection index records the path, size and modification time of the
-mapping and shipping executable. If only the executable changed, verify the
-installed build and run `build` to refresh registrations. Use `--rebuild`
-after replacing a mapping or changing the reader revision, even during a
-schema upgrade. A changed Steam build gets its own directory.
+AssetNav records the mapping path, size and modification time before scanning
+and checks them again before publication. A mapping or reader change requires
+fresh package decoding. A change limited to the shipping executable refreshes
+native evidence without decoding completed packages again. A changed Steam
+build gets its own directory. For a manual replacement use the following command.
 
 ```powershell
 python -m tools.asset_nav build --rebuild

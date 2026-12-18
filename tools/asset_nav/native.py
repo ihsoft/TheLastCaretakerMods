@@ -38,12 +38,36 @@ def _metadata(db):
             return json.loads(row[0])
 
 
+class MappingChanged(ValueError):
+    pass
+
+
 def check_mapping(db, source):
     # A replaced USMAP also affects previously decoded package exports.
     previous = _metadata(db)
-    if previous and previous["source"]["mapping"] != _stamp(REPO / source["mapping"]):
-        raise ValueError("Catalog mapping changed. Use build --rebuild or focused inspection.")
+    stamps = [previous["source"]["mapping"]] if previous else []
+    if db.execute("SELECT 1 FROM sqlite_master WHERE name='scan_input'").fetchone():
+        stamps.extend(json.loads(row[0]) for row in db.execute("SELECT mapping FROM scan_input"))
+    if stamps:
+        current = _stamp(REPO / source["mapping"])
+        if any(stamp != current for stamp in stamps):
+            raise MappingChanged("Catalog mapping changed. Use build --rebuild or focused inspection.")
     return previous
+
+
+def needs_refresh(db, game, source):
+    """A recorded decoder limitation is a result. Only retry it on explicit builds."""
+    report = _metadata(db)
+    if not report:
+        return False
+    if report["source"] != _identity(game, source):
+        return True
+    if report["status"] != "indexed":
+        return False
+    evidence = report.get("behavior")
+    if "objectFields" not in report or not evidence:
+        return True
+    return evidence["status"] == "indexed" and evidence.get("version") != asset_behavior.VERSION
 
 
 def ensure(db, game, source):

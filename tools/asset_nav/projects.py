@@ -125,6 +125,8 @@ def open_snapshots(stack, folder, names, stock, *, inventory=False):
         db.execute("BEGIN")
         source = json.loads(db.execute("SELECT identity FROM source").fetchone()[0])
         name = source.pop("project")
+        if mods._key(name) != key:
+            raise ValueError(f"Project identity does not match snapshot {indexed[key]}")
         saved = source.pop("files")
         parents = source.pop("cookedParents", [])
         reason = None

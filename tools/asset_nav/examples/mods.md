@@ -21,6 +21,10 @@ is the exact path to the boat HUD mod's `.utoc`. Use an ID of up to 80 ASCII
 letters, digits, dots, hyphens and underscores, starting with a letter or digit.
 IDs are case insensitive. Use different IDs to compare alternative builds.
 
+Register each ID once for the current Steam build. Queries refresh changed
+inputs at the registered paths. AssetNav does not discover installations or
+copy registrations from other Steam builds.
+
 - Repeat the command to replace just that ID. Failed validation leaves its previous
   database in place. Check the exit code and coverage. A partial scan can publish
   readable exports with diagnostics and exit 2. The report counts references and
@@ -49,7 +53,7 @@ python -m tools.asset_nav mods --mod StableGyro --mod BoatHUDTotalResources
 - `mods` lists the snapshots indexed for this build. Review `stale` and
   `coverage` first. Stale snapshots are excluded from its relationship lists.
   `--all-mods` skips stale inputs and reports `excludedStale`. An explicitly
-  requested stale ID requires reindexing before use.
+  selected provider must refresh successfully before a combined query can use it.
 - `overrides` lists full virtual package paths shared with stock.
   `conflicts` lists paths supplied by multiple mods, including additive assets.
   Equal leaf names under different mounts are distinct.

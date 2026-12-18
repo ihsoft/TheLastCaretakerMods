@@ -40,9 +40,9 @@ class ModTests(unittest.TestCase):
         self.enterContext(patch.object(catalog.Game, "open", return_value=game))
         self.enterContext(patch.object(catalog, "stock_source", return_value=self.reader()))
         self.enterContext(patch.object(catalog, "location", return_value=self.folder))
+        self.enterContext(patch.object(catalog.native, "index", return_value=({"status": "indexed"}, False)))
+        catalog.build_catalog(game, self.folder, None, False, progress=None)
         with closing(sqlite3.connect(self.folder / "catalog.sqlite")) as db:
-            catalog.prepare(db, catalog.identity(self.reader()), set(self.stock))
-            catalog.scan(db, self.reader())
             db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
 
     def reader(self, path=None):
@@ -50,7 +50,7 @@ class ModTests(unittest.TestCase):
         return SimpleNamespace(steam_build_id="42", cue_commit="reader", mapping=self.mapping, acl=False,
                                containers=[path] if path else [], inventory=lambda: set(packages), inspect=packages.get)
 
-    def open_assets(self, path):
+    def open_assets(self, path=None):
         return nullcontext(self.reader(path))
 
     def index(self, name, *groups):
@@ -87,6 +87,24 @@ class ModTests(unittest.TestCase):
         self.assertEqual(report["cookedSchemas"]["withReadErrors"], 1)
         error, = report["readErrors"]["results"]
         self.assertEqual((error["ordinal"], error["package"]), (0, "/Game/Base"))
+        with patch.object(schemas, "load", side_effect=ValueError("missing mapping")):
+            current = self.query("compare 42")["compatibility"]
+        self.assertEqual(current["indexedMods"], ["Example", "Other"])
+        self.assertEqual(current["staleMods"], [])
+
+    def test_refresh_failure_never_overlays_the_old_snapshot(self):
+        self.index("Broken", {"A": complete("A")})
+        self.index("Fresh", {"Current": complete("Current")})
+        (self.folder / "Broken-0.ucas").write_bytes(b"edited")
+        with patch.object(catalog, "publish_mod", side_effect=ValueError("failed validation")) as publish:
+            self.assertEqual(self.query("find Current --mod Fresh")["total"], 1)
+            publish.assert_not_called()
+            with self.assertRaisesRegex(ValueError, "Cannot refresh Broken: failed validation"):
+                self.query("find Game/A --mod Broken")
+            result = self.query("find Game/A --all-mods")
+            self.assertEqual(result["total"], 0)
+            self.assertEqual(result["excludedStale"], {"Broken": "failed validation"})
+        self.assertEqual(self.query("find Game/A --mod Broken")["total"], 1)
 
     def test_cooked_coverage_includes_zero_matches_and_counts_unreadable_slots_before_limiting(self):
         def mapping(slots):
@@ -151,7 +169,10 @@ class ModTests(unittest.TestCase):
             catalog.index_project(cli.arguments(["index-project", "Local"]))
             self.assertIsNone(self.query("projects")["projects"][0]["stale"])
             path.write_bytes(path.read_bytes() + b" ")
-            self.assertTrue(self.query("projects")["projects"][0]["stale"])
+            with patch.object(catalog, "publish_project", wraps=catalog.publish_project) as publish:
+                self.assertIsNone(self.query("projects")["projects"][0]["stale"])
+                self.query("projects")
+                publish.assert_called_once()
         payload.unlink()
         row, = projects._parents(root, projects.files(root), "42")
         self.assertIn("Missing cooked parent payload", row["error"])
@@ -205,7 +226,7 @@ class ModTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Duplicate"):
             self.index("Single", {"B": complete("B")}, {"B": complete("B")})
         self.assertEqual(self.query("find Game/A --mod Single")["total"], 1)
-        (self.folder / "Single-0.ucas").write_bytes(b"new")
+        (self.folder / "Single-0.ucas").unlink()
         self.assertTrue(self.query("mods")["mods"][0]["stale"])
         self.index("Fresh", {"Other": complete("Other", template("Base"))})
         review = self.query("mod-users Base")
@@ -217,9 +238,9 @@ class ModTests(unittest.TestCase):
         self.assertEqual(result, self.query("find Game/A --all-mods"))
         self.assertIn("Single", result["excludedStale"])
         self.assertEqual(result["mods"], ["Fresh"])
-        with self.assertRaisesRegex(ValueError, "Stale mod"):
+        with self.assertRaisesRegex(ValueError, "Stale mod Single"):
             self.query("find Game/A --mod Single")
-        self.index("Single", {"B": complete("B")})
+        (self.folder / "Single-0.ucas").write_bytes(b"new")
         self.assertEqual(self.query("find Game/A --mod Single")["total"], 0)
         self.assertEqual(self.query("find Game/B --mod Single")["total"], 2)
 
@@ -243,8 +264,8 @@ class ModTests(unittest.TestCase):
             exports = {0: template("Base")} if name == "/Game/Entry" else {0: {}}
             return PackageInspection(name, 1, {} if name == "/Game/Base" else exports, (), 0)
 
-        with patch.object(editor, "open_project", read):
-            catalog.index_project(cli.arguments(["index-project", "--all"]))
+        self.enterContext(patch.object(editor, "open_project", read))
+        self.assertEqual(self.query("find Entry --project Local")["total"], 2)
         self.assertEqual(self.query("projects")["projects"][0]["stubs"], ["/Game/Base"])
         self.assertEqual(self.query("find Entry --mod Local")["total"], 0)
         r = self.query("path /Extras/Entry Base --project Local")
@@ -254,9 +275,8 @@ class ModTests(unittest.TestCase):
         self.assertEqual(self.query("project-diff Local")["cookedOnly"], ["/Game/Other"])
         self.assertEqual(execute(dict(op="project-diff", project="Local")), self.query("project-diff Local"))
         (root / "Content/UnsavedToGit.uasset").touch()
-        self.assertTrue(self.query("projects")["projects"][0]["stale"])
-        with self.assertRaisesRegex(ValueError, "Stale project"):
-            self.query("find Entry --project Local")
+        self.assertEqual(self.query("projects")["projects"][0]["saved"], 4)
+        self.assertEqual(self.query("find UnsavedToGit --project Local")["total"], 1)
 
     def test_imported_parent_preserves_named_class_and_skips_native_and_local_indices(self):
         parents = [dict(ObjectName="BlueprintGeneratedClass'Parent_C'", ObjectPath=path)

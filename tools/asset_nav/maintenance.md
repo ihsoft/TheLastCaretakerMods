@@ -9,6 +9,7 @@
 | Command line, JSON output and exit codes | [cli.py](cli.py) |
 | Query definitions, typed input and discovery | [operations.py](operations.py) |
 | Shared query execution and snapshot selection | [queries.py](queries.py) |
+| On-demand refresh, writer coordination and input rechecks | [refresh.py](refresh.py) |
 | Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
@@ -57,7 +58,10 @@ ID or a list. Members of the same `exclusiveGroup` are alternatives.
 and `excludedStale` as for CLI results. Each call closes its own database
 connections. Invalid requests raise `ValueError`. Source checks, I/O and
 database errors propagate to the caller. The caller owns error presentation.
-The query API requires an explicit `op` and excludes `build`, `index-mod` and
+Installed queries use the same [automatic refresh](catalog.md#automatic-refresh)
+as the CLI. Pass `execute(request, progress=callback)` to receive progress
+strings during refresh. The default is silent. Only the CLI sends progress
+to stderr. The API requires an explicit `op` and excludes `build`, `index-mod` and
 `index-project`. The `view` operation writes the usual temporary HTML file.
 
 ## Validation

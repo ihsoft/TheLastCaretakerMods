@@ -5,7 +5,7 @@ import json
 import sqlite3
 import sys
 
-from .catalog import build, index_mod, index_project
+from .catalog import build, index_mod, index_project, stderr
 from .operations import OPERATIONS, positive
 from .queries import query
 
@@ -83,7 +83,7 @@ def main():
         elif args.action == "index-project":
             result = index_project(args)
         else:
-            result = query(args)
+            result = query(args, progress=stderr)
             if args.action != "mod-users" and getattr(args, "all_mods", False) and result.get("excludedStale"):
                 print("AssetNav: excluding stale snapshots " + ", ".join(result["excludedStale"]), file=sys.stderr)
     except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:

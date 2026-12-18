@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from tools.unreal_coordination import try_lock
+from tools.file_lock import mutex, try_lock
 from tools.voyage_tools.paths import REPO
 from .native import _stamp
 
@@ -66,26 +66,33 @@ def publish(folder, name, containers, stock, scan):
     return dict(source=source, database=str(active), **report)
 
 
-@contextmanager
-def replacement(folder, name):
-    """Share publication discipline between cooked and editor snapshots."""
+def writer(folder, name, *, wait=False):
+    """Serialize the input recheck and publication for one snapshot."""
     key = _key(name)
     folder.mkdir(exist_ok=True, parents=True)
-    lock = try_lock(folder / f"mod-{key}.lock")
+    path = folder / f"mod-{key}.lock"
+    if wait:
+        return mutex(path)
+    lock = try_lock(path)
     if lock is None:
         raise RuntimeError(f"Mod index already in use: {name}")
-    active = folder / f"mod-{key}.sqlite"
+    return lock
+
+
+@contextmanager
+def replacement(folder, name):
+    """Publish a checked snapshot under the caller's writer lock."""
+    active = folder / f"mod-{_key(name)}.sqlite"
     candidate = active.with_suffix(".tmp")
-    with lock:
-        try:
-            candidate.unlink(missing_ok=True)
-            with closing(sqlite3.connect(candidate)) as db:
-                yield db, active
-                if db.execute("SELECT 1 FROM packages WHERE name IS NULL OR indexed=0").fetchone():
-                    raise ValueError("Incomplete mod package identity. Keeping the previous snapshot.")
-            candidate.replace(active)
-        finally:
-            candidate.unlink(missing_ok=True)
+    try:
+        candidate.unlink(missing_ok=True)
+        with closing(sqlite3.connect(candidate)) as db:
+            yield db, active
+            if db.execute("SELECT 1 FROM packages WHERE name IS NULL OR indexed=0").fetchone():
+                raise ValueError("Incomplete mod package identity. Keeping the previous snapshot.")
+        candidate.replace(active)
+    finally:
+        candidate.unlink(missing_ok=True)
 
 
 @dataclass
@@ -94,6 +101,7 @@ class Snapshot:
     db: sqlite3.Connection
     packages: dict
     info: dict
+    available: bool = True
 
 
 def open_snapshots(stack, folder, names, stock, *, inventory=False):
@@ -115,23 +123,27 @@ def open_snapshots(stack, folder, names, stock, *, inventory=False):
         db.execute("BEGIN")
         source = json.loads(db.execute("SELECT identity FROM source").fetchone()[0])
         name = source.pop("mod")
+        if _key(name) != path.stem[4:]:
+            raise ValueError(f"Mod identity does not match snapshot {path}")
         containers = source.pop("modContainers")
         files = source.pop("files")
         reason = None
-        if source != stock:
-            reason = "different stock source or schema"
-        else:
-            try:
-                if files != _inputs([Path(p) for p in containers], stock):
-                    reason = "container files or mapping changed"
-            except OSError as exc:
-                reason = str(exc)
+        available = True
+        try:
+            current = _inputs([Path(p) for p in containers], stock)
+            if source != stock:
+                reason = "different stock source or schema"
+            elif files != current:
+                reason = "container files or mapping changed"
+        except OSError as exc:
+            reason = str(exc)
+            available = False
         if reason and not inventory:
             raise ValueError(f"Stale mod {name}: {reason}. Reindex it or select other mods.")
         packages = dict(db.execute("SELECT name,status FROM packages"))
         info = dict(name=name, containers=containers, stale=reason, packages=len(packages),
                     coverage=dict(db.execute("SELECT status,count(*) FROM packages GROUP BY status")))
-        snapshots.append(Snapshot(name, db, packages, info))
+        snapshots.append(Snapshot(name, db, packages, info, available))
     return snapshots
 
 

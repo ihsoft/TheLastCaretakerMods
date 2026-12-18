@@ -5,22 +5,22 @@
 ## Compare Steam builds
 
 Keep the last known stock catalog until the update review is complete.
-After updating the game and selecting its reviewed mapping, build the new
-catalog. Use the previous Steam build ID as the baseline. For example,
-with a retained `27024100` baseline, run from the repository root:
+After updating the game and selecting its reviewed mapping, use the previous
+Steam build ID as the baseline. With a retained `27024100` baseline, run
+these commands from the repository root.
 
 ```powershell
-python -m tools.asset_nav build
 python -m tools.asset_nav compare 27024100
 python -m tools.asset_nav compare 27024100 --package BP_VoyageTaskListWidget --depth 2
 ```
 
-With one ID, AssetNav checks the target against the installed game.
+With one ID, AssetNav refreshes the installed target and its registered
+cooked snapshots as needed before opening the comparison.
 With two IDs, `compare <before> <after>` reads both retained catalogs
 offline. Equal IDs provide a self-check. `--run` selects a temporary
 **target** only. Both inputs must have schema 7, 8 or 9, matching
 embedded build IDs and no pending packages. Comparison opens read-only
-transactions and never upgrades or rebuilds either input. A missing
+transactions. Explicit historical inputs stay unchanged. A missing
 baseline leaves the historical comparison unavailable.
 Comparison uses the shared operation data. It excludes entry routing,
 receiver metadata, function signatures and raw bytecode operands.

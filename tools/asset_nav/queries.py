@@ -4,7 +4,7 @@ from contextlib import closing, ExitStack
 import sqlite3
 
 from . import access as asset_access, catalog, compare as asset_compare, graph, interprocedural
-from . import logic, mods, native, operands, overlay, projects, properties, schemas
+from . import logic, mods, native, operands, overlay, projects, properties, refresh, schemas
 from .operations import parse_request
 from tools.voyage_tools import Game
 
@@ -12,18 +12,20 @@ from tools.voyage_tools import Game
 PROPERTY_ACTIONS = ("objects", "props", "get", "search")
 
 
-def execute(request):
+def execute(request, *, progress=None):
     """Run one structured AssetNav query. Argument errors raise ValueError."""
-    return query(parse_request(request))
+    return query(parse_request(request), progress=progress)
 
 
-def compare(args):
+def compare(args, *, progress=None):
     game = Game.open() if args.after is None else None
     after = args.after or game.steam_build_id
     if args.action == "schema-diff" and not args.users:
         if args.run:
             raise ValueError("--run selects a catalog and requires --users for schema-diff")
         return _schema_diff(args, after)
+    if game and args.run is None:
+        refresh.stock(game, catalog.location(after, None), progress)
     with ExitStack() as stack:
         def open_catalog(build_id, run=None):
             path = catalog.location(build_id, run) / "catalog.sqlite"
@@ -39,8 +41,9 @@ def compare(args):
             catalog.check_source(current.db, game)
         if args.action == "schema-diff":
             return _schema_diff(args, after, (previous, current))
-        snapshots = mods.open_snapshots(stack, catalog.location(after, args.run) / "mods", None,
-                                        current.source, inventory=True)
+        snapshots, _ = refresh.snapshots(stack, catalog.location(after, args.run) / "mods", None,
+                                         current.source, game if args.run is None else None, progress,
+                                         inventory=True)
         return asset_compare.compare(previous, current, catalog.REPO / "mods", args, snapshots)
 
 
@@ -56,35 +59,39 @@ def _schema_diff(args, after, catalogs=()):
     return result
 
 
-def query(args):
+def query(args, *, progress=None):
     if args.action in ("compare", "schema-diff"):
-        return compare(args)
+        return compare(args, progress=progress)
     game = Game.open()
     index = catalog.location(game.steam_build_id, args.run) / "catalog.sqlite"
+    if args.run is None:
+        refresh.stock(game, index.parent, progress)
     if not index.is_file():
         raise ValueError(f"Missing graph {index}. Build it with python -m tools.asset_nav")
     with ExitStack() as stack:
         db = stack.enter_context(closing(sqlite3.connect(index.as_uri() + "?mode=ro", uri=True)))
         db.execute("BEGIN")
         source = catalog.check_source(db, game)
+        installed = game if args.run is None else None
         if args.action in ("projects", "project-users", "project-diff") or getattr(args, "project", None):
-            selected, missing = projects.open_snapshots(
-                stack, index.parent / "projects", args.project, source,
+            selected, missing = refresh.snapshots(
+                stack, index.parent / "projects", args.project, source, installed, progress, project=True,
                 inventory=args.action in ("projects", "project-users") and not args.project)
             if args.action == "projects":
                 result = mods.review(db, selected, project=True)
             elif args.action == "project-users":
                 result = mods.consumers(db, selected, args.names[0], args.depth, project=True)
             elif args.action == "project-diff":
-                cooked, = mods.open_snapshots(stack, index.parent / "mods",
-                                              [args.cooked or selected[0].name], source)
+                (cooked,), _ = refresh.snapshots(stack, index.parent / "mods", [args.cooked or selected[0].name],
+                                                 source, installed, progress)
                 result = projects.compare(selected[0], cooked)
             else:
                 return _combined(db, args, game, source, selected, project=True)
             return dict(action=args.action, steamBuildId=game.steam_build_id, missing=missing, **result)
         if args.action in ("mods", "mod-users") or args.mod or args.all_mods:
             inventory = args.action == "mods" or args.all_mods or (args.action == "mod-users" and not args.mod)
-            selected = mods.open_snapshots(stack, index.parent / "mods", args.mod, source, inventory=inventory)
+            selected, _ = refresh.snapshots(stack, index.parent / "mods", args.mod, source,
+                                            installed, progress, inventory=inventory)
             if args.action in ("mods", "mod-users"):
                 result = (mods.review(db, selected) if args.action == "mods" else
                           mods.consumers(db, selected, args.names[0], args.depth))

@@ -20,6 +20,14 @@ SCHEMA = 9
 UPGRADABLE = (3, 4, 5, 6, 7, 8)
 
 
+class StaleSource(ValueError):
+    pass
+
+
+def stderr(message):
+    print(message, file=sys.stderr, flush=True)
+
+
 def identity(reader):
     source = dict(schema=SCHEMA, steamBuildId=reader.steam_build_id, engine="UE5.8",
                   mapping=str(reader.mapping.relative_to(REPO)), cueCommit=reader.cue_commit,
@@ -38,10 +46,10 @@ def check_source(db, game):
     current = identity(stock_source(game))
     changes = sorted(k for k in current.keys() | saved.keys() if current.get(k) != saved.get(k))
     if changes == ["schema"] and saved.get("schema") in UPGRADABLE:
-        raise ValueError("Run python -m tools.asset_nav build to upgrade the catalog or use focused inspection.")
+        raise StaleSource("Run python -m tools.asset_nav build to upgrade the catalog or use focused inspection.")
     if changes:
-        raise ValueError(f"Stale catalog ({', '.join(changes)}). Run python -m tools.asset_nav build "
-                         "--rebuild or continue with focused inspection.")
+        raise StaleSource(f"Stale catalog ({', '.join(changes)}). Run python -m tools.asset_nav build "
+                          "--rebuild or continue with focused inspection.")
     native.check_mapping(db, current)
     return saved
 
@@ -102,7 +110,7 @@ def inspect_package(db, reader, key, path):
     return row, issues, refs
 
 
-def scan(db, reader, limit=None, retry=False):
+def scan(db, reader, limit=None, retry=False, *, progress=stderr):
     # Unvisited packages first, then rotate retries even across bounded runs.
     paths = db.execute("""SELECT id,path,status FROM packages
                           WHERE indexed=0 OR status='pending' OR (? AND status IN ('failed','partial'))
@@ -128,9 +136,9 @@ def scan(db, reader, limit=None, retry=False):
                 db.executemany("INSERT INTO refs VALUES (?,?,?,?,?,?)", ((key, *r) for r in refs))
         mem = proc.memory_info()
         peak = max(peak, getattr(mem, "peak_wset", mem.rss))
-        if monotonic() - last >= 10:
-            print(f"{start + len(batch)}/{len(paths)} this run, RSS {mem.rss // 1048576} MiB, "
-                  f"peak {peak // 1048576} MiB", file=sys.stderr, flush=True)
+        if progress and monotonic() - last >= 10:
+            progress(f"{start + len(batch)}/{len(paths)} this run, RSS {mem.rss // 1048576} MiB, "
+                     f"peak {peak // 1048576} MiB")
             last = monotonic()
     if paths or not db.execute("SELECT 1 FROM bases LIMIT 1").fetchone():
         properties.resolve(db)
@@ -185,7 +193,7 @@ def _validate_replacement(db, report):
         raise ValueError("SQLite integrity check failed. Keeping the previous catalog.")
 
 
-def build_catalog(game, folder, limit, retry, *, rebuild=False):
+def build_catalog(game, folder, limit, retry, *, rebuild=False, progress=stderr):
     started = monotonic()
     active = folder / "catalog.sqlite"
     candidate = folder / "rebuild.sqlite"
@@ -197,15 +205,24 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
     replacing = rebuild or candidate.exists()
     index = candidate if replacing else active
     report_file = folder / ("rebuild.json" if replacing else "report.json")
-    print(f"AssetNav: {index}", file=sys.stderr, flush=True)
+    if progress:
+        progress(f"AssetNav: {index}")
+    mapping = native._stamp(stock_source(game).mapping)
     with game.open_assets() as reader, closing(sqlite3.connect(index)) as db:
         db.execute("PRAGMA cache_size=-98304")
         source = identity(reader)
         upgraded = prepare(db, source, reader.inventory())
+        # An interrupted scan has no reflection report yet. Record the USMAP
+        # before committing any packages so a later run can verify its batches.
+        with db:
+            db.execute("CREATE TABLE IF NOT EXISTS scan_input(mapping TEXT, finished INTEGER)")
+            db.execute("DELETE FROM scan_input")
+            db.execute("INSERT INTO scan_input VALUES (?,0)", (json.dumps(mapping),))
+        native.check_mapping(db, source)
         if upgraded or db.execute("SELECT 1 FROM packages WHERE indexed=0 OR "
                                   "(? AND status IN ('failed','partial')) LIMIT 1", (retry,)).fetchone():
             report_file.unlink(missing_ok=True)
-        processed, peak = scan(db, reader, limit, retry)
+        processed, peak = scan(db, reader, limit, retry, progress=progress)
         report = summary(db)
         if not report["properties"]["pending"]:
             report["reflection"], refreshed = native.index(db, game, source)
@@ -216,6 +233,9 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False):
         if replacing:
             _validate_replacement(db, report)
         check_source(db, Game.open())
+        if report["state"] != "incomplete":
+            with db:
+                db.execute("UPDATE scan_input SET finished=1")
     publish = replacing and report["state"] != "incomplete"
     if publish:
         # No reader ever has to open a half-built replacement. If the OS
@@ -239,7 +259,11 @@ def index_mod(args):
     game = Game.open()
     folder = location(game.steam_build_id, args.run) / "mods"
     stock = identity(stock_source(game))
+    with mods.writer(folder, args.name):
+        return publish_mod(game, folder, stock, args.name, args.containers, stderr)
 
+
+def publish_mod(game, folder, stock, name, containers, progress):
     def collect(db, paths, source):
         with ExitStack() as stack:
             readers = mods.ModReader()
@@ -249,14 +273,31 @@ def index_mod(args):
                     raise ValueError(f"Reader changed while opening {path}")
                 readers.add(reader)
             prepare(db, source, readers.inventory())
-            scan(db, readers)
+            scan(db, readers, progress=progress)
         report = summary(db)
         _validate_replacement(db, report)
         if stock != identity(stock_source(Game.open())):
             raise ValueError("Stock source changed while indexing the mod")
         return report
 
-    return mods.publish(folder, args.name, args.containers, stock, collect)
+    return mods.publish(folder, name, containers, stock, collect)
+
+
+def publish_project(game, folder, stock, project, progress):
+    def collect(db, project, assets, source):
+        prepare(db, source, set(assets))
+        with editor.open_project(project, assets, source["cueCommit"], game=game,
+                                 parents=source["cookedParents"]) as reader:
+            scan(db, reader, progress=progress)
+            reader.finish(db)
+        report = summary(db)
+        if report["total"]:
+            _validate_replacement(db, report)
+        if identity(stock_source(Game.open())) != stock:
+            raise ValueError("Stock source changed during project inspection")
+        return report, reader.stubs
+
+    return projects.publish(folder, project, stock, collect)
 
 
 def index_project(args):
@@ -270,23 +311,11 @@ def index_project(args):
             raise ValueError(f"No Project directory for {args.name}")
         available = {key: available[key]}
 
-    def collect(db, project, assets, source):
-        prepare(db, source, set(assets))
-        with editor.open_project(project, assets, source["cueCommit"], game=game,
-                                 parents=source["cookedParents"]) as reader:
-            scan(db, reader)
-            reader.finish(db)
-        report = summary(db)
-        if report["total"]:
-            _validate_replacement(db, report)
-        if identity(stock_source(Game.open())) != stock:
-            raise ValueError("Stock source changed during project inspection")
-        return report, reader.stubs
-
     reports, failed = [], {}
     for project in available.values():
         try:
-            reports.append(projects.publish(folder, project, stock, collect))
+            with mods.writer(folder, project.parent.name):
+                reports.append(publish_project(game, folder, stock, project, stderr))
         except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
             if args.name:
                 raise

@@ -6,6 +6,11 @@ arguments and append `--help` for options. **Omitting the command starts a build
 Asset queries default to the installed game's stock assets. Use a full virtual package
 path if a short name is ambiguous. Open a linked example only as needed.
 
+Run the query directly. [Automatic refresh](catalog.md#automatic-refresh) prepares
+the installed catalog and requested snapshots. The first request can take several
+minutes. Concurrent requests wait for the same work. Register cooked containers
+once per Steam build. Named `--run` catalogs and explicit historical inputs stay manual.
+
 Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
 and relevant code. No rebuild is required for research. Verify runtime behavior separately.
@@ -18,7 +23,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | Question | Query | Example |
 | --- | --- | --- |
 | Which source projects need indexing? | `projects` lists missing and stale snapshots, marked stubs and overlapping paths | [Coverage](examples/projects.md#coverage-and-stubs) |
-| How do I read saved assets before a build? | `index-project ID` or `index-project --all`, then append `--project ID` to queries | [Index a project](examples/projects.md#index-a-project) |
+| How do I read saved assets before a build? | Append `--project ID` to a query. AssetNav indexes saved files on demand | [Index a project](examples/projects.md#index-a-project) |
 | Was a relocated parent taken from another game build? | Check `cookedParents` and `versionMismatch` in `projects` or `index-project ID` | [Cooked parents](examples/projects.md#relocated-cooked-parents) |
 | Who references this package in source? | `project-users PACKAGE --depth 2` or repeat `--project ID` to trace selected projects together | [Source dependencies](examples/projects.md#follow-source-dependencies) |
 | Did a path ship in this build? | `project-diff ID [COOKED_ID]` compares virtual package names with a cooked snapshot | [Inventory comparison](examples/projects.md#compare-package-inventories) |
@@ -29,7 +34,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | --- | --- | --- |
 | Which mod builds are indexed, stale or in conflict? | `mods` lists containers, stock overrides, duplicate providers and direct cross-mod references | [Review](examples/mods.md#review-providers) |
 | Which mods might use a package? | `mod-users PACKAGE --depth 2` searches across indexed providers, including conflicting ones | [Consumers](examples/mods.md#review-providers) |
-| How do I refresh a mod? | `index-mod ID FILE.utoc` with all its cooked containers in one invocation | [Index a build](examples/mods.md#index-a-build) |
+| How do I register a mod or change its paths? | `index-mod ID FILE.utoc` with all its cooked containers in one invocation | [Index a build](examples/mods.md#index-a-build) |
 | How do I trace from mod to game? | Append `--mod ID` (repeatable) or `--all-mods` to an asset, Blueprint, reflection or view query | [Combined queries](examples/mods.md#query-a-selection) |
 
 ## Assets and instances
@@ -78,7 +83,7 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | Did a class or struct change slots, types or parents? | `schema-diff BEFORE [AFTER] --type NAME` uses reviewed USMAPs without catalogs. Omit `--type` for all changes | [Layouts](examples/updates.md#compare-usmap-layouts) |
 | Which stock exports may use a schema? | Add `--users` to `schema-diff` with retained catalogs for both Steam builds | [Export paths](examples/updates.md#trace-schema-changes-to-exports) |
 
-- Use [`build`](catalog.md#stock-package-catalog) to create or resume a catalog.
+- Use [`build`](catalog.md#stock-package-catalog) for manual maintenance and temporary runs.
   Check [coverage](catalog.md#read-coverage-and-diagnostics) and [native diagnostics](catalog.md#build-native-evidence)
   before retrying or [replacing it](catalog.md#replace-a-catalog).
 - For direct [Python queries](maintenance.md#python-queries), use `describe()` and `execute(request)`.

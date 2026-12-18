@@ -10,10 +10,8 @@ starting Unreal Editor, building a mod or installing it. It uses the installed
 game and the matching reader. Combined queries use the [stock catalog](../catalog.md).
 
 ```powershell
-python -m tools.asset_nav index-project --all
-python -m tools.asset_nav projects
-python -m tools.asset_nav index-project HelloMacro
 python -m tools.asset_nav functions BP_HelloWorld --project HelloMacro
+python -m tools.asset_nav projects
 ```
 
 The ID is the directory name under `mods/`. The scan covers saved `.uasset`
@@ -26,9 +24,10 @@ without saved content have no packages to follow.
 Each index lives in `artifacts/asset-nav/steam-<build>/projects/` separately
 from [cooked mods](mods.md). A single-project refresh replaces only its own
 database. For temporary work, use the same `--run` as the stock catalog.
-After saving changes, rerun `index-project ID`. Inventory, size and modification
+Queries refresh saved files automatically. Inventory, size and modification
 time checks detect added, removed and edited files, but can miss replacements
-with preserved metadata. Reindex after known edits.
+with preserved metadata. To force a fresh scan, run `index-project ID` or
+`index-project --all`. Use these commands to maintain named runs too.
 
 ## Relocated cooked parents
 
