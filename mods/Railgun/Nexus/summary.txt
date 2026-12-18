@@ -1,0 +1,1 @@
+Adds a buildable railgun turret with manual controls and a six-round magazine.

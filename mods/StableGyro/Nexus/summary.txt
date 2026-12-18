@@ -1,0 +1,1 @@
+Hold altitude, hover with less drift and carry cargo on four cables. BetterGyro also adds a compass, a minimap, full map access and heat from the running engine.

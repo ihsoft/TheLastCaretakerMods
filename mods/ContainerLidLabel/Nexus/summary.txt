@@ -1,0 +1,1 @@
+Identify storage containers from above by the names and item icons on their lids. Set a separate weight limit for each container size.

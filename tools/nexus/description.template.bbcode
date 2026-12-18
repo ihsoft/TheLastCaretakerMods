@@ -1,0 +1,67 @@
+{{Write summary.txt separately. Use one or two plain-text sentences, up to 350 characters.}}
+{{For description.bbcode, replace all placeholders and remove unused sections and alternatives.}}
+{{Keep the default body font and color. Highlight only the key words and use the lowest level that fits. A required step can be routine.}}
+{{1. Bold for slight emphasis, such as a key or file name.}}
+{{2. Yellow (#FFFF00) for special attention, such as recommending Vortex or removing a leftover catalogue folder.}}
+{{3. Bold yellow for very important but noncritical instructions.}}
+{{4. Red (#FF5555) for critical requirements, such as installing a required .uplugin file.}}
+{{5. Bold red for steps players must never skip, such as dismantling affected vehicles before disabling a mod.}}
+
+[size=4][b]Features[/b][/size]
+{{Lead with what the player can do or see. Use a short paragraph or one list item per distinct benefit.}}
+{{Mention existing saves here if the difference matters. Skip implementation details and repeated summaries.}}
+
+[size=4][b]How to use[/b][/size]
+{{Optional. Explain how to unlock or activate the feature. Give default keys and action names where useful.}}
+
+[size=4][b]Configuration[/b][/size]
+{{For mods with an INI, name the file, what it controls and when changes take effect. Give the exact required path under Installation.}}
+
+[size=4][b]Requirements[/b][/size]
+{{Keep one variant. Link every dependency by name each time it appears.}}
+None.
+[url=https://www.nexusmods.com/thelastcaretaker/mods/77?tab=files]DML — DmgModLoader[/url] v0.6 or later (UE 5.8).
+
+[size=4][b]Installation[/b][/size]
+{{Optional. Put prerequisites that apply to both methods here.}}
+
+[color=#FFFF00]Vortex (recommended)[/color]
+Install and enable the mod in Vortex.
+
+[b]Manual installation[/b]
+{{Keep one variant. Check the ZIP contents and final paths against the release manifest. Include a bundled INI where applicable.}}
+
+Copy all three files into [b]Voyage\Content\Paks[/b] in your game folder.
+
+Copy the .pak, .ucas, .utoc and .ini files into [b]Voyage\Content\Paks[/b] in your game folder. Skip the Vortex JSON file.
+
+Copy the three files from the archive's [b]LogicMods[/b] folder into [b]Voyage\Content\Paks\LogicMods[/b] or one of its subfolders.
+
+{{For a LogicMods package with an INI and a top-level Voyage folder, use this variant and the required INI block below.}}
+Extract the entire ZIP into the game folder containing [b]Voyage.exe[/b]. Merge the [b]Voyage[/b] folders. Keep the .pak, .ucas and .utoc files together in [b]Voyage\Content\Paks\LogicMods[/b] or one of its subfolders.
+
+Extract the entire ZIP into the game folder containing [b]Voyage.exe[/b]. Merge the [b]Voyage[/b] folders and keep the folder structure intact.
+
+{{Required for every mod with an INI, regardless of install method. Use the INI's exact installRelativePath from the release manifest, including LogicMods when present.}}
+[b]Required INI location[/b]
+Leave the INI at the exact path below, even if you move the other files. The mod ignores it anywhere else.
+[code]{{ExactIniPath}}[/code]
+
+{{For a required catalogue, include the next two lines. Use its actual folder and filename.}}
+[color=#FF5555]The .uplugin file is required.[/color]
+[code]Voyage\Mods\{{Catalogue}}\{{Catalogue}}.uplugin[/code]
+
+[size=4][b]Uninstallation[/b][/size]
+{{Optional. Include only save precautions or special cleanup. Put actions required before removal first.}}
+
+{{For a catalogue plugin, always include folder removal as a required step. Highlight the action in yellow.}}
+You must also [color=#FFFF00]delete the entire catalogue folder[/color], including its .uplugin file.
+[b]Voyage\Mods\{{Catalogue}}[/b]
+
+[size=4][b]Compatibility[/b][/size]
+{{Optional. Include concrete limits, known conflicts or upgrade steps that affect players.}}
+
+[size=4][b]Resources[/b][/size]
+[url=https://discord.com/channels/1440464432256913471/1440467049385169066]TLC modding Discord channel[/url] — ping Igor
+[url=https://discord.gg/wQnZZ4NvJ8]Join the TLC modding server[/url]
+[url=https://github.com/ihsoft/TheLastCaretakerMods/tree/master/mods/{{ModFolder}}]Source code[/url]

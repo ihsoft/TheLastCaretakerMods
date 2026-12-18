@@ -1,0 +1,1 @@
+See your boat's total diesel and electricity reserves on the HUD, including extra tanks and batteries.

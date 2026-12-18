@@ -1,0 +1,1 @@
+Add two actions to the macro editor. Fill Tasks gathers missing materials from nearby storage. Harvest Pears picks ripe pears within 20 metres.

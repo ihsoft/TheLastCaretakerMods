@@ -1,0 +1,1 @@
+Fine-tune the DonkLift-320's throttle and steering with the keyboard. Release the keys to hold your settings, or reset either control with a single key.
