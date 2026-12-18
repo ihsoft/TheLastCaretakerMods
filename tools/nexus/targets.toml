@@ -18,7 +18,7 @@ files = { 8 = "8631537" }
 [mods.ContainerLidLabel]
 dependencies = ["DML"]
 page = 250
-files = { 7 = "8502381" }
+files = { 8 = "8631561" }
 
 [mods.DonkLiftKeyboardControl]
 dependencies = []
