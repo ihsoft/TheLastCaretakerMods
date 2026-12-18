@@ -2,7 +2,7 @@
 
 ## New mod skeleton
 
-Use [`New-ModSkeleton.ps1`](New-ModSkeleton.ps1) after choosing a mod directory
+Use [the Python skeleton generator](voyage_tools/skeleton.py) after choosing a mod directory
 name and one-sentence goal. It creates only `AGENTS.md`, `ARCHITECTURE.md`,
 `README.md`, `CHANGELOG.md`, and `version.txt` (`0`) under a new
 `mods/<Mod>/` directory.
@@ -16,15 +16,16 @@ For an implemented mod's folders and command conventions, use the
 The skeleton generator does not scaffold a project or build/test/install scripts.
 
 ```powershell
-python -B tools/run_powershell.py tools/New-ModSkeleton.ps1 `
-  -Name BlueLargeContainers `
-  -Summary 'Make all large containers blue.'
+python -B -m tools.voyage_tools new-mod BlueLargeContainers `
+  --summary 'Make all large containers blue.'
 ```
 
-`Name` must be 1-64 ASCII letters or digits, starting with a letter; Windows
-device names are excluded. `Summary` is one line of 3-240 characters.
+The mod name must be 1-64 ASCII letters or digits, starting with a letter; Windows
+device names are excluded. `--summary` is one line of 3-240 characters.
 The changelog starts with an empty `Next` section; fill it with player-facing
 changes before publication and never include it in the Vortex ZIP.
+
+Use `create_mod(name, summary)` from `tools.voyage_tools` for programmatic creation.
 
 ## Shared mod pipeline
 
@@ -88,7 +89,7 @@ root and `--output` for a fresh evidence directory under `Tmp/BlueprintText/`.
 ## Runtime INI preparation
 
 When changing a settings schema or its canonical INI, run
-[`Validate-VoyageModSettings.ps1`](Validate-VoyageModSettings.ps1). It validates
+[the settings validator](voyage_tools/settings.py). It validates
 case-sensitive keys, number/boolean/quoted-string values, schema fallbacks,
 optional inclusive ranges, final storage, and duplicate-free repository INI.
 It returns `status: passed`, the setting count and the two input paths, and writes
@@ -97,9 +98,9 @@ rerun. For Python release builds, supplying `ini_schema` also validates the
 bytes selected for packaging. See the [release build guide](release-build.md).
 
 ```powershell
-python -B tools/run_powershell.py tools/Validate-VoyageModSettings.ps1 `
-    -SchemaPath './mods/MyMod/Settings/MyMod.settings.json' `
-    -DefaultIniPath './mods/MyMod/Assets/MyMod.ini'
+python -B -m tools.voyage_tools validate-settings `
+    --schema './mods/MyMod/Settings/MyMod.settings.json' `
+    --ini './mods/MyMod/Assets/MyMod.ini'
 ```
 
 The [BPT INI library](BlueprintText/Library/IniFileParser/integration.md) supplies the
@@ -108,9 +109,24 @@ values. This preparation path generates no header or graph and needs no separate
 mod adapter. It writes no game files and requires no installed game or
 tool-version precheck.
 
-Tools that consume normalized setting records can import
-[VoyageModSettings.psm1](BlueprintText/Library/IniFileParser/VoyageModSettings.psm1) and use
-`Read-VoyageModSettingsSchema`, the same implementation as the public validator.
+Use the same API for validation and for reading typed settings.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import read_settings
+
+mod = Path("mods/ContainerLidLabel")
+entries = read_settings(mod / "Settings/ContainerLidLabel.settings.json",
+                        mod / "Assets/ContainerLidLabel.ini")
+for entry in entries:
+    print(entry.key, entry.default, entry.value)
+```
+
+Each `Setting` separates the schema fallback (`default`), decoded shipped value
+(`value`) and INI token (`raw`). `validate_settings(schema, ini)` returns the
+compact CLI report. Both accept `content=` for the exact bytes selected for
+packaging. Groups in the schema share the flat key space. Sectioned INIs
+without a flat schema remain complete project-owned files.
 
 A minimal numeric schema entry is:
 

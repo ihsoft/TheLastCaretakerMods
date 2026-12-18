@@ -4,12 +4,15 @@ import io
 import json
 import stat
 import subprocess
+import sys
 import zipfile
 from pathlib import Path
 
 from blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
 
 REPO = HERE.parents[1]
+sys.path.insert(0, str(REPO))
+from tools.UnrealEditorSupport.prepare import selected_engine
 
 
 def blueprint_records(assets, exports):
@@ -81,7 +84,8 @@ def snapshot(commit, project_relative, root):
     return project
 
 
-def review(root, project_relative, before, after, assets, kind, engine):
+def review(root, project_relative, before, after, assets, kind, engine=None):
+    engine = selected_engine(engine)
     root = inside(OWNER, Path(root).resolve())
     if root.exists():
         raise ValueError('Git review requires a new output directory')
@@ -140,7 +144,7 @@ def main():
     parser.add_argument('--after', default='HEAD')
     parser.add_argument('--asset', action='append', required=True)
     parser.add_argument('--kind', choices=('Blueprint', 'DataAsset'), default='Blueprint')
-    parser.add_argument('--engine', default='P:/UnrealEngine/UE_5.8')
+    parser.add_argument('--engine', type=Path)
     args = parser.parse_args()
     if len(set(args.asset)) != len(args.asset):
         raise ValueError('Select unique asset packages')

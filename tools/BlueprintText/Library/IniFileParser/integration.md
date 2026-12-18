@@ -196,10 +196,10 @@ Threshold = 20
 
 ## Validation and maintenance
 
-For changes to the flat schema validator, run its PowerShell tests from the repository root:
+For changes to the flat schema validator, run its Python tests from the repository root:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Library/IniFileParser/Test-VoyageModSettings.ps1
+python -B -m unittest tools.voyage_tools.tests.test_settings tools.voyage_tools.tests.test_dml
 ```
 
 For changes to the flat Blueprint parser, run its editor integration test in a fresh output directory:

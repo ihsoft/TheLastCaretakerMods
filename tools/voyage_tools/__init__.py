@@ -16,9 +16,13 @@ from .release import Candidate
 from .stock_build import StockBuild, StockMod
 from .installation import InstallOptions, ValidatedRelease
 from .toolchain import prepare_tools
+from .settings import Setting, read_settings, validate_settings
+from .skeleton import create_mod
+from .status import installation_status
 from . import cli
 
-__all__ = ["BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
+__all__ = ["Setting", "read_settings", "validate_settings", "create_mod", "installation_status",
+           "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
            "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
            "MeshRecipeContext", "MeshSource", "prepare_tools", "CookedPackage", "read_cooked"]

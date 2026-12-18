@@ -21,7 +21,7 @@ def process_api():
     return psutil
 
 
-def running_processes(*names):
+def running_processes(*names, include_executable=False):
     psutil = process_api()
     wanted = {name.casefold() for name in names}
     if sys.platform == "linux":
@@ -38,7 +38,19 @@ def running_processes(*names):
         if proc.pid == os.getpid():
             found_self = True
         if name.casefold() in wanted:
-            matches.append(dict(name=name, pid=proc.pid))
+            record = dict(name=name, pid=proc.pid)
+            if include_executable:
+                try:
+                    record["executablePath"] = proc.exe()
+                except psutil.Error:
+                    record["executablePath"] = None
+            matches.append(record)
     if not found_self:
         raise RuntimeError("Could not enumerate running processes")
     return matches
+
+
+def game_processes(*, details=False):
+    """Observe the same Voyage processes for diagnostics and installation safety."""
+    return running_processes("Voyage.exe", "VoyageSteam-Win64-Shipping.exe", "Voyage", "VoyageSteam-Linux-Shipping",
+                             include_executable=details)

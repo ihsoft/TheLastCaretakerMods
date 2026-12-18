@@ -46,17 +46,29 @@ another variant replaces the same runtime INI.
 
 ## Read-only installation status
 
-```powershell
-.\tools\Get-VoyageInstallationStatus.ps1 -Summary
+```sh
+python -B -m tools.voyage_tools status --summary
+python -B -m tools.voyage_tools status --release-manifest Tmp/ScopeFix/example/output/release-manifest.json
 ```
 
-The compact result identifies the installed game build, observed game
-processes, and top-level Paks files. Rerun without `-Summary` only when those
-details are needed. `-InstallManifest <path>` checks exact installed targets
-from a completed common installation manifest. Exit zero means the snapshot
-was obtained; inspect the returned match states before drawing conclusions.
-This read-only snapshot does not replace the installer's immediate process and
-copy-integrity checks.
+The inventory covers the installed Steam build, observed processes and top-level
+Paks files. Stock classification uses filenames. Subdirectories are listed
+without scanning their contents. Omit `--summary` for individual file states.
+Use `--game-root` to select another installation.
+
+- `--release-manifest` compares all validated candidate files at their actual
+  destinations, including LogicMods, INIs and plugin descriptors. The installer's
+  validation rules apply, including `--allow-dirty-source` for dirty candidates.
+- `--install-manifest` accepts an older completed schema-1 installation record.
+  Only this format uses its recorded file digests. A Steam build mismatch is
+  reported separately from changes to installed files.
+
+In Python, use `installation_status(Game.open(), summary=True)` or call
+`ValidatedRelease.from_manifest(options).installation_status()` with the same
+`InstallOptions` used for installation. Neither operation installs files or
+requires the game to close. A successful command means the snapshot was
+obtained. Check `installation.filesMatch` for the comparison result.
+This inventory cannot establish runtime mount order or gameplay compatibility.
 
 ## Install a candidate with settings
 

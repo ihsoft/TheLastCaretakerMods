@@ -712,19 +712,20 @@ cooked output or gameplay behavior.
 
 ## Compare native asset revisions
 
-Use `Compare-BlueprintAssetRevisions.ps1` to review committed native assets
+Use `git_review.py` to review committed native assets
 without retaining JSON mirrors. It exports both Git revisions from separate
 throwaway project snapshots and renders the ordinary BPT comparison:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Compare-BlueprintAssetRevisions.ps1 `
-  -ProjectFile mods/Example/Project/Voyage.uproject `
-  -BeforeRevision HEAD~1 -AfterRevision HEAD `
-  -Asset /Game/Mods/Example/ModActor `
-  -OutputRoot Tmp/BlueprintText/example-git-review
+python -B tools/BlueprintText/git_review.py `
+  --project mods/Example/Project/Voyage.uproject `
+  --before HEAD~1 --after HEAD `
+  --asset /Game/Mods/Example/ModActor `
+  --output Tmp/BlueprintText/example-git-review
 ```
 
-Select a fresh output below `Tmp/BlueprintText/` and the matching `EngineRoot`.
+Select a fresh output below `Tmp/BlueprintText/`. Repeat `--asset` for multiple packages.
+Use `--engine` to override `paths.engine_root` in `voyage.local.toml`.
 The tool resolves the revisions, extracts each project's tracked inputs and its
 repository-owned declared native dependencies, then exports the selected saved
 assets. It never checks out a revision over the working tree. The result records
@@ -732,7 +733,7 @@ resolved revisions and the preview URL. BPT and Unreal versions still govern
 export compatibility; a missing native dependency or unsupported old asset fails
 explicitly rather than substituting current project content.
 
-Blueprint additions/removals are shown as such. Use `-Kind DataAsset` for property
+Blueprint additions/removals are shown as such. Use `--kind DataAsset` for property
 comparisons; that mode requires the asset in both revisions and the property
 inventory supported by the ordinary DataAsset comparison. Uncommitted authoring
 changes use the normal workspace's before/current Preview. These are visual

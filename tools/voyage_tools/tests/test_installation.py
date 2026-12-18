@@ -1,12 +1,13 @@
 """Installation safety and recovery without an installed game."""
 
+from hashlib import sha256
 from pathlib import Path
 import json
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import DmlMod, InstallOptions, UPluginMod, installation
+from .. import DmlMod, Game, InstallOptions, UPluginMod, ValidatedRelease, installation, installation_status
 from ..archive import Layout, publish_candidate
 from ..build import BuildRun
 from ..paths import REPO
@@ -36,6 +37,82 @@ class InstallationTests(unittest.TestCase):
         self.options = InstallOptions(self.manifest, game_root=self.game, allow_dirty_source=True)
         self.closed = self.enterContext(patch.object(installation, "_require_closed"))
         self.enterContext(patch.object(installation, "REPO", root))
+
+    def test_candidate_comparison_uses_install_destinations_without_writing(self):
+        self.enterContext(patch("tools.voyage_tools.status.game_processes", return_value=[]))
+        release = ValidatedRelease.from_manifest(self.options)
+        self.assertFalse(release.installation_status()["installation"]["filesMatch"])
+        self.closed.assert_not_called()
+        self.assertFalse(list(self.target.iterdir()))
+        release.install()
+        self.assertTrue(release.installation_status()["installation"]["filesMatch"])
+        ini = self.target / "Example.ini"
+        ini.write_bytes(b"custom")
+        result = release.installation_status(summary=True)
+        self.assertEqual(result["installation"]["mismatchCount"], 1)
+        self.assertNotIn("files", result["installation"])
+        self.assertEqual(ini.read_bytes(), b"custom")
+
+    def test_inventory_and_legacy_installation(self):
+        game = Game.open(game_root=self.game)
+        self.enterContext(patch("tools.voyage_tools.status.game_processes", return_value=[
+            dict(pid=123, name="Voyage.exe", executablePath=None)]))
+        paks = self.target.parent
+        (paks / "pakchunk0-Windows_s1.ucas").touch()
+        mod = paks / "Example_P.utoc"
+        plugin = self.game / "Voyage/Mods/Catalogue/Catalogue.uplugin"
+        plugin.parent.mkdir(parents=True)
+        mod.write_bytes(b"example")
+        plugin.write_bytes(b"plugin")
+        full = installation_status(game)
+        self.assertEqual(full["processes"][0]["id"], 123)
+        self.assertEqual(full["unscannedSubdirectories"], [str(self.target)])
+        self.assertIsNone(full["installation"])
+        brief = installation_status(game, summary=True)
+        self.assertEqual(brief["topLevelFileCount"], 2)
+        self.assertEqual([f["name"] for f in brief["additionalFiles"]], [mod.name])
+        self.assertNotIn("files", brief)
+
+        def record(path, kind):
+            return dict(kind=kind, name=path.name, destinationPath=str(path), size=path.stat().st_size,
+                        installedSha256=sha256(path.read_bytes()).hexdigest().upper())
+
+        descriptor = record(plugin, "content-plugin-descriptor")
+        descriptor["installRelativePath"] = plugin.relative_to(self.game).as_posix()
+        data = dict(schemaVersion=1, kind="Voyage release installation", status="installed",
+                    mod="Example", artifactVersion="test", steamBuildId="42", gameRoot=str(self.game),
+                    paksDirectory=str(paks), files=[record(mod, "container"), descriptor])
+        manifest = self.manifest.parent / "installed.json"
+
+        def compare(summary=False):
+            manifest.write_text(json.dumps(data))
+            return installation_status(game, install_manifest=manifest, summary=summary)["installation"]
+
+        stamp = mod.stat().st_mtime_ns
+        self.assertTrue(compare()["filesMatch"])
+        self.assertEqual(compare(True)["mismatchCount"], 0)
+        data["steamBuildId"] = "41"
+        result = compare()
+        self.assertFalse(result["gameFingerprintMatches"])
+        self.assertTrue(result["filesMatch"])
+        self.assertEqual(mod.stat().st_mtime_ns, stamp)
+        mod.write_bytes(b"changed")
+        self.assertEqual(compare()["files"][0]["state"], "different")
+        mod.unlink()
+        self.assertEqual(compare()["files"][0]["state"], "missing")
+        mod.mkdir()
+        self.assertEqual(compare()["files"][0]["state"], "unsupported-path")
+        for row, key, invalid in [(descriptor, "destinationPath", str(mod)),
+                                  (descriptor, "installRelativePath", "../Other"),
+                                  (data["files"][0], "name", r"..\outside.utoc"),
+                                  (data, "gameRoot", str(self.game.parent))]:
+            original = row[key]
+            row[key] = invalid
+            with self.subTest(key=key), patch("tools.voyage_tools.status._file") as read_file:
+                with self.assertRaises(ValueError):
+                    compare()
+                read_file.assert_not_called()
+            row[key] = original
 
     def test_recovery_includes_ini_and_removes_new_targets(self):
         ini = self.target / "Example.ini"

@@ -6,7 +6,7 @@ repository root. This also applies to older examples beginning with
 parameters, replace the host prefix.
 
 ```powershell
-python -B tools/run_powershell.py tools/Validate-VoyageModSettings.ps1 -SchemaPath ./mods/Example/Settings/Example.settings.json -DefaultIniPath ./mods/Example/Assets/Example.ini
+python -B tools/run_powershell.py tools/Test-VoyageStaticMesh.ps1 -ShowSchema
 ```
 
 Use the available Python 3 executable; when `python` is not on `PATH`, use its

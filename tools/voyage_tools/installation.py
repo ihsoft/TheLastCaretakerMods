@@ -6,17 +6,18 @@ from pathlib import Path
 import shutil
 from uuid import uuid4
 
-from tools.processes import running_processes
+from tools.processes import game_processes
 
 from .archive import ArchiveLayoutMismatch, Layout
 from .build import _check_path, _unlinked
 from .game import Game
 from .native import write
 from .paths import REPO, ToolPaths
+from .status import compare_files, snapshot
 
 
 def _require_closed():
-    if running_processes("Voyage.exe", "VoyageSteam-Win64-Shipping.exe", "Voyage", "VoyageSteam-Linux-Shipping"):
+    if game_processes():
         raise RuntimeError("Close Voyage before installing")
 
 
@@ -69,6 +70,10 @@ class ValidatedRelease:
     """Keep the exact ZIP contents that passed validation until installation."""
 
     @classmethod
+    def from_manifest(cls, options: InstallOptions):
+        return cls(Layout.from_manifest(options.release_manifest), options)
+
+    @classmethod
     def for_patch(cls, name: str, options: InstallOptions):
         """The shared patch command accepts both flat patch ZIP formats."""
         try:
@@ -90,13 +95,23 @@ class ValidatedRelease:
                     releaseManifestPath=str(self._manifest), paksDirectory=str(self._target),
                     steamBuildId=self._game.steam_build_id, files=list(self._files))
 
+    def _destinations(self):
+        installation_target(self._layout, self._game)
+        return {name: self._game.root / self._layout.destination(name) for name in self._files}
+
+    def installation_status(self, *, summary=False):
+        """Compare the complete validated payload without installing or requiring a closed game."""
+        game = Game.open(game_root=self._game.root)
+        comparison = compare_files(self._destinations(), self._files)
+        comparison.update(manifestPath=str(self._manifest), mod=self._layout.name, artifactVersion=self._version,
+                          gameFingerprintMatches=game.steam_build_id == self._game.steam_build_id)
+        return snapshot(game, comparison, summary=summary)
+
     def install(self):
         game = Game.open(ToolPaths.load(), game_root=self._game.root)
         if game.steam_build_id != self._game.steam_build_id:
             raise ValueError("Steam build changed after release validation")
-        installation_target(self._layout, game)
-        destinations = {name: game.root / self._layout.destination(name) for name in self._files}
-        return _install(game, destinations, self._files, self.summary())
+        return _install(game, self._destinations(), self._files, self.summary())
 
 
 def _install(game, destinations, files, report):

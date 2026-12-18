@@ -887,7 +887,7 @@ failed runs can leave partial files. Keep generated exports and images under `Tm
 
 ### Browse a set of Blueprints
 
-[Render-BlueprintPreviews.ps1](BlueprintText/Render-BlueprintPreviews.ps1)
+[render_preview_index.py](BlueprintText/render_preview_index.py)
 generates all compact graphs, available widget previews, and a common HTML index
 from one JSON manifest. It is offline and does not modify source exports:
 
@@ -896,9 +896,9 @@ engine discovery and this rendering manifest. Use the lower-level renderer
 directly only for an explicitly supplied set of exports or tool development.
 
 ```powershell
-& ./tools/BlueprintText/Render-BlueprintPreviews.ps1 `
-  -InputPath ./Tmp/BlueprintText/review/previews.json `
-  -OutputPath ./Tmp/BlueprintText/review/site
+python -B tools/BlueprintText/render_preview_index.py `
+  ./Tmp/BlueprintText/review/previews.json `
+  --output ./Tmp/BlueprintText/review/site
 ```
 
 Output must be a new or empty directory. Open its `index.html`. The directory
@@ -1042,19 +1042,17 @@ from editor placeholders and runtime-created widgets are not reconstructed.
 ### View one graph
 
 ```powershell
-./tools/BlueprintText/Render-BlueprintGraph.ps1 -InputPath './tools/BlueprintText/Examples/division.json' -OutputPath './Tmp/BlueprintText/division.svg'
+python -B tools/BlueprintText/render_graph.py './tools/BlueprintText/Examples/division.json' --output './Tmp/BlueprintText/division.svg'
 ```
 
-Requires Python 3.9+ (bundled runtime or `python`; override with `-PythonPath`).
+Requires Python 3.9+.
 Writes SVG, adjacent `.full.svg`, and a self-contained HTML viewer with zoom,
 independent **Group chains**, **Show expressions**, **Show unconnected** options
 and top-to-bottom/left-to-right directions. Defaults are grouping on, expressions
-and unconnected outputs off, direction TB. `-GroupChains on|off` and
-`-Expressions on|off` select the initial folding; `-Graph` selects a graph when needed.
-Legacy `-View simplified|full|expressions|combined` presets select these option pairs
-for existing callers, with explicit options taking precedence. They no longer select
-different topology filters or unconnected-output defaults. The Python renderer accepts
-`--[no-]group-chains` and `--[no-]expressions`, and retains `--view` presets.
+and unconnected outputs off, direction TB. Use `--[no-]group-chains` and
+`--[no-]expressions` for folding, `--graph` for graph selection and
+`--direction TB|LR` for layout. Explicit folding options override
+`--view simplified|full|expressions|combined` presets.
 No model, network, engine, or catalogue call is involved. Input is never rewritten.
 
 **Row width (nodes)** selects a target width of 1–12 standard cards (default 8)
@@ -1304,7 +1302,7 @@ for the selected graph:
 ```
 
 ```powershell
-./tools/BlueprintText/Render-BlueprintGraph.ps1 -InputPath ./Tmp/BlueprintText/review/after.json -BeforePath ./Tmp/BlueprintText/review/before.json -ReviewPath ./Tmp/BlueprintText/review/review.json -Graph EventGraph -OutputPath ./Tmp/BlueprintText/review/EventGraph.svg
+python -B tools/BlueprintText/render_graph.py ./Tmp/BlueprintText/review/after.json --before ./Tmp/BlueprintText/review/before.json --review ./Tmp/BlueprintText/review/review.json --graph EventGraph --output ./Tmp/BlueprintText/review/EventGraph.svg
 ```
 
 For this single-graph interface, the author supplies the lists; it does not
@@ -1312,7 +1310,7 @@ discover changes or verify that the lists are complete. For connection-only edit
 changed. IDs must be unique across lists and match their declared state: added
 exists in current (and must be absent from original when supplied), removed only
 in original, changed in both. Original and
-current must identify the same asset and graph. `-BeforePath` is required for
+current must identify the same asset and graph. `--before` is required for
 changed/removed nodes; it is optional for an additions-only review. Invalid marks
 stop rendering with a diagnostic; correct the lists or selected source/graph.
 Use fresh node identities when replacing a removed chain with a new call;

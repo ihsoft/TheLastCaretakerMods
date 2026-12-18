@@ -20,7 +20,7 @@ loader, override, or producer from the feature description alone.
 ## Create the minimal directory
 
 Once the mod has a name and one-sentence goal, call the public
-[`New-ModSkeleton.ps1`](../tools/mod-setup.md#new-mod-skeleton) entry point. It
+[`python -B -m tools.voyage_tools new-mod`](../tools/mod-setup.md#new-mod-skeleton) entry point. It
 creates `mods/<Mod>/` with only:
 
 - `AGENTS.md`: a short index to the repository index and local architecture.
