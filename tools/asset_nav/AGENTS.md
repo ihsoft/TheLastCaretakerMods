@@ -11,6 +11,10 @@ the installed catalog and requested snapshots. The first request can take severa
 minutes. Concurrent requests wait for the same work. Register cooked containers
 once per Steam build. Named `--run` catalogs and explicit historical inputs stay manual.
 
+The CLI starts a [shared local server](catalog.md#shared-query-server) on demand.
+Use `server status` to check active requests. In a restricted shell, use
+`python -m tools.asset_nav --direct QUERY ...` to run with the same freshness checks.
+
 Check coverage, truncation, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
 and relevant code. No rebuild is required for research. Verify runtime behavior separately.

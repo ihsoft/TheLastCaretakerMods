@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from tools.asset_nav import arguments, describe, execute
-from tools.asset_nav.operations import parse_request
+from tools.asset_nav.operations import parse_request, request_from_args
 
 
 class RequestTests(unittest.TestCase):
@@ -18,7 +18,9 @@ class RequestTests(unittest.TestCase):
                 fields = {k: "42" if k == "before" else k for k, param in spec["parameters"].items()
                           if param["required"]}
                 request = dict(op=op, **fields)
-                self.assertEqual(vars(parse_request(request)), vars(arguments([op, *fields.values()])))
+                parsed = arguments([op, *fields.values()])
+                self.assertEqual(vars(parse_request(request)), vars(parsed))
+                self.assertEqual(vars(parse_request(request_from_args(parsed))), vars(parsed))
 
     def test_named_arguments_preserve_types_selectors_and_multiword_values(self):
         for request, argv in (
@@ -33,7 +35,9 @@ class RequestTests(unittest.TestCase):
              ["schema-diff", "1", "2", "--type", "Class", "--users", "--limit", "5"]),
         ):
             with self.subTest(request=request):
-                self.assertEqual(vars(parse_request(request)), vars(arguments(argv)))
+                parsed = arguments(argv)
+                self.assertEqual(vars(parse_request(request)), vars(parsed))
+                self.assertEqual(vars(parse_request(request_from_args(parsed))), vars(parsed))
 
     def test_invalid_requests_cannot_start_maintenance_print_or_exit_the_host(self):
         invalid = [

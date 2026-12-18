@@ -1,6 +1,6 @@
 """Build, validate and publish AssetNav catalogs and snapshots."""
 
-from contextlib import closing, ExitStack
+from contextlib import closing, contextmanager, ExitStack
 import json
 import sqlite3
 import sys
@@ -10,7 +10,7 @@ from . import editor, graph, logic, mods, native, projects, properties
 from tools.processes import process_api
 from tools.unreal_coordination import try_lock
 from tools.voyage_tools import Game
-from tools.voyage_tools.inspection import stock_source
+from tools.voyage_tools.inspection import _read_lock, stock_source
 from tools.voyage_tools.paths import REPO
 
 
@@ -26,6 +26,16 @@ class StaleSource(ValueError):
 
 def stderr(message):
     print(message, file=sys.stderr, flush=True)
+
+
+@contextmanager
+def _mount(context):
+    # Different snapshots can start together in the shared process. Protect
+    # first-time CLR loading and provider setup with the reader's reentrant lock.
+    with ExitStack() as stack:
+        with _read_lock:
+            reader = stack.enter_context(context)
+        yield reader
 
 
 def identity(reader):
@@ -208,7 +218,7 @@ def build_catalog(game, folder, limit, retry, *, rebuild=False, progress=stderr)
     if progress:
         progress(f"AssetNav: {index}")
     mapping = native._stamp(stock_source(game).mapping)
-    with game.open_assets() as reader, closing(sqlite3.connect(index)) as db:
+    with _mount(game.open_assets()) as reader, closing(sqlite3.connect(index)) as db:
         db.execute("PRAGMA cache_size=-98304")
         source = identity(reader)
         upgraded = prepare(db, source, reader.inventory())
@@ -268,7 +278,7 @@ def publish_mod(game, folder, stock, name, containers, progress):
         with ExitStack() as stack:
             readers = mods.ModReader()
             for path in paths:
-                reader = stack.enter_context(game.open_assets(path))
+                reader = stack.enter_context(_mount(game.open_assets(path)))
                 if identity(reader) != dict(stock, containers=[str(path)]):
                     raise ValueError(f"Reader changed while opening {path}")
                 readers.add(reader)
@@ -286,8 +296,8 @@ def publish_mod(game, folder, stock, name, containers, progress):
 def publish_project(game, folder, stock, project, progress):
     def collect(db, project, assets, source):
         prepare(db, source, set(assets))
-        with editor.open_project(project, assets, source["cueCommit"], game=game,
-                                 parents=source["cookedParents"]) as reader:
+        with _mount(editor.open_project(project, assets, source["cueCommit"], game=game,
+                                        parents=source["cookedParents"])) as reader:
             scan(db, reader, progress=progress)
             reader.finish(db)
         report = summary(db)

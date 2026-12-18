@@ -5,8 +5,9 @@ import json
 import sqlite3
 import sys
 
+from . import shared
 from .catalog import build, index_mod, index_project, stderr
-from .operations import OPERATIONS, positive
+from .operations import OPERATIONS, positive, request_from_args
 from .queries import query
 
 
@@ -37,7 +38,11 @@ def _add_query(commands, action, spec):
 def arguments(argv):
     parser = argparse.ArgumentParser(prog="python -m tools.asset_nav", description=__doc__,
                                      epilog="With no command, resume the build.")
+    parser.add_argument("--direct", action="store_true", default=argparse.SUPPRESS,
+                        help="run a query in this process without the shared server")
     commands = parser.add_subparsers(dest="action", required=True)
+    server = commands.add_parser("server", help="check or stop the shared query server without starting it")
+    server.add_argument("control", choices=("status", "stop"))
 
     def maintenance(action, description):
         cmd = commands.add_parser(action, help=description, description=description)
@@ -73,19 +78,33 @@ def arguments(argv):
     return parser.parse_args(tail)
 
 
+def _run_query(args):
+    if not getattr(args, "direct", False):
+        try:
+            return shared.execute(request_from_args(args), progress=stderr)
+        except shared.NotConnected as error:
+            stderr(f"AssetNav: {error}. Running this query directly.")
+    return query(args, progress=stderr)
+
+
 def main():
     args = arguments(sys.argv[1:])
     try:
-        if args.action == "build":
+        if args.action == "server":
+            result = shared.control(args.control)
+        elif args.action == "build":
             result = build(args.run, args.limit, args.retry, args.rebuild)
         elif args.action == "index-mod":
             result = index_mod(args)
         elif args.action == "index-project":
             result = index_project(args)
         else:
-            result = query(args, progress=stderr)
+            result = _run_query(args)
             if args.action != "mod-users" and getattr(args, "all_mods", False) and result.get("excludedStale"):
                 print("AssetNav: excluding stale snapshots " + ", ".join(result["excludedStale"]), file=sys.stderr)
+    except shared.Unavailable as exc:
+        stderr(f"AssetNav: {exc}")
+        return 1
     except (OSError, RuntimeError, ValueError, sqlite3.Error) as exc:
         print(f"AssetNav: {exc}", file=sys.stderr)
         return 1

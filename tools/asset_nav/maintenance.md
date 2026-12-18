@@ -7,6 +7,8 @@
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](../voyage_tools/inspection.py) |
 | Package entry point | [`__main__.py`](__main__.py) |
 | Command line, JSON output and exit codes | [cli.py](cli.py) |
+| Shared client, startup coordination and progress | [shared.py](shared.py) |
+| Local query workers, process lifetime and shutdown | [server.py](server.py) |
 | Query definitions, typed input and discovery | [operations.py](operations.py) |
 | Shared query execution and snapshot selection | [queries.py](queries.py) |
 | On-demand refresh, writer coordination and input rechecks | [refresh.py](refresh.py) |
@@ -63,6 +65,33 @@ as the CLI. Pass `execute(request, progress=callback)` to receive progress
 strings during refresh. The default is silent. Only the CLI sends progress
 to stderr. The API requires an explicit `op` and excludes `build`, `index-mod` and
 `index-project`. The `view` operation writes the usual temporary HTML file.
+
+## Shared Python client
+
+The package-level `execute` runs in the caller's process. For the same
+server used by the CLI, use the shared client with the same request fields.
+
+```python
+from tools.asset_nav import shared
+
+result = shared.execute({"op": "projects", "project": "CaretakerGPS"})
+status = shared.control("status")
+```
+
+Only validated queries can start a worker. Keep [server controls](catalog.md#shared-query-server)
+separate from query input. `shared.execute` accepts `progress=callback` and
+returns decoded JSON. A `shared.NotConnected` failure is safe to handle by
+running locally. Other `shared.Unavailable` failures can follow dispatch.
+Query errors propagate as `ValueError`. The startup deadline applies to
+launching the worker. A full rebuild may take several minutes.
+
+The transport carries JSON byte messages over an authenticated local named
+pipe on Windows or a Unix domain socket. Requests are limited to 1 MiB.
+Treat `Tmp/tools/AssetNav/server/endpoint.json` as private session data.
+For startup failures check `startup.log` in the same directory. The worker
+checks file sizes and modification times for the query code and published
+reader manifest before dispatch. A change retires the worker, allowing the
+client to reconnect before the query runs.
 
 ## Validation
 

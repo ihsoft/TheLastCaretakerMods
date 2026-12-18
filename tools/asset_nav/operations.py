@@ -156,6 +156,19 @@ def describe():
     return result
 
 
+def request_from_args(args):
+    """Translate CLI positionals and selectors to the public query contract."""
+    spec = OPERATIONS[args.action]
+    request = dict(op=args.action)
+    if spec.names:
+        request.update(zip(spec.names, args.names, strict=True))
+    for key, param in spec.parameters.items():
+        value = getattr(args, key)
+        if value is not None and value is not False:
+            request[key] = value[0] if param.positional and param.repeat else value
+    return request
+
+
 def parse_request(request):
     """Bind typed input directly, without shell quoting or process-wide parser exits."""
     if not isinstance(request, dict) or not isinstance(request.get("op"), str):

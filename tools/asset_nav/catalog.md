@@ -2,6 +2,32 @@
 
 [AssetNav query index](AGENTS.md)
 
+## Shared query server
+
+Run CLI queries as usual. The first query starts a background process for
+this checkout using the caller's Python environment. Later clients share it.
+Each query opens its own SQLite readers. AssetNav still checks the installed
+inputs on every request. Independent reads can proceed during a snapshot update.
+
+```powershell
+python -m tools.asset_nav projects
+python -m tools.asset_nav server status
+python -m tools.asset_nav --direct projects
+python -m tools.asset_nav server stop
+```
+
+- `server status` shows the process ID, active query count and idle timeout
+  when running. Neither control command starts a server or resets its timer.
+  The server exits after 15 minutes without queries. `server stop` requests
+  shutdown after active work finishes. Wait for `offline` before replacing
+  reader assemblies that a worker may have loaded.
+- `--direct` goes **before** the query name. The CLI also runs locally with a
+  warning if it cannot connect before dispatch, for example when a sandbox
+  blocks named pipes. If the connection is lost after dispatch, check the
+  reported failure before retrying. The CLI never replays an uncertain request.
+- `build`, `index-project` and `index-mod` always run in the invoking process.
+  They use the same writer locks as automatic refresh.
+
 ## Automatic refresh
 
 Run a query against the installed game directly. AssetNav creates a missing
