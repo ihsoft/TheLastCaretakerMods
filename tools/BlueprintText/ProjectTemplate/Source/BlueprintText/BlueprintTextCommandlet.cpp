@@ -659,7 +659,7 @@ bool BuildCatalog(const FString& OutputPath)
     Root->SetNumberField(BlueprintTextNames::FieldSchema, 1);
     Root->SetStringField(BlueprintTextNames::FieldEngineVersion, FEngineVersion::Current().ToString());
     Root->SetStringField(BlueprintTextNames::FieldCoverage, TEXT("KismetMathLibrary BlueprintCallable/BlueprintPure reflection plus supported flow.sequence; not the full BlueprintActionDatabase"));
-    Root->SetStringField(BlueprintTextNames::FieldRefresh, TEXT("Invoke-BlueprintText.ps1 -Action RefreshCatalog -ProjectRoot <prepared project> -Force"));
+    Root->SetStringField(BlueprintTextNames::FieldRefresh, TEXT("python -B tools/BlueprintText/blueprint_text.py RefreshCatalog --project <prepared project> --force"));
     Root->SetArrayField(BlueprintTextNames::FieldEntries, Entries);
     return WriteJson(OutputPath, Root);
 }

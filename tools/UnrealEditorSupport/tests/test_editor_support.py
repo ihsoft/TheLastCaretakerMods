@@ -9,8 +9,8 @@ import unittest
 import shutil
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
-import editor_support as support
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.UnrealEditorSupport import editor_support as support, prepare
 
 
 class SupportTests(unittest.TestCase):
@@ -211,8 +211,9 @@ class SupportTests(unittest.TestCase):
         before = support.tree(self.output)
         arguments = ['tool', '--project', str(self.project), '--engine', str(self.engine),
                      '--package', str(self.package), '--output', str(self.output)]
-        with patch.object(sys, 'argv', arguments), contextlib.redirect_stdout(io.StringIO()):
-            self.assertEqual(support.main(), 1)
+        with patch.object(sys, 'argv', arguments), contextlib.redirect_stdout(io.StringIO()), \
+                patch.object(prepare, 'engine_slot', return_value=contextlib.nullcontext()):
+            self.assertEqual(prepare.main(), 1)
         self.assertEqual(support.tree(self.output), before)
 
     def test_managed_plugin_with_new_user_files_is_not_erased(self):

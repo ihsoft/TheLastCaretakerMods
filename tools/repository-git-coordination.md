@@ -11,60 +11,64 @@ does not prevent another process from staging files between an index check and
 
 ## Normal commit
 
-Do not stage first. Give the wrapper exact files; it acquires the repository
-`git-transaction` mutex, rejects a non-empty shared index, stages only those
-files, checks the staged and committed path sets, commits, and releases the
-mutex.
+Run the Python wrapper from the repository root with Git on PATH. Leave the
+index empty. Give each file its own argument after `--`, including deleted
+files and both sides of a rename. Use exact repository-relative paths.
+Quote names containing spaces. Commas and pathspec characters are literal.
 
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\commit-repository-changes.ps1 `
-  -Path AGENTS.md,tools\repository-coordination.psm1 `
-  -Message "Serialize repository Git mutations" `
-  -Owner "pipeline-task"
+```text
+python -B tools/commit_repository_changes.py --owner pipeline-task -m "Serialize Git mutations" -- tools/repository_coordination.py tools/commit_repository_changes.py
 ```
 
-Use `-ExpectedHead <commit>` when the commit depends on a reviewed HEAD. A busy
-lock waits for up to five minutes by default and records its owner under the
-ignored `.tools/repository-locks/` directory.
-At a `powershell.exe -File` boundary, a quoted comma-separated `-Path` list
-may arrive as one string with literal quotes around each path. The wrapper
-accepts that form as well as the unquoted list shown above.
+The wrapper holds the checkout's `git-transaction` lock while checking HEAD
+and the index, staging the named files, checking the exact staged set and
+`git diff --cached --check`, committing and verifying the resulting file set
+and empty index. Success prints JSON with the previous and new HEAD and paths.
 
-`-UseExistingIndex` is only for a coordinated recovery of an already staged
-exact path set. The wrapper requires the supplied paths to equal the entire
-staged set. It is not the normal workflow.
+- Use `--expected-head` with the full reviewed commit ID to reject a changed HEAD.
+- `--wait-seconds` accepts 0 through 3600 seconds and defaults to 300. Zero
+  reports contention immediately. A timeout includes available owner details.
+- For authorized recovery only, `--use-existing-index` requires the entire
+  staged set to match the supplied paths. It preserves the staged versions
+  even when the worktree has changed since staging.
+
+On failure before HEAD advances, the normal path unstages its own changes
+and leaves worktree edits intact. Recovery leaves an existing index in place
+on failure. After a crash or a failed post-commit check, inspect HEAD and the
+index before deciding whether another commit is needed.
 
 ## Other Git mutations
 
-Read-only commands need no lock. An exceptional operation that changes the
-index, HEAD, refs, branches, tags, stash, or worktree through Git must import
-`tools/repository-coordination.psm1` and execute the complete transaction in
-one `Invoke-WithRepositoryLock` call using resource `git-transaction`. Do not
-acquire the lock around only one step of a multi-step mutation.
+Read-only commands need no lock. For an authorized exceptional operation
+changing the index, HEAD, refs, branches, tags, stash or worktree through Git,
+hold one Python context around every step, including verification and recovery.
 
-The semaphore intentionally does not serialize builds, tests, read-only
-research, or edits to explicitly disjoint owned paths. This keeps the fix
-focused on the demonstrated shared-index/ref race instead of disabling useful
-parallel work.
+```python
+from tools.repository_coordination import git_transaction
+
+with git_transaction("Update a reviewed ref", owner="release-task") as tx:
+    tx.git("update-ref", ref, new_id, reviewed_id)
+    actual = tx.git("rev-parse", ref).decode("ascii").strip()
+    if actual != new_id:
+        raise RuntimeError(f"Unexpected value of {ref}: {actual}")
+```
+
+Use the normal wrapper for commits. Do not start a second transaction inside
+the first. Coordinate overlapping file edits separately. Builds, tests and
+edits on disjoint paths can proceed concurrently.
+
+## Lock and recovery
+
+The OS holds a file lock in the ignored `.tools/repository-locks/` directory.
+The lock file remains between operations. A live owner publishes diagnostics
+in `git-transaction.json`. A crash releases the OS lock and can leave stale
+diagnostics that the next owner replaces. Never delete a lock to bypass a wait.
+Use the Python gate in every session sharing this checkout. The retired
+PowerShell mutex used a different lock and cannot coordinate with this one.
 
 ## Regression test
 
-Run the parameterless regression with Windows PowerShell 5.1 and Git available
-on `PATH`:
-
-```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass `
-  -File tools\Test-RepositoryGitCoordination.ps1
-```
-
-The test removes and recreates the fixed ignored directory
-`Tmp/tests/repository-git-coordination`, so do not run two instances at
-the same time. Its two hidden worker processes contend for the real
-repository `git-transaction` mutex and assert that their lock intervals do not
-overlap; the test may therefore wait for or briefly compete with ordinary
-repository commits.
-
-The main repository index and `HEAD` are not changed. All Git mutations occur
-in a separate fixture repository below the test directory. That fixture checks
-an exact-path commit, preservation of an unrelated worktree change, rejection
-of an occupied index, and explicit `-UseExistingIndex` recovery.
+`python -B tools/test_repository_coordination.py` runs real Git operations
+and competing workers in disposable repositories under `Tmp/tests/`. It checks
+exact files, recovery, failed staging, timeouts and owner death without
+using this checkout's index, HEAD or transaction lock.

@@ -1,6 +1,5 @@
 """Shared, transactional schema-2 editing in an existing Unreal project."""
 import argparse
-import base64
 from contextlib import ExitStack, contextmanager
 import json
 import os
@@ -211,7 +210,7 @@ class Workspace:
             raise ValueError('Workspace must be below Tmp/BlueprintText')
         self.manifest = self.root / 'workspace.json'
         self.internal = inside(self.root, '.workspace')
-        self.engine = Path(engine).resolve()
+        self.engine = Path(engine).resolve() if engine else None
         self.run = self.internal / 'runs' / uuid.uuid4().hex[:12]
         self.project = None
         self.recovery_candidates = None
@@ -896,6 +895,122 @@ class Workspace:
                     refreshedModule=module_backup is not None, moduleBackup=str(module_backup) if module_backup else None, moduleIdentity=module.name)
 
 
+def execute(action, workspace, *, engine=None, project=None, asset=None, source=None, graph=None,
+            node=None, name=None, boundary_names=None, operation=None, comparison_workspace=None,
+            comparison_label=None):
+    """Dispatch a workspace operation with the same locks and diagnostics as the CLI."""
+    root = workspace
+    workspace = None
+    try:
+        workspace = Workspace(root, engine)
+        # Lock outside the workspace so Export can require an empty directory.
+        lock_path = workspace.root.parent / (workspace.root.name + '.workspace.lock')
+        with ExitStack() as stack:
+            stack.enter_context(lock(lock_path))
+            data_assets = action == 'ExportDataAsset' or (workspace.manifest.exists() and read(workspace.manifest).get('kind') == 'dataAssets')
+            if (comparison_workspace or comparison_label) and (not data_assets or action != 'Preview'):
+                raise ValueError('ComparisonWorkspace/ComparisonLabel are supported only by DataAsset Preview')
+            if data_assets:
+                from data_asset_workspace import DataAssetWorkspace
+                if action not in ('ExportDataAsset', 'Apply', 'Preview', 'Recover', 'Prepare', 'ModelPreview'):
+                    raise ValueError('This action requires a Blueprint workspace, not a DataAsset workspace')
+                workspace = DataAssetWorkspace(root, engine)
+            workspace.recover_edit()
+            if action == 'Collapse':
+                if not graph or not node or not name or (asset and len(asset) != 1):
+                    raise ValueError('Collapse requires Graph, Node IDs, Name and at most one Asset')
+                if (workspace.internal / 'recovery.json').exists():
+                    raise ValueError('Interrupted asset write requires Recover before another operation')
+                result = workspace.collapse(asset[0] if asset else None, graph,
+                                            node, name, boundary_names)
+                result.update(workspace=str(workspace.root), manifest=str(workspace.manifest))
+                return result
+            if action == 'AddSource':
+                if not source or not asset or len(asset) != 1:
+                    raise ValueError('AddSource requires SourcePath and exactly one destination Asset')
+                if (workspace.internal / 'recovery.json').exists():
+                    raise ValueError('Interrupted asset write requires Recover before another operation')
+                result = workspace.add_source(source, asset[0], project)
+                result.update(workspace=str(workspace.root), manifest=str(workspace.manifest))
+                return result
+            if action == 'ModelPreview':
+                if not asset or len(asset) != 1:
+                    raise ValueError('ModelPreview requires exactly one Asset')
+                saved_project = read(workspace.manifest)['project'] if workspace.manifest.exists() else None
+                if project and saved_project and Path(project).resolve() != Path(saved_project).resolve():
+                    raise ValueError('ProjectFile disagrees with the existing workspace project')
+                if not (project or saved_project):
+                    raise ValueError('ModelPreview requires ProjectFile or an existing workspace')
+                workspace.project = Path(project or saved_project).resolve()
+                if workspace.project.suffix != '.uproject' or not workspace.project.is_file():
+                    raise ValueError('ProjectFile must be an existing .uproject')
+            elif action in ('Export', 'ExportDataAsset', 'Prepare', 'CopyAsset'):
+                if not project:
+                    raise ValueError('ProjectFile is required for ' + action)
+                workspace.project = Path(project).resolve()
+            elif action == 'Recover':
+                state = workspace.manifest if workspace.manifest.exists() else workspace.internal / 'recovery.json'
+                workspace.project = Path(read(state)['project']).resolve()
+            else:
+                workspace.load()
+                if data_assets and project and Path(project).resolve() != workspace.project:
+                    raise ValueError('ProjectFile disagrees with the DataAsset workspace project')
+            if not (data_assets and action == 'Preview'):
+                if engine is None:
+                    if __package__:
+                        from ..UnrealEditorSupport.prepare import selected_engine
+                    else:
+                        sys.path.insert(0, str(HERE.parents[1]))
+                        from tools.UnrealEditorSupport.prepare import selected_engine
+                    workspace.engine = selected_engine()
+                stack.enter_context(project_operation(workspace.project))
+            if action != 'Recover' and (workspace.internal / 'recovery.json').exists():
+                raise ValueError('Interrupted asset write requires Recover before another operation')
+            if action == 'Prepare':
+                result = workspace.prepare(project)
+            elif action == 'CopyAsset':
+                if not source or not asset or len(asset) != 1:
+                    raise ValueError('CopyAsset requires SourcePath and exactly one destination Asset')
+                from native_library import copy_asset
+                result = copy_asset(workspace, source, asset[0])
+            elif action in ('Export', 'ExportDataAsset'):
+                result = workspace.export(project, asset)
+            elif action == 'Apply':
+                result = workspace.apply()
+            elif action == 'Preview':
+                result = workspace.preview(comparison_workspace, comparison_label) if data_assets else workspace.preview()
+            elif action == 'ModelPreview':
+                result = workspace.model_preview(asset)
+            elif action == 'CallTemplates':
+                if asset and len(asset) != 1:
+                    raise ValueError('CallTemplates accepts at most one Asset')
+                result = workspace.call_templates(operation, asset[0] if asset else None)
+            elif action == 'MarkStubs':
+                result = workspace.mark_stubs(asset)
+            else:
+                restored = workspace.recover()
+                result = dict(status='recovered' if restored else 'no-recovery-needed',
+                              recoveredCandidates=str(workspace.recovery_candidates) if restored else None)
+            result.update(workspace=str(workspace.root),
+                          manifest=(str(workspace.manifest) if action != 'ModelPreview' or workspace.manifest.exists() else None),
+                          evidence=str(workspace.run))
+            try:
+                write(workspace.run / 'result.json', result)
+            except OSError as evidence_error:
+                result['evidenceWriteWarning'] = str(evidence_error)[:300]
+            return result
+    except Exception as exc:
+        diagnostic = workspace.run / 'failure.json' if workspace else None
+        if diagnostic:
+            try:
+                write(diagnostic, dict(error=str(exc), type=type(exc).__name__))
+            except OSError:
+                diagnostic = None
+        exc.diagnostic = diagnostic
+        exc.recovered_candidates = workspace.recovery_candidates if workspace else None
+        raise
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('action', choices=['Prepare', 'Export', 'ExportDataAsset', 'Apply', 'Preview', 'ModelPreview', 'MarkStubs', 'Recover', 'AddSource', 'CopyAsset', 'Collapse', 'CallTemplates'])
@@ -906,121 +1021,21 @@ def main():
     parser.add_argument('--graph')
     parser.add_argument('--node', action='append')
     parser.add_argument('--name')
-    boundary_names = parser.add_mutually_exclusive_group()
-    boundary_names.add_argument('--boundary-names', type=json.loads)
-    boundary_names.add_argument('--boundary-names-base64', dest='boundary_names',
-                                type=lambda value: json.loads(base64.b64decode(value, validate=True)),
-                                help=argparse.SUPPRESS)
+    parser.add_argument('--boundary-names', type=json.loads)
     parser.add_argument('--operation', action='append')
     parser.add_argument('--comparison-workspace')
     parser.add_argument('--comparison-label')
-    parser.add_argument('--engine', default=r'K:\Epic Games\UE_5.8')
+    parser.add_argument('--engine')
     args = parser.parse_args()
-    workspace = None
     try:
-        workspace = Workspace(args.workspace, args.engine)
-        # Lock outside the workspace so Export can require an empty directory.
-        lock_path = workspace.root.parent / (workspace.root.name + '.workspace.lock')
-        with ExitStack() as stack:
-            stack.enter_context(lock(lock_path))
-            data_assets = args.action == 'ExportDataAsset' or (workspace.manifest.exists() and read(workspace.manifest).get('kind') == 'dataAssets')
-            if (args.comparison_workspace or args.comparison_label) and (not data_assets or args.action != 'Preview'):
-                raise ValueError('ComparisonWorkspace/ComparisonLabel are supported only by DataAsset Preview')
-            if data_assets:
-                from data_asset_workspace import DataAssetWorkspace
-                if args.action not in ('ExportDataAsset', 'Apply', 'Preview', 'Recover', 'Prepare', 'ModelPreview'):
-                    raise ValueError('This action requires a Blueprint workspace, not a DataAsset workspace')
-                workspace = DataAssetWorkspace(args.workspace, args.engine)
-            workspace.recover_edit()
-            if args.action == 'Collapse':
-                if not args.graph or not args.node or not args.name or (args.asset and len(args.asset) != 1):
-                    raise ValueError('Collapse requires Graph, Node IDs, Name and at most one Asset')
-                if (workspace.internal / 'recovery.json').exists():
-                    raise ValueError('Interrupted asset write requires Recover before another operation')
-                result = workspace.collapse(args.asset[0] if args.asset else None, args.graph,
-                                            args.node, args.name, args.boundary_names)
-                result.update(workspace=str(workspace.root), manifest=str(workspace.manifest))
-                print(json.dumps(result))
-                return 0
-            if args.action == 'AddSource':
-                if not args.source or not args.asset or len(args.asset) != 1:
-                    raise ValueError('AddSource requires SourcePath and exactly one destination Asset')
-                if (workspace.internal / 'recovery.json').exists():
-                    raise ValueError('Interrupted asset write requires Recover before another operation')
-                result = workspace.add_source(args.source, args.asset[0], args.project)
-                result.update(workspace=str(workspace.root), manifest=str(workspace.manifest))
-                print(json.dumps(result))
-                return
-            if args.action == 'ModelPreview':
-                if not args.asset or len(args.asset) != 1:
-                    raise ValueError('ModelPreview requires exactly one Asset')
-                saved_project = read(workspace.manifest)['project'] if workspace.manifest.exists() else None
-                if args.project and saved_project and Path(args.project).resolve() != Path(saved_project).resolve():
-                    raise ValueError('ProjectFile disagrees with the existing workspace project')
-                if not (args.project or saved_project):
-                    raise ValueError('ModelPreview requires ProjectFile or an existing workspace')
-                workspace.project = Path(args.project or saved_project).resolve()
-                if workspace.project.suffix != '.uproject' or not workspace.project.is_file():
-                    raise ValueError('ProjectFile must be an existing .uproject')
-            elif args.action in ('Export', 'ExportDataAsset', 'Prepare', 'CopyAsset'):
-                if not args.project:
-                    raise ValueError('ProjectFile is required for ' + args.action)
-                workspace.project = Path(args.project).resolve()
-            elif args.action == 'Recover':
-                state = workspace.manifest if workspace.manifest.exists() else workspace.internal / 'recovery.json'
-                workspace.project = Path(read(state)['project']).resolve()
-            else:
-                workspace.load()
-                if data_assets and args.project and Path(args.project).resolve() != workspace.project:
-                    raise ValueError('ProjectFile disagrees with the DataAsset workspace project')
-            if not (data_assets and args.action == 'Preview'):
-                stack.enter_context(project_operation(workspace.project))
-            if args.action != 'Recover' and (workspace.internal / 'recovery.json').exists():
-                raise ValueError('Interrupted asset write requires Recover before another operation')
-            if args.action == 'Prepare':
-                result = workspace.prepare(args.project)
-            elif args.action == 'CopyAsset':
-                if not args.source or not args.asset or len(args.asset) != 1:
-                    raise ValueError('CopyAsset requires SourcePath and exactly one destination Asset')
-                from native_library import copy_asset
-                result = copy_asset(workspace, args.source, args.asset[0])
-            elif args.action in ('Export', 'ExportDataAsset'):
-                result = workspace.export(args.project, args.asset)
-            elif args.action == 'Apply':
-                result = workspace.apply()
-            elif args.action == 'Preview':
-                result = workspace.preview(args.comparison_workspace, args.comparison_label) if data_assets else workspace.preview()
-            elif args.action == 'ModelPreview':
-                result = workspace.model_preview(args.asset)
-            elif args.action == 'CallTemplates':
-                if args.asset and len(args.asset) != 1:
-                    raise ValueError('CallTemplates accepts at most one Asset')
-                result = workspace.call_templates(args.operation, args.asset[0] if args.asset else None)
-            elif args.action == 'MarkStubs':
-                result = workspace.mark_stubs(args.asset)
-            else:
-                restored = workspace.recover()
-                result = dict(status='recovered' if restored else 'no-recovery-needed',
-                              recoveredCandidates=str(workspace.recovery_candidates) if restored else None)
-            result.update(workspace=str(workspace.root),
-                          manifest=(str(workspace.manifest) if args.action != 'ModelPreview' or workspace.manifest.exists() else None),
-                          evidence=str(workspace.run))
-            try:
-                write(workspace.run / 'result.json', result)
-            except OSError as evidence_error:
-                result['evidenceWriteWarning'] = str(evidence_error)[:300]
-            print(json.dumps(result))
+        print(json.dumps(execute(**vars(args))))
+        return 0
     except Exception as exc:
-        diagnostic = workspace.run / 'failure.json' if workspace else None
-        if diagnostic:
-            try:
-                write(diagnostic, dict(error=str(exc), type=type(exc).__name__))
-            except OSError:
-                diagnostic = None
+        diagnostic = getattr(exc, 'diagnostic', None)
+        candidates = getattr(exc, 'recovered_candidates', None)
         print(json.dumps(dict(status='failed', reason=str(exc)[:1000], diagnostic=str(diagnostic) if diagnostic else None,
-                              recoveredCandidates=str(workspace.recovery_candidates) if workspace and workspace.recovery_candidates else None)))
+                              recoveredCandidates=str(candidates) if candidates else None)))
         return 1
-    return 0
 
 
 if __name__ == '__main__':

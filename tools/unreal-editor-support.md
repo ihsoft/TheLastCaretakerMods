@@ -1,13 +1,14 @@
 # Ready native support for Unreal projects
 
-`Prepare-UnrealEditorSupport.ps1` builds or reuses a native plugin, attaches its
+`UnrealEditorSupport/prepare.py` builds or reuses a native plugin, attaches its
 editor binaries to an existing project, and verifies module loading in a fresh
 editor process. It owns the shared Unreal queue, copying, conflict checks and
-rollback. Call the public script once; do not manually build modules, select DLLs,
-inspect manifests, or run a separate engine preflight first.
+rollback. Python consumers can call `tools.UnrealEditorSupport.prepare.prepare(project)`
+with optional `source=` or `package=` arguments. The API and CLI both use
+`voyage.local.toml` to resolve the local editor.
 
 For a maintained mod, pass a disposable working copy under `Tmp/<Mod>/` as
-`-ProjectFile`. Prepare that copy from current source inputs using the owning
+`--project`. Prepare that copy from current source inputs using the owning
 mod's copy/build/authoring entry point. The maintained `mods/<Mod>/Project/`
 stays source-only; within it, only `Intermediate/` may be temporary and ignored.
 Installed plugins, input caches, logs and generated settings belong to the
@@ -57,7 +58,7 @@ and file ownership collisions fail. This permits shared and mod-owned definition
 to compile into one required `/Script/<Module>` without moving their ownership.
 
 ```powershell
-./tools/Prepare-UnrealEditorSupport.ps1 -ProjectFile './Tmp/Example/authoring/Project/Example.uproject'
+python -B tools/UnrealEditorSupport/prepare.py --project './Tmp/Example/authoring/Project/Example.uproject'
 ```
 
 This mode reads the declaration, builds missing/changed providers, installs them
@@ -80,9 +81,9 @@ caches do not.
 Provide an existing project and a buildable, owner-maintained source plugin:
 
 ```powershell
-./tools/Prepare-UnrealEditorSupport.ps1 `
-  -ProjectFile './Tmp/Example/authoring/Project/Example.uproject' `
-  -PluginSource './Tmp/Example/authoring/Project/EditorSupport/ExampleSupport.uplugin'
+python -B tools/UnrealEditorSupport/prepare.py `
+  --project './Tmp/Example/authoring/Project/Example.uproject' `
+  --source './Tmp/Example/authoring/Project/EditorSupport/ExampleSupport.uplugin'
 ```
 
 The tool uses Unreal's `BuildPlugin -NoTargetPlatforms` in a shallow private build
@@ -107,12 +108,12 @@ checking for concurrent edits; never copy the whole working project back.
 Source mode also checks current inputs and reuses a matching installed or shared
 provider before compiling. Use the same call after source changes; the tool
 selects the matching variant or builds it. For an explicit ready-package handoff,
-use the returned `package` path rather than assuming a location below OutputRoot:
+use the returned `package` path rather than assuming a location under the output directory.
 
 ```powershell
-./tools/Prepare-UnrealEditorSupport.ps1 `
-  -ProjectFile './Tmp/Example/authoring/Project/Example.uproject' `
-  -PluginPackage '<package path returned by a successful source-mode call>'
+python -B tools/UnrealEditorSupport/prepare.py `
+  --project './Tmp/Example/authoring/Project/Example.uproject' `
+  --package '<package path returned by a successful source-mode call>'
 ```
 
 Package mode does not invoke a compiler. An identical installation returns
@@ -126,7 +127,7 @@ rebuild them from owner sources rather than adding rules to an installed package
 
 ## Shared provider cache
 
-BPT preparation, declared project dependencies and `-PluginSource` automatically
+BPT preparation, declared project dependencies and `--source` automatically
 share ready providers in the ignored repository-local
 `artifacts/UnrealEditorSupport/providers/`. No cache path or key is required from
 the caller. This store is outside maintained projects and disposable working
@@ -171,7 +172,7 @@ later cleanup. Build intermediates and diagnostics stay under `Tmp/`.
 
 ## Inputs, results and boundaries
 
-- `-EngineRoot` selects the engine, defaulting to `P:/UnrealEngine/UE_5.8`.
+- `--engine` selects the engine, defaulting to `[paths].engine_root` in `voyage.local.toml`.
   The tested configuration is the local Win64 UE 5.8 editor. Binary packages
   must match the selected editor's own module `BuildId`. A mismatch requires
   rebuilding from source; version labels alone are not accepted as compatibility.
@@ -180,7 +181,7 @@ later cleanup. Build intermediates and diagnostics stay under `Tmp/`.
   and configurations. They provide reflected editor support, not a C++ SDK:
   consumer C++ code cannot include their omitted headers or link directly to
   their native API. Monolithic and game-binary builds are outside this package.
-- `-OutputRoot` optionally selects a fresh directory below repository `Tmp/`.
+- `--output` optionally selects a fresh directory below repository `Tmp/`.
   Otherwise the tool creates `Tmp/UnrealEditorSupport/prepare-<run>/`. Mod callers
   choosing output paths use `Tmp/<Mod>/`. Keep a returned package available while
   it has consumers; retained storage follows the normal artifact lifecycle rule.
@@ -239,8 +240,8 @@ interrupted or restoration could not finish. Later preparation refuses to run
 over that pending transaction. Restore it through the same public entry point:
 
 ```powershell
-./tools/Prepare-UnrealEditorSupport.ps1 `
-  -ProjectFile './Tmp/Example/authoring/Project/Example.uproject' -Recover
+python -B tools/UnrealEditorSupport/prepare.py `
+  --project './Tmp/Example/authoring/Project/Example.uproject' --recover
 ```
 
 Preserve `Saved/UnrealEditorSupport/` until recovery succeeds. Do not manually
@@ -266,25 +267,26 @@ may also populate the shared cache. No game installation or maintained mod
 project is changed.
 
 ```powershell
-./tools/UnrealEditorSupport/tests/Test-EditorSupport.ps1
+python -B tools/UnrealEditorSupport/tests/acceptance.py
 ```
 
-The test accepts `-EngineRoot`, `-OutputRoot`, and an optional `-PluginPackage`
-to reuse a previously built fixture package. It owns queue reservations for its
-engine operations. Successful results do not establish support for arbitrary
+The test accepts `--engine`, `--output`, and an optional `--package`
+to reuse a previously built fixture package. The test calls the preparation API directly under one Unreal reservation.
+It creates and reopens the asset during the two module load checks, then cooks
+for the editor host. The Voyage game cook separately targets Windows. Successful results do not establish support for arbitrary
 third-party plugins, other engine builds or any particular game's class layout.
 
-[Test-CppProjectSupport.ps1](BlueprintText/Test-CppProjectSupport.ps1) covers a
+[acceptance.py CppProjectSupport](BlueprintText/acceptance.py) covers a
 C++ consumer with both the native fixture and BPT ready providers: ordinary
 project builds, a real native recompile, package reuse, recovery from a disabled
 receipt, two changed strict Apply/reopen passes, independent component-value
-checks and cook. Run it with a fresh `-OutputRoot` below `Tmp/BlueprintText/`
-and the selected `-EngineRoot`; it owns the shared Unreal queue.
+checks and cook. Run it with a fresh `--output` below `Tmp/BlueprintText/`
+and the selected `--engine`; it owns the shared Unreal queue.
 
-[Test-CleanProjectSupport.ps1](BlueprintText/Test-CleanProjectSupport.ps1) checks
+[acceptance.py CleanProjectSupport](BlueprintText/acceptance.py) checks
 two legacy project fixtures with mandatory BPT references, native support and
 saved custom call nodes. The fresh copy must load both providers without compiling either;
 changing a test overlay rebuilds only native support, and restoring it reuses
 the retained variant. The runner also checks public source-mode reuse, asset
-preservation, strict Apply/reopen and cook. Use a fresh `-OutputRoot` below
-`Tmp/BlueprintText/` and the selected `-EngineRoot`; it owns the shared queue.
+preservation, strict Apply/reopen and cook. Use a fresh `--output` below
+`Tmp/BlueprintText/` and the selected `--engine`; it owns the shared queue.

@@ -1,6 +1,6 @@
 # Asset packaging helpers
 
-Use the public PowerShell operations, not these internal workers:
+Use the public operations for these tasks.
 
 - [Native DataAsset readback](../data-asset-readback.md) reads saved project
   state through Unreal reflection.

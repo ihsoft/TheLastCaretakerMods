@@ -2,6 +2,7 @@
 import argparse
 from contextlib import contextmanager
 import json
+import math
 import os
 from pathlib import Path
 import sys
@@ -10,42 +11,14 @@ import time
 import uuid
 
 if __package__:
+    from .file_lock import mutex, try_lock
     from .processes import running_processes
 else:
+    from file_lock import mutex, try_lock
     from processes import running_processes
 
 ROOT = Path(tempfile.gettempdir()) / 'Codex-Unreal-Queue'
 TOKEN = 'CODEX_UNREAL_QUEUE_LEASE'
-
-
-def try_lock(path):
-    stream = Path(path).open('a+b')
-    if stream.seek(0, 2) == 0:
-        stream.write(b' '); stream.flush()
-    stream.seek(0)
-    try:
-        if os.name == 'nt':
-            import msvcrt
-            msvcrt.locking(stream.fileno(), msvcrt.LK_NBLCK, 1)
-        else:
-            import fcntl
-            fcntl.flock(stream, fcntl.LOCK_EX | fcntl.LOCK_NB)
-        return stream
-    except (BlockingIOError, PermissionError):
-        stream.close()
-        return None
-
-
-@contextmanager
-def mutex(path):
-    stream = None
-    try:
-        while stream is None:
-            stream = try_lock(path)
-            if stream is None: time.sleep(.1)
-        yield
-    finally:
-        if stream: stream.close()
 
 
 def running_editors():
@@ -72,6 +45,8 @@ def emit(event):
 @contextmanager
 def engine_slot(operation, *, root=None, processes=None, notify=emit, timeout=None, poll=1):
     """Wait, do not fail on contention. Nested synchronous calls inherit the lease."""
+    if timeout is not None and (not math.isfinite(timeout) or timeout < 0):
+        raise ValueError('Unreal queue timeout must be finite and nonnegative')
     root = Path(root or ROOT).resolve(); root.mkdir(parents=True,exist_ok=True)
     processes = processes or running_editors
     scheduling = root/'scheduler.lock'
@@ -140,8 +115,12 @@ def main():
     args=parser.parse_args();command=args.command
     if command and command[0]=='--':command=command[1:]
     if not command:parser.error('Provide an executable and arguments after --')
-    with engine_slot(args.operation,timeout=args.timeout):
-        return run_command(command)
+    try:
+        with engine_slot(args.operation, timeout=args.timeout):
+            return run_command(command)
+    except (OSError, ValueError, RuntimeError) as error:
+        print(f'Unreal queue: {error}', file=sys.stderr)
+        return 1
 
 
 if __name__=='__main__':sys.exit(main())

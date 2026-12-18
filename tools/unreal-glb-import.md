@@ -1,33 +1,33 @@
 # Import a complete rigid GLB model
 
-Use `Import-UnrealGlb.ps1` when the user selects a complete GLB assembly for a
+Use `unreal_assets.py import-glb` when the user selects a complete GLB assembly for a
 project edit. It imports meshes, materials, textures and the named node hierarchy
 into a fresh content directory, then creates an Actor Blueprint `BP_Model`.
 This is an explicit authoring operation, never a build prerequisite.
 
 ## Call
 
-Create a working project with the owning mod's `New-<Mod>ProjectCopy.ps1`, then
-run from the repository root through the [PowerShell launcher](powershell-execution.md):
+Create a disposable project with the [Python build API](release-build.md).
+Run the importer from the repository root with NumPy installed.
 
 ```powershell
-python tools/run_powershell.py tools/Import-UnrealGlb.ps1 `
-  -ProjectFile './Tmp/Example/model-edit/Project/Voyage.uproject' `
-  -Source './Tmp/Example/received-model.glb' `
-  -Destination '/Game/Mods/Example/ModelImport' `
-  -OutputRoot './Tmp/Example/model-edit/import'
+python -B tools/unreal_assets.py import-glb `
+  --project './Tmp/Example/model-edit/Project/Voyage.uproject' `
+  --source './Tmp/Example/received-model.glb' `
+  --destination '/Game/Mods/Example/ModelImport' `
+  --output './Tmp/Example/model-edit/import'
 ```
 
-`ProjectFile` must be an existing working project below repository `Tmp/`.
-`Destination` is a new `/Game/` directory; existing content is never overwritten.
-`OutputRoot` must be fresh, below `Tmp/`, and separate from the project.
-`EngineRoot` selects the Unreal installation. The command owns the shared queue,
+`--project` must be an existing working project below repository `Tmp/`.
+`--destination` is a new `/Game/` directory; existing content is never overwritten.
+`--output` must be fresh, below `Tmp/`, and separate from the project.
+`--engine` overrides `paths.engine_root` in `voyage.local.toml`. The command owns the shared queue,
 declared project dependencies, its editor support and BPT export. Start it with
 the permissions required by the [tool execution rules](toolchain-maintenance.md).
 No separate native build or dependency preflight is needed.
 
 The success result returns `blueprint`, `reportPath`, `blueprintWorkspace` and
-`outputRoot`. Detailed diagnostics and import/reopen reports remain in OutputRoot;
+`outputRoot`. Detailed diagnostics and import/reopen reports remain in the output directory;
 the BPT workspace is below `Tmp/BlueprintText/`. A failed operation retains
 diagnostics and may leave partial content in the working copy. Correct the cause
 and use a fresh destination/output or recreate the disposable copy. No source

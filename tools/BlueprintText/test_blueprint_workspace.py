@@ -9,10 +9,10 @@ import tempfile
 from pathlib import Path
 import unittest
 import threading
-import time
 from unittest.mock import patch
 
 import blueprint_workspace as bw
+from workspace_fixture import cleanup_workspace
 from test_asset_text_codec import fixture, sequence_fixture
 
 
@@ -47,6 +47,7 @@ class WorkspaceTests(unittest.TestCase):
     def setUp(self):
         bw.OWNER.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=bw.OWNER)
+        self.addCleanup(cleanup_workspace, self.temp)
         self.root = Path(self.temp.name)
         self.queue_mock=patch.object(bw,'engine_slot',return_value=nullcontext())
         self.queue_mock.start();self.addCleanup(self.queue_mock.stop)
@@ -69,19 +70,6 @@ class WorkspaceTests(unittest.TestCase):
         bw.write(self.ws.internal / 'before.json', self.document)
         bw.write(self.ws.internal / 'baseline.json', {self.document['asset']: dict(source='blueprints/BP_Test.json', bytes='original.uasset', before='before.json', accepted='before.json', metadataCaptured=True)})
         bw.write(self.ws.manifest, dict(schema=1, project=str(self.project), assets=[dict(source='blueprints/BP_Test.json')]))
-
-    def tearDown(self):
-        # Windows may briefly report a directory nonempty while its deleted
-        # children are still closing. Retry only that transient cleanup error;
-        # never suppress test failures or persistent filesystem errors.
-        for attempt in range(4):
-            try:
-                self.temp.cleanup()
-                return
-            except OSError as exc:
-                if getattr(exc, 'winerror', None) != 145 or attempt == 3:
-                    raise
-                time.sleep(0.1)
 
     def changed(self):
         source = copy.deepcopy(self.document)

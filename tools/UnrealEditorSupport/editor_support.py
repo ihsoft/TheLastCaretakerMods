@@ -1,11 +1,10 @@
 """Native-only editor plugin preparation; no game or BPT knowledge."""
-import argparse
 import json
+import os
 from pathlib import Path
 import re
 import shutil
 import subprocess
-import sys
 import uuid
 
 if __package__:
@@ -134,10 +133,22 @@ def run(command, log):
     require(result.returncode == 0, f'Command failed ({result.returncode}); see {log}')
 
 
+def run_commandlet(engine, project, output, name, args, **environment):
+    """Run a headless commandlet inside the caller's engine slot and keep its logs."""
+    log = output / (name + '.log')
+    command = [current_host().editor(engine), project, *args, '-unattended', '-nop4',
+               '-nosplash', '-nullrhi', f'-abslog={log}']
+    with (output / (name + '-console.log')).open('wb') as console:
+        result = subprocess.run(command, env={**os.environ, **environment},
+                                stdout=console, stderr=subprocess.STDOUT)
+    if result.returncode:
+        raise RuntimeError(f'{name} failed ({result.returncode}), see {log}')
+
+
 def build_package(source, engine, output, runner=run):
     source = unlinked(source)
     desc, names = descriptor(source)
-    require((source.parent / 'Source').is_dir(), 'PluginSource requires owned module sources')
+    require((source.parent / 'Source').is_dir(), '--source requires owned module sources')
     require(not (source.parent / 'Content').exists(), 'Native support must not contain an asset tree')
     for file in source.parent.rglob('*'):
         unlinked(file)
@@ -249,7 +260,7 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
 
 
 def attach(project, package, engine, output, loader=probe, *, disabled_plugins=()):
-    require(not recovery_path(project).exists(), 'Interrupted preparation requires -Recover before another update')
+    require(not recovery_path(project).exists(), 'Interrupted preparation requires --recover before another update')
     info, desc, desired = package_info(package, engine_identity(engine))
     name, names = info['plugin'], info['modules']
     def load():
@@ -315,62 +326,3 @@ def attach(project, package, engine, output, loader=probe, *, disabled_plugins=(
     journal.unlink()
     remove_owned(stage, owner)
     return 'prepared'
-
-
-def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('--project', required=True)
-    parser.add_argument('--engine', required=True)
-    choice = parser.add_mutually_exclusive_group(required=True)
-    choice.add_argument('--source')
-    choice.add_argument('--package')
-    choice.add_argument('--recover', action='store_true')
-    choice.add_argument('--project-dependencies', action='store_true')
-    parser.add_argument('--output')
-    args = parser.parse_args()
-    output = None
-    created_output = False
-    try:
-        project, engine = unlinked(args.project), unlinked(args.engine)
-        require(project.is_file() and project.suffix == '.uproject', 'ProjectFile must be an existing .uproject')
-        if args.recover:
-            print(json.dumps(dict(status='recovered' if recover(project) else 'no-recovery-needed', project=str(project))))
-            return 0
-        output = unlinked(args.output or ROOT / 'Tmp/UnrealEditorSupport' / ('prepare-' + uuid.uuid4().hex))
-        require(output.is_relative_to(ROOT / 'Tmp') and output != ROOT / 'Tmp', 'OutputRoot must be a fresh directory below repository Tmp')
-        require(not output.exists(), 'OutputRoot already exists')
-        created_output = True
-        require(not recovery_path(project).exists(), 'Interrupted preparation requires -Recover')
-        if args.source:
-            sys.path.insert(0, str(ROOT / 'tools'))
-            from UnrealEditorSupport.project_support import prepare_provider
-            result = prepare_provider(project, engine, output, Path(args.source))
-            print(json.dumps(result))
-            return 0
-        output.mkdir(parents=True)
-        if args.project_dependencies:
-            sys.path.insert(0, str(ROOT / 'tools'))
-            from UnrealEditorSupport.project_support import prepare_project
-            providers = prepare_project(project, engine, output)
-            result = dict(status='prepared', project=str(project), providers=providers, evidence=str(output))
-            write(output / 'result.json', result)
-            print(json.dumps(result))
-            return 0
-        package = unlinked(args.package)
-        status = attach(project, package, engine, output)
-        result = dict(status=status, project=str(project), plugin=read(package / MANIFEST)['plugin'],
-                      package=str(package), built=bool(args.source), engineBuildId=engine_identity(engine),
-                      loadedModules=read(output / 'loaded.json')['modules'], evidence=str(output))
-        write(output / 'result.json', result)
-        print(json.dumps(result))
-        return 0
-    except Exception as error:
-        result = dict(status='failed', reason=str(error), evidence=str(output) if output else None)
-        if created_output:
-            write(output / 'failure.json', result)
-        print(json.dumps(result))
-        return 1
-
-
-if __name__ == '__main__':
-    sys.exit(main())

@@ -9,6 +9,7 @@ from pathlib import Path
 from unittest.mock import patch
 
 import blueprint_workspace as bw
+from workspace_fixture import cleanup_workspace
 from data_asset_workspace import DataAssetWorkspace, changes
 from data_asset_preview import compare, render
 
@@ -29,7 +30,8 @@ def source():
 class DataAssetTests(unittest.TestCase):
     def setUp(self):
         bw.OWNER.mkdir(parents=True, exist_ok=True)
-        self.temp = tempfile.TemporaryDirectory(dir=bw.OWNER); self.addCleanup(self.temp.cleanup)
+        self.temp = tempfile.TemporaryDirectory(dir=bw.OWNER)
+        self.addCleanup(cleanup_workspace, self.temp)
         self.root = Path(self.temp.name)
         self.project = self.root / 'Project/Test.uproject'; bw.write(self.project, {})
         self.original = source()

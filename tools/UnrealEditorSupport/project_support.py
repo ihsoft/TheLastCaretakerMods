@@ -39,7 +39,7 @@ def _resolve_provider(project, engine, output, source, overlays, builder):
     support.require(output.is_relative_to(support.ROOT / 'Tmp'), 'Provider output must be below repository Tmp')
     source, files = source_tree(source, overlays)
     name = source.stem
-    support.require(not support.recovery_path(project).exists(), 'Interrupted preparation requires -Recover')
+    support.require(not support.recovery_path(project).exists(), 'Interrupted preparation requires --recover')
     identity = support.engine_identity(engine)
     snapshot = dict(schema=1, packageSchema=support.PACKAGE_SCHEMA, buildRecipe=support.BUILD_RECIPE, engineBuildId=identity,
                     editorPlatform=support.current_host().value,

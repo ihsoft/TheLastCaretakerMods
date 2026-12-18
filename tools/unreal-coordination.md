@@ -7,36 +7,40 @@ automatically. Process checks use psutil, included in the
 [Python build setup](release-build.md#prepare-a-checkout). For standalone
 queue use, install it with `python -m pip install -r tools/requirements-processes.txt`.
 
-```powershell
-python -B tools/unreal_coordination.py --operation 'Build Example' -- `
-  powershell.exe -File mods/Example/Build.ps1
+## Entry points
+
+For a Python producer, keep the entire synchronous operation inside one
+reservation, including subprocess gaps, validation and rollback.
+
+```python
+from tools.unreal_coordination import engine_slot
+
+with engine_slot("Build Example"):
+    prepare_project()
+    cook_and_validate()
 ```
 
-Windows PowerShell commands use the [shared launcher](powershell-execution.md):
-the queue selects the absolute system executable and isolates its module paths,
-regardless of the caller's shell. The example above is safe from either
-PowerShell edition. `Invoke-UnrealQueueEntry` uses this path automatically.
-For an explicitly documented PowerShell 7 worker, supply its absolute executable
-path; other executables keep their own environment contract.
+For an external command, give the executable and its arguments after `--`.
 
-The Windows [PowerShell queue adapter](Invoke-UnrealQueued.ps1) runs the
-Codex Python interpreter even when a test passes another `-PythonPath` to
-its worker. Local packages are specific to each interpreter. If the queue
-reports missing `psutil`, check which interpreter received the dependencies.
-The [cooked Blueprint example](blueprint-text-maintenance.md#cooked-blueprint-checks)
-uses one interpreter for setup, queue and worker.
+```text
+python -B tools/unreal_coordination.py --operation "Open Example" -- "/path/to/UnrealEditor" "/path/to/Example.uproject"
+```
 
-Wrap the entire producer, including its verification and rollback. BPT workspace
-engine actions and both lower-level BPT engine scripts already join the queue.
-Offline previews and JSON editing do not reserve it. A synchronous nested tool
-inherits the current reservation; do not copy its environment token into an
-independent task or start concurrent engine work inside one reservation.
+Warn the user before launching Unreal. The queue waits indefinitely by default.
+Set `--timeout 60` before `--`, or `timeout=60` in Python, to limit the wait in
+seconds. The timeout applies only before acquisition. The CLI forwards the
+command's exit code. Changes in queue position, owner or blocking editor
+processes appear on stderr.
 
-The default wait is unlimited. Optional `-TimeoutSeconds` cancels only this
-waiting request without starting its command. Queue state is printed when it
-changes: requests ahead, current owner, or editor processes preventing launch.
-Wait in the running tool session rather than repeatedly restarting it. The
-wrapped command's failure is still a failure; contention itself is not.
+BPT engine operations and integration tests, editor support, resource tools
+and the shared cook test acquire the Python queue directly. Offline JSON edits,
+CLI help and SearchCatalog run without an editor reservation.
+
+A synchronous nested tool inherits the active reservation. Never copy
+`CODEX_UNREAL_QUEUE_LEASE` to an independent task, launch concurrent engine
+work in a reservation or leave children running after release.
+
+## Recovery
 
 Tickets are ordered by admission under an OS-held scheduler lock. Each request
 holds its own OS lease, so a dead owner/waiter is removed without age guesses

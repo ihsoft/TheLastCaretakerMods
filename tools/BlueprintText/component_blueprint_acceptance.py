@@ -3,10 +3,12 @@ import argparse
 import shutil
 from pathlib import Path
 
-from blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
+from blueprint_workspace import current_host, HERE, OWNER, Workspace, inside, project_operation, read, target, write
 
 
 def run(output, engine):
+    if not __debug__:
+        raise RuntimeError("Run acceptance checks without -O or PYTHONOPTIMIZE")
     output = inside(OWNER, Path(output).resolve())
     if output.exists():
         raise ValueError('Use a fresh output directory below Tmp/BlueprintText')
@@ -21,7 +23,7 @@ def run(output, engine):
         folder.mkdir()
         shutil.copyfile(HERE / 'Tests/ComponentBlueprints/engine_fixture.py', folder / 'fixture.py')
         write(folder / 'request.json', dict(stage=stage))
-        workspace.command([workspace.engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', project,
+        workspace.command([current_host().editor(workspace.engine), project,
             '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities', '-run=pythonscript',
             '-script=' + str(folder / 'fixture.py'), '-unattended', '-nop4', '-nosplash', '-nullrhi',
             '-abslog=' + str(folder / 'unreal.log')], stage)
@@ -79,6 +81,9 @@ if __name__ == '__main__':
     import json
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--output', required=True)
-    parser.add_argument('--engine', required=True)
+    parser.add_argument('--engine', type=Path)
     args = parser.parse_args()
-    print(json.dumps(run(args.output, args.engine)))
+    import sys
+    sys.path.insert(0, str(HERE.parents[1]))
+    from tools.UnrealEditorSupport.prepare import selected_engine
+    print(json.dumps(run(args.output, selected_engine(args.engine))))

@@ -1,6 +1,6 @@
 # Voyage model export
 
-Use `Export-VoyageModelGlb.ps1` to export one exact `StaticMesh` package or one
+Use `export_voyage_model_glb.py` to export one exact `StaticMesh` package or one
 Blueprint's default static-mesh assembly to a self-contained GLB. The source
 can be the current game, an exact local mod container, or the maintained Unreal
 project of a repository mod. The wrapper validates its published exporter and
@@ -9,42 +9,42 @@ returns a compact result plus paths to detailed ignored evidence.
 ## Normal call
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModelGlb.ps1 `
-  -Asset '/Game/AssetSets/Vehicles/Gyrocopter/Mesh/Gyro_MooringPlate' `
-  -MaterialMode PbrApproximation `
-  -OutputPath 'Tmp/model-export/gyro-mooring-plate.glb'
+python -B tools/export_voyage_model_glb.py `
+  --asset '/Game/AssetSets/Vehicles/Gyrocopter/Mesh/Gyro_MooringPlate' `
+  --material-mode PbrApproximation `
+  --output 'Tmp/model-export/gyro-mooring-plate.glb'
 ```
 
-`-Asset` is one exact virtual package path without `.uasset`, object suffix,
+`--asset` is one exact virtual package path without `.uasset`, object suffix,
 wildcard, or fragment. Convert `Voyage/Content/.../SM_Name.uasset` to
 `/Game/.../SM_Name`; preserve other mount names.
 
-For a maintained local project, add `-ProjectFile` and `-ModRoot`:
+For a maintained local project, pass the maintained `.uproject` with `--project`. The exporter derives the mod root from its location.
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModelGlb.ps1 `
-  -Asset '/Game/Mods/Example/SM_Example' `
-  -ProjectFile 'mods/Example/Project/Voyage.uproject' -ModRoot 'mods/Example' `
-  -MaterialMode PbrApproximation -GeometryMode Nanite `
-  -OutputPath 'Tmp/Example/SM_Example-preview.glb'
+python -B tools/export_voyage_model_glb.py `
+  --asset '/Game/Mods/Example/SM_Example' `
+  --project 'mods/Example/Project/Voyage.uproject' `
+  --material-mode PbrApproximation --geometry-mode Nanite `
+  --output 'Tmp/Example/SM_Example-preview.glb'
 ```
 
 The wrapper copies the maintained project into the output's evidence directory,
 cooks the selected package with the shared mod pipeline, packs a temporary
 container, and reads that container alongside the current stock game. Use
-`-EngineRoot` if the shared UE 5.8 installation differs from the default.
-`-AdditionalProjectPackages` names exact `/Game/...` packages whose locally
+`--engine` to override the local engine_root setting.
+Repeat `--additional-package` for exact `/Game/...` packages whose locally
 authored materials or other dependencies must accompany the selected asset;
 stock game dependencies need no such entry. A selected existing container can
-instead be passed as `-ModContainer '<path>.utoc'` without `-ProjectFile`.
+instead be passed as `--mod-container '<path>.utoc'` without `--project`.
 
-Choose `-MaterialMode` explicitly:
+Choose `--material-mode` explicitly:
 
 - `PbrApproximation` transfers supported active glTF PBR bindings.
 - `BakeReconstructed` applies supported cooked-parameter recipes and records
   unresolved layers and source identities. It is not Unreal shader baking.
 
-`-GeometryMode Ordinary` is the default. Use `-GeometryMode Nanite` only when
+`--geometry-mode Ordinary` is the default. Use `--geometry-mode Nanite` only when
 the untrimmed Nanite representation matters. That mode is limited to direct
 static meshes and fails instead of silently falling back when the complete
 cluster and attribute contract cannot be decoded.

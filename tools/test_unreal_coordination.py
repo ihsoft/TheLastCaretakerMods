@@ -1,5 +1,4 @@
 """Real-process queue tests; no Unreal processes are launched."""
-import json
 import os
 from pathlib import Path
 import subprocess
@@ -7,7 +6,11 @@ import sys
 import tempfile
 import time
 import unittest
-import unreal_coordination as queue
+from unittest.mock import patch
+if __package__:
+    from . import unreal_coordination as queue
+else:
+    import unreal_coordination as queue
 
 
 def wait_for(predicate):
@@ -43,6 +46,21 @@ class QueueTests(unittest.TestCase):
         self.children.append(child);return child
     def tickets(self):return list((self.root/'queue').glob('*.ticket.json'))
     def release(self,name):(self.root/(name+'.release')).touch()
+    def test_cli_passes_arguments_and_exit_code_under_lease(self):
+        script = "import os,sys;sys.exit(17 if os.environ.get('CODEX_UNREAL_QUEUE_LEASE') and sys.argv[1]=='a b' else 1)"
+        with patch.object(queue, 'ROOT', self.root/'queue'), \
+                patch.object(queue, 'running_editors', return_value=[]), \
+                patch.object(sys, 'argv', ['queue', '--operation', 'test', '--', sys.executable, '-c', script, 'a b']):
+            self.assertEqual(queue.main(), 17)
+        self.assertNotIn(queue.TOKEN, os.environ)
+        self.assertFalse(self.tickets())
+
+    def test_expired_lease_cannot_start_work(self):
+        with patch.dict(os.environ, {queue.TOKEN: 'expired'}):
+            with self.assertRaisesRegex(RuntimeError, 'expired'):
+                with queue.engine_slot('expired', root=self.root/'queue'):
+                    self.fail('Expired lease accepted')
+
     def test_fifo_and_no_overlapping_work(self):
         a=self.launch('a');wait_for(lambda:(self.root/'a.started').exists())
         b=self.launch('b');wait_for(lambda:len(self.tickets())==2)

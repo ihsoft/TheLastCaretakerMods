@@ -5,7 +5,7 @@ Blueprint's default static-mesh assembly, to GLB. Use the public wrapper as a
 black box; the [model export guide](../model-export.md) covers local projects:
 
 ```powershell
-powershell.exe -NoProfile -ExecutionPolicy Bypass -File tools\Export-VoyageModelGlb.ps1 -Asset '/Game/Path/Asset' -MaterialMode PbrApproximation -OutputPath 'Tmp/model-export/asset.glb'
+python -B tools/export_voyage_model_glb.py --asset '/Game/Path/Asset' --material-mode PbrApproximation --output 'Tmp/model-export/asset.glb'
 ```
 
 - [Model export](../model-export.md): asset identity, material and geometry

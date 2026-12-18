@@ -7,14 +7,18 @@ import argparse
 import json
 from pathlib import Path
 import subprocess
+import sys
+
+sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from unreal_coordination import engine_slot
 
 
 def diagnostics(output):
-    # PowerShell wraps error messages at console width. Use native logs as well.
     paths = [output / 'worker.log', *sorted(output.rglob('*-unreal.log'))]
     return '\n'.join(path.read_text(encoding='utf-8', errors='replace') for path in paths)
 
 
+@engine_slot('Blueprint asset text round trip')
 def check(project, manifest, output, *, single=False, expect_error=None, keep_existing=False):
     repo = Path(__file__).resolve().parents[2]
     owner = (repo / 'Tmp/BlueprintText').resolve()
@@ -53,10 +57,8 @@ def check(project, manifest, output, *, single=False, expect_error=None, keep_ex
                     backup = output / 'original' / relative
                     backup.parent.mkdir(parents=True, exist_ok=True)
                     target.rename(backup); moved.append((target, backup))
-        command = ['powershell.exe', '-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'Bypass', '-File',
-                   str(repo / 'tools/BlueprintText/Invoke-BlueprintAssetText.ps1'),
-                   '-Action', 'Import' if single else 'ImportBatch', '-ProjectFile', str(project),
-                   '-InputPath', str(manifest), '-OutputPath', str(output / ('reopened.json' if single else 'comparison.json'))]
+        command = [sys.executable, '-B', str(repo / 'tools/BlueprintText/asset_text.py'), 'Import' if single else 'ImportBatch', '--project', str(project),
+                   '--input', str(manifest), '--output', str(output / ('reopened.json' if single else 'comparison.json'))]
         with (output / 'worker.log').open('w', encoding='utf-8') as log:
             code = subprocess.run(command, cwd=repo, stdout=log, stderr=subprocess.STDOUT).returncode
     finally:

@@ -1,6 +1,6 @@
 # Project images and audio
 
-Use [Invoke-UnrealResource.ps1](Invoke-UnrealResource.ps1) to inspect, export or
+Use [unreal_assets.py resources](unreal_assets.py) to inspect, export or
 explicitly import project `Texture2D` and `SoundWave` assets. This is an authoring
 tool, not a build stage. The saved Unreal asset owns the resource; an exported
 PNG/WAV is a preview or editing copy.
@@ -28,17 +28,17 @@ Create a temporary JSON request with exact package paths, without object suffixe
 }
 ```
 
-Run from the repository root through the shared PowerShell launcher:
+Run from the repository root with Python.
 
 ```powershell
-python -B tools/run_powershell.py tools/Invoke-UnrealResource.ps1 `
-  -Action Export -ProjectFile Tmp/MyMod/authoring/Project/Voyage.uproject `
-  -RequestPath Tmp/MyMod/resources.json -OutputRoot Tmp/MyMod/resource-preview
+python -B tools/unreal_assets.py resources `
+  --action Export --project Tmp/MyMod/authoring/Project/Voyage.uproject `
+  --request Tmp/MyMod/resources.json --output Tmp/MyMod/resource-preview
 ```
 
 `Inspect` reports identities, types, image dimensions or sound duration/channel
 count, and the settings listed below. `Export` additionally writes PNG/WAV files
-below `OutputRoot/exports/`, mirroring package paths after `/Game/`. View or play
+below `<output>/exports/`, mirroring package paths after `/Game/`. View or play
 those files to review the current project content. Exported source media does
 not reproduce Unreal material effects, UI layout, sound-class mixing or gameplay.
 Both operations require existing resources of the requested types and leave
@@ -46,7 +46,7 @@ project content unchanged.
 
 ## Explicit import
 
-For `-Action Import`, each entry additionally requires `source` and `mode`:
+For `--action Import`, each entry additionally requires `source` and `mode`:
 
 ```json
 {
@@ -95,7 +95,7 @@ is not a game test.
 
 ## Results and failures
 
-`OutputRoot` must be a fresh directory below repository `Tmp/`, separate from the
+`--output` must be a fresh directory below repository `Tmp/`, separate from the
 working project. Success returns `status: passed`, `action`, `reportPath` and
 `outputRoot`. The report contains one record per requested resource, including
 export paths when applicable. Logs and the normalized request remain in that

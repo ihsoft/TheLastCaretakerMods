@@ -1,7 +1,7 @@
 # Shared cook support index
 
 Private editor-only provider for [Voyage Tools](../release-build.md#importing-editable-stock-blueprints)
-and the [shared PowerShell pipeline](../mod-setup.md#shared-mod-pipeline).
+and its [shared cook tests](../mod-setup.md#shared-cook-maintenance-checks).
 Mod producers use their build API. Both the manifest commandlet and the
 in-process Python entry point use the same inventory and output checks.
 

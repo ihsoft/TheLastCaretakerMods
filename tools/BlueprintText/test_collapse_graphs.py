@@ -3,7 +3,6 @@ import copy
 from contextlib import redirect_stdout
 import io
 import json
-import os
 from pathlib import Path
 import subprocess
 import sys
@@ -13,6 +12,7 @@ from unittest.mock import patch
 
 import asset_text_codec as codec
 import blueprint_workspace as bw
+from workspace_fixture import cleanup_workspace
 from collapse_graph import collapse, review_marks, uid, verify_inverse
 from graph_hierarchy import select_graph
 
@@ -254,7 +254,7 @@ class CollapseWorkspaceTests(unittest.TestCase):
     def setUp(self):
         bw.OWNER.mkdir(parents=True, exist_ok=True)
         self.temp = tempfile.TemporaryDirectory(dir=bw.OWNER)
-        self.addCleanup(self.temp.cleanup)
+        self.addCleanup(cleanup_workspace, self.temp)
         root = Path(self.temp.name)
         self.project = root/'Project/Test.uproject'
         bw.write(self.project, {})
@@ -269,9 +269,7 @@ class CollapseWorkspaceTests(unittest.TestCase):
         self.asset.parent.mkdir(parents=True)
         self.asset.write_bytes(b'accepted project bytes')
 
-    @unittest.skipUnless(os.name == 'nt', 'Windows PowerShell transport boundary')
-    def test_powershell_boundary_names_reach_real_collapse(self):
-        # Python-only CLI checks miss Desktop PowerShell stripping JSON quotes.
+    def test_cli_boundary_names_reach_real_collapse(self):
         source = self.original
         replacements = {'Entry': 'K2Node_DynamicCast_0', 'Math': 'K2Node_DynamicCast_1'}
         aliases = {'Entry': {'out:Input': 'out:AsVoyage Module Heater Actor'},
@@ -287,16 +285,11 @@ class CollapseWorkspaceTests(unittest.TestCase):
                 edge[direction] = replacements.get(node, node) + '.' + aliases.get(node, {}).get(pin, pin)
         bw.write(self.source, source)
         bw.write(self.ws.internal/'before.json', source)
-        script = Path(self.temp.name)/'collapse names.ps1'
-        script.write_text("""param([string]$Tool, [string]$Workspace, [string]$PythonPath)
-$ErrorActionPreference = 'Stop'
-$names = @{'K2Node_DynamicCast_0.out:AsVoyage Module Heater Actor'='Heater';
-           'K2Node_DynamicCast_1.out:AsReadout'='Readout'}
-& $Tool -Action Collapse -WorkspaceRoot $Workspace -Graph Run -Node K2Node_DynamicCast_1 -Name Calculate -BoundaryNames $names -PythonPath $PythonPath
-""", encoding='utf-8')
-        result = subprocess.run([sys.executable, '-B', str(bw.HERE.parent/'run_powershell.py'),
-                                 str(script), '-Tool', str(bw.HERE/'Invoke-BlueprintWorkspace.ps1'),
-                                 '-Workspace', str(self.ws.root), '-PythonPath', sys.executable],
+        names = {'K2Node_DynamicCast_0.out:AsVoyage Module Heater Actor': 'Heater',
+                 'K2Node_DynamicCast_1.out:AsReadout': 'Readout'}
+        result = subprocess.run([sys.executable, '-B', str(bw.HERE/'blueprint_workspace.py'), 'Collapse',
+                                 '--workspace', str(self.ws.root), '--graph', 'Run', '--node', 'K2Node_DynamicCast_1',
+                                 '--name', 'Calculate', '--boundary-names', json.dumps(names)],
                                 capture_output=True, text=True, timeout=60)
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
         report = json.loads(result.stdout)

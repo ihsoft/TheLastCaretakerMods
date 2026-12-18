@@ -28,202 +28,62 @@ changes before publication and never include it in the Vortex ZIP.
 
 ## Shared mod pipeline
 
-Normal authoring, build and test work starts at the mod's indexed public
-command. Python producers use [Voyage Tools](release-build.md#python-builds).
-PowerShell producers import [`VoyageModPipeline.psm1`](VoyageModPipeline.psm1)
-and supply mod-specific inputs, assertions and packaging policy. Run them
-through the [shared PowerShell launcher](powershell-execution.md).
-Both pipelines reserve the [Unreal queue](unreal-coordination.md) for the
-whole build or editor test.
+Use [Voyage Tools](release-build.md#maintained-unreal-projects) for the public
+mod recipe, build and installation. The maintained project supplies the package
+inventory. Declare stock imports and any required changes in the build script.
 
-| Function | Interface and result |
-| --- | --- |
-| `New-VoyageModRun` | `-ModRoot`, optional `-OutputRoot` and `-Kind`; creates and returns a fresh run directory below `Tmp/<Mod>/`. |
-| `New-VoyageModProjectCopy` | `-ModRoot -Destination`; copies maintained inputs and returns the `.uproject` path without launching Unreal. |
-| `Assert-VoyageModAssetSourceBuild` | `-StatePath -SteamBuildId -Label -RefreshCommand`; requires an asset group's recorded source build to match the installed build; otherwise stops with a manual-refresh prompt. |
-| `Set-VoyageModAssetSourceBuild` | `-StatePath -SteamBuildId`; writes a source-build marker after a successful explicit refresh. The parent directory must exist. |
-| `Remove-VoyageModScratch` | `-ModRoot -RunRoot -Path`; removes only an unlinked descendant of that mod's run, preserving the run root and its evidence. |
-| `Get-VoyageModSourceSnapshot` | `-ModRoot -Paths`; captures current file bytes or absence for mod-relative paths before generation. Returns an in-memory hashtable. |
-| `Save-VoyageModSourceUpdate` | `-ModRoot -RunRoot -Paths -Snapshot`; accepts selected validated files from matching paths under the run into maintained source, checking the snapshot first. |
-| `Get-VoyageProjectContentSnapshot` | `-ProjectRoot`; captures all files under `Content/`, keyed by project-relative path. |
-| `Assert-VoyageProjectContentUpdateScope` | `-ProjectRoot -Before -AllowedPaths`; rejects added, removed or changed content outside the supplied project-relative paths. |
-| `Invoke-VoyageModEditorTest` | `-ModRoot -EngineRoot`, optional `-OutputRoot`, `-ReportName`, `-ExpectedSuiteCount`, and a required `-Run` script block; prepares a copy, runs the supplied checks, requires a passing report and removes the project only on success. Returns `status`, `reportPath`, `evidence`, `bptWorkspace`. |
-| `Invoke-VoyageModCook` | Ordinary combined cook and packaging: `-ModRoot -ProjectFile -EngineRoot -OutputRoot -Packages -ParserVersion`. Optional `-TaggedPackages`, `-AdditionalCookArguments`, `-GameRoot`, `-ContainerName`, `-Retoc`. Returns `status`, `container`, `stage`, `validation`, `scriptObjects`. |
-| `Invoke-VoyageModCookAssets` | The same cook/staging stage without packaging: `-ModRoot -ProjectFile -EngineRoot -OutputRoot -Packages`, optional `-TaggedPackages` and `-AdditionalCookArguments`. Returns `stage`, `packages`, `taggedPackages`. Use when a documented serialization conversion must run before packaging. |
-| `New-VoyageModContainer` | Package a prepared stage: `-ModRoot -Stage -OutputRoot -Packages -ParserVersion`. Optional `-GameRoot`, `-ContainerName`, `-Retoc`, `-CompanionPak`. Returns the same container result as the combined operation. |
-
-For example, a mod's project-copy wrapper needs only the shared operation:
-
-```powershell
-Import-Module ./tools/VoyageModPipeline.psm1
-New-VoyageModProjectCopy -ModRoot './mods/MyMod' `
-  -Destination './Tmp/MyMod/authoring/Project'
-```
-
-The copy validates source entries and rejects linked paths and existing output
-before copying. It includes current uncommitted inputs, omits generated
-intermediates, and permits absent optional source directories. It does not
-invent missing project content or accept unexpected generated folders.
-In the copied `EditorSupport.json`, plugin and overlay source paths are resolved
-against their original bases and written as absolute paths: project-owned inputs
-follow the working copy, external inputs retain their original location. The
-maintained declaration is unchanged. This permits arbitrary copy depth without
-mod-specific path repair; support preparation still owns dependency validation.
-
-The test block receives one context object with `repo`, `modRoot`, `output`,
-`project`, `projectRoot`, `reportPath` and `engineRoot`. It runs the owning suite
-and writes the report at `reportPath`; a missing/failed report or mismatched
-required suite count fails the operation. Restore any environment variables
-introduced by the block in `finally`. Failed runs retain their project and
-diagnostics; inspect the reported run directory before retrying with fresh output.
+For authoring, use the mod's `copy_project` operation. The shared implementation
+in [project.py](voyage_tools/project.py) copies maintained sources to a clean
+working project under `Tmp/`. Keep generated plugins, build products and editor
+state out of the maintained project. Run editor checks through
+`python -B -m tools.voyage_tools.editor_tests --help`.
 
 ### Explicit source-update acceptance
 
-Use these operations when a generator or importer must produce editor assets in
-a disposable project. Ordinary build/test commands do not accept source changes.
-The mod owns the recipe, output validation and exact file list; shared acceptance
-does not establish asset correctness or validate a BPT proposal.
-
-Before generation, capture the acceptance paths with `Get-VoyageModSourceSnapshot`.
-Include any recipe files whose concurrent edits would invalidate the result;
-these can be watched without being copied back. Paths are relative to the mod;
-both slash styles are accepted, but rooted paths, traversal and aliases are not.
-After validating the generated outputs, call `Save-VoyageModSourceUpdate` with
-the original snapshot and an ordered subset of those paths: assets first,
-source-state records last. Each new file must exist at the same relative path
-under `RunRoot`, an unlinked descendant of `Tmp/<Mod>/`.
-
-When a generator can also modify dependencies, capture its working project's
-content before running it and call `Assert-VoyageProjectContentUpdateScope`
-afterward. `AllowedPaths` names the intended files relative to that project,
-including `Content/`. An unexpected change stops acceptance for review; it is
-not silently included or discarded. This check belongs to that update operation,
-not to every build.
-
-Acceptance rejects concurrent edits to all captured source paths. Before copying,
-it saves the selected previous files under `RunRoot/source-backup/`, preserving
-their mod-relative paths; `absent-files.txt` lists previously absent files.
-Success removes this backup. Generation or validation failure leaves maintained
-source unchanged. A copy failure or interruption can leave partial changes:
-preserve the run, review current edits and restore affected files from the backup
-or Git; remove partially created files listed as previously absent when restoring
-the old state. The copy is not atomic and does not lock out concurrent writers;
-there is no recovery journal or automatic rollback. Review accepted saved assets
-through a fresh BPT preview before committing; exported JSON stays temporary.
+Perform generation and validation on a working copy. Declare the exact assets
+to refresh, including generated dependencies. The [project import
+transaction](voyage_tools/project_import.py) accepts validated changes into the
+maintained project. Check the resulting diff before committing. For manual
+authoring, review the actual saved assets and transfer only the intended
+sources. An ordinary cook never authorizes a bulk copy back.
 
 ### Asset source-build markers
 
-For [editable stock Blueprints in Voyage Tools](release-build.md#importing-editable-stock-blueprints),
-the importer stores provenance on the individual assets.
-
-For independently refreshed groups in the PowerShell pipeline, keep a small JSON
-marker with `schemaVersion: 1` and a decimal-string `steamBuildId`. After the
-explicit refresh and its output validation, use `Set-VoyageModAssetSourceBuild`
-to write the marker in the run; accept it after the corresponding assets.
-An ordinary build calls `Assert-VoyageModAssetSourceBuild` with the installed
-build ID, a readable asset label and the mod's explicit update command. Missing,
-invalid or mismatched markers stop reuse and ask whether to refresh. The check
-never executes that command or rewrites the marker.
-
-This records which game build supplied those maintained inputs. It does not
-track recipe application, duplicate the recipe or prove asset correctness.
-It is separate from the mod's compatibility pin in `game-build.json`: bypassing
-that pin does not make stale source inputs current. Recipe changes must be
-applied by their author through the owning updater.
+Use the asset's `VoyageTools.SteamBuildId` for supported stock imports. A
+missing asset or a stale marker triggers refresh. Keep the marker with the
+saved asset through edits. The mod's `game-build.json` records a separate
+compatibility baseline. See [game-derived data](../docs/game-derived-data-rule.md).
 
 ### Cook and container stages
 
-The following stages describe the PowerShell pipeline. For Python asset
-discovery and cooking, see [maintained Unreal projects](release-build.md#maintained-unreal-projects).
-
-The mod supplies one explicit `/Game/` package inventory. Cook, staging and exact
-container verification consume that same inventory; do not maintain duplicate
-copy lists. `TaggedPackages` is a subset of that inventory that needs named
-property tags; remaining packages use unversioned properties. The mod architecture
-owns the reason for choosing a different serialization mode. Ordinary additive
-mods can omit this option.
-
-The cook operation prepares declared native dependencies and BPT through the
-shared workspace `Prepare` operation before loading assets. This installs tool
-providers only in the disposable working copy and reuses the shared cache;
-mod builders do not repeat it or inspect its module list. Saved native calls do
-not depend on BPT. Do not transfer the generated BPT plugin reference back into
-the maintained project. Actual game/native dependencies retain their ownership.
-
-Cook also prepares its private `UnrealCookSupport` editor provider through the
-shared support tool. It passes each group's
-inventory by file, calls Unreal's stock cooker, checks its output serialization,
-and stages every group before another cook can clear the cook directory. It
-preserves asset companions including `.m.ubulk`. The provider has no game types
-or runtime payload and is reused through the normal editor-support cache.
-Additional cook arguments may select renderer/shader/cache policy, but may not
-replace the package inventory, serialization mode, commandlet or output target.
-The working project must be below the supplied run `OutputRoot`.
-
-Failed preparation stops before cook. Cook errors and unresolved script-package
-imports (`VerifyImport: Failed to find script package`) reject the result before
-staging that group, even when Unreal exits successfully. Other warnings are not
-made fatal by this check. The diagnostic identifies the failing asset/dependency
-and log location. Fix the dependency or source, then build a fresh candidate;
-never package a stage left by a failed operation.
-
-Set serialization during cook. When running separate cook and packaging
-steps, pass the same inventory to `Invoke-VoyageModCookAssets` and
-`New-VoyageModContainer`. Use a fresh container output directory separate
-from the stage, both under `Tmp/<Mod>/`.
-
-Supply `GameRoot` when packaging needs the installed game's script-object table.
-The container stage extracts only metadata from `global.utoc` with assets and
-shaders disabled, copies `scriptobjects.bin` into the stage, and records its
-source paths and extraction report. It does not extract an unrelated game asset,
-refresh maintained project inputs, or reuse a caller-selected old extraction.
-Without `GameRoot`, no game metadata is added. The producer remains responsible
-for its game/source-build applicability checks.
-
-`CompanionPak` supplies a caller-prepared PAK for extra files such as a plugin
-registry. Use the [shared additional-file packager](pak-files.md) to create it
-from the consumer's explicit source/mount-path list. It replaces retoc's generated
-companion PAK before final container verification; the consumer owns extra-file
-semantics and chooses their mount paths, while the packager verifies archive
-paths and bytes. It is not merged with another PAK. Ordinary asset-only releases omit it.
-Container verification runs once on the final triplet against the supplied
-inventory. Stage/conversion/extraction failures retain diagnostics in the run.
-
-Archive creation and manifest production continue through the
-[release tools](release-build.md); these stages do not install or publish.
-Remove the returned stage and working project after success, retaining the
-container and validation reports under the [output lifecycle](../docs/artifact-lifecycle-rule.md).
-
-For changes to these mechanics, run
-[`Test-VoyageModPipeline.ps1`](Test-VoyageModPipeline.ps1) in Windows PowerShell
-5.1. It uses isolated fixtures below `Tmp/tests/` for junction rejection, test
-failure evidence, preparation failures and cook rejection of unresolved script
-imports while allowing unrelated warnings. Installation changes use
-`Test-Install-VoyageRelease.ps1 -WithSettings`, also with
-`-WithContentPluginDescriptor` when that payload is affected; it covers complete
-INI replacement and coupled rollback against a synthetic game directory.
-These checks launch no Unreal process and write no real installed game files.
-Run a consumer's public test/build when the change affects its integration;
-do not repeat the shared suite in every mod. The
-[test scope rule](../docs/testing-rule.md) governs retained coverage and run scope.
+[Project builds](voyage_tools/project_mod.py) prepare declared editor support,
+cook the selected inventory and stage the resulting packages in a private
+build run. Use `cook_selection` for tools that need an explicit selection
+from a working project. Keep the same inventory through
+[container packing and verification](voyage_tools/container.py).
+The shared producer owns package format, game script metadata and cleanup.
+See [release builds](release-build.md) for distribution and installation.
 
 ### Shared cook maintenance checks
 
-For changes at the BPT/preparation/cook boundary, follow the
-[cooked Blueprint setup](blueprint-text-maintenance.md#cooked-blueprint-checks)
-and run the engine integration check with the prepared Python interpreter.
+Run the offline checks from the repository root.
 
-```powershell
-& $python -B tools/run_powershell.py tools/Test-VoyageModCook.ps1 -PythonPath $python `
-  -OutputRoot '<fresh directory below Tmp/BlueprintText>' -EngineRoot '<editor root>'
+```sh
+python -B -m unittest tools.voyage_tools.tests.test_pipeline tools.voyage_tools.tests.test_build
 ```
 
-It authors an isolated fixture, cooks a source-only checkout through the shared
-pipeline and checks the compiled calls `Add_IntInt(11, 1)` and `EchoInt(7)`
-in the cooked `Probe` function. It also checks rejection of
-an unavailable declared provider before cook. It uses no maintained mod assets
-and installs nothing. `result.json` reports acceptance; logs and readback stay
-under `OutputRoot` for diagnosis. This checks compiler integration, not gameplay.
+Warn before launching headless Unreal. With the editor toolchain and the
+CUE4Parse reader available, run the following fresh-copy test.
+
+```sh
+python -B -m tools.voyage_tools.prepare cue4parse
+python -B tools/voyage_tools/tests/cook_acceptance.py
+```
+
+The test saves a Blueprint caller and callee, cooks from a clean copy and
+reads the compiled call and default. It also checks that missing support
+stops preparation before cook or staging. Use `--engine` for another editor
+root and `--output` for a fresh evidence directory under `Tmp/BlueprintText/`.
 
 ## Runtime INI preparation
 

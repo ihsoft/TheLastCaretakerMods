@@ -7,44 +7,44 @@ failure handling.
 | --- | --- | --- |
 | Query shared tool dependencies with incremental refresh | `query_graph.py` | [Graphify](graphify.md) |
 | Launch a Windows PowerShell script in the fixed repository environment | `run_powershell.py` | [PowerShell execution](powershell-execution.md) |
-| Wait for a shared Unreal execution slot and run a producer | `Invoke-UnrealQueued.ps1` | [Unreal coordination](unreal-coordination.md) |
-| Build or attach native editor support for content and C++ projects, or recover its installation | `Prepare-UnrealEditorSupport.ps1` | [Unreal editor support](unreal-editor-support.md) |
-| Inspect, export or explicitly import project Texture2D/SoundWave resources | `Invoke-UnrealResource.ps1` | [Project resources](unreal-resources.md) |
-| Import a complete rigid GLB hierarchy as project resources and an Actor Blueprint | `Import-UnrealGlb.ps1` | [GLB model import](unreal-glb-import.md) |
+| Wait for a shared Unreal execution slot and run a producer | `unreal_coordination.py` | [Unreal coordination](unreal-coordination.md) |
+| Build or attach native editor support for content and C++ projects, or recover its installation | `UnrealEditorSupport/prepare.py` | [Unreal editor support](unreal-editor-support.md) |
+| Inspect, export or explicitly import project Texture2D/SoundWave resources | `unreal_assets.py resources` | [Project resources](unreal-resources.md) |
+| Import a complete rigid GLB hierarchy as project resources and an Actor Blueprint | `unreal_assets.py import-glb` | [GLB model import](unreal-glb-import.md) |
 | Check GLB import request boundaries and coordinate conversion without Unreal | `UnrealGlbImport/test_import.py` | [Importer checks](unreal-glb-import.md#tool-maintenance-checks) |
 | Check resource request boundaries and optional editor import/export integration | `UnrealResources/test_resources.py` | [Resource tool checks](unreal-resources.md#tool-maintenance-checks) |
-| Import/export Blueprint text or discover operations | `BlueprintText/Invoke-BlueprintText.ps1` | [BlueprintText](blueprint-text.md) |
-| Operate a Blueprint JSON workspace in an existing project | `BlueprintText/Invoke-BlueprintWorkspace.ps1` | [Blueprint workspace](blueprint-workspace.md) |
+| Import/export Blueprint text or discover operations | `BlueprintText/blueprint_text.py` (schema 1), `BlueprintText/asset_text.py` (schema 2) | [BlueprintText](blueprint-text.md) |
+| Operate a Blueprint JSON workspace in an existing project | `BlueprintText/blueprint_workspace.py` | [Blueprint workspace](blueprint-workspace.md) |
 | Review two Git revisions of saved Blueprint/DataAsset assets | `BlueprintText/Compare-BlueprintAssetRevisions.ps1` | [Git asset review](blueprint-workspace.md#compare-native-asset-revisions) |
-| Duplicate a native UObject or function-library asset into a mod | `BlueprintText/Invoke-BlueprintWorkspace.ps1 -Action CopyAsset` | [Native library copy](blueprint-workspace.md#copy-a-native-library-asset) |
-| Inspect/edit a project DataAsset; review changes or full state against an exported baseline | `BlueprintText/Invoke-BlueprintWorkspace.ps1 -Action ExportDataAsset`, then `Apply`/`Preview` (optional paired `-ComparisonWorkspace`/`-ComparisonLabel`) | [DataAsset workflow](blueprint-workspace.md#edit-an-existing-dataasset) |
-| Preview a saved project Static Mesh or rigid Actor Blueprint assembly interactively | `BlueprintText/Invoke-BlueprintWorkspace.ps1 -Action ModelPreview` | [Project model preview](blueprint-workspace.md#preview-a-project-model) |
-| Generate native or pure static Blueprint library call templates for a workspace source | `BlueprintText/Invoke-BlueprintWorkspace.ps1 -Action CallTemplates` | [Call templates](blueprint-workspace.md#create-reflected-native-call-nodes) |
-| Check native call templates through strict Apply and fresh-process inspection | `BlueprintText/Test-CallTemplates.ps1` | [Blueprint checks](blueprint-text.md#checks) |
+| Duplicate a native UObject or function-library asset into a mod | `BlueprintText/blueprint_workspace.py CopyAsset` | [Native library copy](blueprint-workspace.md#copy-a-native-library-asset) |
+| Inspect/edit a project DataAsset; review changes or full state against an exported baseline | `BlueprintText/blueprint_workspace.py ExportDataAsset`, then `Apply`/`Preview` (optional paired `--comparison-workspace`/`--comparison-label`) | [DataAsset workflow](blueprint-workspace.md#edit-an-existing-dataasset) |
+| Preview a saved project Static Mesh or rigid Actor Blueprint assembly interactively | `BlueprintText/blueprint_workspace.py ModelPreview` | [Project model preview](blueprint-workspace.md#preview-a-project-model) |
+| Generate native or pure static Blueprint library call templates for a workspace source | `BlueprintText/blueprint_workspace.py CallTemplates` | [Call templates](blueprint-workspace.md#create-reflected-native-call-nodes) |
+| Check native call templates through strict Apply and fresh-process inspection | `BlueprintText/acceptance.py CallTemplates` | [Blueprint checks](blueprint-text.md#checks) |
 | Transition a literal call to optional arguments without changing its values | `BlueprintText/asset_text_codec.py use-arguments` | [Optional arguments](blueprint-text.md#optional-call-arguments) |
 | Make function parameter defaults explicit, distinguishing empty from absent | `BlueprintText/asset_text_codec.py use-parameter-defaults` | [Optional arguments](blueprint-text.md#optional-call-arguments) |
-| Check argument inheritance, explicit overrides, reconstruction and cooked stripping | `BlueprintText/Test-Arguments.ps1` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
-| Check BPT bootstrap, shared provider reuse across project copies and overlay invalidation | `BlueprintText/Test-CleanProjectSupport.ps1` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
+| Check argument inheritance, explicit overrides, reconstruction and cooked stripping | `BlueprintText/acceptance.py Arguments` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
+| Check BPT bootstrap, shared provider reuse across project copies and overlay invalidation | `BlueprintText/acceptance.py CleanProjectSupport` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
 | Read BPT graphs, exact node/pin details or local/component context without Unreal | `BlueprintText/graph_hierarchy.py` | [Source reading](blueprint-text.md#read-graphs-without-unreal) |
 | Find BPT calls, callback references and variable accesses in explicit source files | `BlueprintText/graph_references.py` | [Member-use search](blueprint-text.md#find-member-uses) |
-| Check nested BPT graphs with strict import, executable fixtures and preview | `BlueprintText/Test-NestedGraphs.ps1` | [Collapsed graph checks](blueprint-text.md#collapsed-graphs) |
-| Extract selected BPT nodes offline into a collapsed graph | `BlueprintText/Invoke-BlueprintWorkspace.ps1 -Action Collapse` | [Workspace Collapse](blueprint-workspace.md#extract-an-operation-into-a-collapsed-graph) |
-| Check Collapse with strict Apply and executable isolated fixtures | `BlueprintText/Test-CollapseGraphs.ps1` | [Collapsed graph checks](blueprint-text.md#collapsed-graphs) |
-| Import/export supported Actor/ActorComponent/Widget/direct UObject/function-library Blueprints, batch mutually referencing assets, or export preview images/UI labels | `BlueprintText/Invoke-BlueprintAssetText.ps1` | [BlueprintText](blueprint-text.md#schema-2-blueprints) |
-| Check Blueprint Function Libraries, two Actor consumers, signature changes and cook | `BlueprintText/Test-FunctionLibrary.ps1` | [Function libraries](blueprint-text.md#blueprint-function-libraries) |
-| Import and execute the reusable INI parser in a disposable project | `BlueprintText/Test-IniParser.ps1` | [INI parser validation](BlueprintText/Library/IniFileParser/integration.md#validation-and-maintenance) |
-| Validate the sectioned INI parser and flat compatibility in a disposable project | `BlueprintText/Test-SectionedIniParser.ps1` | [INI parser validation](BlueprintText/Library/IniFileParser/integration.md#validation-and-maintenance) |
+| Check nested BPT graphs with strict import, executable fixtures and preview | `BlueprintText/acceptance.py NestedGraphs` | [Collapsed graph checks](blueprint-text.md#collapsed-graphs) |
+| Extract selected BPT nodes offline into a collapsed graph | `BlueprintText/blueprint_workspace.py Collapse` | [Workspace Collapse](blueprint-workspace.md#extract-an-operation-into-a-collapsed-graph) |
+| Check Collapse with strict Apply and executable isolated fixtures | `BlueprintText/acceptance.py CollapseGraphs` | [Collapsed graph checks](blueprint-text.md#collapsed-graphs) |
+| Import/export supported Actor/ActorComponent/Widget/direct UObject/function-library Blueprints, batch mutually referencing assets, or export preview images/UI labels | `BlueprintText/asset_text.py` | [BlueprintText](blueprint-text.md#schema-2-blueprints) |
+| Check Blueprint Function Libraries, two Actor consumers, signature changes and cook | `BlueprintText/acceptance.py FunctionLibrary` | [Function libraries](blueprint-text.md#blueprint-function-libraries) |
+| Import and execute the reusable INI parser in a disposable project | `BlueprintText/acceptance.py IniParser` | [INI parser validation](BlueprintText/Library/IniFileParser/integration.md#validation-and-maintenance) |
+| Validate the sectioned INI parser and flat compatibility in a disposable project | `BlueprintText/acceptance.py SectionedIniParser` | [INI parser validation](BlueprintText/Library/IniFileParser/integration.md#validation-and-maintenance) |
 | Check asset-text round trips in a disposable prepared project | `BlueprintText/test_asset_text_roundtrip.py` | [Blueprint checks](blueprint-text.md#checks) |
-| Check inherited and overridden child-actor defaults across repeated BPT imports | `BlueprintText/Test-ComponentDefaults.ps1` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
-| Check component Blueprint export/import, reflected defaults and rejected Actor construction state | `BlueprintText/Test-ComponentBlueprints.ps1` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
-| Check native CDO default-subobject preservation and legacy-source rejection | `BlueprintText/Test-NativeDefaults.ps1` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
+| Check inherited and overridden child-actor defaults across repeated BPT imports | `BlueprintText/acceptance.py ComponentDefaults` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
+| Check component Blueprint export/import, reflected defaults and rejected Actor construction state | `BlueprintText/component_blueprint_acceptance.py` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
+| Check native CDO default-subobject preservation and legacy-source rejection | `BlueprintText/acceptance.py NativeDefaults` | [BPT maintenance checks](blueprint-text-maintenance.md#choose-validation-by-the-change) |
 | Render a compact Blueprint graph offline, with technical type links in Details / Full | `BlueprintText/Render-BlueprintGraph.ps1` | [BlueprintText](blueprint-text.md) |
 | Generate graph/widget previews and an index with automatic node comparison for changed snapshots | `BlueprintText/Render-BlueprintPreviews.ps1` | [Batch preview index](blueprint-text.md#browse-a-set-of-blueprints) |
-| Preview an exported HUD layout and copy review adjustments | `BlueprintText/Render-WidgetPreview.ps1` | [HUD preview](blueprint-text.md#hud-widget-preview) |
+| Preview an exported HUD layout and copy review adjustments | `BlueprintText/render_widget.py` | [HUD preview](blueprint-text.md#hud-widget-preview) |
 | Create a mod skeleton | `New-ModSkeleton.ps1` | [Mod setup](mod-setup.md) |
-| Share project copies, asset source-build markers, source-update acceptance, editor tests, grouped cook and container packaging | `VoyageModPipeline.psm1` | [Shared mod pipeline](mod-setup.md#shared-mod-pipeline) |
-| Check shared copy, editor-test and cook-failure boundaries offline | `Test-VoyageModPipeline.ps1` | [Shared mod pipeline](mod-setup.md#shared-mod-pipeline) |
-| Check saved BPT calls through fresh-copy preparation and shared cook | `Test-VoyageModCook.ps1` | [Shared cook maintenance checks](mod-setup.md#shared-cook-maintenance-checks) |
+| Copy projects, refresh sources, run editor checks, cook and pack containers | `voyage_tools` | [Shared mod pipeline](mod-setup.md#shared-mod-pipeline) |
+| Check shared copy, editor-test and cook-failure boundaries offline | `python -B -m unittest tools.voyage_tools.tests.test_pipeline tools.voyage_tools.tests.test_build` | [Shared mod pipeline](mod-setup.md#shared-mod-pipeline) |
+| Check saved BPT calls through fresh-copy preparation and shared cook | `voyage_tools/tests/cook_acceptance.py` | [Shared cook maintenance checks](mod-setup.md#shared-cook-maintenance-checks) |
 | Validate a changed settings schema or default INI | `Validate-VoyageModSettings.ps1` | [INI preparation](mod-setup.md#runtime-ini-preparation) |
 | Get the installed Steam build ID | `new_voyage_mappings.py --fingerprint` | [Mappings](mappings.md) |
 | Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
@@ -74,7 +74,7 @@ failure handling.
 | Compare stock catalogs and locate mod evidence for review | `python -m tools.asset_nav compare <before> [after]` | [AssetNav comparisons](asset_nav/examples/updates.md#compare-steam-builds) |
 | Build or resume the stock graph and diagnose unreadable exports | `python -m tools.asset_nav build` | [AssetNav catalog](asset_nav/catalog.md#stock-package-catalog) |
 | Extract one cooked package | `Extract-VoyagePackage.ps1` | [Asset inspection](asset-inspection.md) |
-| Export a stock or local Unreal model | `Export-VoyageModelGlb.ps1` | [Model export](model-export.md) |
+| Export a stock or local Unreal model | `export_voyage_model_glb.py` | [Model export](model-export.md) |
 | Import GLB meshes into a project or emit editor/cooked StaticMesh packages | `New-VoyageStaticMeshAssets.ps1` | [StaticMesh tools](static-mesh-assets.md) |
 | Inspect or validate cooked StaticMesh assets | `Test-VoyageStaticMesh.ps1` | [StaticMesh tools](static-mesh-assets.md) |
 | Export stock material samples | `Export-VoyageMaterialsGlb.ps1` | [Material export](material-export.md) |
@@ -95,7 +95,7 @@ failure handling.
 | Rebuild optional live verification tools | `build_jmap.py` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
 | Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
-| Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-readback.md) |
+| Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
@@ -127,5 +127,5 @@ failure handling.
 | Test GUI JSON conversion | `python -m tools.uasset roundtrip <asset> <usmap>` | [JSON round trip](uasset.md#json-round-trip) |
 | Stress-inspect GUI asset parsing | `UAssetGUI.exe --portable stress-open` | [Stress inspection](uasset.md#stress-inspection) |
 | Run toolchain regressions | `Test-*.ps1` | [Toolchain validation](toolchain-validation.md) |
-| Coordinate Git mutations | `commit-repository-changes.ps1` | [Git coordination](repository-git-coordination.md) |
+| Coordinate Git mutations | `commit_repository_changes.py` | [Git coordination](repository-git-coordination.md) |
 | Start or finish an explicit agent-work measurement | `measure-agent-work.py` | [Agent work measurement](agent-work-measurement.md) |

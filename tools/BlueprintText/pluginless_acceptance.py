@@ -1,6 +1,6 @@
 """Integration-test helper: ordinary editor load/compile/save/reopen without BPT."""
 import shutil
-from blueprint_workspace import HERE, read, write
+from blueprint_workspace import current_host, HERE, read, write
 
 
 def verify(workspace, assets):
@@ -24,7 +24,7 @@ def verify(workspace, assets):
             directory.mkdir()
             shutil.copyfile(HERE / 'Tests/pluginless_probe.py', directory / 'probe.py')
             write(directory / 'request.json', dict(assets=assets, result='result.json'))
-            workspace.command([workspace.engine / 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe', project,
+            workspace.command([current_host().editor(workspace.engine), project,
                 '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities', '-run=pythonscript',
                 '-script=' + str(directory / 'probe.py'), '-unattended', '-nop4', '-nosplash', '-nullrhi',
                 '-abslog=' + str(directory / 'unreal.log')], 'pluginless-' + stage)

@@ -87,6 +87,23 @@ def _cook_flags():
             "-CookSinglePackageNoRefs", "-unversioned", "-VoyageProjectCook"]
 
 
+def cook_selection(run, project, engine, packages, workspace):
+    """Cook an explicit selection on a disposable copy for diagnostics, without a release."""
+    from .project import prepare_blueprints
+
+    if not packages or len({p.casefold() for p in packages}) != len(packages):
+        raise ValueError("Select unique project packages")
+    for package in packages:
+        source = project.parent / virtual_path(package).removeprefix("Voyage/")
+        if not (source.is_file() or source.with_suffix(".umap").is_file()):
+            raise ValueError(f"Missing project package: {package}")
+    with engine_slot("Cook selected project packages"):
+        current_host().require_cook_target(engine, COOK_TARGET)
+        prepared = prepare_blueprints(project, engine, workspace)
+        write(run.root / "prepare.json", prepared)
+        cook_assets(run, project, engine, packages)
+
+
 def cook_assets(run, project, engine, packages, settings=CookSettings()):
     from tools.UnrealEditorSupport.project_support import prepare_provider
 
@@ -110,10 +127,11 @@ def cook_assets(run, project, engine, packages, settings=CookSettings()):
 
 
 def _stage_cooked(run, project, packages, log):
-    if re.search(
+    if diagnostic := re.search(
             r"Log(Blueprint|Linker|Cook): Error:|LogStaticMesh: Error: Bad MeshDescription|"
             r"VerifyImport: Failed to find script package", log.read_text(encoding="utf-8-sig"), re.I):
-        raise RuntimeError(f"Cook failed: {log}")
+        line = diagnostic.string[:diagnostic.start()].count("\n") + 1
+        raise RuntimeError(f"Cook failed: {log}:{line}: {diagnostic.string.splitlines()[line - 1]}")
     for package in packages:
         world = (project.parent / "Content" / (package[6:] + ".umap")).is_file()
         header = ".umap" if world else ".uasset"

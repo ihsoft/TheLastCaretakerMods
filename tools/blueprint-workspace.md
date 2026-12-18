@@ -7,7 +7,7 @@ with minimal nonessential noise are a core requirement; follow the
 Use the [prototype and finalization rules](../docs/blueprint-graph-design-rule.md#optimize-when-finalizing)
 to distinguish deferred prototype cleanup from the required finalization pass.
 
-Use [Invoke-BlueprintWorkspace.ps1](BlueprintText/Invoke-BlueprintWorkspace.ps1)
+Use [blueprint_workspace.py](BlueprintText/blueprint_workspace.py)
 for the recommended Blueprint authoring workflow for new and existing mods:
 export, edit JSON, apply and preview. The Unreal project is the source of truth,
 under the [project ownership rule](../docs/unreal-project-rule.md).
@@ -118,15 +118,14 @@ new tool directory. New projects and workspaces use the current names.
 The current implementation selects ordinary uncooked Actor, ActorComponent
 (including SceneComponent and WidgetComponent), Widget, direct UObject and pure
 static function-library Blueprint packages under `/Game/`; split packages are
-rejected. Use `-EngineRoot` when the
-project uses an engine outside the wrapper's default installation.
+rejected. Use `--engine` to override `paths.engine_root` in `voyage.local.toml`.
 
 ```powershell
-$tool = './tools/BlueprintText/Invoke-BlueprintWorkspace.ps1'
+$tool = './tools/BlueprintText/blueprint_workspace.py'
 $project = './Tmp/Example/authoring/Project/Example.uproject'
 $work = './Tmp/BlueprintText/edit-example'
-& $tool -Action Export -ProjectFile $project -WorkspaceRoot $work `
-  -Asset @('/Game/Mods/Example/ModActor', '/Game/UI/ExampleHUD')
+python -B $tool Export --project $project --workspace $work `
+  --asset '/Game/Mods/Example/ModActor' --asset '/Game/UI/ExampleHUD'
 ```
 
 Export returns the workspace manifest, which lists editable source paths.
@@ -151,16 +150,16 @@ baseline, export into a new workspace.
 `AddSource` stages a copy of a schema-2 UObject or supported function-library BPT in a new or existing workspace.
 It is offline: it does not build, launch Unreal or write project assets. The
 destination is an explicit `/Game` package path, normally under the consuming
-mod. The source file is preserved. A new workspace requires `ProjectFile`; an
+mod. The source file is preserved. A new workspace requires `--project`; an
 existing workspace keeps its project and baseline. Existing destination assets
 or selected sources are rejected; export existing assets to edit them.
 
 ```powershell
-& $tool -Action AddSource -ProjectFile $project -WorkspaceRoot $work `
-  -SourcePath './Tmp/BlueprintText/exported-library/blueprints/Library/BP_Utility.json' `
-  -Asset '/Game/Mods/Example/BP_Utility'
+python -B $tool AddSource --project $project --workspace $work `
+  --source './Tmp/BlueprintText/exported-library/blueprints/Library/BP_Utility.json' `
+  --asset '/Game/Mods/Example/BP_Utility'
 # Review/edit the staged source, then apply through the normal transaction:
-& $tool -Action Apply -WorkspaceRoot $work
+python -B $tool Apply --workspace $work
 ```
 
 For distributing maintained components, use native assets through `CopyAsset`
@@ -187,10 +186,10 @@ Unreal and uses the editor's native asset duplication. Supply a new workspace, a
 source `.uasset` below a source project's `Content/`, and an absent destination:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.ps1 `
-  -Action CopyAsset -ProjectFile $project -WorkspaceRoot $work `
-  -SourcePath tools/BlueprintText/Library/IniFileParser/Project/Content/BlueprintTextLibrary/BP_IniFileParser.uasset `
-  -Asset /Game/Mods/Example/Settings/BP_IniFileParser
+python -B tools/BlueprintText/blueprint_workspace.py `
+  CopyAsset --project $project --workspace $work `
+  --source tools/BlueprintText/Library/IniFileParser/Project/Content/BlueprintTextLibrary/BP_IniFileParser.uasset `
+  --asset /Game/Mods/Example/Settings/BP_IniFileParser
 ```
 
 The consumer must supply the source's native/asset dependencies. The library's
@@ -221,14 +220,13 @@ math catalogue, or to call a saved pure static Blueprint Function Library.
 Supply exact `/Script/Module.DeclaringClass::Function` or
 `/Game/Path/Package.Object_C::Function` identities
 in one batch. The existing workspace supplies the project and selected source's
-parent class; select `-Asset` when the workspace contains several Blueprints.
+parent class; select `--asset` when the workspace contains several Blueprints.
 The action prepares editor support and launches headless Unreal through the
 shared queue. Warn before launch as for other engine actions.
 
 ```powershell
-$calls = (& $tool -Action CallTemplates -WorkspaceRoot $work `
-  -Operation @('/Script/Engine.SceneComponent::GetChildrenComponents',
-               '/Script/Engine.BoxComponent::SetBoxExtent')) | ConvertFrom-Json
+$calls = (python -B $tool CallTemplates --workspace $work `
+  --operation '/Script/Engine.SceneComponent::GetChildrenComponents' --operation '/Script/Engine.BoxComponent::SetBoxExtent') | ConvertFrom-Json
 python -B tools/BlueprintText/asset_text_codec.py add-call $source `
   --catalog $calls.catalog --operation /Script/Engine.BoxComponent::SetBoxExtent `
   --id SetExtent --graph $graphGuid --output "$work/edited.json"
@@ -298,21 +296,21 @@ more than one Blueprint. The new name must be a unique ASCII identifier in that
 Blueprint.
 
 ```powershell
-& $tool -Action Collapse -WorkspaceRoot $work -Asset '/Game/Mods/Example/ModActor' `
-  -Graph 'CalculateMotion' -Node @('K2Node_CallFunction_12', 'K2Node_CallFunction_13') `
-  -Name 'CalculateBraking' `
-  -BoundaryNames @{ 'K2Node_VariableGet_4.out:Speed' = 'Speed' }
-& $tool -Action Apply -WorkspaceRoot $work
-& $tool -Action Preview -WorkspaceRoot $work
+python -B $tool Collapse --workspace $work --asset '/Game/Mods/Example/ModActor' `
+  --graph 'CalculateMotion' --node 'K2Node_CallFunction_12' --node 'K2Node_CallFunction_13' `
+  --name 'CalculateBraking' `
+  --boundary-names '{"K2Node_VariableGet_4.out:Speed":"Speed"}'
+python -B $tool Apply --workspace $work
+python -B $tool Preview --workspace $work
 ```
 
 `BoundaryNames` is optional. Its keys are crossing **source** endpoints, for
 both inputs and outputs; values name the new boundary parameters. Otherwise
 the tool uses the source pin name, with unique `Value` names for generic results.
 Execution boundary names remain `execute` and `then`.
-Pass an ordinary PowerShell hashtable; keys may contain spaces in source pin
-names. The wrapper handles transport to Python, including Windows PowerShell
-5.1; callers do not serialize or escape the dictionary themselves.
+Pass the mapping as a single JSON object. Keys can include spaces. The example
+uses PowerShell 7.3+ native argument passing. Repeat `--node`, `--operation`
+or `--asset` for multiple values.
 
 The supported selection is one connected region: a pure calculation, or a
 region with one execution entry and at most one continuation. Several callers
@@ -359,7 +357,7 @@ their lock files. A conflicting command in the same workspace still fails to
 protect task ownership. The OS releases locks when their owning process exits.
 Direct JSON editing in separate workspaces can proceed independently of engine work.
 Direct file edits are outside these locks; follow the task ownership rules above.
-Other Unreal producers must use the shared queue wrapper. Asset conflict checks still apply when sequential
+Other Unreal producers must use the shared queue. Asset conflict checks still apply when sequential
 tasks touch the same exported asset.
 
 For a large source, use `python -B tools/BlueprintText/graph_hierarchy.py <source>`
@@ -375,8 +373,8 @@ complete workspace source. No additional asset queries or per-mod extraction
 scripts are needed.
 
 ```powershell
-& $tool -Action Apply -WorkspaceRoot $work
-& $tool -Action Preview -WorkspaceRoot $work
+python -B $tool Apply --workspace $work
+python -B $tool Preview --workspace $work
 ```
 
 Apply checks for conflicting project edits, backs up selected packages, rebuilds
@@ -437,7 +435,7 @@ restoration behavior. Reconcile retained candidates separately if needed. Do not
 move backup files by hand.
 
 ```powershell
-& $tool -Action Recover -WorkspaceRoot $work
+python -B $tool Recover --workspace $work
 ```
 
 ## Hand off the preview
@@ -534,10 +532,10 @@ mix them with Blueprint graph sources in the same workspace. Prepare the mod's
 working project copy and warn before Export/Apply, as for Blueprint authoring.
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.ps1 `
-  -Action ExportDataAsset -ProjectFile './Tmp/Example/authoring/Project/Example.uproject' `
-  -WorkspaceRoot './Tmp/BlueprintText/example-item' `
-  -Asset '/Game/Data/ExampleItem' -EngineRoot '<selected engine root>'
+python -B tools/BlueprintText/blueprint_workspace.py `
+  ExportDataAsset --project './Tmp/Example/authoring/Project/Example.uproject' `
+  --workspace './Tmp/BlueprintText/example-item' `
+  --asset '/Game/Data/ExampleItem' --engine '<selected engine root>'
 ```
 
 Edit the required `objects.<object>.properties.<property>.value` in the returned workspace's
@@ -588,10 +586,10 @@ To review against another saved state, first export that state into a separate
 DataAsset workspace, then supply both comparison arguments:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.ps1 `
-  -Action Preview -WorkspaceRoot './Tmp/BlueprintText/example-item' `
-  -ComparisonWorkspace './Tmp/BlueprintText/example-item-original' `
-  -ComparisonLabel 'Original game item (Steam build <source build>)'
+python -B tools/BlueprintText/blueprint_workspace.py `
+  Preview --workspace './Tmp/BlueprintText/example-item' `
+  --comparison-workspace './Tmp/BlueprintText/example-item-original' `
+  --comparison-label 'Original game item (Steam build <source build>)'
 ```
 
 The reference is the other workspace's **initial exported snapshot**, not its
@@ -627,18 +625,17 @@ or an Actor Blueprint's visible rigid Static Mesh assembly. The Unreal project
 is the source: no external GLB or graph export is required. This is a separate
 model view; `Preview` continues to review graphs and widgets.
 
-Create the mod's working project copy first, then call the shared entry point
-through the [PowerShell launcher](powershell-execution.md):
+Create the mod's working project copy first, then call the shared Python entry point.
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.ps1 `
-  -Action ModelPreview -ProjectFile './Tmp/Example/authoring/Project/Example.uproject' `
-  -WorkspaceRoot './Tmp/BlueprintText/example-model' `
-  -Asset '/Game/Mods/Example/BP_Model' -EngineRoot '<selected engine root>'
+python -B tools/BlueprintText/blueprint_workspace.py `
+  ModelPreview --project './Tmp/Example/authoring/Project/Example.uproject' `
+  --workspace './Tmp/BlueprintText/example-model' `
+  --asset '/Game/Mods/Example/BP_Model' --engine '<selected engine root>'
 ```
 
 Supply exactly one `/Game` package identity. With an existing workspace,
-`ProjectFile` may be omitted; a supplied project must agree with its manifest.
+`--project` may be omitted; a supplied project must agree with its manifest.
 The asset need not be selected for graph editing. A standalone model call does
 not create `workspace.json` or change an existing workspace's sources/baselines.
 Pending JSON edits are not applied: to preview their resulting assembly, Apply
@@ -693,7 +690,7 @@ packages, saves the marker, verifies it in a fresh process and restores original
 on failure. This is not a prerequisite to repeat before every preview.
 
 ```powershell
-& $tool -Action MarkStubs -WorkspaceRoot $work -Asset @('/Game/Dependencies/ParentStub')
+python -B $tool MarkStubs --workspace $work --asset '/Game/Dependencies/ParentStub'
 ```
 
 For a supported Blueprint already selected for editing, set `editorRole` in its

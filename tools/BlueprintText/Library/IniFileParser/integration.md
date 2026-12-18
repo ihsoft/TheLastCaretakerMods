@@ -31,11 +31,11 @@ CopyAsset does not create that project copy. After review, accept only the
 intended saved assets back into the maintained project.
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Invoke-BlueprintWorkspace.ps1 `
-  -Action CopyAsset -ProjectFile './Tmp/MyMod/authoring/Project/Voyage.uproject' `
-  -WorkspaceRoot './Tmp/BlueprintText/my-mod-settings' `
-  -SourcePath './tools/BlueprintText/Library/IniFileParser/Project/Content/BlueprintTextLibrary/BP_IniFileParser.uasset' `
-  -Asset '/Game/Mods/MyMod/Settings/BP_IniFileParser'
+python -B tools/BlueprintText/blueprint_workspace.py `
+  CopyAsset --project './Tmp/MyMod/authoring/Project/Voyage.uproject' `
+  --workspace './Tmp/BlueprintText/my-mod-settings' `
+  --source './tools/BlueprintText/Library/IniFileParser/Project/Content/BlueprintTextLibrary/BP_IniFileParser.uasset' `
+  --asset '/Game/Mods/MyMod/Settings/BP_IniFileParser'
 ```
 
 `CopyAsset` launches Unreal, duplicates the saved asset, and exports the result in
@@ -205,15 +205,15 @@ python -B tools/run_powershell.py tools/BlueprintText/Library/IniFileParser/Test
 For changes to the flat Blueprint parser, run its editor integration test in a fresh output directory:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Test-IniParser.ps1 `
-  -OutputRoot './Tmp/BlueprintText/test-ini-parser'
+python -B tools/BlueprintText/acceptance.py IniParser `
+  --output './Tmp/BlueprintText/test-ini-parser'
 ```
 
 For the sectioned variant, run:
 
 ```powershell
-python -B tools/run_powershell.py tools/BlueprintText/Test-SectionedIniParser.ps1 `
-  -OutputRoot './Tmp/BlueprintText/test-sectioned-ini-parser'
+python -B tools/BlueprintText/acceptance.py SectionedIniParser `
+  --output './Tmp/BlueprintText/test-sectioned-ini-parser'
 ```
 
 The sectioned runner duplicates two native copies of each variant through CopyAsset,
@@ -229,7 +229,7 @@ The flat runner creates a disposable project, supplies test editor dependencies,
 native copies with CopyAsset, and executes the saved Blueprint functions. The suite
 covers numeric storage and ranges, exact double precision and subnormal values,
 default call pins, strings/escapes, comments, case-sensitive keys, duplicate keys, empty/missing files, reload, independent
-objects, and file-read counts. `-RunOnly -ProjectFile <prepared test project>`
+objects, and file-read counts. `--project <prepared test project>`
 executes the same cases against existing test copies. On failure, use the
 reported step and diagnostic directory to investigate; after source changes,
 rerun the full test to duplicate fresh source assets before accepting the result.

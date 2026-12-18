@@ -116,27 +116,27 @@ nonzero positions are preserved; the offline viewer computes its own layout.
 
 ## Preparing a project and discovering operations
 
-Run from the repository root with Windows PowerShell and an Unreal C++ build
-toolchain. The default engine is `K:\Epic Games\UE_5.8`; pass `-EngineRoot` to
-override it. **Prepare builds the editor module; catalogue refresh, import and
+Run from the repository root with Python 3.11+ and an Unreal C++ build
+toolchain. Pass `--engine` to override `paths.engine_root` in `voyage.local.toml`. **Prepare builds the editor module; catalogue refresh, import and
 export launch UnrealEditor-Cmd. Warn the user before engine work.** These entry
 points use the [shared Unreal queue](unreal-coordination.md) and wait while an
 editor is open. Do not close the user's editor without authorization. The
 actions launch headless Unreal, not the graphical editor.
 
 ```powershell
-$tool = './tools/BlueprintText/Invoke-BlueprintText.ps1'
+$tool = './tools/BlueprintText/blueprint_text.py'
 $run = './Tmp/BlueprintText/demo' # must be a new directory
-$project = (& $tool -Action Prepare -OutputRoot $run).projectRoot
-& $tool -Action RefreshCatalog -ProjectRoot $project -Force
-& $tool -Action SearchCatalog -Query divide -Limit 10 | ConvertTo-Json -Depth 12
-& $tool -Action Import -ProjectRoot $project -InputPath './tools/BlueprintText/Examples/division.json'
-& $tool -Action Export -ProjectRoot $project -Asset /Game/BP_DivisionExample -Format compact -OutputPath "$run/export.json"
-& $tool -Action Export -ProjectRoot $project -Asset /Game/BP_DivisionExample -Format native -OutputPath "$run/native.json"
+python -B $tool Prepare --output $run
+$project = Join-Path $run 'Project'
+python -B $tool RefreshCatalog --project $project --force
+python -B $tool SearchCatalog --query divide --limit 10
+python -B $tool Import --project $project --input './tools/BlueprintText/Examples/division.json'
+python -B $tool Export --project $project --asset /Game/BP_DivisionExample --format compact --output "$run/export.json"
+python -B $tool Export --project $project --asset /Game/BP_DivisionExample --format native --output "$run/native.json"
 ```
 
 Search is offline after refresh. It returns pin types, semantic aliases and a
-copyable compact node template; `-Format native` returns engine-generated native
+copyable compact node template; `--format native` returns engine-generated native
 insertion text instead. The initial catalogue covers callable/pure functions in
 `KismetMathLibrary` and `flow.sequence`, not all Unreal editor actions. It records
 the engine version; refresh after changing engines. Discovery does not guarantee
@@ -147,12 +147,11 @@ examples stay below `Tmp/BlueprintText/`. This does not set the storage location
 of maintained mod projects or their source assets.
 Assets are saved under the prepared project's `Content`. Import compiles before
 saving and reports errors with log paths. On failure inspect that diagnostic;
-do not bypass an unsupported-state rejection. `-Action Help` shows parameters
-and the node skeletons. The `Simulate*` actions are test fixtures only.
+do not bypass an unsupported-state rejection. `--help` lists the parameters. Search the catalogue for node templates. The `Simulate*` actions are test fixtures only.
 
 ## Schema 2: Blueprints
 
-[Invoke-BlueprintAssetText.ps1](BlueprintText/Invoke-BlueprintAssetText.ps1)
+[asset_text.py](BlueprintText/asset_text.py)
 exports a complete supported Blueprint as compact JSON. It carries event and
 function graphs (including construction logic), native variable descriptions,
 CDO defaults and native default subobjects, Blueprint/graph properties, component object trees and templates,
@@ -283,9 +282,9 @@ For source distribution use the workspace's [AddSource operation](blueprint-work
 The lower-level offline equivalent is
 `asset_text_codec.py relocate source.json --asset /Game/Mods/Example/BP_Utility --output copy.json`.
 It requires a new output file and has the same bounded reference handling.
-`Test-BlueprintObjects.ps1` exercises relocation into two packages, source-package
+`acceptance.py BlueprintObjects` exercises relocation into two packages, source-package
 absence, round-trip import/export and Blueprint execution in a disposable project
-prepared with `Invoke-BlueprintText.ps1 -Action Prepare`. It covers Object
+prepared with `blueprint_text.py Prepare`. It covers Object
 functions/defaults, a string map, an Actor consumer constructing two instances,
 independent member values and a retained reference across garbage collection.
 These are editor tests, not cooked-game validation.
@@ -329,9 +328,9 @@ the card. Connect the Actor input in predicates such as `IsLarge(Actor)`.
 Start a new library with the empty shared source:
 
 ```powershell
-& $tool -Action AddSource -ProjectFile $project -WorkspaceRoot $work `
-  -SourcePath './tools/BlueprintText/Library/BFL_FunctionLibrary.json' `
-  -Asset '/Game/Mods/Example/BFL_Types'
+python -B tools/BlueprintText/blueprint_workspace.py AddSource --project $project --workspace $work `
+  --source './tools/BlueprintText/Library/BFL_FunctionLibrary.json' `
+  --asset '/Game/Mods/Example/BFL_Types'
 ```
 
 Author its function graphs in the staged source, then use ordinary Apply.
@@ -356,7 +355,7 @@ an explicit equal value is applied but follows native reset semantics after
 saving. This does not make Actor or
 other object-reference inputs part of scalar argument inheritance.
 
-`Test-FunctionLibrary.ps1` exercises two Actor consumers, external Medium/Large
+`acceptance.py FunctionLibrary` exercises two Actor consumers, external Medium/Large
 class references and their descendants, null/unrelated inputs, reflected call
 insertion, joint function/input rename, changed optional defaults, fresh reopen,
 AddSource and Preview. It cooks the library and consumers and independently
@@ -422,7 +421,7 @@ Changed properties include their complete nested values, including zero-valued
 fields. Saved component references marked DuplicateTransient are retained;
 transient component properties are excluded. Export normalizes user-defined pin
 default metadata using Unreal's save-time method. JSON pin names remain
-case-sensitive, including in the PowerShell entry point.
+case-sensitive, including in the Python entry point.
 
 Use a prepared project containing the BlueprintText editor module and
 the asset's dependencies. All actions below launch headless Unreal; warn first
@@ -430,13 +429,13 @@ and let the shared queue wait for the editor to become available. Project and
 output paths must be below `Tmp/BlueprintText/`.
 
 ```powershell
-$assetTool = './tools/BlueprintText/Invoke-BlueprintAssetText.ps1'
+$assetTool = './tools/BlueprintText/asset_text.py'
 $projectFile = Join-Path $project 'BlueprintText.uproject'
 $source = "$run/actor.json"
-& $assetTool -Action Export -ProjectFile $projectFile -Asset /Game/BP_Example -OutputPath $source
+python -B $assetTool Export --project $projectFile --asset /Game/BP_Example --output $source
 # Edit the source. Use a rebuild project with dependencies but no target asset.
 # Keep the source asset identity; $rebuildProjectFile is that project's .uproject.
-& $assetTool -Action Import -ProjectFile $rebuildProjectFile -InputPath $source -OutputPath "$run/reopened.json"
+python -B $assetTool Import --project $rebuildProjectFile --input $source --output "$run/reopened.json"
 ```
 
 Import refuses an existing target asset. It reconstructs, compiles and saves,
@@ -641,7 +640,7 @@ This is not macro-definition or arbitrary UObject-tree support.
 Use [compact source reading](#read-graphs-without-unreal) to inspect this
 hierarchy and reveal exact node or pin details as needed.
 
-`Test-NestedGraphs.ps1 -OutputRoot <new directory below Tmp/BlueprintText>`
+`python -B tools/BlueprintText/acceptance.py NestedGraphs --output <new directory below Tmp/BlueprintText>`
 runs the public workspace workflow in an isolated project through the shared
 Unreal queue. It covers two levels, repeated names, a BPT body edit and rename,
 strict re-export, invalid-owner rejection without changing the package, a no-op
@@ -652,7 +651,7 @@ These are editor checks, not a cooked-game acceptance claim.
 
 For mechanical extraction, use the workspace
 [Collapse action](blueprint-workspace.md#extract-an-operation-into-a-collapsed-graph).
-`Test-CollapseGraphs.ps1 -OutputRoot <new directory below Tmp/BlueprintText>`
+`python -B tools/BlueprintText/acceptance.py CollapseGraphs --output <new directory below Tmp/BlueprintText>`
 checks that public action in an isolated project, followed by strict Apply,
 fresh-process result/side-effect assertions, no-op Apply and one-call Preview.
 Its executable cases cover pure integer arithmetic, an assignment with a
@@ -786,7 +785,7 @@ does not prove that a member is unused outside the stated coverage.
 
 ## Widget trees, interfaces and resources
 
-`Invoke-BlueprintAssetText.ps1 -Action Export` reads ordinary uncooked Widget
+`asset_text.py Export` reads ordinary uncooked Widget
 Blueprints, their widget/slot object trees and animation-owned objects. The
 `widget` section declares the `tree` object ID, `objects`, and optional `animations`
 IDs. Objects retain their names, classes, owners, flags and native-text properties,
@@ -796,7 +795,7 @@ and the legacy `root` are mutually exclusive.
 Implemented interfaces are exported as `interfaces` entries containing a `class`
 path and owned `graphs` names; corresponding graphs use kind `interface`.
 The offline compact/native codec preserves these sections and validates their
-references. `-Action Import` reconstructs these same widget and interface sections,
+references. `Import` reconstructs these same widget and interface sections,
 compiles/saves the Blueprint, and compares a fresh-process export with the source.
 This verifies represented state; it does not establish runtime equivalence or general lossless
 Blueprint support. Existing export exclusions still apply to macros, timelines,
@@ -824,15 +823,15 @@ without weakening full-source comparison.
 
 ### Mutually referencing Blueprints
 
-Use `-Action ImportBatch` when Blueprints reference each other. Its input manifest
+Use `ImportBatch` when Blueprints reference each other. Its input manifest
 is `{"assets":["Actor.json","Operator.json","HUD.json"]}`; paths are resolved
 relative to the manifest, and absolute source paths are also accepted.
 
 ```powershell
-& ./tools/BlueprintText/Invoke-BlueprintAssetText.ps1 `
-  -Action ImportBatch -ProjectFile <prepared-project.uproject> `
-  -InputPath ./Tmp/BlueprintText/batch.json `
-  -OutputPath ./Tmp/BlueprintText/batch-comparison.json
+python -B tools/BlueprintText/asset_text.py `
+  ImportBatch --project <prepared-project.uproject> `
+  --input ./Tmp/BlueprintText/batch.json `
+  --output ./Tmp/BlueprintText/batch-comparison.json
 ```
 
 Every target asset must be absent and occur only once. The importer allocates all
@@ -847,18 +846,18 @@ is saved. The operation is not a filesystem transaction: save-time or I/O failur
 can still leave partial output. Preserve the input and inspect the returned
 evidence directory on failure. On success, the wrapper reopens all assets in a
 fresh Unreal process and writes an overall/per-asset comparison report to
-`-OutputPath`; reopened sources are retained beside it. Any represented-field
+`--output`; reopened sources are retained in the evidence directory. Any represented-field
 difference fails the operation. Import does not merge with existing assets.
 
 ### Preview resources
 
-For HUD images, add `-PreviewResources` to the same export invocation:
+For HUD images, add `--preview-resources` to the same export invocation:
 
 ```powershell
-& ./tools/BlueprintText/Invoke-BlueprintAssetText.ps1 `
-  -Action Export -ProjectFile <prepared-project.uproject> `
-  -Asset /Game/UI/HUD -OutputPath ./Tmp/BlueprintText/HUD.json `
-  -PreviewResources
+python -B tools/BlueprintText/asset_text.py `
+  Export --project <prepared-project.uproject> `
+  --asset /Game/UI/HUD --output ./Tmp/BlueprintText/HUD.json `
+  --preview-resources
 ```
 
 This requires a Widget Blueprint. Warn before launching headless Unreal and use
@@ -1356,8 +1355,8 @@ readable fallback for unknown functions. It covers loaded `/Script/Engine`
 classes, not all plugin, game or Blueprint functions. This is UI metadata, not
 the ignored insertion catalogue or a catalogue of every editor action.
 
-To refresh after changing engines, run `Invoke-BlueprintAssetText.ps1
--Action ExportLabels -ProjectFile <prepared.uproject> -OutputPath <Tmp output>`,
+To refresh after changing engines, run `asset_text.py
+ExportLabels --project <prepared.uproject> --output <Tmp output>`,
 then `python -B tools/BlueprintText/function_labels.py <export.json>
 --output tools/BlueprintText/Metadata/function-labels.json`. The first
 command launches Unreal; the second validates and deterministically publishes
@@ -1365,22 +1364,21 @@ the snapshot. Normal rendering reads the snapshot locally.
 
 ## HUD widget preview
 
-[Render-WidgetPreview.ps1](BlueprintText/Render-WidgetPreview.ps1) builds
+[render_widget.py](BlueprintText/render_widget.py) builds
 a standalone HTML preview from an existing widget-tree export and a PNG resource
 bundle. It requires Python 3.9+ and does not launch Unreal, modify source assets,
 or import review changes. First use the [widget export](#widget-trees-interfaces-and-resources)
-command with `-PreviewResources` to produce the compact source and images in one
+command with `--preview-resources` to produce the compact source and images in one
 headless Unreal invocation; rendering the resulting HTML is entirely offline.
 
 ```powershell
-& ./tools/BlueprintText/Render-WidgetPreview.ps1 `
-  -InputPath ./Tmp/BlueprintText/HUD.json `
-  -OutputPath ./Tmp/BlueprintText/HUD.html
+python -B tools/BlueprintText/render_widget.py `
+  ./Tmp/BlueprintText/HUD.json `
+  --output ./Tmp/BlueprintText/HUD.html
 ```
 
 The default resource manifest is `HUD.resources/manifest.json` next to `HUD.json`.
-Use `-ResourcesPath <manifest.json>` to override it and `-PythonPath <python.exe>`
-to select an interpreter. The result reports the HTML path, widget/texture counts
+Use `--resources <manifest.json>` to override it. The result reports the HTML path, widget/texture counts
 and warnings. The HTML embeds its data and images; it needs no server or network.
 After editor changes, regenerate the export and resource bundle, rebuild the HTML,
 and reload it. The viewer does not watch assets or merge concurrent changes.
@@ -1433,8 +1431,8 @@ or proof of arbitrary widget support.
 Source reading and scoped detail checks: `python -B tools/BlueprintText/test_graph_inspection.py`.
 Member-use search and optional context checks: `python -B tools/BlueprintText/test_graph_references.py`.
 Call-template request/factory checks: `python -B tools/BlueprintText/test_call_templates.py`.
-Native reflection acceptance: `tools/BlueprintText/Test-CallTemplates.ps1 -OutputRoot <new directory below Tmp/BlueprintText>`
-with `-EngineRoot` for the selected engine. The isolated queued runner checks
+Native reflection acceptance: `python -B tools/BlueprintText/acceptance.py CallTemplates --output <new directory below Tmp/BlueprintText>`
+with `--engine` for the selected engine. The isolated queued runner checks
 five component/math calls through strict Apply and fresh-process inspection,
 explicit false overrides, pure pins, a connected const-reference input, rejected
 missing-reference/latent cases, asset preservation after rejection and no-op Apply.
@@ -1468,8 +1466,8 @@ execution-wire/card clearance through independent path sampling, ordinary data
 curves, Python/browser route agreement, both directions, compact/expanded cards
 and adjustable width.
 The schema-1 engine acceptance runner is
-`tools/BlueprintText/Test-BlueprintText.ps1 -OutputRoot <new directory below Tmp/BlueprintText>`
-with optional `-EngineRoot`. It builds an isolated project, checks compact and
+`python -B tools/BlueprintText/acceptance.py BlueprintText --output <new directory below Tmp/BlueprintText>`
+with optional `--engine`. It builds an isolated project, checks compact and
 native round trips, adds and removes nodes, preserves a headless simulated
 editor change, exercises another asset and rejects selected unsupported state.
 It also checks object/text pin defaults through native import/export and verifies
@@ -1492,7 +1490,7 @@ python -B ./tools/BlueprintText/test_asset_text_roundtrip.py `
 
 Warn before running it: it invokes the queued public importer and a fresh-process
 re-export. Let the queue wait for open editors; do not close them without
-authorization. Python 3.9+, Windows PowerShell and the configured
+authorization. Python 3.11+ and the configured
 Unreal engine are required. The project and a new output directory must be below
 `Tmp/BlueprintText/`. The project must already contain all external
 dependencies and the current BlueprintText module. The runner temporarily moves only

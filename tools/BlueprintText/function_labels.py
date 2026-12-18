@@ -1,6 +1,6 @@
 """Frozen English Unreal UI labels, resolved by class and function identity.
 
-Refresh: export with Invoke-BlueprintAssetText.ps1 -Action ExportLabels, then
+Refresh: export with asset_text.py ExportLabels, then
 python -B function_labels.py <export.json> --output Metadata/function-labels.json
 The publisher accepts Engine metadata only and writes deterministic JSON.
 """

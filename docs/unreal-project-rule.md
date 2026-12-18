@@ -102,45 +102,25 @@ stock stand-ins and test-only assets.
 
 ## Public command conventions
 
-Use the [Python build API](../tools/release-build.md#python-builds) for migrated
-mods. Build arguments express choices the mod owns. Keep local tool and game
-paths in the checkout configuration. Use the [test scope rule](testing-rule.md)
-to decide which project-specific checks to retain. The table and switches below
-describe existing PowerShell producers. `BUILD.md` records each mod's public interface.
+Use the [Python build API](../tools/release-build.md#python-builds).
+Record the mod's public interface in `BUILD.md`. Build arguments express choices
+the mod owns. Keep local tool and game paths in the checkout configuration.
 
-| Entry point | Contract |
+| Operation | Contract |
 | --- | --- |
-| `New-<Mod>ProjectCopy.ps1 -Destination <path>` | Copy maintained inputs to a fresh working project below `Tmp/<Mod>/`, including intended uncommitted source. Return the copied `.uproject` path. Do not launch Unreal. |
-| `Build-<Mod>.ps1` | Produce and validate one candidate from a disposable copy. Return `status: built`, `archivePath`, `releaseManifestPath` and `validationSummaryPath`. Do not install by default. |
-| `Test-<Mod>.ps1` | Run the mod's supported automated checks, creating a disposable project only for checks that need Unreal. Return `status: passed` and `reportPath`, with coverage and limitations in the report. Do not cook a release or install it as an implicit test step. |
-| `Install-<Mod>.ps1 -ReleaseManifest <path>` | Supply the mod identity, INI archive entry and necessary local restrictions to the shared installer. Install the supplied candidate without rebuilding; shared tools own copying, readback and rollback. For a standard container-only payload, use the shared installer directly. |
+| `mod.copy_project(destination)` | Copy maintained inputs, including intended uncommitted source, to a fresh working project below `Tmp/<Mod>/` without launching Unreal. |
+| `build_<mod>.py` | Show mod-specific imports, changes and checks. Build and validate one candidate without installing it. |
+| [Editor tests](../tools/release-build.md#project-copies-and-editor-checks) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
+| [Installation](../tools/release-installation.md#python-candidates) | Install an existing candidate through the shared installer. Keep copying, readback and rollback there. |
 
-Build and test accept `-OutputRoot` for a fresh run directory anywhere below
-`Tmp/<Mod>/`; omission allocates one automatically. Engine-consuming entry points
-accept `-EngineRoot`; operations that inspect or install the game accept
-`-GameRoot`. Build exposes `-AllowDirtySource` and, when a source-build pin is
-used, `-IgnorePinnedGameVersion`; installation forwards the applicable dirty
-candidate policy. These flags retain the meanings in the shared release workflow.
-Local installation defaults must be overridable; do not bake a particular
-workstation path into the shared setup.
+Engine operations enter the shared Unreal queue for their full duration.
+Document the direct Python command. Return a compact structured success result
+and keep detailed diagnostics in the run directory. A missing required report
+or a failed check fails the operation.
 
-Engine-consuming public commands enter the shared Unreal queue for their whole
-operation; callers do not choose a shell or add another queue wrapper. Document
-Python commands with their direct invocation and PowerShell commands with the
-[shared launcher](../tools/powershell-execution.md).
-
-Return one compact structured success result, with detailed diagnostics in the
-run directory. Missing or failed required reports fail the command rather than
-yielding a success result. Keep the common path field names even when adding
-mod-specific fields. Test implementations may use different languages or engine
-entry points without changing the public test interface.
-
-A convenience `Build -Install` may call the same installation implementation
-after building; it must not be the only way to install an existing candidate.
-Source-update commands, when needed, live in `Build/Update-<Mod><Subject>.ps1`
-and remain explicit authoring operations, separate from build and test. Invoke
-them directly; do not add root-level forwarding wrappers. Each command owns its
-parameters and enters the shared Unreal queue when it uses the engine.
+Declare automatic stock refresh in the build recipe. Keep one-off authoring
+operations separate from builds and tests. Follow the [shared pipeline](../tools/mod-setup.md#explicit-source-update-acceptance)
+for accepting changes to maintained sources.
 
 ## Shared mechanics and mod-owned contracts
 
@@ -164,7 +144,7 @@ complexity. State that reason in the mod's architecture. Do not turn a one-off
 experiment into a general framework.
 
 Use [Voyage Tools](../tools/release-build.md#maintained-unreal-projects)
-or the [legacy PowerShell pipeline](../tools/mod-setup.md#shared-mod-pipeline) for
+and its [shared pipeline](../tools/mod-setup.md#shared-mod-pipeline) for
 working copies, run paths, editor-test orchestration, cook, container packaging,
 explicit source-update acceptance and cleanup. Keep path containment, linked-path
 rejection, source selection and failure evidence there rather than in per-mod
@@ -174,8 +154,7 @@ support and any tools needed to discover assets, including BPT when used.
 Keep dependency setup and module-load checks in the shared pipeline.
 Required project declarations remain maintained inputs. The Python project
 cooker owns [the package format](voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties)
-for the whole inventory. Only the legacy PowerShell interface accepts a
-per-package serialization selection. Keep this decision out of new producers.
+for the whole inventory. Keep this decision out of new producers.
 A required cooked-asset conversion may sit between the shared cook and container
 stages. Game script-object metadata and large-inventory transport also belong to
 the shared tools, rather than per-mod extraction or native cook adapters.
@@ -247,8 +226,9 @@ the owning mod or tool guide; do not duplicate them in this rule.
 
 Agents share one Unreal execution resource across projects. Reserve the
 [Unreal queue](../tools/unreal-coordination.md) before an engine build, commandlet,
-cook, or editor session. BPT engine entry points reserve it automatically;
-wrap other producers with `tools/Invoke-UnrealQueued.ps1`. Keep the reservation
+cook, or editor session. Python builds and BPT engine entry points reserve it
+automatically. Wrap other producers with `engine_slot` or the Python queue
+CLI in `tools/unreal_coordination.py`. Keep the reservation
 through the whole operation, including subprocess gaps, validation and rollback.
 Do not launch background engine children that outlive the reserved operation.
 

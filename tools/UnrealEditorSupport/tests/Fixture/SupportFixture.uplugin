@@ -4,6 +4,6 @@
   "VersionName": "test-1",
   "FriendlyName": "Editor support test fixture",
   "CanContainContent": false,
-  "SupportedTargetPlatforms": ["Win64"],
+  "SupportedTargetPlatforms": ["Win64", "Linux"],
   "Modules": [{"Name": "SupportFixture", "Type": "Runtime", "LoadingPhase": "Default"}]
 }

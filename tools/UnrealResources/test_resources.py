@@ -96,9 +96,8 @@ class Requests(unittest.TestCase):
         def invoke(action, entries, label, success=True):
             self.write(entries)
             output = self.root / label
-            result = subprocess.run([sys.executable, '-B', str(REPO / 'tools/run_powershell.py'),
-                str(REPO / 'tools/Invoke-UnrealResource.ps1'), '-Action', action,
-                '-ProjectFile', str(self.project), '-RequestPath', str(self.request), '-OutputRoot', str(output)],
+            result = subprocess.run([sys.executable, '-B', str(REPO / 'tools/unreal_assets.py'), 'resources',
+                '--action', action, '--project', str(self.project), '--request', str(self.request), '--output', str(output)],
                 cwd=REPO, capture_output=True, text=True)
             (self.root / (label + '-wrapper.log')).write_text(result.stdout + result.stderr, encoding='utf-8')
             self.assertEqual(result.returncode == 0, success, f'{label}: {self.root}\n{result.stdout}\n{result.stderr}')
