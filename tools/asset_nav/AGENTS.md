@@ -1,7 +1,7 @@
 # AssetNav query index
 
-In Codex, look for the `assetnav` MCP tools. Each query below has a tool
-with hyphens changed to underscores. Pass named arguments from its schema.
+In Codex, look for the `assetnav` MCP tools. If a query is missing, run it
+through the CLI below. MCP uses underscores in place of hyphens and named arguments.
 For example, call `users` with `{"asset":"BP_VoyageTaskListWidget","depth":2}`
 or `projects` with `{"project":"CaretakerGPS"}`. Check the returned coverage.
 Use [connection diagnostics](maintenance.md#codex-mcp) if needed.
@@ -66,7 +66,7 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | Question | Query | Example |
 | --- | --- | --- |
 | What runs in an event or function? | `functions PACKAGE`, `logic PACKAGE FUNCTION`, `calls PACKAGE FUNCTION` | [Operations](examples/blueprints.md#blueprint-logic) |
-| Who calls it or uses a field? | `callers FUNCTION`, `reads FIELD`, `writes FIELD`. Narrow by source with `--package PACKAGE`. | [Callers](examples/blueprints.md#blueprint-logic) |
+| I only know a name. Where does it appear in Blueprint? | `callers FUNCTION`, `reads FIELD`, `writes FIELD`. Filter sources with `--package PACKAGE`. With a known owner, use [function-usage or field-usage](#reflection-and-native-code) | [Callers](examples/blueprints.md#blueprint-logic) |
 | Is a handler passed through a helper? | `bindings EVENT_OR_HANDLER`. Check `propagation.routes` even when `handler` is null. | [Delegates](examples/blueprints.md#blueprint-delegate-arguments) |
 | Can this event reach a target? | `calltree PACKAGE FUNCTION`, `callpath PACKAGE FUNCTION TARGET`. Select `--entry OFFSET` in shared event graphs. | [Call paths](examples/blueprints.md#blueprint-call-paths) |
 | Why do callers get different results? | `arguments PACKAGE FUNCTION` on the callee for inputs and output destinations, then `origins PACKAGE FUNCTION SLOT` | [Arguments](examples/values.md#blueprint-arguments-and-local-values) |
@@ -82,10 +82,11 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | Question | Query | Example |
 | --- | --- | --- |
 | Which class declares a field? | `lineage CLASS`, `fields CLASS --name FIELD` | [Inheritance](examples/native.md#reflected-classes-and-functions) |
-| Which code uses this particular field, and who calls its native writers? | `field-usage CLASS FIELD` separates owners across Blueprint and native code. Check `sameNameDeclarations` before acting | [Anchor example](examples/native.md#field-usage-by-owner) |
+| Why does this value revert? Should I call a setter instead? | `field-usage CLASS FIELD` separates owners. Check direct writes and `native.writerCallers`. For a candidate writer, run `function-usage OWNER METHOD` | [Anchor example](examples/native.md#field-usage-by-owner) |
 | Who reads or overwrites a reflected property in native code? | `native-field CLASS FIELD` with optional `--access read` or `--access write`. Compare [Blueprint reads and writes](#blueprint-behavior) | [Native field accesses](examples/native.md#native-field-accesses) |
 | Which fields does a reflected method access? | `native CLASS METHOD` → `results[].fieldAccesses`. Check `dispatch.fieldScan` for coverage | [Method and field lookup](examples/native.md#native-field-accesses) |
 | Who owns a callback and what is its signature? | `method CALLBACK`, `methods CLASS --name CALLBACK` | [Reflection](examples/native.md#reflected-classes-and-functions) |
+| Can my mod reuse this method? What else can it change? | `function-usage CLASS FUNCTION` for Blueprint and native callers, flags and direct effects. Add `--project ID` or `--mod ID` to check the mod's own calls. Use `--entry OFFSET` for ExecuteUbergraph | [Anchor and MoreMacros](examples/native.md#function-usage-by-owner) |
 | What does a callback call and where is it registered? | `native CLASS CALLBACK`, `native-sites CALLBACK` | [Dispatch](examples/native.md#native-calls-and-subscriptions) |
 | Which method adds or removes callbacks? | `native-sites CALLBACK` gives `functionContexts` by `functionRva`. For other operations in that method, check `native OWNER METHOD` → `results[].containedSites` | [Fabricator example](examples/native.md#find-the-enclosing-method) |
 | Does a subscription use an argument or a stored object? | In `native OWNER METHOD`, compare each operation's `source`, `weakReference` and `event` | [Trace the source](examples/native.md#trace-the-event-source) |

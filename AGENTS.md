@@ -35,8 +35,11 @@ from the same index and continue the investigation.
 - To locate [Blueprint behavior](tools/asset_nav/AGENTS.md#blueprint-behavior),
   trace callers, field reads and writes. Before relying on a helper, check
   arguments, result `origins`, indirect `effects`, event entry and branches.
-- When a property seems ignored or overwritten, use [field-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
-  to check Blueprint and native access by owner. Verify how an asset can affect that behavior.
+- When a value reverts or an edit has no effect, check [field-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
+  on the owner. A native writer may reveal a method the mod can call.
+- Before reusing a method or triggering a refresh, check [function-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
+  for existing callers, signature, flags and side effects. For a widget, use
+  `access` to locate a candidate receiver and verify the live instance separately.
 - For missing events, check forwarded `bindings` and [reflected callbacks and native subscriptions](tools/asset_nav/AGENTS.md#reflection-and-native-code)
   with `native-sites` even when Blueprint search is empty. Verify live behavior separately.
 - After a game update, [compare packages and USMAP layouts](tools/asset_nav/AGENTS.md#updates-and-maintenance).

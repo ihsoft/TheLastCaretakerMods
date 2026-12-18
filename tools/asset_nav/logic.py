@@ -9,10 +9,10 @@ ACTIONS = {"calltree": "Trace Blueprint calls from a receiver and function",
            "functions": "List Blueprint functions and bytecode coverage",
            "logic": "List calls, property accesses and delegate operations in one function",
            "calls": "List outgoing calls from one function",
-           "callers": "Find calls to a function by name",
+           "callers": "Find Blueprint calls by function name across owners",
            "reads": "Find Blueprint property reads",
            "writes": "Find Blueprint property assignment targets",
-           "bindings": "Find delegate operations by event or handler name"}
+           "bindings": "Find Blueprint delegate operations by event or handler name"}
 KINDS = {"calls": "call", "callers": "call", "reads": "read", "writes": "write"}
 
 

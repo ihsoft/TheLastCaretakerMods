@@ -2,18 +2,8 @@
 
 import json
 
-from . import behavior, logic, native, native_fields
-
-
-def _page(items, limit):
-    return dict(results=items[:limit], total=len(items), truncated=len(items) > limit)
-
-
-def _operations(db, filters, params):
-    cursor = logic.operation_rows(db, filters, params)
-    columns = [c[0] for c in cursor.description]
-    for row in cursor:
-        yield {k: v for k, v in zip(columns, row) if k not in ("object_id", "handler", "binding", "type")}
+from . import logic, native, native_fields
+from .usage import native_gap, operations, page
 
 
 def _matches(site, declaring):
@@ -34,8 +24,8 @@ def _blueprint(sites, declaring, limit):
             (reads if site["kind"] == "read" else writes).append(site)
         elif not site["owner"] or (not site["reference"] and site["owner"].casefold() == declaring["name"].casefold()):
             unresolved.append(site)
-    return dict(reads=_page(reads, limit), writes=_page(writes, limit),
-                unresolved=_page(unresolved, limit))
+    return dict(reads=page(reads, limit), writes=page(writes, limit),
+                unresolved=page(unresolved, limit))
 
 
 def _writer_callers(db, writes, limit):
@@ -47,26 +37,23 @@ def _writer_callers(db, writes, limit):
         names = sorted({name for _, name in writers})
         filters = ["a.kind='call'", "a.target IN (SELECT value FROM json_each(?))",
                    "a.reference LIKE '/Script/%'", "a.owner IS NOT NULL"]
-        for site in _operations(db, filters, (json.dumps(names),)):
+        for site in operations(db, filters, (json.dumps(names),)):
             if (site["owner"].casefold(), site["target"].casefold()) in writers:
                 matches.append(site)
-    return _page(matches, limit)
+    return page(matches, limit)
 
 
 def _native(db, report, declaration, limit):
-    coverage = report.get("behavior", {})
-    if (report["status"] != "indexed" or coverage.get("status") != "indexed"
-            or coverage.get("version") != behavior.VERSION):
-        reason = report.get("reason") or coverage.get("reason") or "Missing or outdated native index"
+    if reason := native_gap(report):
         return dict(status="unavailable", reason=reason)
     evidence = native_fields.for_field(db, [declaration], None, None)
     if evidence["status"] != "indexed":
         return dict(status=evidence["status"])
     reads = [s for s in evidence["results"] if s["access"] in ("read", "read-write")]
     writes = [s for s in evidence["results"] if s["access"] in ("write", "read-write")]
-    return dict(status="indexed", layout=evidence["layout"], reads=_page(reads, limit),
-                writes=_page(writes, limit), writerCallers=_writer_callers(db, writes, limit),
-                fieldScans=coverage["fieldScans"])
+    return dict(status="indexed", layout=evidence["layout"], reads=page(reads, limit),
+                writes=page(writes, limit), writerCallers=_writer_callers(db, writes, limit),
+                fieldScans=report["behavior"]["fieldScans"])
 
 
 def query(db, args, game, source):
@@ -80,9 +67,9 @@ def query(db, args, game, source):
         "SELECT owner,name,type FROM class_fields WHERE name=? ORDER BY owner,slot", (name,))
         if owner.casefold() not in selected]
     result = dict(evidence="static", lineage=chain, stoppedAt=stop,
-                  sameNameDeclarations=_page(others, limit), logicCoverage=logic.counts(db))
+                  sameNameDeclarations=page(others, limit), logicCoverage=logic.counts(db))
     filters = ["a.target=?", "a.kind IN ('read','write')", "a.token='EX_InstanceVariable'"]
-    sites = list(_operations(db, filters, (name,)))
+    sites = list(operations(db, filters, (name,)))
     # Saved and cooked mod classes can lack a stock schema. Keep exact owner
     # evidence without inferring a USMAP declaration from the spelling alone.
     observed = [item for item in chain if not item["mapped"] and "package" in item

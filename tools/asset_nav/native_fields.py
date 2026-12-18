@@ -269,9 +269,10 @@ def _evidence(data):
     return site
 
 
-def for_method(db, owner, name, limit):
+def for_method(db, owner, name, limit, *, writes_only=False):
     rows = db.execute("""SELECT evidence FROM native_accesses
-        WHERE owner=? AND name=? ORDER BY rowid""", (owner, name)).fetchall()
+        WHERE owner=? AND name=? AND (NOT ? OR access IN ('write','read-write'))
+        ORDER BY rowid""", (owner, name, writes_only)).fetchall()
     return dict(results=[_evidence(r[0]) for r in rows[:limit]], total=len(rows), truncated=len(rows) > limit)
 
 

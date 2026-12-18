@@ -36,6 +36,7 @@
 | Native evidence, storage and queries | [behavior.py](behavior.py) |
 | Registered field offsets, direct native reads and writes, and reverse lookup | [native_fields.py](native_fields.py) |
 | Field identity, direct uses across Blueprint and native code, and callers of native writers | [field_usage.py](field_usage.py) |
+| Function selection, reverse native calls and direct effects | [function_usage.py](function_usage.py) and [shared usage helpers](usage.py) |
 | Dispatch wrappers, direct transfers and calls | [dispatch.py](dispatch.py) |
 | Native delegate sites, event fields and guards | [delegates.py](delegates.py) |
 | Local register tracing for delegate arguments and reflected field accesses | [flow.py](flow.py) |
@@ -124,6 +125,17 @@ reader manifest before dispatch. A change retires the worker, allowing the
 client to reconnect before the query runs.
 
 ## Validation
+
+For a new query, start with a real mod decision. Run the existing lookup
+and the proposed one on the same inputs. Identify the missed evidence,
+false match or manual steps the new query removes. If the existing result
+already answers the question, improve the route to it first.
+
+Check discovery from the mod author's starting point. Put the decision in
+the [query index](AGENTS.md), link from the related MCP tool and verify
+the CLI fallback. Exercise the route on a saved project or cooked mod when
+scope matters. A successful tool listing verifies availability. Actual use
+needs evidence from a mod task.
 
 Keep game-specific behavior in the repository. Follow the
 [toolchain maintenance guide](../toolchain-maintenance.md) for reader updates.

@@ -10,7 +10,7 @@ from tools.voyage_tools.paths import REPO
 
 
 BEHAVIOR = ("native", "native-sites", "native-field")
-ACTIONS = ("lineage", "fields", "methods", "method", "field-usage", *BEHAVIOR)
+ACTIONS = ("lineage", "fields", "methods", "method", "field-usage", "function-usage", *BEHAVIOR)
 EXECUTABLE = "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe"
 
 
@@ -139,6 +139,9 @@ def arguments(command):
     command("method", "Find an exact reflected function name across all owners", "function")
     command("field-usage", "Find Blueprint and native reads, writes and callers of native writers by field owner",
             "class_or_package field")
+    usage = command("function-usage", "Find Blueprint and native callers, reflection flags and direct effects by owner",
+                    "class_or_package function")
+    usage.option("entry", type=int, help="select one ExecuteUbergraph event offset")
     command("native", "Trace dispatch, direct calls, field accesses and delegate operations for a method",
             "class_or_package function")
     field = command("native-field", "Find direct native reads and writes of a reflected field by declaring class",

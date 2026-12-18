@@ -68,6 +68,53 @@ With `mapping-only` status, `lineage` and `fields` remain available. Function
 queries report the diagnostic. Continue with [focused inspection](../../executable-inspection.md)
 when coverage is insufficient.
 
+## Function usage by owner
+
+Use `function-usage CLASS FUNCTION` before choosing a function to call from an
+asset. In MCP use `function_usage` with `class_or_package` and `function`.
+
+```powershell
+python -m tools.asset_nav function-usage VoyageAnchorComponent DropAnchor
+python -m tools.asset_nav function-usage BP_VoyageTaskListWidget PlayerInventoryChanged --project MoreMacros
+python -m tools.asset_nav function-usage VoyageTaskListWidget PlayerTaskChanged
+python -m tools.asset_nav function-usage BP_FillTasks ExecuteMacro --project MoreMacros
+```
+
+- On Steam build 27464364, `DropAnchor` has four `blueprintCallers` sites and
+  one direct native call from `VoyageModuleAnchor.OnPersistentActorPostLoad`
+  under `native.callers`. Its `native.writes` includes a store of true to
+  `AnchorDropped`. Check conditions before inferring what happens on load.
+  Query `function-usage BP_Module_Anchor OnPersistentActorPostLoad` and
+  check `sameNameDeclarations`. The native `VoyageModuleAnchor` and this
+  Blueprint each derive from `VoyageModuleActor`. They have separate
+  implementations. The reverse lookup on `VoyageModuleAnchor` lists
+  100 `sameNameBlueprints` on that build. Use `--limit 100` to see them all.
+- The saved MoreMacros project adds a call from `BP_FillTasks.ExecuteMacro`
+  to the private task list callback. Check `declarations` for the inherited
+  signature and flags. The badge widget in `sameNameDeclarations` takes a
+  different argument. A serialized call alone cannot establish that a live
+  instance exists or that another mod can invoke the function. Follow the
+  [asset-mod rules](../../../docs/research-workflow-rule.md#native-behavior-in-asset-mods).
+- Follow `native.calls` to `PlayerTaskChanged` and look back at its
+  `native.callers` to verify the edge. Only direct calls between uniquely
+  identified targets are matched. Check `dispatch`, `fieldScan` and `scans`.
+  A null group means coverage is unavailable. Empty results leave indirect
+  calls and unscanned code open. For registrations of the callback itself,
+  use `native-sites`. The `delegateOperations` group covers operations inside
+  the selected body.
+- A Blueprint implementation takes precedence. Its `blueprint` section
+  keeps the selected receiver, parameters and direct operations separate
+  from any registered base declaration. Query the base explicitly to inspect
+  its body. Check `skippedCallers`, script `state` and `gaps`. For
+  `ExecuteUbergraph_*`, `--entry OFFSET` selects both incoming calls and
+  reachable statements for that event. Follow [effects](values.md) for
+  changes through Blueprint helpers.
+
+Each result group has its own `--limit` (default 20). For `ambiguous` or
+`no-declaration`, inspect the lineage and narrow the owner. `observedCalls`
+preserves explicit script references when a registration is missing.
+Use `callers FUNCTION` for a broader search including unresolved names.
+
 ## Field usage by owner
 
 Use `field-usage CLASS FIELD` when a value changes unexpectedly or the
