@@ -104,19 +104,18 @@ def index(db, game, source):
 
 
 def arguments(command):
-    command("lineage", "Trace a Blueprint package or reflected class to its base classes", "class-or-package",
+    command("lineage", "Trace a Blueprint package or reflected class to its base classes", "class_or_package",
             bounded=False)
     for action, title in (("fields", "List USMAP field declarations along a class hierarchy"),
                           ("methods", "List registered functions along a class hierarchy")):
-        cmd = command(action, title, "class-or-package")
-        cmd.add_argument("--name", help="exact member name")
-        cmd.add_argument("--local", action="store_true", help="only declarations on the selected class")
+        cmd = command(action, title, "class_or_package")
+        cmd.option("name", help="exact member name")
+        cmd.option("local", type=bool, help="only declarations on the selected class")
     command("method", "Find an exact reflected function name across all owners", "function")
-    command("native", "Trace native dispatch, direct call matches and delegate sites", "class-or-package function")
+    command("native", "Trace native dispatch, direct call matches and delegate sites", "class_or_package function")
     sites = command("native-sites", "Find static delegate candidates by exact callback or event name", "name")
-    lookup = sites.add_mutually_exclusive_group()
-    lookup.add_argument("--event", action="store_true", help="match a resolved event field instead of a callback")
-    lookup.add_argument("--candidate-event", action="store_true", help="search only tentative receiver field matches")
+    sites.option("event", group="lookup", type=bool, help="match a resolved event field instead of a callback")
+    sites.option("candidate_event", group="lookup", type=bool, help="search only tentative receiver field matches")
 
 
 def _schema(db, name):

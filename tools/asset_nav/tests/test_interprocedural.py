@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import cli, interprocedural, native
+from tools.asset_nav import catalog, cli, interprocedural, native
 from tools.asset_nav.tests.test_arguments import assign, param, script, slot
 from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
 from tools.asset_nav.tests.test_logic import field
@@ -27,8 +27,8 @@ class InterproceduralTests(unittest.TestCase):
         self.db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
         packages = {"A": complete("A", blueprint("A"), {}, *nodes),
                     "B": complete("B", blueprint("B", "A"), {}, *child)}
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(packages))
-        cli.scan(self.db, SimpleNamespace(inspect=packages.get))
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(packages))
+        catalog.scan(self.db, SimpleNamespace(inspect=packages.get))
 
     def query(self, text):
         with patch.object(native, "checked_report", return_value=dict(status="mapping-only")):

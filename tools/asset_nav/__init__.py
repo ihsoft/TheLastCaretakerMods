@@ -1,5 +1,8 @@
 """Query the stock Voyage asset catalog."""
 
-from .cli import arguments, build, main, query
+from .catalog import build
+from .cli import arguments, main
+from .operations import describe
+from .queries import execute, query
 
-__all__ = ["arguments", "build", "main", "query"]
+__all__ = ["arguments", "build", "describe", "execute", "main", "query"]

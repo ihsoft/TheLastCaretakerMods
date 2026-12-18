@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import cli, editor, projects
+from tools.asset_nav import catalog, cli, editor, execute, projects, schemas
 from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
 from tools.asset_nav.tests.test_cli import complete
 from tools.asset_nav.tests.test_logic import function
@@ -24,7 +24,7 @@ def template(name):
 
 class ModTests(unittest.TestCase):
     def setUp(self):
-        root = cli.REPO / "Tmp/tools/AssetNav"
+        root = catalog.REPO / "Tmp/tools/AssetNav"
         root.mkdir(parents=True, exist_ok=True)
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir=root)))
         self.mapping = self.folder / "test.usmap"
@@ -37,12 +37,12 @@ class ModTests(unittest.TestCase):
             "Parent": complete("Parent", blueprint("Parent"), {}, dict(function(virtual("Trace")), Name="Start")),
         }
         game = SimpleNamespace(steam_build_id="42", open_assets=self.open_assets)
-        self.enterContext(patch.object(cli.Game, "open", return_value=game))
-        self.enterContext(patch.object(cli, "stock_source", return_value=self.reader()))
-        self.enterContext(patch.object(cli, "location", return_value=self.folder))
+        self.enterContext(patch.object(catalog.Game, "open", return_value=game))
+        self.enterContext(patch.object(catalog, "stock_source", return_value=self.reader()))
+        self.enterContext(patch.object(catalog, "location", return_value=self.folder))
         with closing(sqlite3.connect(self.folder / "catalog.sqlite")) as db:
-            cli.prepare(db, cli.identity(self.reader()), set(self.stock))
-            cli.scan(db, self.reader())
+            catalog.prepare(db, catalog.identity(self.reader()), set(self.stock))
+            catalog.scan(db, self.reader())
             db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
 
     def reader(self, path=None):
@@ -62,7 +62,7 @@ class ModTests(unittest.TestCase):
                     part.touch()
             self.containers[path] = group
             files.append(str(path))
-        return cli.index_mod(cli.arguments(["index-mod", name, *files]))
+        return catalog.index_mod(cli.arguments(["index-mod", name, *files]))
 
     def query(self, line):
         return cli.query(cli.arguments(line.split()))
@@ -72,7 +72,7 @@ class ModTests(unittest.TestCase):
         self.index("Example", {"Base": failed, "Extra": complete("Extra")})
         self.index("Other", {"Old": complete("Old")})
         (self.folder / "Other-0.ucas").write_bytes(b"new")
-        with patch.object(cli.schemas, "load", side_effect=ValueError("missing mapping")):
+        with patch.object(schemas, "load", side_effect=ValueError("missing mapping")):
             report = self.query("compare 42 42")["compatibility"]
         self.assertEqual(report["schemas"]["state"], "unavailable")
         self.assertEqual(report["indexedMods"], ["Example"])
@@ -93,8 +93,8 @@ class ModTests(unittest.TestCase):
             return Mappings({name: Schema(name, None, Properties([]), size)
                              for name, size in (("Known", 1), ("Changed", slots))}, {})
 
-        layout = cli.schemas.Comparison(mapping(1), mapping(2))
-        self.enterContext(patch.object(cli.schemas, "load", return_value=layout))
+        layout = schemas.Comparison(mapping(1), mapping(2))
+        self.enterContext(patch.object(schemas, "load", return_value=layout))
         issue = ExportIssue(None, "ParserException", "package read failed")
         self.index("Limited", {"Base": PackageInspection("/Game/Base", 3, {0: dict(Type="Known")}, (issue,), 1)})
         self.index("Clean", {"Other": complete("Other", dict(Type="Known"))})
@@ -148,7 +148,7 @@ class ModTests(unittest.TestCase):
         self.enterContext(patch.object(editor, "open_project", read))
         self.enterContext(patch.object(projects, "mappings", side_effect={"41": mapping}.__getitem__))
         for path in (payload, marker, mapping):
-            cli.index_project(cli.arguments(["index-project", "Local"]))
+            catalog.index_project(cli.arguments(["index-project", "Local"]))
             self.assertIsNone(self.query("projects")["projects"][0]["stale"])
             path.write_bytes(path.read_bytes() + b" ")
             self.assertTrue(self.query("projects")["projects"][0]["stale"])
@@ -211,8 +211,10 @@ class ModTests(unittest.TestCase):
         review = self.query("mod-users Base")
         self.assertIn("Single", review["excludedStale"])
         self.assertEqual(review["possibleConsumers"][0]["mod"], "Fresh")
-        with redirect_stderr(StringIO()):
-            result = self.query("find Game/A --all-mods")
+        with redirect_stderr(StringIO()) as messages:
+            result = execute(dict(op="find", fragment="Game/A", all_mods=True))
+        self.assertEqual(messages.getvalue(), "")
+        self.assertEqual(result, self.query("find Game/A --all-mods"))
         self.assertIn("Single", result["excludedStale"])
         self.assertEqual(result["mods"], ["Fresh"])
         with self.assertRaisesRegex(ValueError, "Stale mod"):
@@ -242,7 +244,7 @@ class ModTests(unittest.TestCase):
             return PackageInspection(name, 1, {} if name == "/Game/Base" else exports, (), 0)
 
         with patch.object(editor, "open_project", read):
-            cli.index_project(cli.arguments(["index-project", "--all"]))
+            catalog.index_project(cli.arguments(["index-project", "--all"]))
         self.assertEqual(self.query("projects")["projects"][0]["stubs"], ["/Game/Base"])
         self.assertEqual(self.query("find Entry --mod Local")["total"], 0)
         r = self.query("path /Extras/Entry Base --project Local")
@@ -250,6 +252,7 @@ class ModTests(unittest.TestCase):
         self.assertEqual(r["distance"], 2)
         self.assertNotIn("/Game/Base", r["projectPackages"])
         self.assertEqual(self.query("project-diff Local")["cookedOnly"], ["/Game/Other"])
+        self.assertEqual(execute(dict(op="project-diff", project="Local")), self.query("project-diff Local"))
         (root / "Content/UnsavedToGit.uasset").touch()
         self.assertTrue(self.query("projects")["projects"][0]["stale"])
         with self.assertRaisesRegex(ValueError, "Stale project"):

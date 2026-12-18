@@ -14,22 +14,22 @@ ACTIONS = {"arguments": "Map incoming Blueprint calls to parameters and output d
 
 def arguments(command):
     for action, title in ACTIONS.items():
-        cmd = command(action, title, "package function variable" if action == "origins" else "package function")
+        cmd = command(action, title, "asset function variable" if action == "origins" else "asset function")
         if action in ("arguments", "origins"):
-            cmd.add_argument("--caller-package", help="restrict incoming calls to a source package")
-            cmd.add_argument("--caller", help="restrict incoming calls to an exact function name")
+            cmd.option("caller_package", help="restrict incoming calls to a source package")
+            cmd.option("caller", help="restrict incoming calls to an exact function name")
         if action in ("origins", "effects"):
-            cmd.add_argument("--hops", type=int, choices=range(9), default=3 if action == "effects" else 0,
-                             help="Blueprint call boundaries (default 3 for effects, 0 for origins)")
+            cmd.option("hops", type=int, choices=range(9), default=3 if action == "effects" else 0,
+                       help="Blueprint call boundaries (default 3 for effects, 0 for origins)")
         if action == "effects":
-            cmd.add_argument("--target", help="only show changes to this field, output slot or event")
+            cmd.option("target", help="only show changes to this field, output slot or event")
         if action != "arguments":
-            cmd.add_argument("--entry", type=int, help="event offset inside ExecuteUbergraph")
+            cmd.option("entry", type=int, help="event offset inside ExecuteUbergraph")
         if action in ("origins", "flow"):
-            cmd.add_argument("--at", type=int, help="inspect control or reaching writes before this statement offset")
+            cmd.option("at", type=int, help="inspect control or reaching writes before this statement offset")
         depth = 5 if action == "effects" else 3
-        cmd.add_argument("--depth", type=int, choices=range(1, 9), default=depth,
-                         help=f"maximum local definition and call input expansions (default {depth})")
+        cmd.option("depth", type=int, choices=range(1, 9), default=depth,
+                   help=f"maximum local definition and call input expansions (default {depth})")
 
 
 def incoming(graph, target, skipped, caller_package=None, caller_name=None):

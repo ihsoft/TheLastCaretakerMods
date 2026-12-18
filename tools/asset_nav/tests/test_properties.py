@@ -4,7 +4,7 @@ import sqlite3
 from types import SimpleNamespace
 import unittest
 
-from tools.asset_nav import cli, properties as props
+from tools.asset_nav import catalog, properties as props
 from tools.voyage_tools.inspection import PackageInspection
 
 
@@ -42,8 +42,8 @@ class PropertyTests(unittest.TestCase):
                 9: dict(Name="CycleB", Template=ref("/Game/Owner.8"), Properties=dict(Visible=0)),
             },
         }
-        cli.prepare(self.db, {"schema": 4}, set(self.packages))
-        cli.scan(self.db, self)
+        catalog.prepare(self.db, {"schema": 4}, set(self.packages))
+        catalog.scan(self.db, self)
 
     def inspect(self, path):
         exports = self.packages[path]
@@ -83,7 +83,7 @@ class PropertyTests(unittest.TestCase):
         self.db.execute("UPDATE packages SET status='partial' WHERE path='Base'")
         self.packages["Base"][4]["Properties"].update(
             Bandwidth=1000000.0, Nested={"items": [0.0, True]}, Exact=9007199254740993)
-        cli.scan(self.db, self, retry=True)
+        catalog.scan(self.db, self, retry=True)
         for value in ("1000000", "1000000.0", "1e6"):
             self.assertEqual(self.query("search", ["Bandwidth"], value=value)["total"], 5)
         for field, value in (("Bandwidth", '"1000000"'), ("Exact", "9007199254740992.0"),
@@ -101,7 +101,7 @@ class PropertyTests(unittest.TestCase):
     def test_retry_relinks_descendants_and_removes_obsolete_fields(self):
         self.db.execute("UPDATE packages SET status='partial' WHERE path='Child'")
         self.packages["Child"][1]["Properties"] = {}
-        cli.scan(self.db, self, retry=True)
+        catalog.scan(self.db, self, retry=True)
         self.assertEqual(self.query("search", ["Choice"], value="child")["total"], 0)
         result = self.query("get", ["Owner", "Choice"], export=2)
         self.assertEqual(result["declarations"], [{"depth": 2, "value": "base"}])

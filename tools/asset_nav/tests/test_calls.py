@@ -4,7 +4,7 @@ import sqlite3
 from types import SimpleNamespace
 import unittest
 
-from tools.asset_nav import call_sites, logic, cli
+from tools.asset_nav import catalog, call_sites, logic, cli
 from tools.asset_nav.tests.test_logic import function
 from tools.asset_nav.tests.test_cli import complete
 
@@ -24,12 +24,12 @@ def direct(package, name, ordinal, *args):
 
 
 class CallTests(unittest.TestCase):
-    def build(self, packages, schema=cli.SCHEMA):
+    def build(self, packages, schema=catalog.SCHEMA):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         self.db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
-        cli.prepare(self.db, dict(schema=schema), set(packages))
-        cli.scan(self.db, SimpleNamespace(inspect=packages.get))
+        catalog.prepare(self.db, dict(schema=schema), set(packages))
+        catalog.scan(self.db, SimpleNamespace(inspect=packages.get))
 
     def query(self, cmd):
         return logic.query(self.db, cli.arguments(cmd.split()))
@@ -106,15 +106,15 @@ class CallTests(unittest.TestCase):
         with self.db:
             self.db.execute("DROP TABLE call_info")
             self.db.execute("DROP TABLE ubergraphs")
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(packages))
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(packages))
         with self.assertRaisesRegex(ValueError, "unfinished"):
             self.query("calltree A Update")
         calls = []
         reader = SimpleNamespace(inspect=lambda name: calls.append(name) or packages[name])
-        cli.scan(self.db, reader)
+        catalog.scan(self.db, reader)
         self.assertEqual(calls, ["A"])
         self.assertEqual(self.query("calltree B Update")["results"][0]["match"], "native")
         packages["A"] = complete("A", blueprint("A"), {}, function())
         self.db.execute("UPDATE packages SET status='partial' WHERE path='A'")
-        cli.scan(self.db, reader, retry=True)
+        catalog.scan(self.db, reader, retry=True)
         self.assertEqual(self.db.execute("SELECT count(*) FROM call_info").fetchone()[0], 0)

@@ -6,7 +6,10 @@
 | --- | --- |
 | Stock inventory, strict export recovery and published reader identity | [Voyage Tools inspection](../voyage_tools/inspection.py) |
 | Package entry point | [`__main__.py`](__main__.py) |
-| CLI, source checks, schema upgrades, batches and publication | [cli.py](cli.py) |
+| Command line, JSON output and exit codes | [cli.py](cli.py) |
+| Query definitions, typed input and discovery | [operations.py](operations.py) |
+| Shared query execution and snapshot selection | [queries.py](queries.py) |
+| Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
 | Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
@@ -29,6 +32,35 @@
 | Dispatch wrappers, direct transfers and calls | [dispatch.py](dispatch.py) |
 | Native delegate sites, event fields and guards | [delegates.py](delegates.py) |
 | Local register tracing for delegate arguments | [flow.py](flow.py) |
+
+## Python queries
+
+From the repository's Python environment, import the package and pass one
+dictionary per query. Use `describe()` to discover operations and their
+parameters without opening the game or a catalog.
+
+```python
+from tools.asset_nav import describe, execute
+
+options = describe()["users"]["parameters"]
+result = execute({"op": "users", "asset": "BP_VoyageTaskListWidget", "depth": 2})
+layout = execute({"op": "schema-diff", "before": "27024100", "after": "27464364",
+                  "type": "VoyageItemDropVariation"})
+```
+
+Use the operation name as written in the CLI. Use named fields for positional
+arguments and underscores for options such as `caller_package`. Pass integers
+and booleans directly, Steam IDs as strings and repeatable selectors as one
+ID or a list. Members of the same `exclusiveGroup` are alternatives.
+
+`execute` returns the query result as a dictionary. Check coverage, truncation
+and `excludedStale` as for CLI results. Each call closes its own database
+connections. Invalid requests raise `ValueError`. Source checks, I/O and
+database errors propagate to the caller. The caller owns error presentation.
+The query API requires an explicit `op` and excludes `build`, `index-mod` and
+`index-project`. The `view` operation writes the usual temporary HTML file.
+
+## Validation
 
 Keep game-specific behavior in the repository. Follow the
 [toolchain maintenance guide](../toolchain-maintenance.md) for reader updates.

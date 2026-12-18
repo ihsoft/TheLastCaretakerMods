@@ -106,24 +106,24 @@ def counts(db):
 def arguments(command):
     for action, title in ACTIONS.items():
         if action in ("calltree", "callpath"):
-            cmd = command(action, title, "package function" + (" target" if action == "callpath" else ""),
+            cmd = command(action, title, "asset function" + (" target" if action == "callpath" else ""),
                           bounded=action == "calltree")
-            cmd.add_argument("--depth", type=int, default=4, help="maximum call hops (default 4)")
-            cmd.add_argument("--entry", type=int, help="start at an event offset inside ExecuteUbergraph")
+            cmd.option("depth", type=int, default=4, help="maximum call hops (default 4)")
+            cmd.option("entry", type=int, help="start at an event offset inside ExecuteUbergraph")
             if action == "callpath":
-                cmd.add_argument("--target-package", help="restrict the target to a declaring Blueprint package")
+                cmd.option("target_package", help="restrict the target to a declaring Blueprint package")
             else:
-                cmd.add_argument("--hide-native", action="store_true", help="hide direct /Script/ calls")
+                cmd.option("hide_native", type=bool, help="hide direct /Script/ calls")
         elif action == "functions":
-            command(action, title, "package")
+            command(action, title, "asset")
         elif action in ("logic", "calls"):
-            command(action, title, "package function")
+            command(action, title, "asset function")
         else:
             cmd = command(action, title, "target")
-            cmd.add_argument("--package", help="restrict to a source package")
+            cmd.option("package", help="restrict to a source package")
             if action == "bindings":
-                cmd.add_argument("--depth", type=int, choices=range(9), default=4,
-                                 help="follow delegate arguments across this many Blueprint calls (0 for local only)")
+                cmd.option("depth", type=int, choices=range(9), default=4,
+                           help="follow delegate arguments across this many Blueprint calls (0 for local only)")
 
 
 def _results(cursor, limit, resolver=None, target=None):

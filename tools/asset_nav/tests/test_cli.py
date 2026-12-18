@@ -10,7 +10,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import cli, graph, native
+from tools.asset_nav import catalog, cli, graph, native
 from tools.voyage_tools.inspection import ExportIssue, PackageInspection
 
 
@@ -43,25 +43,25 @@ class CatalogTests(unittest.TestCase):
         self.source = {"build": "42"}
         self.calls = []
         self.packages = {p: complete(p.upper()) for p in self.paths}
-        cli.prepare(self.db, self.source, self.paths)
+        catalog.prepare(self.db, self.source, self.paths)
 
     def inspect(self, path):
         self.calls.append(path)
         return self.packages[path]
 
-    @patch.object(cli, "BATCH", 2)
+    @patch.object(catalog, "BATCH", 2)
     def test_interrupt_rolls_back_only_uncommitted_batch(self):
         self.packages["c"] = complete("C", {"AssetPathName": "/Game/A.A"})
         responses = [self.packages[k] for k in "abc"] + [KeyboardInterrupt]
         with patch.object(self, "inspect", side_effect=responses):
             with self.assertRaises(KeyboardInterrupt):
-                cli.scan(self.db, self)
-        self.assertEqual(cli.summary(self.db)["counts"], {"ok": 2, "pending": 2})
+                catalog.scan(self.db, self)
+        self.assertEqual(catalog.summary(self.db)["counts"], {"ok": 2, "pending": 2})
         self.assertEqual(graph.graph_counts(self.db)["links"], 0)
-        cli.prepare(self.db, self.source, self.paths)
-        cli.scan(self.db, self)
+        catalog.prepare(self.db, self.source, self.paths)
+        catalog.scan(self.db, self)
         self.assertEqual(self.calls, ["c", "d"])
-        self.assertEqual(cli.summary(self.db)["state"], "complete")
+        self.assertEqual(catalog.summary(self.db)["state"], "complete")
         self.assertEqual(graph.graph_counts(self.db)["resolved"], 1)
 
     def test_retry_replaces_diagnostics_and_preserves_export_ordinals(self):
@@ -69,10 +69,10 @@ class CatalogTests(unittest.TestCase):
                                                (ExportIssue(1, "ParserException", "bad export"),), 8)
         self.packages["b"] = PackageInspection("/Game/B", 1, {},
                                                (ExportIssue(0, "ParserException", "bad export"),), 0)
-        cli.scan(self.db, self, limit=2)
-        self.assertEqual(cli.summary(self.db)["state"], "incomplete")
-        cli.scan(self.db, self)
-        result = cli.summary(self.db)
+        catalog.scan(self.db, self, limit=2)
+        self.assertEqual(catalog.summary(self.db)["state"], "incomplete")
+        catalog.scan(self.db, self)
+        result = catalog.summary(self.db)
         self.assertEqual(result["state"], "partial")
         self.assertEqual(result["counts"], {"partial": 1, "failed": 1, "ok": 2})
         self.assertEqual((result["declaredExports"], result["readableExports"]), (6, 4))
@@ -81,7 +81,7 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual(result["graph"]["links"], 1)
         self.packages["a"] = complete("A", {}, {}, {})
         self.calls.clear()
-        cli.scan(self.db, self, retry=True)
+        catalog.scan(self.db, self, retry=True)
         self.assertEqual(self.calls, ["a", "b"])
         self.assertEqual(graph.graph_counts(self.db)["resolved"], 0)
         self.assertEqual(self.db.execute("SELECT path,ordinal FROM issues").fetchall(), [("b", 0)])
@@ -91,9 +91,9 @@ class CatalogTests(unittest.TestCase):
             self.packages[name] = PackageInspection("/Game/" + name, 1, {},
                                                     (ExportIssue(0, "Error", "broken"),), 0)
         for _ in range(6):
-            cli.scan(self.db, self, limit=1, retry=True)
+            catalog.scan(self.db, self, limit=1, retry=True)
         self.assertEqual(self.calls, list("abcdab"))
-        self.assertEqual(cli.summary(self.db)["counts"], {"ok": 2, "failed": 2})
+        self.assertEqual(catalog.summary(self.db)["counts"], {"ok": 2, "failed": 2})
 
     def test_refs_use_mount_identity_preserve_evidence_and_ignore_incidental_text(self):
         self.packages["a"] = complete("A", {
@@ -104,7 +104,7 @@ class CatalogTests(unittest.TestCase):
             "Other": {"AssetPathName": "/Plugin/B.B"}, "Unknown": {"AssetPathName": "/Missing/B.B"},
         })
         self.packages["c"] = PackageInspection("/Plugin/B", 1, {0: {}}, (), 4)
-        cli.scan(self.db, self)
+        catalog.scan(self.db, self)
         stats = graph.graph_counts(self.db)
         self.assertEqual((stats["links"], stats["resolved"], stats["unresolved"]), (2, 3, 1))
         with self.assertRaisesRegex(ValueError, "Ambiguous"):
@@ -118,7 +118,7 @@ class CatalogTests(unittest.TestCase):
         self.packages["a"] = complete("A", {"Class": "Example'/Game/B.B_C'"})
         self.packages["b"] = complete("B", {"TableId": "/Game/C.C", "AssetPathName": "/Game/A.A"})
         self.packages["c"] = complete("C", {"AssetPathName": "/Game/D.D"})
-        cli.scan(self.db, self)
+        catalog.scan(self.db, self)
         users = graph.query(self.db, "users", ["C"], depth=5)
         self.assertEqual([h["source"] for h in users["results"]], ["/Game/B", "/Game/A"])
         self.assertEqual(graph.query(self.db, "refs", ["A"], depth=5, limit=1)["total"], 3)
@@ -129,31 +129,31 @@ class CatalogTests(unittest.TestCase):
         self.assertEqual([h["example"]["kind"] for h in chain["hops"]], ["typed", "table", "soft"])
 
     def test_resume_rejects_different_source_or_inventory_without_wiping_progress(self):
-        cli.scan(self.db, self, limit=1)
+        catalog.scan(self.db, self, limit=1)
         with self.assertRaises(ValueError):
-            cli.prepare(self.db, {"build": "43"}, self.paths)
+            catalog.prepare(self.db, {"build": "43"}, self.paths)
         with self.assertRaises(ValueError):
-            cli.prepare(self.db, self.source, {"a", "b", "c", "e"})
-        self.assertEqual(cli.summary(self.db)["counts"], {"ok": 1, "pending": 3})
+            catalog.prepare(self.db, self.source, {"a", "b", "c", "e"})
+        self.assertEqual(catalog.summary(self.db)["counts"], {"ok": 1, "pending": 3})
 
 
 class PublicationTests(unittest.TestCase):
     def setUp(self):
-        root = cli.REPO / "Tmp/tools/AssetNav"
+        root = catalog.REPO / "Tmp/tools/AssetNav"
         root.mkdir(parents=True, exist_ok=True)
         self.folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir=root)))
         self.reader = SimpleNamespace(steam_build_id="42", mapping=self.folder / "example.usmap",
                                       containers=[], cue_commit="original", acl=False, inventory=lambda: {"a", "b"},
                                       inspect=lambda path: complete(path.upper()))
         self.game = SimpleNamespace(steam_build_id="42", open_assets=lambda: nullcontext(self.reader))
-        self.enterContext(patch.object(cli.Game, "open", return_value=self.game))
-        self.enterContext(patch.object(cli, "stock_source", return_value=self.reader))
-        self.enterContext(patch.object(cli, "location", return_value=self.folder))
+        self.enterContext(patch.object(catalog.Game, "open", return_value=self.game))
+        self.enterContext(patch.object(catalog, "stock_source", return_value=self.reader))
+        self.enterContext(patch.object(catalog, "location", return_value=self.folder))
         self.enterContext(patch.object(native, "index", return_value=({"status": "indexed"}, False)))
         self.build()
 
     def build(self, limit=None, rebuild=False):
-        return cli.build_catalog(self.game, self.folder, limit, False, rebuild=rebuild)
+        return catalog.build_catalog(self.game, self.folder, limit, False, rebuild=rebuild)
 
     def names(self):
         return [r["name"] for r in cli.query(cli.arguments(["find", "Game"]))["results"]]
@@ -169,7 +169,7 @@ class PublicationTests(unittest.TestCase):
         self.reader.inspect = lambda path: complete("New" + path)
         self.assertEqual(self.build(limit=1, rebuild=True)["state"], "incomplete")
         self.assertEqual(self.names(), ["/Game/A", "/Game/B"])
-        with patch.object(cli, "_validate_replacement", side_effect=ValueError("rejected")):
+        with patch.object(catalog, "_validate_replacement", side_effect=ValueError("rejected")):
             with self.assertRaisesRegex(ValueError, "rejected"):
                 self.build()
         self.assertEqual(self.names(), ["/Game/A", "/Game/B"])

@@ -6,7 +6,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import access, native, cli
+from tools.asset_nav import catalog, access, native, cli
 from tools.asset_nav.tests.test_cli import complete
 from tools.asset_nav.tests.test_native import mappings
 
@@ -30,9 +30,9 @@ class AccessTests(unittest.TestCase):
                               dict(Type="WidgetTree", Properties=dict(RootWidget=dict(ObjectPath="/Game/Panel.3"))),
                               dict(Name="List", Type="List_C", Class="WidgetBlueprintGeneratedClass'/Game/List.List_C'")),
             "List": complete("List", blueprint("List"), {})}
-        cli.prepare(db, {}, set(packages))
-        cli.scan(db, SimpleNamespace(inspect=packages.get))
-        game = SimpleNamespace(root=cli.REPO, reflection=mappings())
+        catalog.prepare(db, {}, set(packages))
+        catalog.scan(db, SimpleNamespace(inspect=packages.get))
+        game = SimpleNamespace(root=catalog.REPO, reflection=mappings())
         self.enterContext(patch.object(native, "_identity", return_value={}))
         targets = [("Widget", "ViewClasses", "Class", "Widget"), ("Widget", "Views", "Object", "Widget")]
         with patch.object(native, "registrations", return_value=({}, [], targets, {})):

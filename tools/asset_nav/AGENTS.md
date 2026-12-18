@@ -81,4 +81,5 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 - Use [`build`](catalog.md#stock-package-catalog) to create or resume a catalog.
   Check [coverage](catalog.md#read-coverage-and-diagnostics) and [native diagnostics](catalog.md#build-native-evidence)
   before retrying or [replacing it](catalog.md#replace-a-catalog).
-- For changes to AssetNav itself, see [implementation and tests](maintenance.md).
+- For direct [Python queries](maintenance.md#python-queries), use `describe()` and `execute(request)`.
+  For changes to AssetNav itself, see [implementation and tests](maintenance.md).

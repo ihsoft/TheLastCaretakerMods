@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import native, cli as nav, registration
+from tools.asset_nav import catalog, native, cli as nav, registration
 from tools.asset_nav.tests.test_cli import complete
 from tools.voyage_tools.reflection import Mappings, Properties, Property, PropertyType, Schema
 
@@ -84,7 +84,7 @@ class RegistrationTests(unittest.TestCase):
 
 class ReflectionTests(unittest.TestCase):
     def setUp(self):
-        root = nav.REPO / "Tmp/tools/AssetNav"
+        root = catalog.REPO / "Tmp/tools/AssetNav"
         root.mkdir(parents=True, exist_ok=True)
         folder = Path(self.enterContext(tempfile.TemporaryDirectory(dir=root)))
         self.game = SimpleNamespace(root=folder, reflection=mappings())
@@ -93,7 +93,7 @@ class ReflectionTests(unittest.TestCase):
         self.exe.write_bytes(b"test")
         self.mapping = folder / "example.usmap"
         self.mapping.write_bytes(b"mapping")
-        self.source = dict(schema=nav.SCHEMA, mapping=str(self.mapping.relative_to(nav.REPO)))
+        self.source = dict(schema=catalog.SCHEMA, mapping=str(self.mapping.relative_to(catalog.REPO)))
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         self.packages = {
@@ -101,8 +101,8 @@ class ReflectionTests(unittest.TestCase):
                 SuperStruct=dict(ObjectPath="/Script/Test", ObjectName="Class'Widget'"))),
             "Child": complete("Child", dict(Name="Child_C", ClassDefaultObject=dict(ObjectPath="/Game/Child.1"),
                 SuperStruct=dict(ObjectPath="/Game/Parent.0")))}
-        nav.prepare(self.db, self.source, set(self.packages))
-        nav.scan(self.db, self)
+        catalog.prepare(self.db, self.source, set(self.packages))
+        catalog.scan(self.db, self)
 
     def inspect(self, path):
         return self.packages[path]
@@ -130,7 +130,7 @@ class ReflectionTests(unittest.TestCase):
         native.ensure(self.db, self.game, self.source)
         self.mapping.write_bytes(b"replacement")
         with self.assertRaisesRegex(ValueError, "--rebuild"):
-            nav.prepare(self.db, self.source, set(self.packages))
+            catalog.prepare(self.db, self.source, set(self.packages))
         with self.assertRaisesRegex(ValueError, "--rebuild"):
             native.ensure(self.db, self.game, self.source)
 
@@ -148,7 +148,7 @@ class ReflectionTests(unittest.TestCase):
             self.db.execute("ALTER TABLE objects DROP COLUMN super_name")
             native.upgrade(self.db)
         self.assertEqual(self.db.execute("SELECT path FROM packages WHERE indexed=0").fetchall(), [("Parent",)])
-        nav.scan(self.db, self)
+        catalog.scan(self.db, self)
         native.ensure(self.db, self.game, self.source)
         self.assertEqual(self.query("lineage", "Child")["stoppedAt"], "root")
 

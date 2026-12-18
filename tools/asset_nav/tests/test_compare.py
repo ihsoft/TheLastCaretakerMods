@@ -8,7 +8,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import cli as nav
+from tools.asset_nav import catalog, cli as nav
 from tools.asset_nav import compare, schemas
 from tools.asset_nav.tests.test_logic import function
 from tools.asset_nav.tests.test_cli import complete
@@ -37,23 +37,23 @@ def mapping(new):
 
 class CompareTests(unittest.TestCase):
     def setUp(self):
-        tmp = nav.REPO / "Tmp/tools/AssetNav"
+        tmp = catalog.REPO / "Tmp/tools/AssetNav"
         tmp.mkdir(parents=True, exist_ok=True)
         self.repo = Path(self.enterContext(tempfile.TemporaryDirectory(dir=tmp)))
-        self.enterContext(patch.object(nav, "ROOT", self.repo / "catalogs"))
-        self.enterContext(patch.object(nav, "REPO", self.repo))
-        self.enterContext(patch.object(nav.Game, "open", side_effect=AssertionError("Offline comparison")))
+        self.enterContext(patch.object(catalog, "ROOT", self.repo / "catalogs"))
+        self.enterContext(patch.object(catalog, "REPO", self.repo))
+        self.enterContext(patch.object(catalog.Game, "open", side_effect=AssertionError("Offline comparison")))
         self.mod = self.repo / "mods/Example/Project/Content"
         self.mod.mkdir(parents=True)
 
     def build(self, build, packages, reader="reader", limit=None):
-        folder = nav.location(build, None)
+        folder = catalog.location(build, None)
         folder.mkdir(parents=True)
-        source = dict(schema=nav.SCHEMA, steamBuildId=build, engine="UE5.8", strict=True,
+        source = dict(schema=catalog.SCHEMA, steamBuildId=build, engine="UE5.8", strict=True,
                       mapping=f"{build}.usmap", cueCommit=reader)
         with closing(sqlite3.connect(folder / "catalog.sqlite")) as db:
-            nav.prepare(db, source, set(packages))
-            nav.scan(db, SimpleNamespace(inspect=packages.get), limit=limit)
+            catalog.prepare(db, source, set(packages))
+            catalog.scan(db, SimpleNamespace(inspect=packages.get), limit=limit)
 
     def compare(self, *args):
         return nav.query(nav.arguments(["compare", "1", "2", *args]))
@@ -193,5 +193,5 @@ class CompareTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unfinished"):
             self.compare()
         with self.assertRaisesRegex(ValueError, "Expected Steam"):
-            with closing(sqlite3.connect(nav.location("1", None) / "catalog.sqlite")) as db:
-                compare.Catalog(db, "2", nav.SCHEMA)
+            with closing(sqlite3.connect(catalog.location("1", None) / "catalog.sqlite")) as db:
+                compare.Catalog(db, "2", catalog.SCHEMA)

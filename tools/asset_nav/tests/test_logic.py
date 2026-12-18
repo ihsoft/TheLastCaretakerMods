@@ -3,7 +3,7 @@
 import sqlite3
 import unittest
 
-from tools.asset_nav import kismet, logic, cli
+from tools.asset_nav import catalog, kismet, logic, cli
 from tools.asset_nav.tests.test_cli import complete
 from tools.voyage_tools.inspection import ExportIssue, PackageInspection
 
@@ -28,10 +28,10 @@ class LogicTests(unittest.TestCase):
         self.visited.append(path)
         return self.packages[path]
 
-    def build(self, *exports, schema=cli.SCHEMA):
+    def build(self, *exports, schema=catalog.SCHEMA):
         self.packages["a"] = complete("A", *exports)
-        cli.prepare(self.db, dict(schema=schema), set(self.packages))
-        cli.scan(self.db, self)
+        catalog.prepare(self.db, dict(schema=schema), set(self.packages))
+        catalog.scan(self.db, self)
 
     def query(self, *args):
         return logic.query(self.db, cli.arguments(list(args)))
@@ -115,8 +115,8 @@ class LogicTests(unittest.TestCase):
                             dict(Token="EX_AddMulticastDelegate", Delegate=slot, MulticastDelegate=field("Changed"))),
                    schema=5)
         self.visited.clear()
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(self.packages))
-        cli.scan(self.db, self)
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(self.packages))
+        catalog.scan(self.db, self)
         self.assertEqual(self.visited, ["a"])
         self.assertEqual(self.query("reads", "Other")["total"], 1)
         self.assertEqual(self.query("bindings", "Changed")["total"], 1)
@@ -127,16 +127,16 @@ class LogicTests(unittest.TestCase):
             self.db.execute("DROP TABLE scripts")
             self.db.execute("DROP TABLE operations")
         self.visited.clear()
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(self.packages))
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(self.packages))
         with self.assertRaisesRegex(ValueError, "unfinished"):
             self.query("reads", "Old")
         self.packages["a"] = PackageInspection("/Game/A", 2, {1: function(field("Old"))},
                                               (ExportIssue(0, "Error", "example"),), 10)
-        cli.scan(self.db, self)
+        catalog.scan(self.db, self)
         self.assertEqual(self.visited, ["a"])
         self.assertEqual(self.query("reads", "Old")["results"][0]["ordinal"], 1)
         self.packages["a"] = complete("A", dict(Type="Function", Name="Update"))
-        cli.scan(self.db, self, retry=True)
+        catalog.scan(self.db, self, retry=True)
         self.assertEqual(self.query("reads", "Old")["total"], 0)
         self.assertEqual(self.query("functions", "A")["results"][0]["state"], "unavailable")
         self.assertEqual(self.query("calls", "A", "Missing")["functions"], [])

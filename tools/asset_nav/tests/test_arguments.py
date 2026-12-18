@@ -5,7 +5,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.asset_nav import cli, native, operands
+from tools.asset_nav import catalog, cli, native, operands
 from tools.asset_nav.tests.test_calls import blueprint, direct, virtual
 from tools.asset_nav.tests.test_logic import function
 from tools.asset_nav.tests.test_cli import complete
@@ -29,7 +29,7 @@ def script(name, params, *nodes):
 
 
 class ArgumentTests(unittest.TestCase):
-    def build(self, *nodes, schema=cli.SCHEMA):
+    def build(self, *nodes, schema=catalog.SCHEMA):
         self.db = sqlite3.connect(":memory:")
         self.addCleanup(self.db.close)
         self.db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
@@ -43,8 +43,8 @@ class ArgumentTests(unittest.TestCase):
             "Child": complete("Child", blueprint("Child", "Parent"), {}, *nodes),
             "Other": complete("Other", blueprint("Other"), {}, script("Compute", []),
                               script("Start", [], virtual("Compute")))}
-        cli.prepare(self.db, dict(schema=schema), set(self.packages))
-        cli.scan(self.db, SimpleNamespace(inspect=self.packages.get))
+        catalog.prepare(self.db, dict(schema=schema), set(self.packages))
+        catalog.scan(self.db, SimpleNamespace(inspect=self.packages.get))
 
     def query(self, text):
         with patch.object(native, "checked_report", return_value=dict(status="mapping-only")):
@@ -195,11 +195,11 @@ class ArgumentTests(unittest.TestCase):
         self.build(script("Start", [], virtual("Compute")), schema=8)
         with self.db:
             self.db.execute("DROP TABLE function_data")
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(self.packages))
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(self.packages))
         reader = SimpleNamespace(inspect=self.packages.get)
-        self.assertEqual(cli.scan(self.db, reader)[0], 3)
+        self.assertEqual(catalog.scan(self.db, reader)[0], 3)
         self.packages["Child"] = complete("Child", blueprint("Child", "Parent"), {})
         self.db.execute("UPDATE packages SET status='partial' WHERE path='Child'")
-        cli.scan(self.db, reader, retry=True)
+        catalog.scan(self.db, reader, retry=True)
         self.assertEqual(self.query("arguments Parent Compute")["total"], 0)
         self.assertEqual(self.db.execute("SELECT count(*) FROM function_data").fetchone()[0], 3)

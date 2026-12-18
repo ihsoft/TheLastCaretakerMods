@@ -4,7 +4,7 @@ import sqlite3
 from types import SimpleNamespace
 import unittest
 
-from tools.asset_nav import logic, cli
+from tools.asset_nav import catalog, logic, cli
 from tools.asset_nav.tests.test_arguments import param, script, slot
 from tools.asset_nav.tests.test_calls import blueprint, virtual
 from tools.asset_nav.tests.test_logic import field
@@ -39,8 +39,8 @@ class DelegateTests(unittest.TestCase):
         self.db.execute("CREATE TABLE class_types(name TEXT, parent TEXT, cpp TEXT)")
         packages = {"A": complete("A", blueprint("A"), {}, *nodes),
                     "B": complete("B", blueprint("B", "A"), {}, *child)}
-        cli.prepare(self.db, dict(schema=cli.SCHEMA), set(packages))
-        cli.scan(self.db, SimpleNamespace(inspect=packages.get))
+        catalog.prepare(self.db, dict(schema=catalog.SCHEMA), set(packages))
+        catalog.scan(self.db, SimpleNamespace(inspect=packages.get))
 
     def query(self, name, *args):
         return logic.query(self.db, cli.arguments(["bindings", name, *args]))
