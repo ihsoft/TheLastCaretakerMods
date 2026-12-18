@@ -7,7 +7,7 @@ files = { 7 = "8501706" }
 
 [mods.BoatHUDTotalResources]
 page = 198
-files = { 7 = "8502033" }
+files = { 8 = "8631537" }
 
 [mods.ContainerLidLabel]
 page = 250
