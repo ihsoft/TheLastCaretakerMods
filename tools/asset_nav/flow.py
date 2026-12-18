@@ -1,4 +1,4 @@
-"""Local Win64 register provenance for delegate arguments in decoded functions."""
+"""Local Win64 register provenance for delegate arguments and field accesses."""
 
 from collections import deque
 from dataclasses import dataclass
@@ -28,6 +28,21 @@ class Value:
 
 INPUTS = ("rcx", "rdx", "r8", "r9")
 _SLOT = re.compile(r"qword ptr \[rsp \+ (0x[0-9a-f]+|\d+)\]")
+
+
+def object_input(method, index):
+    """Map a register position after the caller has ruled out hidden result buffers."""
+    if not method["static"] and index == 0:
+        return dict(kind="instance", receiverType=method["owner"], register="rcx")
+    slot = index if method["static"] else index - 1
+    params = method["parameters"]
+    if slot >= len(params):
+        return
+    for param in params[:slot+1]:
+        typ = re.fullmatch(r"Object<(\w+)>", param["type"])
+        if not typ or param["out"] or param["reference"] or "arraySize" in param:
+            return
+    return dict(kind="parameter", parameter=params[slot]["name"], parameterType=typ[1], register=INPUTS[index])
 
 
 def _advance(state, index, op, arg):
@@ -91,6 +106,8 @@ def origins(rows):
     while pending:
         i = pending.popleft()
         _, _, op, arg = rows[i]
+        if op.startswith("loop") or op == "xbegin":
+            return {}
         if op in ("ret", "int3", "ud2"):
             continue
         successors = []

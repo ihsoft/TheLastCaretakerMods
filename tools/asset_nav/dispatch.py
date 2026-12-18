@@ -19,7 +19,9 @@ class Image:
             if section.Name.rstrip(b"\0") in (b".text", b".rdata", b".data"):
                 start = self.base + section.VirtualAddress
                 data = section.get_data()[:section.Misc_VirtualSize]
-                sections[section.Name.rstrip(b"\0")] = _Section(start, start + len(data), data)
+                # Registration pointers can refer to zero-initialized .data.
+                # _Section.contains still requires actual bytes for reads.
+                sections[section.Name.rstrip(b"\0")] = _Section(start, start + section.Misc_VirtualSize, data)
         self.code, self.ro, self.rw = (sections[k] for k in (b".text", b".rdata", b".data"))
         directory = pe.OPTIONAL_HEADER.DATA_DIRECTORY[3]
         if not directory.Size or directory.Size % 12:

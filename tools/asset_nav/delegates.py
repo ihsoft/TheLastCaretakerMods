@@ -4,7 +4,7 @@ from collections import Counter, defaultdict
 import re
 import struct
 
-from .flow import Flow, INPUTS, PRESERVED, Value, input_field
+from .flow import Flow, PRESERVED, Value, input_field, object_input
 
 
 # Load callback literal, construct FName, pass member address, receiver and
@@ -329,18 +329,8 @@ def _input_source(keys, methods, index):
     method = methods[keys[0]]
     if method.get("signature") != "decoded" or method.get("returnType") not in ("void", "Bool"):
         return  # Avoid hidden result buffers and unknown argument layouts.
-    if not method["static"] and index == 0:
-        return dict(kind="instance", owner=owner, name=name, receiverType=owner, register="rcx")
-    slot = index if method["static"] else index - 1
-    params = method["parameters"]
-    if slot >= len(params):
-        return
-    for param in params[:slot+1]:
-        typ = re.fullmatch(r"Object<(\w+)>", param["type"])
-        if not typ or param["out"] or param["reference"] or "arraySize" in param:
-            return
-    return dict(kind="parameter", owner=owner, name=name, parameter=params[slot]["name"],
-                parameterType=typ[1], register=INPUTS[index])
+    if origin := object_input(method, index):
+        return dict(origin, owner=owner, name=name)
 
 
 def _field_source(base, keys, methods, mappings, table, weak):

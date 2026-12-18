@@ -221,8 +221,8 @@ def _functions(code, ro, rw, owners, types, links):
                            signatures=dict(Counter(f["signature"] for f in functions)))
 
 
-def _object_fields(ro, owners, links, classes):
-    """Read direct object fields and string/name map values on linked classes."""
+def property_tables(ro, owners, links, classes):
+    """Accept only one registration table per class known to the mapping."""
     for ctor, tables in links.items():
         if ctor not in owners or len(tables) != 1:
             continue
@@ -231,7 +231,12 @@ def _object_fields(ro, owners, links, classes):
         _, _, props, count = tables[0]
         if not count or not ro.contains(props, 8 * count):
             continue
-        pointers = ro.read(f"{count}Q", props)
+        yield owner, properties, ro.read(f"{count}Q", props)
+
+
+def _object_fields(ro, owners, links, classes):
+    """Read direct object fields and string/name map values on linked classes."""
+    for owner, properties, pointers in property_tables(ro, owners, links, classes):
         for i, ptr in enumerate(pointers):
             if not ro.contains(ptr, 52):
                 continue

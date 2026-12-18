@@ -159,6 +159,13 @@ A known source type can still leave the event unresolved.
 with a traced receiver field. `counterpartPairs` counts pairs once.
 `counterpartEventHints` counts sites without a resolved event whose
 counterpart has one. These diagnostics overlap the site counts.
+
+For [native field accesses](examples/native.md#native-field-accesses),
+`fieldLayouts` counts mapped fields with supported storage. `fieldScans`
+separates dispatch wrappers from candidate implementation targets.
+`fieldAccesses` counts matched instructions. Each read-modify-write appears
+once under `read-write`, even though both query filters include it.
+
 An unavailable decoder leaves
 the rest of the catalog usable and reports the reason. Restore the
 dependencies and rerun `build`, or continue with focused inspection.

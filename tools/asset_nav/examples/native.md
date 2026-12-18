@@ -68,6 +68,57 @@ With `mapping-only` status, `lineage` and `fields` remain available. Function
 queries report the diagnostic. Continue with [focused inspection](../../executable-inspection.md)
 when coverage is insufficient.
 
+## Native field accesses
+
+Use `native-field` alongside [Blueprint reads and writes](blueprints.md#blueprint-logic)
+before changing a serialized default or concluding that a property is unused.
+The MCP tool is `native_field` with arguments `class_or_package`, `field`
+and optional `access` and `limit`.
+
+```powershell
+python -m tools.asset_nav native-field BP_VoyageTaskListWidget bShowAllTasks --access read
+python -m tools.asset_nav native-field VoyageBaseInventoryComponent PrimaryIconIndex --access write
+python -m tools.asset_nav native VoyageBaseInventoryComponent SetIconPalette
+python -m tools.asset_nav native-field VoyageAnchorComponent AnchorDropped
+```
+
+- The task list inherits `bShowAllTasks`. Both `PlayerTaskAdded` and
+  `PlayerTaskChanged` read it. Check the [owning widget instance](widgets.md#check-nested-widget-overrides)
+  to establish which value an asset supplies.
+- `SetPrimaryIconIndex` and `SetIconPalette` both write `PrimaryIconIndex`.
+  The latter contains alternative stores including a zero. Check branches
+  before assuming which value survives. The reverse query under
+  `results[].fieldAccesses` lists direct operations in that method.
+- `DropAnchor` and `LiftAnchor` each read and write `AnchorDropped`. Their
+  reflected declarations are candidates for further investigation. Verify
+  the receiver, arguments and side effects under the [asset mod rules](../../../docs/research-workflow-rule.md#native-behavior-in-asset-mods).
+
+### Interpret the matches
+
+The class or Blueprint selects a field declaration through its ancestry.
+Results cover that declaration across indexed methods, including derived
+classes. They cannot identify a live instance. `status` distinguishes
+`no-declaration`, `ambiguous`, `no-layout` and `indexed`. Even an indexed
+field with zero matches can be used. Continue with focused inspection.
+
+Each result identifies the instruction, its build-relative `siteRva`, the
+`partRva` of the wrapper (`thunk`) or implementation candidate (`target`),
+and the typed `source`. The source can be the instance, an object parameter
+or one direct object field loaded from either. `field.byteOffset` comes from
+native registration. A USMAP slot is a separate serialization index.
+For packed booleans, `bitMask` selects the bit within the reported byte.
+Only an unambiguous bit operation qualifies. `read-write` matches either
+filter. Counts refer to instructions, including mutually exclusive paths.
+
+Check `results[].dispatch.fieldScan` in `native` before interpreting an empty
+list. Missing dispatch, shared code, incomplete ranges, unsupported control
+flow or an uncertain argument layout can leave gaps. A scanned range still
+has limits. The index recognizes selected direct operations on scalar, enum,
+boolean and object fields. Address formation alone, accesses through
+unresolved pointers, most aggregate data, helper side effects and unreflected
+functions remain outside this search. A native write gives evidence about
+game behavior. It grants no asset-level write access.
+
 ## Native calls and subscriptions
 
 Use `native` with a class or Blueprint package and an exact method name.

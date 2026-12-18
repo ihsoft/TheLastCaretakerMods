@@ -4,12 +4,12 @@ from collections import Counter
 import json
 import sys
 
-from . import delegates, dispatch
+from . import delegates, dispatch, native_fields
 from .registration import UnsupportedRegistration
 from tools.voyage_tools.paths import REPO
 
 
-VERSION = 4
+VERSION = 5
 
 
 def _inspect(db, path, mappings):
@@ -44,12 +44,18 @@ def _inspect(db, path, mappings):
             else:
                 for key in keys:
                     entries[key]["scan"] = "shared-target"
+        objects = {(o, n): t for o, n, t in db.execute(
+            "SELECT owner,name,target FROM class_targets WHERE kind='Object'")}
+        layout, accesses = native_fields.scan(image, mappings, methods, entries, objects)
     indexed = [s for group in sites.values() for s in group]
     operations = Counter(s["operation"] for s in indexed)
     stats = dict(status="indexed", version=VERSION, nativeFunctions=len(methods), thunks=len(entries),
                  transfers=sum(map(len, targets.values())),
                  scans=dict(Counter(e.get("scan", "no-transfer") for e in entries.values())),
                  callMatches=sum(len(e.get("callMatches", ())) for e in entries.values()),
+                 fieldLayouts=len(layout), fieldAccesses=dict(Counter(a["access"] for _, _, a in accesses)),
+                 fieldScans={part: dict(Counter(e["fieldScan"][part] for e in entries.values()
+                                               if part in e["fieldScan"])) for part in ("thunk", "target")},
                  delegateSites=dict(operations), directHelperCalls=direct,
                  inlineRemovals=sum(s["form"] == "inline" for s in indexed),
                  namedEvents=sum("event" in s for s in indexed),
@@ -60,7 +66,7 @@ def _inspect(db, path, mappings):
                  counterpartPairs=sum("counterpartHint" in s and s["operation"] == "remove" for s in indexed),
                  counterpartEventHints=sum("event" in s.get("counterpartHint", {}) and "event" not in s
                                            for s in indexed))
-    return stats, entries, sites
+    return stats, entries, sites, layout, accesses
 
 
 def ensure(db, report, game, path, current_source):
@@ -69,14 +75,15 @@ def ensure(db, report, game, path, current_source):
     if previous.get("status") == "indexed" and previous.get("version") == VERSION:
         return False
     try:
-        status, entries, sites = _inspect(db, path, game.reflection)
+        status, entries, sites, layout, accesses = _inspect(db, path, game.reflection)
     except UnsupportedRegistration as error:
-        status, entries, sites = dict(status="unavailable", reason=str(error)), {}, {}
+        status, entries, sites, layout, accesses = dict(status="unavailable", reason=str(error)), {}, {}, {}, []
     if report["source"] != current_source():
         raise ValueError("Native inputs changed during indexing. Resume the build.")
     report["behavior"] = status
     with db:
         db.execute("BEGIN IMMEDIATE")
+        native_fields.store(db, layout, accesses)
         db.execute("""CREATE TABLE IF NOT EXISTS native_entries(
             owner TEXT COLLATE NOCASE, name TEXT COLLATE NOCASE, evidence TEXT NOT NULL,
             PRIMARY KEY(owner,name)) WITHOUT ROWID""")
@@ -124,13 +131,15 @@ def _contained_sites(db, entry, limit):
     return dict(results=sites[:limit], total=len(sites), truncated=len(sites) > limit)
 
 
-def query(db, report, args, chain):
+def query(db, report, args, chain, *, declarations=None):
     coverage = report.get("behavior", {})
     if coverage.get("status") != "indexed" or coverage.get("version") != VERSION:
         reason = coverage.get("reason", "Run python -m tools.asset_nav build to index native evidence.")
         raise ValueError(f"Native analysis unavailable. {reason}")
     name = args.names[-1]
     limit = args.limit or 20
+    if args.action == "native-field":
+        return dict(nativeCoverage=coverage, **native_fields.for_field(db, declarations, args.access, limit))
     if args.action == "native-sites" and getattr(args, "candidate_event", False):
         rows = db.execute("""SELECT callback,evidence FROM native_sites
             WHERE json_extract(evidence,'$.eventCandidate.event')=? COLLATE NOCASE ORDER BY rowid""", (name,))
@@ -159,6 +168,7 @@ def query(db, report, args, chain):
         result.update(results=matches[:limit], total=len(matches), truncated=len(matches) > limit)
         for method in result["results"]:
             method["containedSites"] = _contained_sites(db, method["dispatch"] or {}, limit)
+            method["fieldAccesses"] = native_fields.for_method(db, method["owner"], method["name"], limit)
         # A name alone cannot choose between callbacks on different classes.
         # Keep uncorroborated sites separate, including for a unique spelling.
         owners = {m["owner"] for m in matches}

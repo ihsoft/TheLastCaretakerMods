@@ -4,6 +4,7 @@ from concurrent.futures import ThreadPoolExecutor
 from contextlib import redirect_stderr
 from io import BytesIO, StringIO
 import json
+import re
 from threading import Event
 import unittest
 from unittest.mock import patch
@@ -47,6 +48,16 @@ class McpTests(unittest.TestCase):
         self.assertEqual(tools["users"]["properties"]["project"]["anyOf"][1]["type"], "array")
         self.assertEqual(tools["users"]["properties"]["depth"]["minimum"], 1)
         self.assertIn(0, tools["compare"]["properties"]["depth"]["enum"])
+
+    def test_cross_references_use_published_mcp_names(self):
+        descriptions = {t["name"]: t["description"] for t in mcp_tools.tools()}
+        self.assertLessEqual(mcp_tools._HINTS.keys(), descriptions.keys())
+        for name, text in descriptions.items():
+            for target in re.findall(r"`([^`]+)`", text):
+                self.assertIn(target, descriptions, name)
+                self.assertNotEqual(target, name)
+        self.assertIn("`native_field`", descriptions["writes"])
+        self.assertIn("`native_sites`", descriptions["bindings"])
 
     def test_untrusted_arguments_cannot_choose_another_query_or_control_the_worker(self):
         with patch.object(shared, "_exchange") as transport:

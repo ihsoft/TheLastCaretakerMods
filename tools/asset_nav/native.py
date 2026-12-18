@@ -9,7 +9,8 @@ from .registration import UnsupportedRegistration, registrations
 from tools.voyage_tools.paths import REPO
 
 
-ACTIONS = ("lineage", "fields", "methods", "method", "native", "native-sites")
+BEHAVIOR = ("native", "native-sites", "native-field")
+ACTIONS = ("lineage", "fields", "methods", "method", *BEHAVIOR)
 EXECUTABLE = "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe"
 
 
@@ -136,8 +137,11 @@ def arguments(command):
         cmd.option("name", help="exact member name")
         cmd.option("local", type=bool, help="only declarations on the selected class")
     command("method", "Find an exact reflected function name across all owners", "function")
-    command("native", "Trace dispatch, direct calls, delegate operations inside a method and sites naming it",
+    command("native", "Trace dispatch, direct calls, field accesses and delegate operations for a method",
             "class_or_package function")
+    field = command("native-field", "Find direct native reads and writes of a reflected field by declaring class",
+                    "class_or_package field")
+    field.option("access", choices=("read", "write"), help="include read-modify-write operations in either filter")
     sites = command("native-sites", "Find static delegate sites and enclosing methods by exact callback or event name",
                     "name")
     sites.option("event", group="lookup", type=bool, help="match a resolved event field instead of a callback")
@@ -275,9 +279,9 @@ def checked_report(db, game, source):
 
 def query(db, args, game, source):
     report = checked_report(db, game, source)
-    if args.action in ("method", "methods", "native", "native-sites") and report["status"] != "indexed":
+    if args.action in ("method", "methods", *BEHAVIOR) and report["status"] != "indexed":
         raise ValueError(f"Registration data unavailable: {report['reason']}")
-    behavior = args.action in ("native", "native-sites")
+    behavior = args.action in BEHAVIOR
     result = {} if behavior else dict(reflection=report)
     chain = []
     if args.action not in ("method", "native-sites"):
@@ -286,7 +290,8 @@ def query(db, args, game, source):
         if args.action == "lineage":
             return result
     if behavior:
-        return dict(**result, **asset_behavior.query(db, report, args, chain))
+        declarations = list(fields(db, chain, args.names[-1])) if args.action == "native-field" else None
+        return dict(**result, **asset_behavior.query(db, report, args, chain, declarations=declarations))
     rows = list(_members(db, args, chain, report))
     limit = args.limit or 20
     return dict(**result, total=len(rows), truncated=len(rows) > limit, results=rows[:limit])

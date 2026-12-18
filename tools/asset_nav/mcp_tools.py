@@ -11,6 +11,30 @@ from .operations import describe
 OPERATIONS = describe()
 NAMES = {op.replace("-", "_"): op for op in OPERATIONS}
 
+# Keep MCP names out of the CLI and Python operation descriptions.
+_HINTS = {
+    "projects": "Use `project_diff` to check which paths appear in a cooked snapshot.",
+    "mods": "Use `mod_users` for possible consumers across cooked builds.",
+    "compare": "Check `schema_diff` for layout changes even when package data matches.",
+    "schema_diff": "Use `compare` for cooked read errors and mod overrides.",
+    "users": "Check `project_users` for saved sources and `mod_users` for cooked mods.",
+    "refs": "Use `evidence` to identify the export and field behind a link.",
+    "path": "Check each hop with `evidence` and instance overrides with `get`.",
+    "get": "If the value changes in game, check Blueprint `writes` and `native_field`.",
+    "access": "Check instance overrides on the owning widget with `get`.",
+    "logic": "Use `flow` for branch conditions and `effects` for indirect changes.",
+    "callers": "Use `arguments` to compare inputs from different Blueprint callers.",
+    "arguments": "Trace the value reaching a use with `origins`.",
+    "reads": "Check `native_field` for native reads, even with zero Blueprint matches.",
+    "writes": "Check `native_field` for native writes and `effects` for indirect Blueprint changes.",
+    "bindings": "Check `native_sites` for native subscriptions even if Blueprint results are empty.",
+    "fields": "Use `native_field` for code accesses and `get` for stored values.",
+    "method": "Use `native` for one owner's code and `native_sites` for callback registrations.",
+    "native": "Use `native_field` to find other methods accessing a field.",
+    "native_field": "Check `reads` and `writes` for Blueprint uses and `native` for method context.",
+    "native_sites": "Use `native` for the enclosing method and `bindings` for Blueprint subscriptions.",
+}
+
 
 def _schema(fields):
     properties = {}
@@ -41,9 +65,13 @@ def _schema(fields):
 
 
 def tools():
-    return [dict(name=name, description=OPERATIONS[op]["description"],
-                 inputSchema=_schema(OPERATIONS[op]["parameters"]))
-            for name, op in NAMES.items()]
+    result = []
+    for name, op in NAMES.items():
+        description = OPERATIONS[op]["description"]
+        if name in _HINTS:
+            description += ". " + _HINTS[name]
+        result.append(dict(name=name, description=description, inputSchema=_schema(OPERATIONS[op]["parameters"])))
+    return result
 
 
 def call(name, arguments, progress):

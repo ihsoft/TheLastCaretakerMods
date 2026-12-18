@@ -166,7 +166,7 @@ class OriginTests(unittest.TestCase):
     def setUp(self):
         self.key = ("Panel", "SetSource")
         self.arg = dict(name="Input", type="Object<Inventory>", out=False, reference=False)
-        self.method = dict(signature="decoded", static=False, parameters=[self.arg], returnType="void")
+        self.method = dict(owner="Panel", signature="decoded", static=False, parameters=[self.arg], returnType="void")
         self.methods = {self.key: self.method}
 
     def test_parameter_survives_calls_and_loops_only_when_all_paths_agree(self):
@@ -268,7 +268,7 @@ class StorageTests(unittest.TestCase):
                              dict(operation="remove", eventCandidate=dict(callbackOwner="First", event="Updated"),
                                   counterpartHint=dict(callbackOwner="First", event="Updated"))]}
         stats = dict(version=behavior.VERSION, status="indexed")
-        with patch.object(behavior, "_inspect", return_value=(stats, {}, sites)) as inspect:
+        with patch.object(behavior, "_inspect", return_value=(stats, {}, sites, {}, [])) as inspect:
             with self.assertRaisesRegex(ValueError, "changed"):
                 behavior.ensure(self.db, self.report, self.game, None, lambda: "B")
             self.assertTrue(behavior.ensure(self.db, self.report, self.game, None, lambda: "A"))
@@ -299,7 +299,7 @@ class StorageTests(unittest.TestCase):
                              dict(functionRva="0x20", operation="addUnique")],
                  "Ready": [dict(functionRva="0x10", operation="addUnique")]}
         stats = dict(version=behavior.VERSION, status="indexed")
-        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites)):
+        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites, {}, [])):
             behavior.ensure(self.db, self.report, self.game, None, lambda: "A")
         result = self.query("Other")
         self.assertEqual(result["functionContexts"]["0x20"], {"match": "unmatched"})
@@ -328,7 +328,7 @@ class StorageTests(unittest.TestCase):
                    for owner in ("First", "Other")}
         sites = {"Changed": [dict(functionRva="0x10", event="Updated", operation="addUnique")]}
         stats = dict(version=behavior.VERSION, status="indexed")
-        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites)):
+        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites, {}, [])):
             behavior.ensure(self.db, self.report, self.game, None, lambda: "A")
         args = SimpleNamespace(action="native-sites", names=["Updated"], event=True, limit=20)
         result = behavior.query(self.db, self.report, args, [])

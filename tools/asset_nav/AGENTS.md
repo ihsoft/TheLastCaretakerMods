@@ -82,6 +82,8 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | Question | Query | Example |
 | --- | --- | --- |
 | Which class declares a field? | `lineage CLASS`, `fields CLASS --name FIELD` | [Inheritance](examples/native.md#reflected-classes-and-functions) |
+| Who reads or overwrites a reflected property in native code? | `native-field CLASS FIELD` with optional `--access read` or `--access write`. Compare [Blueprint reads and writes](#blueprint-behavior) | [Native field accesses](examples/native.md#native-field-accesses) |
+| Which fields does a reflected method access? | `native CLASS METHOD` → `results[].fieldAccesses`. Check `dispatch.fieldScan` for coverage | [Method and field lookup](examples/native.md#native-field-accesses) |
 | Who owns a callback and what is its signature? | `method CALLBACK`, `methods CLASS --name CALLBACK` | [Reflection](examples/native.md#reflected-classes-and-functions) |
 | What does a callback call and where is it registered? | `native CLASS CALLBACK`, `native-sites CALLBACK` | [Dispatch](examples/native.md#native-calls-and-subscriptions) |
 | Which method adds or removes callbacks? | `native-sites CALLBACK` gives `functionContexts` by `functionRva`. For other operations in that method, check `native OWNER METHOD` → `results[].containedSites` | [Fabricator example](examples/native.md#find-the-enclosing-method) |
