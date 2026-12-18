@@ -23,7 +23,7 @@ files = { 8 = "8631561" }
 [mods.DonkLiftKeyboardControl]
 dependencies = []
 page = 197
-files = { 7 = "8502264" }
+files = { 8 = "8631699" }
 
 [mods.ScopeFix]
 dependencies = []
