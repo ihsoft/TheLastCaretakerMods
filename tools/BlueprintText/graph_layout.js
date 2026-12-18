@@ -290,8 +290,10 @@ function routePaths(boxes,edges,outputs,inputs,horizontal,returns,exits){
     const portTracks=[];
     for(const [i,offset] of offsets){
         const [start,end]=ports.get(i),leave=horizontal?[start[0]+36,start[1]+departures.get(i)]:[start[0]+departures.get(i),start[1]+36];
+        // Reserve the parallel lane, not the diagonal from the shared pin.
+        const laneStart=horizontal?[start[0],leave[1]]:[leave[0],start[1]];
         const enter=horizontal?[end[0]-offset-12,end[1]]:[end[0],end[1]-offset-12],key=destination(edges[i]);
-        portTracks.push([i,start,leave,key],[i,enter,end,key]);
+        portTracks.push([i,laneStart,leave,key],[i,enter,end,key]);
     }
     const length=i=>{const [a,b]=ports.get(i);return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])};
     const order=edges.flatMap((e,i)=>e[4]?[i]:[]).sort((a,b)=>Number(returns.has(a))-Number(returns.has(b))||length(a)-length(b)||a-b);

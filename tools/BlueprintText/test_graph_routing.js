@@ -54,6 +54,19 @@ function sharedRuns(first,second){
     }
     return result;
 }
+// Both versions of a branch share an output in the review overlay. The first
+// route around the upper card must leave a way out for the second one.
+for(const horizontal of [true,false]){
+    const boxes=new Map([['source',0,0,330,88],['upper',500,-20,330,64],['lower',500,104,330,350],
+        ['old',1000,110,330,90],['new',1000,270,330,90]].map(([id,x,y,w,h])=>
+        [id,horizontal?{x,y,w,h}:{x:y,y:x,w:h,h:w}]));
+    const edges=['old','new'].map(target=>['source','else',target,'exec',true]);
+    const [outputs,inputs]=context.portFractions([...boxes.keys()].map(id=>({id})),edges);
+    const {paths,joins}=context.routePaths(boxes,edges,outputs,inputs,horizontal,new Map(),[]);
+    assert.equal(joins.size,0);
+    assert.deepEqual(sharedRuns(paths.get(0),paths.get(1)),[]);
+    for(const path of paths.values())assert.deepEqual(hits(path,boxes),[]);
+}
 function auditPage(file,widths=[1,8,12]){
     const page=fs.readFileSync(file,'utf8'),initial=Number(page.match(/id="nodes-per-row"[^>]*value="(\d+)"/)[1]);
     const sections=[...page.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)],results=[];

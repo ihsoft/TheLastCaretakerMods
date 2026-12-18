@@ -1081,7 +1081,9 @@ a point remain possible and do not mean a connection. Multiple links into the
 same input pin may merge near that input, with a dot at the actual junction.
 Different pins on the same node are never merged. The layout reserves approach
 space for multiple incoming links and enough separation between execution ports;
-links from a shared output diverge immediately.
+links from a shared output diverge immediately. When a review shows old and
+new actions from the same output, each link reserves its own departure lane.
+Compact cards retain enough space between adjacent outputs for both versions.
 Edges that close an execution cycle, including self-loops,
 use separate exterior return lanes labelled `Loop back`; wrapping a forward
 edge onto another row does not make it a cycle. Return links are excluded from

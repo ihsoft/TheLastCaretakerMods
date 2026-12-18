@@ -22,6 +22,21 @@ def visible_text(element):
 
 
 class GraphRenderingTests(unittest.TestCase):
+    def test_adjacent_branch_outputs_have_room_for_both_snapshots(self):
+        from graph_routing import TRACK_GAP
+        document = {'schema': 2, 'pinTemplates': {'exec': {'PinType.PinCategory': '"exec"'}},
+                    'nodes': [{'id': 'branch', 'kind': 'branch',
+                               'pins': {f'out:{p}': {'type': 'exec'} for p in ('then', 'else')}}] +
+                             [{'id': f'call{i}', 'kind': 'call', 'pins': {'in:exec': {'type': 'exec'}}} for i in range(4)],
+                    'links': [{'from': f'branch.out:{p}', 'to': f'call{i}.in:exec'}
+                              for i, p in enumerate(('then', 'then', 'else', 'else'))]}
+        svg = ET.fromstring(render(document, view='full', direction='LR')[0])
+        geometry = json.loads(svg.attrib['data-layout'])
+        branch = next(n for n in geometry['nodes'] if n['id'] == 'branch')
+        for height in (branch['h'], branch['compactH']):
+            # Pin centres at 1/3 and 2/3. Each pair spreads half a gap either way.
+            self.assertGreaterEqual(height / 3 - TRACK_GAP, TRACK_GAP)
+
     def test_compact_sequence_keeps_separate_execution_port_corridors(self):
         from graph_layout import port_fractions
         from graph_routing import route_paths

@@ -200,9 +200,12 @@ def route_paths(boxes, edges, outputs, inputs, horizontal, returns, exits):
     for i, offset in offsets.items():
         start, end = ports[i]
         leave = (start[0]+36, start[1]+departures[i]) if horizontal else (start[0]+departures[i], start[1]+36)
+        # Reserve the lane after divergence. A diagonal from the shared pin
+        # is invisible to the parallel-track check and can strand a sibling.
+        lane_start = (start[0], leave[1]) if horizontal else (leave[0], start[1])
         enter = (end[0]-offset-TRACK_GAP, end[1]) if horizontal else (end[0], end[1]-offset-TRACK_GAP)
         destination = (edges[i][2], edges[i][3])
-        port_tracks.extend(((i, start, leave, destination), (i, enter, end, destination)))
+        port_tracks.extend(((i, lane_start, leave, destination), (i, enter, end, destination)))
     # Short forward links own their local corridor before bypasses/returns.
     order = sorted((i for i, e in enumerate(edges) if e[4]), key=lambda i: (
         i in returns, sum(abs(a-b) for a, b in zip(*ports[i])), i))

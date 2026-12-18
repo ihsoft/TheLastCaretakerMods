@@ -58,6 +58,25 @@ def overlaps(first, second):
 
 
 class RoutingTests(unittest.TestCase):
+    def test_shared_output_keeps_both_departures_free_at_a_narrow_gap(self):
+        # In a review the same output can lead to both the old and new action.
+        # The first bypass used to turn 8 units from the second departure.
+        original = {'source': (0, 0, 330, 88), 'upper': (500, -20, 330, 64),
+                    'lower': (500, 104, 330, 350), 'old': (1000, 110, 330, 90),
+                    'new': (1000, 270, 330, 90)}
+        edges = [('source', 'else', target, 'exec', True) for target in ('old', 'new')]
+        outputs, inputs = port_fractions([dict(id=n) for n in original], edges)
+        for horizontal in (True, False):
+            boxes = original if horizontal else {n: (y, x, h, w) for n, (x, y, w, h) in original.items()}
+            paths, joins = route_paths(boxes, edges, outputs, inputs, horizontal, {}, [])
+            self.assertFalse(joins)
+            self.assertFalse(overlaps(paths[0], paths[1]))
+            for i, y in enumerate((155, 315)):
+                points = list(sample_path(paths[i]))
+                self.assertEqual(points[0], (330, 44) if horizontal else (44, 330))
+                self.assertEqual(points[-1], (1000, y) if horizontal else (y, 1000))
+                self.assertFalse(crossings(paths[i], boxes))
+
     def test_ordinary_bypasses_do_not_share_corridors(self):
         original = {'a': (0, 0, 100, 60), 'b': (0, 100, 100, 60),
                     'barrier': (220, -100, 100, 500), 'c': (440, 0, 100, 60), 'd': (440, 100, 100, 60)}

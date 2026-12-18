@@ -11,7 +11,7 @@ import html
 import json
 import re
 import textwrap
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 from function_labels import lookup as lookup_function_label
 from review_details import render_details
@@ -917,14 +917,16 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
                    for n in nodes}
     port_minimum = defaultdict(int)
     for endpoint, pin in ((0, 1), (2, 3)):
-        ports, execution_ports = defaultdict(set), defaultdict(set)
+        ports, execution_ports = defaultdict(set), defaultdict(Counter)
         for edge in edges:
             ports[edge[endpoint]].add(edge[pin])
             if edge[4]:
-                execution_ports[edge[endpoint]].add(edge[pin])
+                execution_ports[edge[endpoint]][edge[pin]] += 1
         for node, choices in execution_ports.items():
-            if len(choices) > 1:
-                port_minimum[node] = max(port_minimum[node], TRACK_GAP*(len(ports[node])+1))
+            # Outputs diverge into separate tracks, while inputs can merge.
+            lanes = max(choices.values()) if endpoint == 0 else 1
+            if len(choices) > 1 or lanes > 1:
+                port_minimum[node] = max(port_minimum[node], TRACK_GAP*lanes*(len(ports[node])+1))
     if direction == 'TB':
         card_widths = {n: max(w, port_minimum[n]) for n, w in card_widths.items()}
     section_gaps = {nid: card_section_gaps(lines) for nid, lines in lines_by_id.items()}
