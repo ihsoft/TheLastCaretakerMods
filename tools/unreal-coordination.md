@@ -19,6 +19,13 @@ PowerShell edition. `Invoke-UnrealQueueEntry` uses this path automatically.
 For an explicitly documented PowerShell 7 worker, supply its absolute executable
 path; other executables keep their own environment contract.
 
+The Windows [PowerShell queue adapter](Invoke-UnrealQueued.ps1) runs the
+Codex Python interpreter even when a test passes another `-PythonPath` to
+its worker. Local packages are specific to each interpreter. If the queue
+reports missing `psutil`, check which interpreter received the dependencies.
+The [cooked Blueprint example](blueprint-text-maintenance.md#cooked-blueprint-checks)
+uses one interpreter for setup, queue and worker.
+
 Wrap the entire producer, including its verification and rollback. BPT workspace
 engine actions and both lower-level BPT engine scripts already join the queue.
 Offline previews and JSON editing do not reserve it. A synchronous nested tool

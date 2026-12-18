@@ -105,11 +105,12 @@ per-run measurements and results in temporary evidence, not this guide.
 and the [shared cook test](mod-setup.md#shared-cook-maintenance-checks)
 use [Voyage Tools](asset-inspection.md#read-a-loose-cooked-package) to read
 the cooked pairs through CUE4Parse. Prepare the reader with the same Python
-interpreter you pass as `-PythonPath`. These fixtures require no game installation
-or game mappings.
+interpreter you pass as `-PythonPath`. Check the
+[queue interpreter](unreal-coordination.md) if it differs from the worker.
+These fixtures require no game installation or game mappings.
 
 ```powershell
-$python = python -c "import sys; print(sys.executable)"
+$python = Join-Path $env:USERPROFILE '.cache/codex-runtimes/codex-primary-runtime/dependencies/python/python.exe'
 & $python -B -m tools.voyage_tools.prepare cue4parse
 & $python -B tools/run_powershell.py tools/BlueprintText/Test-NativeDefaults.ps1 `
   -PythonPath $python `

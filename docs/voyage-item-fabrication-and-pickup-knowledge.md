@@ -92,16 +92,15 @@ these actual gameplay consumers.
 ## Cooked JSON validation boundary
 
 For a maintained Unreal project, saved DataAssets own the item object graph and
-values. A cooked UAssetAPI/UAssetGUI JSON representation can serve as input to a
-bounded serialization conversion; it does not become a second authoring source.
-The writer needs reviewed mappings and the correct engine/parser profile.
-Stored object/custom versions are a package-format contract, not a runtime
-dependency on another item. Validate converted values and references against
-fresh source/cook readbacks rather than historical property or import counts.
+values. Compare their native readback with a fresh cook and inspect the actual
+packed references through [Voyage Tools](../tools/asset-inspection.md). Stored
+object and custom versions describe the package format. They do not imply a
+runtime dependency on another item.
 
-Compare native saved-asset readback with fresh cook, then the converted graph
-with that cook. Arbitrary edits still require packaging, reference resolution
-and affected gameplay-consumer checks.
+When [diagnosing a serialization gap](../tools/uasset.md#json-round-trip),
+use the matching mapping and engine profile. Compare any JSON conversion with
+the fresh cook. Keep diagnostic outputs separate from mod sources and builds.
+Item changes still need checks in the affected gameplay consumers.
 
 For this filtered UE5.8 import layout, encode an unset import `PackageName` as
 the explicit FName `"None"`, not JSON `null`. In the reviewed writer, a null

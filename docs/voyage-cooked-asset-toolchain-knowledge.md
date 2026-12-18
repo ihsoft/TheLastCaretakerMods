@@ -236,6 +236,10 @@ Reopen establishes reader/writer consistency, not gameplay compatibility.
 
 ### JSON, opaque exports and schemas
 
+The following JSON details concern [UAsset fork diagnostics](../tools/uasset.md#diagnostics).
+The [Voyage Tools reader](../tools/asset-inspection.md#read-a-loose-cooked-package)
+uses CUE4Parse. Its output describes the package for inspection.
+
 - `SpecifiedEngineVersion` is runtime-only and absent from JSON. After JSON
   deserialization, the writer must apply the explicit serialization hint before
   writing while preserving stored object/custom versions. The GUI's serialization
@@ -278,12 +282,20 @@ Reopen establishes reader/writer consistency, not gameplay compatibility.
   identities; the public cook interface owns required command-line options.
 - A `.NET` dialog with `0xE0434352` means an unhandled managed exception.
   Inspect the actual application error before blaming the runtime.
-- Repeated retoc or Unreal cook/SavePackage runs can differ in physical order
-  or package bytes. Whole-build byte equality is not a general reproducibility
-  requirement. Compare relevant package identities, imports, exports,
-  references, properties and Blueprint behavior; ignore a differing field only
-  under an established normalization contract. A semantic comparison does not
-  replace a real-game test of the affected behavior.
+- Repeated builds can place identical IoStore chunks in different orders.
+  Report whole-file equality separately from payload equality. For differing
+  `.utoc` or `.ucas` files, verify both containers, compare the mount point,
+  format and complete chunk ID-to-path mapping, then compare the raw bytes
+  of every chunk by ID, including the container header. Equal size alone
+  cannot establish a match.
+- A content plugin's `.pak` can differ while the mounted `AssetRegistry.bin`
+  remains byte-identical. Compare the full mounted file list and extracted
+  bytes. Include loose descriptors and settings from the installation plan
+  for the selected edition.
+- If package bytes differ, compare identities, imports, exports, references,
+  properties and Blueprint behavior. Ignore a differing field only under an
+  established normalization contract. A semantic comparison does not replace
+  a real-game test of the affected behavior.
 - Digest use is owned by the [hash rule](hash-usage-rule.md). Tool identities,
   dependency preparation and publishing interfaces belong in the
   [tool maintenance guide](../tools/toolchain-maintenance.md), not a historical

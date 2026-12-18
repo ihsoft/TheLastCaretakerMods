@@ -34,9 +34,8 @@ If a tool fails or produces unexpected output, inspect its diagnostics before
 changing the asset contract. The reviewed mapping still has its structural,
 required-name, and Steam-build gates.
 
-Runtime-only JSON version
-handling and its boundaries are in [toolchain knowledge](voyage-cooked-asset-toolchain-knowledge.md#known-boundaries);
-command interfaces remain in the guides linked from the [tool index](../tools/tool-index.md).
+For optional fork diagnostics, see the
+[JSON serialization boundaries](voyage-cooked-asset-toolchain-knowledge.md#json-opaque-exports-and-schemas).
 
 ## DML installation
 
@@ -133,7 +132,8 @@ Passing a lower level never implies a higher one:
 1. relevant Steam build and asset provenance match;
 2. the mapping passes header, payload, required-schema, and Steam build
    gates;
-3. the asset opens with no unexpected `RawExport` fallback;
+3. the reader decodes the required exports and fields. Report missing or
+   opaque data explicitly. A partial read cannot establish a complete match;
 4. unchanged save reopens and preserves the reviewed package semantics;
    require binary equality only when the selected save path's contract promises
    it. Otherwise compare the relevant structure and values, allowing differences
@@ -147,5 +147,8 @@ Passing a lower level never implies a higher one:
    game;
 9. the requested runtime behavior is tested in the real game.
 
-The writer supports the reviewed unchanged-asset and changed-save layouts; it
-does not guarantee arbitrary structural edits to every asset.
+Apply the checks relevant to the operation. A tool that preserves one
+reviewed layout may still reject structural changes. For example,
+[cooked Blueprint inheritance](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+preserves the original export stream. Verify the child's parent and default
+object in the packed container separately.
