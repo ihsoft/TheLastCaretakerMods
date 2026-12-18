@@ -4,18 +4,26 @@ Graphify is an optional local map of relationships in the `tools/` source tree. 
 
 The graph is a navigation aid, never a gate. Before relying on it, refresh it after relevant source changes and check the cited source lines. If the graph is absent, stale, incomplete, ambiguous, or returns no useful path, continue with `rg`, the relevant public guide, and focused source inspection. A missing edge does not prove that two components are unrelated. This matters especially for generated code, dynamic calls, Unreal C++, PowerShell, and links across languages.
 
-Install the `graphifyy` package with `uv tool install graphifyy`. The generic `$graphify` skill looks for `graphify-out/` beside the current directory; for this repository, use the explicit commands below so output stays in the shared tool's ignored `Tmp/` directory. Run them from the repository root. Do not install Graphify's Git hooks.
+Install `graphifyy` with `uv tool install graphifyy`. Run queries from the
+repository root through the Python entry point. It owns the graph path and
+refreshes it before each query. Direct Graphify calls bypass that check.
+Do not install Graphify's Git hooks.
 
 ```powershell
-graphify extract tools --code-only --out Tmp/tools/graphify-research
-graphify cluster-only Tmp/tools/graphify-research --no-label
+python -B tools/query_graph.py callers voyage_tools/inspection.py:_inspect --depth 2
+python -B tools/query_graph.py importers voyage_tools/inspection.py
+python -B tools/query_graph.py query "BlueprintText"
+python -B tools/query_graph.py god-nodes --top 10
 ```
 
-`--code-only` parses source locally and skips documentation and media. Re-run `extract` after source changes; unchanged files use its AST cache. Run `cluster-only` again when the report or HTML view needs refreshing.
+The first query initializes the local cache. Later queries check file names,
+sizes and modification times in `tools/`, including uncommitted changes and
+new files visible to Git. Ordinary documentation changes skip extraction.
+When sources change, Graphify updates the code graph using its incremental
+AST cache without clustering. A concurrent edit during extraction stops the
+query. Retry after the edit or inspect the relevant source directly.
 
-```powershell
-graphify query "BlueprintText" --graph Tmp/tools/graphify-research/graphify-out/graph.json
-graphify god-nodes --top 10 --graph Tmp/tools/graphify-research/graphify-out/graph.json
-```
+Use `python -B tools/query_graph.py report` to refresh clustering, the Markdown
+report and HTML separately. The outputs stay under ignored `Tmp/`.
 
 Open `Tmp/tools/graphify-research/graphify-out/graph.html` to browse the graph. Graphify can partially parse Unreal C++ and omit symbols in some PowerShell scripts.

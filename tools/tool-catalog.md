@@ -5,6 +5,7 @@ failure handling.
 
 | Intent | Public entry point | Guide |
 | --- | --- | --- |
+| Query shared tool dependencies with incremental refresh | `query_graph.py` | [Graphify](graphify.md) |
 | Launch a Windows PowerShell script in the fixed repository environment | `run_powershell.py` | [PowerShell execution](powershell-execution.md) |
 | Wait for a shared Unreal execution slot and run a producer | `Invoke-UnrealQueued.ps1` | [Unreal coordination](unreal-coordination.md) |
 | Build or attach native editor support for content and C++ projects, or recover its installation | `Prepare-UnrealEditorSupport.ps1` | [Unreal editor support](unreal-editor-support.md) |
