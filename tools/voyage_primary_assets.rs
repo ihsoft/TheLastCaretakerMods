@@ -1,7 +1,7 @@
 //! Companion to jmap_dumper, built inside its private source copy.
 //! Only the mapping producer invokes this, in the same stock menu session.
 use jmap_dumper::{
-    ConfigOverrides, connect, read_prop,
+    ConfigOverrides, connect_manual, read_prop, resolve_config,
     containers::{FName, FScriptArray},
     mem::{BlockCache, ProcessHandle, Ptr},
     objects::{FUObjectArray, ZArrayProperty, ZStructProperty},
@@ -11,34 +11,70 @@ use serde_json::{Value, json};
 type Result<T> = std::result::Result<T, Box<dyn std::error::Error + Send + Sync>>;
 
 fn main() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--version") {
+        println!("voyage_primary_assets 2");
+        return Ok(());
+    }
     smol::block_on(capture())
 }
 
 async fn capture() -> Result<()> {
     let mut args = std::env::args().skip(1);
     let pid: i32 = args.next().ok_or("missing Voyage PID")?.parse()?;
-    let address = args.next().ok_or("missing GUObjectArray")?;
     let build = args.next().ok_or("missing Steam build")?;
     let engine = args.next().ok_or("missing engine version")?;
+    let samples: usize = args.next().ok_or("missing sample count")?.parse()?;
+    let interval: u64 = args.next().ok_or("missing sample interval")?.parse()?;
+    let timeout: u64 = args.next().ok_or("missing readiness timeout")?.parse()?;
+    if samples == 0 || interval == 0 || timeout == 0 {
+        return Err("invalid readiness parameters".into());
+    }
     if engine != "5.8" {
         return Err("review the primary asset reader for this engine version".into());
     }
-    let array = u64::from_str_radix(address.trim_start_matches("0x"), 16)?;
+    let started = std::time::Instant::now();
     let image = patternsleuth::process::external::read_image_from_pid(pid)?;
-    let ctx = connect(
-        BlockCache::wrap(ProcessHandle::new(pid)),
+    let handle = ProcessHandle::new(pid);
+    let config = resolve_config(
+        &handle,
         &image,
-        ConfigOverrides {
+        &ConfigOverrides {
             engine_version: Some((5, 8)),
-            guobject_array: Some(array),
             ..Default::default()
         },
-        None,
     ).await?;
+    // Read live memory for every sample. A block cache would report stale counts.
+    let live = connect_manual(handle, config.clone(), None).await?;
+    let array = Ptr::<FUObjectArray>::new(live.uobjectarray, live.clone())?;
+    let mut last = None;
+    let mut stable = 0;
+    let (observed, first) = loop {
+        if started.elapsed().as_secs() >= timeout {
+            return Err("Voyage reflection did not stabilize".into());
+        }
+        let count = array.num_elements().await?;
+        let mut current = None;
+        if (10000..5000000).contains(&count) {
+            if let Some(obj) = array.read_item_ptr(0).await? {
+                if obj.internal_index().read().await? != 0 {
+                    return Err("invalid first Voyage object".into());
+                }
+                obj.class_private().read().await?;
+                current = Some((count, obj.address()));
+            }
+        }
+        stable = if current == last { stable + 1 } else { 1 };
+        last = current;
+        if let Some(value) = current {
+            if stable >= samples { break value; }
+        }
+        std::thread::sleep(std::time::Duration::from_secs(interval));
+    };
+    let ctx = connect_manual(BlockCache::wrap(ProcessHandle::new(pid)), config, None).await?;
     let objects = Ptr::<FUObjectArray>::new(ctx.uobjectarray, ctx.clone())?;
     let count = objects.num_elements().await? as usize;
-    if !(10000..5000000).contains(&count) {
-        return Err("unexpected Voyage object count".into());
+    if count != observed as usize {
+        return Err("Voyage object count changed before capture".into());
     }
     let mut defaults = json!({});
     let mut settings = Value::Null;
@@ -115,6 +151,12 @@ async fn capture() -> Result<()> {
     }
     println!("{}", json!({
         "steamBuildId": build, "engineVersion": engine,
+        "reflection": {
+            "guObjectArray": format!("0x{:X}", ctx.uobjectarray),
+            "imageBase": format!("0x{:X}", image.base_address),
+            "numElements": count, "firstObject": format!("0x{first:X}"),
+            "stableSampleCount": stable,
+        },
         "settings": settings, "defaults": defaults,
     }));
     Ok(())
