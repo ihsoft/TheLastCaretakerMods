@@ -35,8 +35,8 @@ from the same index and continue the investigation.
 - To locate [Blueprint behavior](tools/asset_nav/AGENTS.md#blueprint-behavior),
   trace callers, field reads and writes. Before relying on a helper, check
   arguments, result `origins`, indirect `effects`, event entry and branches.
-- When a stock property seems ignored or overwritten, check [native field accesses](tools/asset_nav/AGENTS.md#reflection-and-native-code)
-  with `native-field` alongside Blueprint `reads` and `writes`. Verify how an asset can affect that behavior.
+- When a property seems ignored or overwritten, use [field-usage](tools/asset_nav/AGENTS.md#reflection-and-native-code)
+  to check Blueprint and native access by owner. Verify how an asset can affect that behavior.
 - For missing events, check forwarded `bindings` and [reflected callbacks and native subscriptions](tools/asset_nav/AGENTS.md#reflection-and-native-code)
   with `native-sites` even when Blueprint search is empty. Verify live behavior separately.
 - After a game update, [compare packages and USMAP layouts](tools/asset_nav/AGENTS.md#updates-and-maintenance).

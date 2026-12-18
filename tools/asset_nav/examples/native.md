@@ -68,6 +68,52 @@ With `mapping-only` status, `lineage` and `fields` remain available. Function
 queries report the diagnostic. Continue with [focused inspection](../../executable-inspection.md)
 when coverage is insufficient.
 
+## Field usage by owner
+
+Use `field-usage CLASS FIELD` when a value changes unexpectedly or the
+same name occurs on several classes. In MCP call `field_usage` with
+`class_or_package`, `field` and optionally `limit`.
+
+```powershell
+python -m tools.asset_nav field-usage VoyageAnchorComponent AnchorDropped
+python -m tools.asset_nav field-usage VoyageModuleAnchor AnchorDropped
+python -m tools.asset_nav field-usage BP_Module_Anchor AnchorDropped
+```
+
+These queries select three separate declarations. Compare the following
+evidence before choosing an asset or a reflected method.
+
+- On the component, `native.writes` shows `DropAnchor` storing true and
+  `LiftAnchor` storing false. `native.writerCallers` includes direct calls
+  from `BP_AnchorButton` and `BP_Module_Anchor`. A call site alone cannot
+  establish that the method reached the store.
+- `VoyageModuleAnchor.OnAnchorDropped` and `OnAnchorLifted` read the
+  component field through an object reference and write their own field.
+  Check `source` on each instruction. These accesses alone do not establish
+  the value transferred between the fields.
+- The Blueprint's own `AnchorDropped` has a direct assignment under
+  `blueprint.writes`. A name-only `writes AnchorDropped` search can return
+  this assignment even when investigating the component.
+
+### Coverage and identity
+
+- `resolved` selects one declaration from the class hierarchy. The results
+  cover that declaration across the selected packages and indexed game code.
+  `sameNameDeclarations` lists other USMAP declarations. For mods without
+  a stock schema, `observed` reports bytecode references to an exact generated
+  class export, without assuming a type. `ambiguous` and `no-declaration`
+  leave the field unselected. Inspect the lineage and narrow the owner.
+- `blueprint.reads` and `blueprint.writes` cover instance variables.
+  Sites missing owner evidence stay under `blueprint.unresolved`.
+  Use [name searches](blueprints.md#blueprint-logic) for struct members,
+  [effects](values.md#blueprint-values-and-effects-across-calls) for indirect
+  changes and [get](widgets.md#check-nested-widget-overrides) for saved values.
+- Check `native.status` independently. A missing layout or unavailable
+  native index leaves Blueprint evidence usable. Writer callers require a
+  direct script reference matching the writer class and method. Dynamic
+  calls can be missed. The search uses all writers before limiting each
+  list independently. Check each list's `total` and `truncated`.
+
 ## Native field accesses
 
 Use `native-field` alongside [Blueprint reads and writes](blueprints.md#blueprint-logic)
@@ -109,6 +155,8 @@ native registration. A USMAP slot is a separate serialization index.
 For packed booleans, `bitMask` selects the bit within the reported byte.
 Only an unambiguous bit operation qualifies. `read-write` matches either
 filter. Counts refer to instructions, including mutually exclusive paths.
+For unambiguous constant boolean stores, `writtenValue` reports the value
+at that instruction. Its absence leaves the stored value unknown.
 
 Check `results[].dispatch.fieldScan` in `native` before interpreting an empty
 list. Missing dispatch, shared code, incomplete ranges, unsupported control

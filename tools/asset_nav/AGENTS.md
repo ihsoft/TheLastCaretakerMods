@@ -82,6 +82,7 @@ Empty Blueprint results do not rule out [native subscriptions](examples/native.m
 | Question | Query | Example |
 | --- | --- | --- |
 | Which class declares a field? | `lineage CLASS`, `fields CLASS --name FIELD` | [Inheritance](examples/native.md#reflected-classes-and-functions) |
+| Which code uses this particular field, and who calls its native writers? | `field-usage CLASS FIELD` separates owners across Blueprint and native code. Check `sameNameDeclarations` before acting | [Anchor example](examples/native.md#field-usage-by-owner) |
 | Who reads or overwrites a reflected property in native code? | `native-field CLASS FIELD` with optional `--access read` or `--access write`. Compare [Blueprint reads and writes](#blueprint-behavior) | [Native field accesses](examples/native.md#native-field-accesses) |
 | Which fields does a reflected method access? | `native CLASS METHOD` → `results[].fieldAccesses`. Check `dispatch.fieldScan` for coverage | [Method and field lookup](examples/native.md#native-field-accesses) |
 | Who owns a callback and what is its signature? | `method CALLBACK`, `methods CLASS --name CALLBACK` | [Reflection](examples/native.md#reflected-classes-and-functions) |

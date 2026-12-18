@@ -255,10 +255,24 @@ def store(db, layout, accesses):
                     for o, n, r in accesses))
 
 
+def _evidence(data):
+    """Expose only the constant stored by this instruction, independent of reachability."""
+    site = json.loads(data)
+    if site["access"] == "write" and site["field"].get("type") == "Bool":
+        op, _, operands = site["instruction"].partition(" ")
+        immediate = operands.partition(", ")[2]
+        if "bitMask" in site["field"] and op in ("or", "and"):
+            # accesses() classified these as writes only for a single selected bit.
+            site["writtenValue"] = op == "or"
+        elif op == "mov" and immediate in ("0", "1"):
+            site["writtenValue"] = immediate == "1"
+    return site
+
+
 def for_method(db, owner, name, limit):
     rows = db.execute("""SELECT evidence FROM native_accesses
         WHERE owner=? AND name=? ORDER BY rowid""", (owner, name)).fetchall()
-    return dict(results=[json.loads(r[0]) for r in rows[:limit]], total=len(rows), truncated=len(rows) > limit)
+    return dict(results=[_evidence(r[0]) for r in rows[:limit]], total=len(rows), truncated=len(rows) > limit)
 
 
 def for_field(db, declarations, access, limit):
@@ -281,6 +295,6 @@ def for_field(db, declarations, access, limit):
     for owner, name, data, evidence in rows[:limit]:
         method = json.loads(data)
         hits.append(dict(method=dict(owner=owner, name=name, access=method["access"],
-                                     blueprintCallable=method["blueprintCallable"]), **json.loads(evidence)))
+                                     blueprintCallable=method["blueprintCallable"]), **_evidence(evidence)))
     return dict(result, status="indexed", layout=json.loads(row[0]), results=hits,
-                total=len(rows), truncated=len(rows) > limit)
+                total=len(rows), truncated=limit is not None and len(rows) > limit)

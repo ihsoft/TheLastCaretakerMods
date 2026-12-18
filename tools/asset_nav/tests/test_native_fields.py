@@ -94,3 +94,11 @@ class NativeFieldTests(unittest.TestCase):
         fields.store(db, {("Base", "Count"): member()}, [])
         empty = fields.for_field(db, self.layout, None, 1)
         self.assertEqual((empty["status"], empty["total"]), ("indexed", 0))
+
+    def test_constant_bool_store_is_distinct_from_a_test_or_register_store(self):
+        self.layout = [member("State", 72, 1, typ="Bool"), member("Flag", 73, 1, typ="Bool", bitMask="0x4")]
+        hits = self.trace(rows("mov byte ptr [rcx + 0x48], 1", "mov byte ptr [rcx + 0x48], 0",
+                               "cmp byte ptr [rcx + 0x48], 0", "mov byte ptr [rcx + 0x48], dl",
+                               "or byte ptr [rcx + 0x49], 4", "and byte ptr [rcx + 0x49], 0xfb"))
+        values = [fields._evidence(json.dumps(h)).get("writtenValue") for h in hits]
+        self.assertEqual(values, [True, False, None, None, True, False])

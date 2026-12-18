@@ -4,7 +4,7 @@ from contextlib import closing, ExitStack
 import sqlite3
 
 from . import access as asset_access, catalog, compare as asset_compare, graph, interprocedural
-from . import logic, mods, native, operands, overlay, projects, properties, refresh, schemas
+from . import field_usage, logic, mods, native, operands, overlay, projects, properties, refresh, schemas
 from .operations import parse_request
 from tools.voyage_tools import Game
 
@@ -126,6 +126,8 @@ def _query(db, args, game, source):
         module = operands if args.action in operands.ACTIONS else native
         if args.action == "access":
             module = asset_access
+        elif args.action == "field-usage":
+            module = field_usage
         elif args.action == "effects" or (args.action == "origins" and args.hops):
             module = interprocedural
         result = module.query(db, args, game, source)

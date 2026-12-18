@@ -148,6 +148,13 @@ def _results(cursor, limit, resolver=None, target=None):
     return result
 
 
+def operation_rows(db, filters, params):
+    return db.execute(f"""SELECT o.id AS object_id,p.name AS package,p.status,o.ordinal,o.name AS source,o.type,
+        a.statement,a.field,a.token,a.kind,a.target,a.owner,a.reference,a.handler,a.binding
+        FROM operations a JOIN objects o ON o.id=a.object_id JOIN packages p ON p.id=o.src
+        WHERE {' AND '.join(filters)} ORDER BY p.name,o.ordinal,a.rowid""", params)
+
+
 def query(db, args):
     if db.execute("SELECT 1 FROM packages WHERE indexed=0 LIMIT 1").fetchone():
         raise ValueError("Logic indexing is unfinished. Resume the build or inspect the export directly.")
@@ -190,8 +197,5 @@ def query(db, args):
     if action in KINDS:
         filters.append("a.kind=?")
         params.append(KINDS[action])
-    rows = db.execute(f"""SELECT o.id AS object_id,p.name AS package,p.status,o.ordinal,o.name AS source,o.type,
-        a.statement,a.field,a.token,a.kind,a.target,a.owner,a.reference,a.handler,a.binding
-        FROM operations a JOIN objects o ON o.id=a.object_id JOIN packages p ON p.id=o.src
-        WHERE {' AND '.join(filters)} ORDER BY p.name,o.ordinal,a.rowid""", params)
+    rows = operation_rows(db, filters, params)
     return dict(**info, **_results(rows, limit, resolver, args.names[0]))

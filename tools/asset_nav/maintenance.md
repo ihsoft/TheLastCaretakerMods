@@ -35,6 +35,7 @@
 | Win64 UE 5.8 registration tables and signatures | [registration.py](registration.py) |
 | Native evidence, storage and queries | [behavior.py](behavior.py) |
 | Registered field offsets, direct native reads and writes, and reverse lookup | [native_fields.py](native_fields.py) |
+| Field identity, direct uses across Blueprint and native code, and callers of native writers | [field_usage.py](field_usage.py) |
 | Dispatch wrappers, direct transfers and calls | [dispatch.py](dispatch.py) |
 | Native delegate sites, event fields and guards | [delegates.py](delegates.py) |
 | Local register tracing for delegate arguments and reflected field accesses | [flow.py](flow.py) |

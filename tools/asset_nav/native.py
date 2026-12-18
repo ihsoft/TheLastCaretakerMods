@@ -10,7 +10,7 @@ from tools.voyage_tools.paths import REPO
 
 
 BEHAVIOR = ("native", "native-sites", "native-field")
-ACTIONS = ("lineage", "fields", "methods", "method", *BEHAVIOR)
+ACTIONS = ("lineage", "fields", "methods", "method", "field-usage", *BEHAVIOR)
 EXECUTABLE = "Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe"
 
 
@@ -137,6 +137,8 @@ def arguments(command):
         cmd.option("name", help="exact member name")
         cmd.option("local", type=bool, help="only declarations on the selected class")
     command("method", "Find an exact reflected function name across all owners", "function")
+    command("field-usage", "Find Blueprint and native reads, writes and callers of native writers by field owner",
+            "class_or_package field")
     command("native", "Trace dispatch, direct calls, field accesses and delegate operations for a method",
             "class_or_package function")
     field = command("native-field", "Find direct native reads and writes of a reflected field by declaring class",
