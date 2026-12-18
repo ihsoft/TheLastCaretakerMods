@@ -209,15 +209,18 @@ do not repeat the shared suite in every mod. The
 
 ### Shared cook maintenance checks
 
-For changes at the BPT/preparation/cook boundary, run the engine integration check:
+For changes at the BPT/preparation/cook boundary, follow the
+[cooked Blueprint setup](blueprint-text-maintenance.md#cooked-blueprint-checks)
+and run the engine integration check with the prepared Python interpreter.
 
 ```powershell
-python -B tools/run_powershell.py tools/Test-VoyageModCook.ps1 `
+& $python -B tools/run_powershell.py tools/Test-VoyageModCook.ps1 -PythonPath $python `
   -OutputRoot '<fresh directory below Tmp/BlueprintText>' -EngineRoot '<editor root>'
 ```
 
 It authors an isolated fixture, cooks a source-only checkout through the shared
-pipeline and reads back compiled calls/arguments. It also checks rejection of
+pipeline and checks the compiled calls `Add_IntInt(11, 1)` and `EchoInt(7)`
+in the cooked `Probe` function. It also checks rejection of
 an unavailable declared provider before cook. It uses no maintained mod assets
 and installs nothing. `result.json` reports acceptance; logs and readback stay
 under `OutputRoot` for diagnosis. This checks compiler integration, not gameplay.

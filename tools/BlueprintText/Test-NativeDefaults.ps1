@@ -74,9 +74,6 @@ p.write_text(json.dumps(d,indent=2)+'\n',encoding='utf-8')
 & (Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe') $project '-run=cook' '-targetplatform=Windows' '-unattended' '-nop4' '-nullrhi' '-SkipZenStore' '-CookAll' '-NoDefaultMaps' ('-OutputDir='+(Join-Path $output 'cooked')) ('-abslog='+(Join-Path $output 'cook-unreal.log')) *> (Join-Path $output 'cook.log')
 if($LASTEXITCODE){throw "Cook failed; see $output/cook.log"}
 $cooked=Join-Path $output 'cooked/NativeDefaults/Content'
-foreach($pair in @(@('parent','BP_NativeDefaults'),@('child','BP_NativeDefaultsChild'))){
-    & (Join-Path $PSScriptRoot '../Invoke-VoyageBoundedTool.ps1') -Executable (Join-Path $PSScriptRoot '../../.tools/bin/UAssetGUI.exe') -Arguments @('--portable','tojson',(Join-Path $cooked ($pair[1]+'.uasset')),(Join-Path $output ('cooked-'+$pair[0]+'.json')),'5.8') -OutputRoot (Join-Path $output 'uasset-read') -MemoryLimitMB 1024 -TimeoutSeconds 60 | Out-Null
-}
 & $PythonPath -B (Join-Path $fixture 'check_cooked.py') $output
 if($LASTEXITCODE){throw 'Independent cooked property check failed'}
 @{status='passed';changedApplies=3;selectedAssets=2;legacyRejectedBeforeWrite=$true;independentCookedCheck=$true;project=$project;workspace=$work;original=$original;cooked=$cooked;evidence=$output} | ConvertTo-Json | Set-Content (Join-Path $output 'result.json')

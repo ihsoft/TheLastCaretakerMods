@@ -81,8 +81,7 @@ foreach($name in $assets.Keys){
 & (Join-Path $EngineRoot 'Engine/Binaries/Win64/UnrealEditor-Cmd.exe') $project '-run=cook' '-targetplatform=Windows' '-unattended' '-nop4' '-nullrhi' '-SkipZenStore' '-CookAll' '-NoDefaultMaps' ('-OutputDir='+(Join-Path $output 'cooked')) ('-abslog='+(Join-Path $output 'cook-unreal.log')) *> (Join-Path $output 'cook.log')
 if($LASTEXITCODE){throw "Cook failed; see $output/cook.log"}
 $cooked=Join-Path $output 'cooked/Arguments/Content/BPTArgumentCaller.uasset'
-& (Join-Path $PSScriptRoot '../Invoke-VoyageBoundedTool.ps1') -Executable (Join-Path $PSScriptRoot '../../.tools/bin/UAssetGUI.exe') -Arguments @('--portable','tojson',$cooked,(Join-Path $output 'cooked-caller.json'),'5.8') -OutputRoot (Join-Path $output 'uasset-read') -MemoryLimitMB 1024 -TimeoutSeconds 60 | Out-Null
-$cookedText=Get-Content -LiteralPath (Join-Path $output 'cooked-caller.json') -Raw
-if($cookedText -match 'BlueprintTextCallFunction|/Script/BlueprintText|BPTArgumentOverrides|BPTDeclarationDefaults|BlueprintText.OptionalParameters'){throw 'Editor argument state leaked into cooked package.'}
+& $PythonPath -B (Join-Path $PSScriptRoot 'check_cooked_blueprints.py') $output $cooked
+if($LASTEXITCODE){throw "Cooked argument readback failed. See $output"}
 @{status='passed';changedApplies=2;freshReopen=$true;nativeEqualDefaultReset=$true;zeroFalseEmpty=$true;crossBlueprint=$true;localAndNative=$true;reconstruction=$true;pluginlessSaveReopen=$true;missingRequiredRollback=$true;editorStateStrippedByCook=$true;evidence=$output} | ConvertTo-Json | Set-Content (Join-Path $output 'result.json')
 Get-Content (Join-Path $output 'result.json')

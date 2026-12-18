@@ -99,20 +99,30 @@ for a change confined to offline review. Conversely, successful rendering cannot
 accept a serializer change. Report exactly which boundary was checked and keep
 per-run measurements and results in temporary evidence, not this guide.
 
-For native CDO default-subobject preservation, run:
+## Cooked Blueprint checks
+
+`Test-Arguments.ps1`, `Test-FunctionLibrary.ps1`, `Test-NativeDefaults.ps1`
+and the [shared cook test](mod-setup.md#shared-cook-maintenance-checks)
+use [Voyage Tools](asset-inspection.md#read-a-loose-cooked-package) to read
+the cooked pairs through CUE4Parse. Prepare the reader with the same Python
+interpreter you pass as `-PythonPath`. These fixtures require no game installation
+or game mappings.
 
 ```powershell
-./tools/BlueprintText/Test-NativeDefaults.ps1 `
+$python = python -c "import sys; print(sys.executable)"
+& $python -B -m tools.voyage_tools.prepare cue4parse
+& $python -B tools/run_powershell.py tools/BlueprintText/Test-NativeDefaults.ps1 `
+  -PythonPath $python `
   -OutputRoot './Tmp/BlueprintText/test-native-defaults' `
   -EngineRoot '<selected engine root>'
 ```
 
-Use a fresh output directory. The runner owns the shared Unreal queue, builds its
-isolated native fixture, checks reflected values in fresh editor processes and
-reads the cooked packages through the canonical UAssetGUI binary. It requires
-that binary at `.tools/bin/UAssetGUI.exe`; no game installation is involved.
-The compact result covers this fixture's saved-state boundary, not arbitrary
-native classes or runtime gameplay. Preserve the diagnostic path on failure.
+Use a fresh output directory for each run. The shared checker scans the
+name table, imports and decoded exports for leaked editor state. Diagnostic
+JSON contains the detached package tables and CUE4Parse export data.
+NativeDefaults also checks the component owners, child template, nested
+values and absence of redundant local overrides. Its `cooked-checked.json`
+records the result alongside the parent and child readbacks.
 
 ## Finish the shared change
 

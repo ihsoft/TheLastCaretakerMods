@@ -59,28 +59,8 @@ if(Test-Path (Join-Path (Split-Path -Parent $copy) 'Plugins')){throw 'Fresh chec
 $packages=@('/Game/BPTArgumentCaller','/Game/BPTArgumentCallee')
 $result=Invoke-VoyageModCookAssets -ModRoot $mod -ProjectFile $copy -EngineRoot $EngineRoot -OutputRoot $run -Packages $packages -TaggedPackages $packages
 $cooked=Join-Path $result.stage 'Voyage/Content/BPTArgumentCaller.uasset'
-$readback=Join-Path $output 'cooked-caller.json'
-& (Join-Path $PSScriptRoot 'Invoke-VoyageBoundedTool.ps1') -Executable (Join-Path $repo '.tools/bin/UAssetGUI.exe') -Arguments @('--portable','tojson',$cooked,$readback,'5.8') -OutputRoot (Join-Path $output 'readback') -MemoryLimitMB 1024 -TimeoutSeconds 60 | Out-Null
-# Check the compiled operation and operands, not an import/name-table entry or graph shape.
-@'
-import json, sys
-d=json.load(open(sys.argv[1],encoding='utf-8-sig'))
-probe=next(e for e in d['Exports'] if e['ObjectName']=='Probe')
-def walk(v):
-    if isinstance(v,dict):
-        yield v
-        for child in v.values(): yield from walk(child)
-    elif isinstance(v,list):
-        for child in v: yield from walk(child)
-calls=[n for n in walk(probe['ScriptBytecode']) if 'EX_CallMath,' in n.get('$type','')]
-assert any(n['StackNode'] < 0 and d['Imports'][-n['StackNode']-1]['ObjectName']=='Add_IntInt'
-           and [p.get('Value') for p in n['Parameters']]==[11,1] for n in calls), 'BPT arithmetic call/arguments lost during cook'
-assert any(n.get('VirtualFunctionName')=='EchoInt' and [p.get('Value') for p in n.get('Parameters',[])]==[7]
-           for n in walk(probe['ScriptBytecode'])), 'BPT declaration default lost during cook'
-assert '/Script/BlueprintText' not in json.dumps(d), 'Editor compiler dependency leaked into cooked package'
-print('Cooked BPT native call and declaration default preserved.')
-'@ | & $PythonPath -B - $readback
-if($LASTEXITCODE -ne 0){throw 'Cooked behavior check failed.'}
+& $PythonPath -B (Join-Path $PSScriptRoot 'BlueprintText/check_cooked_blueprints.py') $output $cooked --probe
+if($LASTEXITCODE){throw "Cooked behavior check failed. See $output"}
 # An unavailable declared provider must stop the operation before cook/staging.
 $badRun=New-VoyageModRun -ModRoot $mod
 $badCopy=New-VoyageModProjectCopy -ModRoot $mod -Destination (Join-Path $badRun 'Project')
