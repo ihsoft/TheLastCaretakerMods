@@ -33,14 +33,18 @@ def bindings(target):
     return images, extras
 
 
+def slideshow_files(folder):
+    if not folder.exists():
+        return []
+    return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
+
+
 def check_gallery(mod, target, page, root=REPO):
     if str(page["game_scoped_id"]) != str(target["page"]) or page["status"] != "published":
         raise ValueError("Unexpected Nexus gallery page or publication status")
     images, extras = bindings(target)
     folder = publication_path(root, mod).parent / "Slideshow"
-    local = set()
-    if folder.exists():
-        local = {p.name for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS}
+    local = {p.name for p in slideshow_files(folder)}
     expected = list(images.values())
     cover = next((images[name] for name in images if name in COVERS), None)
     rows = page["gallery_images"]

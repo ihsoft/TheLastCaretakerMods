@@ -11,6 +11,7 @@ from .gallery import check_gallery
 from .page import LocalPage, edit_page
 from .planner import transition
 from .publish import preview_publication, publish
+from .register import register
 from .release import retained
 from .targets import load_config
 from .verify import verify
@@ -21,6 +22,13 @@ def run(args, config):
         api = PublicNexus()
     else:
         api = Nexus(args.key_file.read_text(encoding="utf-8-sig").strip())
+        if args.command == "register":
+            try:
+                result = register(api, args.mod, page=args.page, update=args.update, apply=args.apply)
+            except (OSError, HTTPException, ValueError, KeyError, TypeError) as exc:
+                result = dict(action="blocked", reason=str(exc))
+            print(json.dumps(dict(mod=args.mod, **result)), flush=True)
+            return int(result["action"] == "blocked")
         owners = api.owners()
     primary = config["supported_updates"][0]
     errors = False
@@ -80,6 +88,13 @@ def main():
                 or len(set(updates)) != len(updates)):
             parser.error("Expected unique active Update numbers, primary first")
         commands = parser.add_subparsers(dest="command", required=True)
+        registration = commands.add_parser("register", help="Adopt a manually published mod locally")
+        registration.add_argument("--mod", required=True, help="Existing unregistered mod directory name")
+        registration.add_argument("--page", type=int, help="Limit ZIP matching to one Nexus page number")
+        registration.add_argument("--update", type=int, choices=updates,
+                                  help="Game Update for a single unlabeled file")
+        registration.add_argument("--apply", action="store_true",
+                                  help="Create local settings and missing texts without writing to Nexus")
         for name, help_text in (
             ("gallery", "Check local images, gallery order and cover against public Nexus pages"),
             ("status", "Compare retained releases, page text and gallery with Nexus"),

@@ -38,7 +38,9 @@ creates `mods/<Mod>/` with only:
 
 When preparing a Nexus page, start the [mod's page texts](nexus-publication-knowledge.md#mod-owned-page-files)
 from the shared template. A draft can exist before the mod has a published
-page. Leave publication settings out of the initial scaffold.
+page. Leave publication settings out of the initial scaffold. After the first
+manual publication, [register the mod](nexus-publication-knowledge.md#register-a-published-mod)
+to create its file and gallery bindings.
 
 The scaffold does not create `BUILD.md`, `game-build.json`, provenance
 files, build scripts, an Unreal project, or a generic backlog. Add each only

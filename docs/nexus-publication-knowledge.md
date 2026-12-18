@@ -7,8 +7,8 @@ change Nexus. Use each only for the release or page edit the user requested.
 The public `gallery` check needs no API key. For other commands, pass a
 plain text file containing the personal API key before the subcommand.
 Keep the key outside the repository and out of command arguments and logs.
-Replace angle-bracket placeholders, including `<mod>` with the configured
-repository name. Each output line is JSON for one mod.
+Replace angle-bracket placeholders, using the repository directory name
+for `<mod>`. Each output line is JSON for one mod.
 
 ## Mod-owned page files
 
@@ -26,11 +26,11 @@ the release ZIP.
 - Keep publication images in `Nexus/Slideshow/` under the mod. Name the
   primary image `Cover.png` (or `Cover.jpg` for JPEG) and give the other
   files descriptive names such as `TechTreeDemo.png`. Keep the original
-  image format. Media can exist before the first publication. Once images
-  are public, [bind the gallery](#check-the-gallery) in `publication.toml`.
-- Add `publication.toml` only after confirming the published page and its
-  existing file chains. The CLI discovers mods by this file alone. Texts
-  without it remain drafts. For a first listing see [manual page preparation](#manual-page-preparation).
+  image format. Media can exist before the first publication.
+- After [manual publication](#manual-page-preparation), use
+  [register](#register-a-published-mod) to create `publication.toml`.
+  Until then, the local texts and images remain drafts outside the normal
+  release and gallery checks.
 
 A publication file contains the numeric page ID from the game URL, explicit
 dependency names and an inline table mapping Update numbers to **file IDs**.
@@ -51,6 +51,53 @@ Use `dependencies = []` for a standalone mod. Keep only the active game
 Updates (primary first) and shared dependency version ranges in
 [targets.toml](../tools/nexus/targets.toml). A page must belong to one
 configured mod. Changing the global Updates leaves existing bindings intact.
+
+## Register a published mod
+
+Use the exact numbered ZIP from the [local release handoff](release-and-installation-rule.md#finalize-a-release-locally)
+for the first manual upload. Set the file description to `For Update <N>`
+and wait for scan clearance and a public primary download. Keep the
+original gallery files in `mods/<Mod>/Nexus/Slideshow/`. Matching images
+requires Pillow with WebP support. If missing, install it locally with
+`python -m pip install --only-binary=:all: --target .tools/nexus-python Pillow`.
+
+```text
+python -B -m tools.nexus --key-file <path> register --mod <mod>
+python -B -m tools.nexus --key-file <path> register --mod <mod> --apply
+python -B -m tools.nexus --key-file <path> status --mod <mod>
+```
+
+Registration only reads Nexus. The first command previews the proposed
+`publication` settings. Check the file chains, dependencies, gallery order
+and any `local_only` images. Include the same `--page` or `--update` options
+on both registration commands if you used them to resolve ambiguity.
+
+`--apply` repeats discovery, imports the missing files listed in `import_text`
+and creates `publication.toml` last. It never replaces an existing registration
+or local draft. After `registered`, run `status` and review the local changes
+under `mods/<Mod>/Nexus/`.
+
+| Registration result | What to check |
+| --- | --- |
+| `different_text` lists fields | Compare the preserved drafts with `page --local` before deciding which edits to keep. |
+| `release_action` is `add-changelog` | The numbered notes are missing on Nexus. Registration leaves them untouched. |
+| `review_file_descriptions` has entries | Compare each file's actual and expected label. A nonstandard description can prevent `status` from verifying the release. |
+| `blocked` | Resolve the reported conflict before retrying. If the mod is already registered, run `status`. |
+
+### How registration matches a release
+
+- The CLI searches unregistered pages owned by the account for a unique
+  match to the retained ZIP by release number, size and SHA-256. Use
+  `--page <number>` to narrow the search if necessary. The ZIP must still match.
+- Active chains are bound by their Update labels. For one unlabeled file
+  the sole supported Update is the default. With multiple supported Updates
+  specify `--update <N>` for that file. Multiple chains require distinct
+  labels and the configured primary. Each branch must have the same
+  requirements, with exact ranges known in `targets.toml`.
+- Registration reads public gallery images without credentials and compares
+  dimensions and sampled RGB values to tolerate recompression. Missing or
+  ambiguous matches and cover mismatches stop registration. Use the original
+  still images, up to 32 megapixels and 32 MiB per remote image.
 
 ## Check the gallery
 
@@ -209,7 +256,8 @@ requested manual operation, recheck the current controls.
    file is public.
 4. Inspect the public listing and version after publication, or use the user's
    explicit report that he completed the final step. State which evidence was
-   used. Publication completes the handoff of the locally finalized version.
+   used. Then [register the mod locally](#register-a-published-mod) if it
+   has no publication file yet.
 
 The site's controls can change. Verify each transition through the current
 visible state rather than treating this sequence as a fixed automation API.

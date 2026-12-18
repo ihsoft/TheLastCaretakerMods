@@ -56,6 +56,18 @@ class PublicNexus:
         url = f"https://api.nexusmods.com/v3/games/thelastcaretaker/mods/{page}"
         return self.read(url, {})["data"]
 
+    def gallery_image(self, page, url):
+        parts = urlsplit(url)
+        if (parts.scheme != "https" or parts.netloc != "staticdelivery.nexusmods.com"
+                or not parts.path.startswith(f"/mods/8289/images/{page}/")):
+            raise ValueError("Unexpected Nexus gallery image URL")
+        limit = 32 * 1024 * 1024
+        with self.http.open(Request(url), timeout=30) as response:
+            content = response.read(limit + 1)
+        if len(content) > limit:
+            raise ValueError("Gallery image exceeds 32 MiB comparison limit")
+        return content
+
 
 class Nexus(PublicNexus):
     def __init__(self, key):
@@ -143,10 +155,11 @@ class Nexus(PublicNexus):
                 raise ValueError("Incomplete results")
             page += 1
 
-    def owners(self):
+    def owners(self, *, exclude_names=()):
         return {int(row["mod"]["game_scoped_id"]): row["mod"]["id"]
                 for row in self.pages("team-mods?game_id=8289", "mods")
-                if row["affiliation"] == "owner" and row["mod"]["status"] == "published"}
+                if row["affiliation"] == "owner" and row["mod"]["status"] == "published"
+                and row["mod"]["name"].casefold() not in exclude_names}
 
     def snapshot(self, mod_id):
         path = f"mods/{mod_id}"

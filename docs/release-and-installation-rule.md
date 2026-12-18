@@ -33,13 +33,18 @@ request under the [commit rule](repository-hygiene-rule.md).
 
 ## Publish a prepared release
 
-Start the [Nexus publication workflow](nexus-publication-knowledge.md#publish-a-retained-release)
-only when the user separately requests publication.
-Use the prepared release's retained ZIP, number and
-numbered changelog section. Compare the target with the public files on the
-mod's Nexus page and resolve any conflicting file identity before upload.
-Review the page text diff in `plan` as part of the release. Merge any
-unexpected remote edits locally and repeat the comparison before publishing.
+Publish only when the user separately requests publication. Use the retained
+ZIP, release number and numbered changelog section. Check any existing
+downloads and resolve conflicting file identities before upload.
+
+- For a first listing, follow [manual page preparation](nexus-publication-knowledge.md#manual-page-preparation).
+  Once the release is public, [register it locally](nexus-publication-knowledge.md#register-a-published-mod)
+  and verify the result with `status`. An existing public release without
+  `Nexus/publication.toml` can go straight to registration.
+- For a registered mod, follow the [Nexus release workflow](nexus-publication-knowledge.md#publish-a-retained-release).
+  Review the page text diff in `plan`. Merge any unexpected remote edits
+  locally and repeat the comparison before publishing.
+
 A public listing for the exact file and version, or the user's explicit
 confirmation that he published that file, establishes publication. The local
 number, archive directory and installer output establish only local state.
