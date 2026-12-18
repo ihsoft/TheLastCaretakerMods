@@ -122,6 +122,42 @@ Missing or ambiguous inventory paths and closed sessions raise exceptions.
 Keep diagnostics with results. A missing property or reference may reflect
 incomplete parsing even when serialization succeeded.
 
+## Read a loose cooked package
+
+Use `read_cooked()` to check a UE 5.8 Blueprint or DataAsset before packaging.
+It uses the [prepared CUE4Parse library](release-build.md#prepare-a-checkout)
+in the Python process. Pass a cooked `.uasset` or `.umap` header with its
+same-stem `.uexp` beside it. The reader takes the virtual package name from
+the header. It opens neither the installed game nor neighbouring packages.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import read_cooked
+
+package = read_cooked(Path("cooked/Example/Content/BP_Example.uasset"))
+probe = package.export("Probe")
+print(package.name, package.reference(probe.outer))
+print(probe.data["ScriptBytecode"])
+```
+
+Tagged properties need no mappings, including in packages with an unversioned
+header. For unversioned **properties**, pass `mapping=path_to_matching_usmap`.
+The caller selects the USMAP for the source build.
+
+The detached result keeps `names`, `imports` and `exports` in package order.
+`export(name)` requires a unique name. Each export has the CUE4Parse object
+in `data`, including serialized overrides in `Properties` when present.
+`reference(index)` follows an `outer` or `template` through the package tables.
+Unreal uses positive one-based export indices, negative one-based import
+indices and zero for null. The returned tuple runs from the outermost name to
+the selected object. A local CUE4Parse JSON `ObjectPath` suffix instead refers
+to a zero-based export ordinal.
+
+Missing pairs, editor packages, out-of-range export data, reported object
+errors and unterminated Kismet scripts fail the read. This check covers the
+split pair. Use the mounted reader for game dependencies, external bulk data
+and final IoStore verification.
+
 ## AssetNav
 
 If a nested widget differs from its class default, check

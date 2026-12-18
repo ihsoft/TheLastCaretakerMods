@@ -7,6 +7,7 @@ from .project_mod import CookSettings, PatchMod, UPluginMod
 from .plugin import ContentPlugin
 from .project import CookedProject
 from .game import BuildCheck, BuildMismatch, Game
+from .loose import CookedPackage, read_cooked
 from .mesh_import import MeshRecipeContext, MeshSource
 from .reflection import Mappings
 from .native_stubs import NativeStubs
@@ -20,4 +21,4 @@ from . import cli
 __all__ = ["BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
            "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
-           "MeshRecipeContext", "MeshSource", "prepare_tools"]
+           "MeshRecipeContext", "MeshSource", "prepare_tools", "CookedPackage", "read_cooked"]

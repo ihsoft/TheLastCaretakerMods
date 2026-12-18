@@ -78,6 +78,19 @@ def _decode(payload, count):
     return objects, len(payload.encode("utf-8"))
 
 
+@contextmanager
+def _strict_read():
+    from CUE4Parse import Globals
+
+    with _read_lock:
+        old = Globals.FatalObjectSerializationErrors
+        try:
+            Globals.FatalObjectSerializationErrors = True
+            yield
+        finally:
+            Globals.FatalObjectSerializationErrors = old
+
+
 def _inspect(provider, file, serialize, errors):
     try:
         package = provider.LoadPackage(file)
@@ -218,17 +231,11 @@ class AssetReader:
     def inspect(self, path: str) -> PackageInspection:
         """Strictly read an exact inventory path, including maps and plugins."""
         file = self._export_file(path)
-        from CUE4Parse import Globals
         from Newtonsoft.Json import JsonConvert
         from System import Exception as ClrError
 
-        with _read_lock:
-            old = Globals.FatalObjectSerializationErrors
-            try:
-                Globals.FatalObjectSerializationErrors = True
-                return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
-            finally:
-                Globals.FatalObjectSerializationErrors = old
+        with _strict_read():
+            return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
 
     @contextmanager
     def static_mesh(self, package: str, *, decode_nanite=False):

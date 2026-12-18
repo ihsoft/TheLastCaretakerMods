@@ -21,6 +21,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Pack a plugin registry or other explicitly mapped extra files into a PAK | [Additional-file PAK](pak-files.md) |
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
+| Check a loose cooked package before packing | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
 | Identify who owns a stock behavior or choose a follow-up query | [AssetNav query index](asset_nav/AGENTS.md) |
 | Explore saved Unreal projects before cooking, find source dependencies or compare shipped paths | [AssetNav saved projects](asset_nav/AGENTS.md#saved-projects) |
 | Index cooked mods, find affected mods or check conflicting overrides | [AssetNav cooked mods](asset_nav/AGENTS.md#cooked-mods) |
