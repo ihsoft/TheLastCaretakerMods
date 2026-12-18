@@ -23,6 +23,11 @@ cleanup. Start with the hierarchy, then apply the simplifications below while
 preserving execution semantics. Inspect both coordinators and their extracted
 implementations; preview folding does not replace this source-level pass.
 
+If the project uses `EditorSupport/Declarations.json`, graph changes can leave
+unused native stubs. Once the finished graphs are saved in the maintained
+project, consider a separate [declaration cleanup](../tools/release-build.md#clean-up-unused-declarations)
+before final validation. Keep declarations reserved for work still in progress.
+
 Complete the pass before the final candidate validation so that acceptance
 covers the resulting graphs. Use the ordinary Apply/Preview workflow and checks
 appropriate to the affected behavior. In the handoff, briefly state what was

@@ -361,6 +361,47 @@ generated file triggers generation before the regular cook. The producer
 accepts the files together with the verified parent after checking the
 container. Handwritten files at those paths block replacement.
 
+### Editor declarations for Blueprint graphs
+
+Find the Voyage field, method or delegate in [AssetNav](asset_nav/AGENTS.md#reflection-and-native-code).
+Use its reflected owner and name before making the [editing copy](#project-copies-and-editor-checks).
+Replace `MyMod` with the mod directory name.
+
+```sh
+python -B -m tools.voyage_tools declare MyMod VoyageHUD.GameStateTopWidgets VoyageGameStateWidget.BatteryWidget
+```
+
+The project needs a local [Voyage editor module](unreal-editor-support.md#prepare-declared-project-dependencies),
+matching game mappings, `pefile` and `capstone`. Each call adds members to
+`Declarations.json` and generates `Source/Voyage/RuntimeContracts.h`. Keep both
+under `Project/EditorSupport/` and commit them together. The tool protects
+handwritten headers. If generation stops, check the owner and signature
+against the current game.
+
+Builds refresh the header on game updates. Run `declare MyMod` without members
+to regenerate it before editing. Add `--preview` to inspect changes under
+`Tmp/` without updating the mod.
+
+#### Clean up unused declarations
+
+As graphs change, unused stubs can accumulate. During final optimization,
+save the finished graphs back to the maintained project first. Check that no
+pending work still needs the proposed removals.
+
+```sh
+python -B -m tools.voyage_tools declare MyMod --prune --preview
+python -B -m tools.voyage_tools declare MyMod --prune
+```
+
+Review `removed` in the preview. Cleanup runs only on request and verifies
+changes by compiling the saved Blueprints on a disposable copy. Ambiguous
+names can leave extra declarations in place. If coverage is incomplete
+(including maps, cooked parents or marked stub assets), keep the declarations.
+Resolve any reported compilation errors before retrying.
+
+Python callers use `tools.voyage_tools.declare(PROJECT, *members)` or
+`declare(PROJECT, prune=True)`. Both accept `preview=True`.
+
 ### Project copies and editor checks
 
 For interactive editing, create a fresh working copy. Use the project's

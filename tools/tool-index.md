@@ -9,6 +9,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Explore relationships across shared tool source files | [Graphify for shared tools](graphify.md) |
 | Queue shared Unreal builds, commandlets or editor sessions | [Unreal coordination](unreal-coordination.md) |
 | Build or attach ready native support to an Unreal project | [Unreal editor support](unreal-editor-support.md) |
+| Add native Voyage members to a Blueprint project or clean up unused editor stubs | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
 | Inspect/export project images or audio, or explicitly import their replacements | [Project resources](unreal-resources.md) |
 | Import a complete rigid GLB model with hierarchy and movable parts into a project | [GLB model import](unreal-glb-import.md) |
 | Select a part of an external mesh by a local plane before import | [GLB selection](glb-tools.md#select-whole-triangles) |

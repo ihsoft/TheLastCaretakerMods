@@ -14,6 +14,7 @@ from tools.UnrealEditorSupport.host import current_host
 
 from .archive import Layout
 from .assets import virtual_path
+from . import declarations
 from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
 from .cooked_parent import CookedParent
@@ -291,7 +292,7 @@ class ProjectMod:
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
-    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt, stock):
+    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, mirrors):
         if self.project_file is None:
             raise ValueError("Building a maintained project requires an explicit .uproject path")
         from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
@@ -303,6 +304,8 @@ class ProjectMod:
             work = run.scratch / phase
             project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
                                    empty_content=not (self.project_file.parent / "Content").exists())
+            if mirrors:
+                mirrors.stage(project)
             if stock:
                 stock.stage_parents(project)
             if update:
@@ -350,9 +353,12 @@ class ProjectMod:
                 self.mod, output_root=options.output_root) as run:
             game = Game.open(paths, game_root=options.game_root)
             check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
+            mirrors = declarations.pending(self.project_file, game)
+            if mirrors and not refresh_sources:
+                raise ValueError(f"Outdated editor declarations. Run python -m tools.voyage_tools declare {self.name}")
             stock = self._prepare_stock(run, game)
             project, rows, cook_log, update = self._project_inputs(
-                run, engine, game, refresh_blueprints, refresh_sources, adopt, stock)
+                run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, mirrors)
             packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
             if stock and any(edit.package not in packages for edit in stock.parents.values()):
                 raise ValueError("Every inherited Blueprint needs an authored child in the project")
@@ -399,6 +405,8 @@ class ProjectMod:
                         validation["refreshedDataAssets"] = [p for p in accepted if p in data]
                     if update.requests:
                         validation["refreshedMeshes"] = [p for p in accepted if p.startswith("Content/") and p not in data]
+            if mirrors:
+                validation["refreshedDeclarations"] = mirrors.accept(game, run.root / "declarations")
             yield run, game, check, validation, stock.changes if stock else []
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:

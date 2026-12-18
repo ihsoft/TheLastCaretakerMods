@@ -8,7 +8,7 @@ from . import asset_query, executable, materials
 from .exporters import MODES
 from .native import read
 from .paths import REPO
-from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod, create_pak, diagnose_tool,
+from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod, create_pak, declare, diagnose_tool,
                recover_installation, retain_release, verify_container,
                installation_status, preview_model, validate_settings)
 
@@ -18,6 +18,13 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     asset_query.arguments(actions)
     executable.arguments(actions)
+    declarations = actions.add_parser("declare", help="Manage local editor declarations for Blueprint graphs")
+    declarations.add_argument("mod", help="Directory name under mods/")
+    declarations.add_argument("members", metavar="Owner.Member", nargs="*",
+                              help="Members to add. Omit to regenerate the current header.")
+    declarations.add_argument("--prune", action="store_true",
+                              help="Remove unused declarations after compiling a disposable project copy")
+    declarations.add_argument("--preview", action="store_true", help="Write proposed changes only under Tmp")
     diagnostic = actions.add_parser("diagnose", help="Run one native diagnostic with time and tree memory limits")
     diagnostic.add_argument("--memory-mib", type=int, default=1024)
     diagnostic.add_argument("--timeout", type=float, default=60)
@@ -63,6 +70,9 @@ def main():
     args = parser.parse_args()
     if hasattr(args, "operation"):
         result = args.operation(Game.open(), args)
+    elif args.action == "declare":
+        result = declare(REPO / "mods" / args.mod / "Project/Voyage.uproject", *args.members,
+                         preview=args.preview, prune=args.prune)
     elif args.action == "diagnose":
         result = diagnose_tool(args.executable, *args.arguments, memory_mib=args.memory_mib,
                                timeout=args.timeout, cwd=args.cwd)

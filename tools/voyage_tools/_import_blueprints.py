@@ -56,6 +56,12 @@ def catalog():
             dependencies=lib.get_metadata_tag(asset, "VoyageTools.SourceDependencies"),
             blueprint=isinstance(asset, unreal.Blueprint), dataAsset=isinstance(asset, unreal.DataAsset))
         rows[package]["class"] = asset.get_class().get_path_name()
+        if plan.get("compileBlueprints") and rows[package]["blueprint"]:
+            unreal.BlueprintEditorLibrary.compile_blueprint(asset)
+            status = asset.get_editor_property("status")
+            if status != unreal.BlueprintStatus.BS_UP_TO_DATE:
+                raise RuntimeError(f"Failed clean Blueprint compilation for {package}: {status}")
+            rows[package]["compiled"] = True
         if ((plan["step"] == "catalog" and rows[package]["blueprint"])
                 or package in plan.get("dataAssets", ())):
             rows[package]["importEdits"] = lib.get_metadata_tag(asset, IMPORT_EDITS)

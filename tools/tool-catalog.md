@@ -8,6 +8,7 @@ failure handling.
 | Query shared tool dependencies with incremental refresh | `query_graph.py` | [Graphify](graphify.md) |
 | Wait for a shared Unreal execution slot and run a producer | `unreal_coordination.py` | [Unreal coordination](unreal-coordination.md) |
 | Build or attach native editor support for content and C++ projects, or recover its installation | `UnrealEditorSupport/prepare.py` | [Unreal editor support](unreal-editor-support.md) |
+| Add or refresh Blueprint editor declarations, or prune unused stubs | `python -m tools.voyage_tools declare`, `declare()` | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
 | Inspect, export or explicitly import project Texture2D/SoundWave resources | `unreal_assets.py resources` | [Project resources](unreal-resources.md) |
 | Import a complete rigid GLB hierarchy as project resources and an Actor Blueprint | `unreal_assets.py import-glb` | [GLB model import](unreal-glb-import.md) |
 | Check GLB import request boundaries and coordinate conversion without Unreal | `UnrealGlbImport/test_import.py` | [Importer checks](unreal-glb-import.md#tool-maintenance-checks) |
