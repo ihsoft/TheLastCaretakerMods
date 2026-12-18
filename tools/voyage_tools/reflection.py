@@ -1,6 +1,6 @@
 """Read Voyage's uncompressed USMAP v4 schemas without mounting game containers."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from functools import cached_property
 from pathlib import Path
 import struct
@@ -23,6 +23,7 @@ class Property:
     type: PropertyType
     index: int
     array_size: int
+    flags: int | None = None
 
 
 class Properties:
@@ -52,12 +53,26 @@ class Schema:
     parent: str | None
     properties: Properties
     slots: int
+    package: str | None = None
+    kind: int | None = None
+    flags: int | None = None
+
+
+@dataclass(frozen=True, slots=True)
+class EnumDefinition:
+    name: str
+    entries: tuple[tuple[int, str], ...]
+    package: str | None = None
+    flags: int | None = None
 
 
 @dataclass
 class Mappings:
     types: dict[str, Schema]
     enums: dict[str, dict[int, str]]
+    # Short-name lookups above retain their historical collision behavior.
+    schemas: tuple[Schema, ...] = ()
+    enum_definitions: tuple[EnumDefinition, ...] = ()
 
     @classmethod
     def for_build(cls, steam_build_id: str) -> "Mappings":
@@ -168,7 +183,37 @@ class _Reader:
             if prop.index < end:
                 raise ValueError(f"Overlapping properties in {name}")
             end = prop.index + prop.array_size
-        return Schema(name, parent, props, slots)
+        return Schema(name, parent, props, slots), fields
+
+    def extensions(self, enums, schemas, declarations):
+        magic, version, count = self.take("<4sBI")
+        if magic != b"CEXT" or version != 0:
+            raise ValueError("Expected CEXT version 0")
+        seen = set()
+        for _ in range(count):
+            tag, size = self.take("<4sI")
+            end = self.pos + size
+            if tag not in (b"PPTH", b"EATR") or tag in seen or end > len(self.data):
+                raise ValueError(f"Invalid or unsupported extension {tag!r}")
+            seen.add(tag)
+            if self.take("<B") != (0,):
+                raise ValueError(f"Unsupported {tag!r} version")
+            for rows in (enums, schemas):
+                if self.take("<I") != (len(rows),):
+                    raise ValueError(f"Wrong {tag!r} record count")
+                for i, row in enumerate(rows):
+                    if tag == b"PPTH":
+                        rows[i] = replace(row, package=self.name())
+                    elif rows is enums:
+                        rows[i] = replace(row, flags=self.take("<I")[0])
+                    else:
+                        kind, flags, n = self.take("<BII")
+                        if kind > 2 or n != len(declarations[i]):
+                            raise ValueError(f"Bad EATR schema for {row.name}")
+                        fields = [replace(prop, flags=self.take("<Q")[0]) for prop in declarations[i]]
+                        rows[i] = replace(row, kind=kind, flags=flags, properties=Properties(fields))
+            if self.pos != end:
+                raise ValueError(f"Wrong {tag!r} size")
 
     def parse(self):
         magic, version, versioned, compression, size, raw = self.take("<HBiBII")
@@ -182,22 +227,28 @@ class _Reader:
             self.names.append(self.data[self.pos:self.pos + length].decode("utf-8"))
             self.pos += length
 
-        enums = {}
+        definitions = []
         count, = self.take("<I")
         for _ in range(count):
             name = self.name()
             length, = self.take("<H")
-            entries = {}
+            entries = []
             for _ in range(length):
                 value, = self.take("<q")
-                entries[value] = self.name()
-            enums.setdefault(name, entries)
+                entries.append((value, self.name()))
+            definitions.append(EnumDefinition(name, tuple(entries)))
 
-        types = {}
+        schemas, declarations = [], []
         count, = self.take("<I")
         for _ in range(count):
-            schema = self.schema()
-            types[schema.name] = schema
+            schema, fields = self.schema()
+            schemas.append(schema)
+            declarations.append(fields)
+        if self.pos < len(self.data):
+            self.extensions(definitions, schemas, declarations)
         if self.pos != len(self.data):
             raise ValueError(f"Unexpected trailing data at {self.pos}")
-        return Mappings(types, enums)
+        enums = {}
+        for definition in definitions:
+            enums.setdefault(definition.name, dict(definition.entries))
+        return Mappings({s.name: s for s in schemas}, enums, tuple(schemas), tuple(definitions))

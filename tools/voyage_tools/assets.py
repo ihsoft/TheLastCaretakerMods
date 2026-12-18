@@ -55,6 +55,28 @@ def virtual_path(package: str) -> str:
     return "Voyage/Content/" + package[6:] + ".uasset"
 
 
+REQUIRED_NAMES = ("EModuleResourceType", "VoyageInGameBoatWidget",
+                  "VoyageModuleSocketViewComponent", "Diesel")
+
+
+def validate_mapping(file: Path, meta: dict, build=None, required=REQUIRED_NAMES):
+    data = file.read_bytes()
+    if meta.get("kind") != "Voyage reflection mappings" or (
+            build is not None and str(meta.get("steamBuildId")) != build):
+        raise ValueError(f"Wrong mapping kind or build for {file}")
+    if (len(data) < 16 or data[:8] != struct.pack("<HBiB", 0x30C4, 4, 0, 0)
+            or len(data) != meta.get("mappingLength")
+            or struct.unpack_from("<II", data, 8) != (len(data)-16, len(data)-16)
+            or len(data)-16 < 1024*1024):
+        raise ValueError(f"Invalid uncompressed USMAP or manifest length: {file}")
+    missing = [name for name in required if data.find(name.encode(), 16) < 0]
+    if missing:
+        raise ValueError(f"Missing reflected names in {file}: {missing}")
+    return dict(mappingsPath=str(file.resolve()), length=len(data), usmapVersion=data[2],
+                compressionMethod=data[7], decompressedPayloadLength=len(data)-16,
+                steamBuildId=str(meta["steamBuildId"]), requiredNames=required)
+
+
 def mappings(build: str, registry: Path = REPO / "mappings/Voyage") -> Path:
     candidates = []
     for path in registry.rglob("mapping-manifest.json"):
@@ -67,16 +89,10 @@ def mappings(build: str, registry: Path = REPO / "mappings/Voyage") -> Path:
         if file.parent != folder or not file.is_file():
             failures.append(str(file))
             continue
-        data = file.read_bytes()
-        if (len(data) < 16 or data[:2] != b"\xc4\x30" or data[3] or len(data) != meta["mappingLength"]
-                or struct.unpack_from("<II", data, 8) != (len(data)-16, len(data)-16)
-                or len(data)-16 < 1024*1024):
-            failures.append(f"Invalid uncompressed USMAP or manifest length: {file}")
-            continue
-        missing = [key for key in (b"EModuleResourceType", b"VoyageInGameBoatWidget",
-                                    b"VoyageModuleSocketViewComponent", b"Diesel") if key not in data[16:]]
-        if missing:
-            failures.append(f"Missing reflected names in {file}: {missing}")
+        try:
+            validate_mapping(file, meta, build)
+        except ValueError as error:
+            failures.append(str(error))
             continue
         return file
     raise ValueError(f"No valid reviewed mappings for Steam build {build}: {failures}")

@@ -5,11 +5,12 @@ import json
 from pathlib import Path
 import re
 import struct
-import subprocess
 import sys
 
 
 TOOLS = Path(__file__).resolve().parent
+sys.path.insert(0, str(TOOLS.parent))
+from tools.voyage_tools.game import Game
 TEMPLATE = "Early Access - {0}.{1}.{2}.{3}"
 SHIPPING_EXE = Path("Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe")
 
@@ -113,19 +114,12 @@ def read_version(executable):
 
 
 def installed_version(game_root=None, expected_build=None):
-    command = [sys.executable, "-B", str(TOOLS / "run_powershell.py"), str(TOOLS / "Get-VoyageBuildFingerprint.ps1")]
-    if game_root:
-        command.extend(["-GameRoot", str(game_root)])
-
-    def fingerprint():
-        return json.loads(subprocess.check_output(command, encoding="utf-8-sig"))
-
-    installation = fingerprint()
-    build = installation["steam"]["buildId"]
+    installation = Game.open(game_root=Path(game_root) if game_root else None)
+    build = installation.steam_build_id
     if not build or (expected_build is not None and build != expected_build):
         raise ValueError(f"Installed Steam build {build} does not match the required build {expected_build}.")
-    version = read_version(Path(installation["gameRoot"]) / SHIPPING_EXE)
-    if fingerprint()["steam"]["buildId"] != build:
+    version = read_version(installation.root / SHIPPING_EXE)
+    if Game.open(game_root=installation.root).steam_build_id != build:
         raise ValueError("Steam build changed while reading the game version.")
     return {"steamBuildId": build, "gameVersion": version,
             "gameVersionBasis": f"{SHIPPING_EXE.name} Early Access formatter arguments for Steam build {build}."}
@@ -137,5 +131,5 @@ if __name__ == "__main__":
     args = parser.parse_args()
     try:
         print(json.dumps(installed_version(args.game_root)))
-    except (OSError, ValueError, KeyError, ImportError, subprocess.SubprocessError, struct.error) as error:
+    except (OSError, ValueError, KeyError, ImportError, struct.error) as error:
         parser.exit(1, f"Game version extraction failed: {error}\n")

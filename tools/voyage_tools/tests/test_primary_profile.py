@@ -53,5 +53,5 @@ class ProfileTests(TestCase):
 
     def test_unprofiled_build_does_not_guess(self):
         with patch("tools.voyage_tools.primary_profile.read", return_value={}):
-            with self.assertRaisesRegex(ValueError, "27024100.*PrimaryAssetsOnly"):
+            with self.assertRaisesRegex(ValueError, "27024100.*new_voyage_mappings.py --primary-assets-only"):
                 editor_source("27024100")

@@ -16,62 +16,10 @@ param(
 )
 
 $ErrorActionPreference = 'Stop'
-
-$usmapMagic0 = 0xC4
-$usmapMagic1 = 0x30
-$usmapHeaderSize = 16
-$minimumPayloadLength = 1MB
-
-$mapping = (Resolve-Path -LiteralPath $MappingsPath).Path
-$manifestFile = (Resolve-Path -LiteralPath $ManifestPath).Path
-$manifest = Get-Content -Raw -LiteralPath $manifestFile | ConvertFrom-Json
-$bytes = [IO.File]::ReadAllBytes($mapping)
-
-if ($bytes.Length -lt $usmapHeaderSize) {
-    throw "Mappings file is shorter than the USMAP header: $mapping"
-}
-if ($bytes[0] -ne $usmapMagic0 -or $bytes[1] -ne $usmapMagic1) {
-    throw "Mappings file has invalid USMAP magic: $mapping"
-}
-
-$compressedSize = [BitConverter]::ToUInt32($bytes, 8)
-$decompressedSize = [BitConverter]::ToUInt32($bytes, 12)
-if ($compressedSize -ne ($bytes.Length - $usmapHeaderSize)) {
-    throw "USMAP payload length does not match its header: $mapping"
-}
-if ($decompressedSize -lt $minimumPayloadLength) {
-    throw "USMAP payload is implausibly small ($decompressedSize bytes): $mapping"
-}
-
-if ([string]$manifest.kind -cne 'Voyage reflection mappings') {
-    throw "Unexpected mappings manifest kind: $manifestFile"
-}
-if ([long]$manifest.mappingLength -ne $bytes.Length) {
-    throw "Mappings length does not match its manifest: $mapping"
-}
-if ($ExpectedSteamBuildId -and
-    [string]$manifest.steamBuildId -cne $ExpectedSteamBuildId) {
-    throw "Mappings Steam build ID does not match the requested build."
-}
-if ($bytes[3] -ne 0) {
-    throw 'Required-name validation currently supports only an uncompressed USMAP payload.'
-}
-$payloadText = [Text.Encoding]::UTF8.GetString(
-    $bytes,
-    $usmapHeaderSize,
-    $bytes.Length - $usmapHeaderSize)
-foreach ($requiredName in $RequiredNames) {
-    if (-not $payloadText.Contains($requiredName)) {
-        throw "Required reflected name is absent from mappings: $requiredName"
-    }
-}
-
-[pscustomobject]@{
-    mappingsPath = $mapping
-    length = $bytes.Length
-    usmapVersion = [int]$bytes[2]
-    compressionMethod = [int]$bytes[3]
-    decompressedPayloadLength = [long]$decompressedSize
-    steamBuildId = [string]$manifest.steamBuildId
-    requiredNames = $RequiredNames
-}
+# Compatibility entry point for existing PowerShell callers.
+$arguments = @('--validate', $MappingsPath, '--manifest', $ManifestPath)
+if ($ExpectedSteamBuildId) { $arguments += @('--expected-build', $ExpectedSteamBuildId) }
+foreach ($name in $RequiredNames) { $arguments += @('--required-name', $name) }
+$result = & python -B (Join-Path $PSScriptRoot 'new_voyage_mappings.py') @arguments
+if ($LASTEXITCODE -ne 0) { throw 'Voyage Test-VoyageMappings failed.' }
+$result | ConvertFrom-Json

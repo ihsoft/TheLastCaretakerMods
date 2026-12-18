@@ -98,6 +98,6 @@ def editor_source(build):
     profile = read(manifest).get("primaryAssets")
     if profile is None:
         raise ValueError(f"Missing primary asset profile for Steam build {build} in {manifest}. "
-                         "Obtain the reviewed manifest or capture with New-VoyageMappings.ps1 "
-                         "-PrimaryAssetsOnly in a clean session and register the candidate.")
+                         "Obtain the reviewed manifest or capture with python -B tools/new_voyage_mappings.py "
+                         "--primary-assets-only and register the offline candidate.")
     return render(profile)

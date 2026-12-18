@@ -1,13 +1,46 @@
 """USMAP serialization and native editor contracts, without a game or .NET."""
 
+from struct import pack
 import unittest
 
 from .. import Mappings, NativeStubs
 from ..inspection import InspectedAsset
-from ..reflection import Properties, Property, PropertyType, Schema
+from ..reflection import Properties, Property, PropertyType, Schema, _Reader
 
 
 class ReflectionTests(unittest.TestCase):
+    def test_extensions_preserve_aliases_and_pair_flags_by_serialized_position(self):
+        names = [b"E", b"A", b"B", b"Data", b"X", b"Y", b"/Script/Test", b"/Game/B"]
+        body = pack("<I", len(names)) + b"".join(pack("<H", len(n)) + n for n in names)
+        body += pack("<IIHqIqI", 1, 0, 2, -1, 1, -1, 2)
+        body += pack("<IIiHH", 2, 3, -1, 3, 2)
+        # X follows Y in slot order, but precedes it in the EATR table.
+        body += pack("<HBIBHBIB", 2, 1, 4, 2, 0, 2, 5, 2)
+        body += pack("<IiHH", 3, -1, 0, 0)
+        paths = pack("<BIIIII", 0, 1, 6, 2, 6, 7)
+        attrs = pack("<BIIIBIIQQBII", 0, 1, 3, 2, 1, 5, 2, 1 << 63, 7, 2, 9, 0)
+        body += pack("<4sBI4sI", b"CEXT", 0, 2, b"PPTH", len(paths)) + paths
+        body += pack("<4sI", b"EATR", len(attrs)) + attrs
+
+        def parse(payload):
+            return _Reader(pack("<HBiBII", 0x30C4, 4, 0, 0, len(payload), len(payload)) + payload).parse()
+
+        result = parse(body)
+        enum, = result.enum_definitions
+        self.assertEqual(enum.entries, ((-1, "A"), (-1, "B")))
+        self.assertEqual((enum.package, enum.flags), ("/Script/Test", 3))
+        self.assertEqual(result.enums["E"][-1], "B")
+        first, second = result.schemas
+        self.assertEqual((first.package, first.kind, first.flags), ("/Script/Test", 1, 5))
+        self.assertEqual(first.properties["X"].flags, 1 << 63)
+        self.assertEqual(first.properties["Y"].flags, 7)
+        self.assertEqual((second.package, second.kind, second.flags), ("/Game/B", 2, 9))
+        self.assertIs(result.types["Data"], second)
+        for invalid in (body[:-1], body + b"x", body.replace(b"EATR", b"PPTH"),
+                        body.replace(paths, pack("<BI", 0, 2) + paths[5:])):
+            with self.assertRaises(ValueError):
+                parse(invalid)
+
     def test_reflected_editor_methods_reject_missing_and_changed_signatures(self):
         from ..inherited_stubs import _methods
 
