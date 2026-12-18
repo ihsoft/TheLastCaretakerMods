@@ -136,8 +136,10 @@ def arguments(command):
         cmd.option("name", help="exact member name")
         cmd.option("local", type=bool, help="only declarations on the selected class")
     command("method", "Find an exact reflected function name across all owners", "function")
-    command("native", "Trace native dispatch, direct call matches and delegate sites", "class_or_package function")
-    sites = command("native-sites", "Find static delegate candidates by exact callback or event name", "name")
+    command("native", "Trace dispatch, direct calls, delegate operations inside a method and sites naming it",
+            "class_or_package function")
+    sites = command("native-sites", "Find static delegate sites and enclosing methods by exact callback or event name",
+                    "name")
     sites.option("event", group="lookup", type=bool, help="match a resolved event field instead of a callback")
     sites.option("candidate_event", group="lookup", type=bool, help="search only tentative receiver field matches")
 

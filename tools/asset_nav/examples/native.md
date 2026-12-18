@@ -70,7 +70,7 @@ when coverage is insufficient.
 
 ## Native calls and subscriptions
 
-Use `native` with a class or Blueprint package and an exact callback name.
+Use `native` with a class or Blueprint package and an exact method name.
 Use `native-sites` to search all owners by callback name. Add `--event`
 to search resolved event fields. Use `--candidate-event` separately to
 investigate tentative matches. These queries read SQLite.
@@ -95,6 +95,38 @@ check the source argument before choosing the inventory to investigate.
 For `PlayerTaskAdded`, the earlier `GetTotalNumTasks` call on the same
 object identifies `VoyagePlayerState` as the source type. Several task
 events share this source in the same function.
+
+## Find the enclosing method
+
+To investigate how the HUD changes fabrication sources, follow one callback
+to its registration code and inspect the other delegate operations there.
+
+```powershell
+python -m tools.asset_nav native-sites OnFabricationEvent --limit 40
+python -m tools.asset_nav native VoyageHudCraftQueueWidget SetFabricator
+```
+
+1. For each returned `delegateSites` row, look up its `functionRva` in
+   `functionContexts`. A `unique-target` matches the start of the enclosing
+   range to one indexed reflected dispatch target. Check its `declaration`.
+   A `shared-target` has multiple wrappers. An `unmatched` range has no
+   usable match. Both leave the enclosing method unidentified.
+2. For the group matching `VoyageHudCraftQueueWidget.SetFabricator`,
+   the declaration gives the `InFabricator` parameter of type
+   `Object<VoyageFabricatorComponent>`. The second query returns that
+   declaration in `results[]`. Check the stock flags and find a live widget
+   before considering a call from an asset.
+3. Each method's `containedSites.results` lists operations within that
+   target, including callbacks named `OnQueueChanged` and `OnProgress`.
+   Check `total` and `truncated`. A null `containedSites` means no unique
+   scannable target. The top-level `delegateSites` and `totalSites` still
+   concern callbacks named like the query method itself.
+
+The enclosing method can register a callback on behalf of another object.
+Its parameters alone cannot identify the event source, distinguish old and
+new component instances, or prove which branches run. Check each site's
+own evidence separately. Follow the [asset mod rules](../../../docs/research-workflow-rule.md#native-behavior-in-asset-mods)
+when deciding whether a reflected method is useful to the mod.
 
 ## Read the evidence
 

@@ -94,6 +94,35 @@ def ensure(db, report, game, path, current_source):
     return previous != status
 
 
+def _function_contexts(db, sites):
+    """Match the enclosing range, independently of callback and event ownership."""
+    contexts = {s["functionRva"]: dict(match="unmatched") for s in sites if "functionRva" in s}
+    if not contexts:
+        return contexts
+    rows = db.execute("""SELECT json_extract(e.evidence,'$.targetRva'),
+                               json_extract(e.evidence,'$.scan'), m.declaration
+        FROM native_entries e JOIN class_methods m USING(owner,name)
+        WHERE json_extract(e.evidence,'$.targetRva') IN (SELECT value FROM json_each(?))""",
+                      (json.dumps(list(contexts)),))
+    # _inspect marks all wrappers sharing a target before storing the index.
+    for address, scan, declaration in rows:
+        if scan == "shared-target":
+            contexts[address] = dict(match=scan)
+        elif scan in ("range", "partial"):
+            contexts[address] = dict(match="unique-target", declaration=json.loads(declaration))
+    return contexts
+
+
+def _contained_sites(db, entry, limit):
+    """Only attribute operations to a method with a unique dispatch target."""
+    if entry.get("scan") not in ("range", "partial"):
+        return None
+    rows = db.execute("""SELECT callback,evidence FROM native_sites
+        WHERE json_extract(evidence,'$.functionRva')=? ORDER BY rowid""", (entry["targetRva"],))
+    sites = [dict(callback=key, **json.loads(data)) for key, data in rows]
+    return dict(results=sites[:limit], total=len(sites), truncated=len(sites) > limit)
+
+
 def query(db, report, args, chain):
     coverage = report.get("behavior", {})
     if coverage.get("status") != "indexed" or coverage.get("version") != VERSION:
@@ -122,10 +151,13 @@ def query(db, report, args, chain):
             owner, method, declaration, evidence = row
             entry = json.loads(evidence) if evidence else {}
             calls = entry.pop("callMatches", [])
-            matches.append(dict(owner=owner, name=method, native=json.loads(declaration)["native"],
+            declaration = json.loads(declaration)
+            matches.append(dict(owner=owner, name=method, native=declaration["native"], declaration=declaration,
                                 dispatch=entry or None, callMatches=calls[:limit], totalCallMatches=len(calls),
                                 callsTruncated=len(calls) > limit))
         result.update(results=matches[:limit], total=len(matches), truncated=len(matches) > limit)
+        for method in result["results"]:
+            method["containedSites"] = _contained_sites(db, method["dispatch"] or {}, limit)
         # A name alone cannot choose between callbacks on different classes.
         # Keep uncorroborated sites separate, including for a unique spelling.
         owners = {m["owner"] for m in matches}
@@ -134,6 +166,8 @@ def query(db, report, args, chain):
             for key in ("eventCandidate", "counterpartHint"):
                 if key in site and site[key]["callbackOwner"] not in owners:
                     del site[key]
-    for site in sites:
+    visible = sites[:limit]
+    for site in visible:
         site["match"] = "same-receiver-call" if "immediateCall" in site else "name-only"
-    return dict(**result, delegateSites=sites[:limit], totalSites=len(sites), sitesTruncated=len(sites) > limit)
+    return dict(**result, delegateSites=visible, totalSites=len(sites), sitesTruncated=len(sites) > limit,
+                functionContexts=_function_contexts(db, visible))

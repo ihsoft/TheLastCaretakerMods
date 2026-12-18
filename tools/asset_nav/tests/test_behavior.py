@@ -206,6 +206,52 @@ class StorageTests(unittest.TestCase):
         self.assertEqual(site["eventCandidate"]["event"], "Updated")
         self.assertNotIn("event", site)
 
+    def test_enclosing_method_does_not_identify_callback_receiver_or_event(self):
+        with self.db:
+            self.db.execute("""INSERT INTO class_methods VALUES ('Panel','SetSource',
+                '{"owner":"Panel","name":"SetSource","native":true,"blueprintCallable":false,
+                  "signature":"partial","parameters":[{"name":"Source","type":"?"}]}')""")
+        entries = {("Panel", "SetSource"): dict(targetRva="0x10", scan="partial")}
+        sites = {"Changed": [dict(functionRva="0x10", operation="remove"),
+                             dict(functionRva="0x20", operation="addUnique")],
+                 "Ready": [dict(functionRva="0x10", operation="addUnique")]}
+        stats = dict(version=behavior.VERSION, status="indexed")
+        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites)):
+            behavior.ensure(self.db, self.report, self.game, None, lambda: "A")
+        result = self.query("Other")
+        self.assertEqual(result["functionContexts"]["0x20"], {"match": "unmatched"})
+        context = result["functionContexts"]["0x10"]
+        self.assertEqual(context["match"], "unique-target")
+        self.assertFalse(context["declaration"]["blueprintCallable"])
+        self.assertEqual(context["declaration"]["signature"], "partial")
+        self.assertEqual(context["declaration"]["parameters"][0]["name"], "Source")
+        self.assertEqual(result["delegateSites"][0]["match"], "name-only")
+        self.assertNotIn("event", result["delegateSites"][0])
+        self.assertIsNone(result["results"][0]["containedSites"])
+        self.args.limit = 1
+        self.assertEqual(list(self.query("Other")["functionContexts"]), ["0x10"])
+        self.args.names = ["Panel", "SetSource"]
+        result = self.query("Panel")
+        self.assertEqual(result["delegateSites"], [])
+        method, = result["results"]
+        self.assertEqual(method["declaration"], context["declaration"])
+        contained = method["containedSites"]
+        self.assertEqual(contained["total"], 2)
+        self.assertTrue(contained["truncated"])
+        self.assertEqual([s["callback"] for s in contained["results"]], ["Changed"])
+
+    def test_shared_dispatch_target_does_not_pick_an_owner_in_either_direction(self):
+        entries = {(owner, "Changed"): dict(targetRva="0x10", scan="shared-target")
+                   for owner in ("First", "Other")}
+        sites = {"Changed": [dict(functionRva="0x10", event="Updated", operation="addUnique")]}
+        stats = dict(version=behavior.VERSION, status="indexed")
+        with patch.object(behavior, "_inspect", return_value=(stats, entries, sites)):
+            behavior.ensure(self.db, self.report, self.game, None, lambda: "A")
+        args = SimpleNamespace(action="native-sites", names=["Updated"], event=True, limit=20)
+        result = behavior.query(self.db, self.report, args, [])
+        self.assertEqual(result["functionContexts"], {"0x10": {"match": "shared-target"}})
+        self.assertIsNone(self.query("First")["results"][0]["containedSites"])
+
     def test_missing_decoder_is_not_a_zero_hit(self):
         with patch.object(behavior, "_inspect", side_effect=UnsupportedRegistration("missing decoder")):
             behavior.ensure(self.db, self.report, self.game, None, lambda: "A")
