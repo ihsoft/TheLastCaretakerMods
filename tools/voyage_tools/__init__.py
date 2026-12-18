@@ -1,5 +1,7 @@
 """Shared operations for Voyage tools and mod producers."""
 
+from .archive import retain_release
+from .container import create_pak, verify_container
 from .assets import StockAsset, extract_stock
 from .build import BuildOptions, BuildRun
 from .dml import DmlMod
@@ -14,7 +16,7 @@ from .native_stubs import NativeStubs
 from .paths import ToolPaths
 from .release import Candidate
 from .stock_build import StockBuild, StockMod
-from .installation import InstallOptions, ValidatedRelease
+from .installation import InstallOptions, ValidatedRelease, recover_installation
 from .toolchain import prepare_tools
 from .settings import Setting, read_settings, validate_settings
 from .skeleton import create_mod
@@ -25,6 +27,7 @@ from .model_preview import preview_model
 from . import cli
 
 __all__ = ["export_model", "export_materials", "preview_model", "Setting", "read_settings", "validate_settings",
+           "create_pak", "verify_container", "retain_release", "recover_installation",
            "create_mod", "installation_status",
            "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
            "Mappings", "NativeStubs", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",

@@ -1,14 +1,82 @@
 """Pack a fresh staged package set and reopen it from the resulting IoStore."""
 
+from collections.abc import Iterable
 from pathlib import Path
 import shutil
 
+from tools.AssetPackaging import pak_files
+from tools.UnrealEditorSupport.host import current_host
+
 from .assets import inventory, virtual_path
 from .archive import Layout
-from .build import BuildRun, _check_tree
+from .build import BuildRun, _check_tree, _unlinked
 from .game import Game
-from .native import write
+from .native import run_tool, write
+from .paths import ToolPaths
 from . import retoc
+
+
+def create_pak(files: Iterable[tuple[Path, str]], output: Path, *, engine: Path | None = None):
+    """Create a PAK from (source, mount path) pairs and verify its extracted contents."""
+    exe = current_host().unreal_pak(engine or ToolPaths.load().require("engine_root"))
+    request = pak_files.prepare(files, output)
+    pak = Path(request["pakPath"])
+    output = pak.parent
+    run_tool(output / "create", exe, pak, "-Create=" + str(output / "response.txt"), "-Dest=../../../",
+             timeout=120)
+    run_tool(output / "list", exe, "-List", pak)
+    mount = pak_files.check_list(request, output / "list/stdout.log")
+    readback = output / "readback"
+    readback.mkdir()
+    run_tool(output / "extract", exe, pak, "-Extract", readback)
+    return pak_files.verify(request, mount)
+
+
+def _mounted(package):
+    if package.startswith("/Game/"):
+        return virtual_path(package)
+    path = package.replace("\\", "/").removeprefix("../../../")
+    if ("/" not in path or not path.endswith((".uasset", ".umap")) or "|" in path
+            or any(p in ("", ".", "..") for p in path.split("/"))):
+        raise ValueError(f"Expected a mounted package path: {package}")
+    return path
+
+
+def verify_container(container: Path, expected: Iterable[str] | None = None, *, game: Game | None = None):
+    """Verify a mod IoStore, optionally checking exact membership and a second reader."""
+    from .cli import inspection_output
+
+    work = inspection_output("container")
+    report = _verify(container.absolute(), expected, game, work)
+    report["reportPath"] = str(work / "container-validation.json")
+    write(Path(report["reportPath"]), report)
+    return report
+
+
+def _verify(container, expected, game, work):
+    if container.suffix.lower() != ".utoc":
+        raise ValueError(f"Expected a .utoc file: {container}")
+    for path in (container, container.with_suffix(".ucas")):
+        _unlinked(path)
+        if not path.is_file() or not path.stat().st_size:
+            raise ValueError(f"Missing or empty container file: {path}")
+    if expected is not None:
+        paths = [_mounted(p) for p in expected]
+        if not paths or len(set(map(str.casefold, paths))) != len(paths):
+            raise ValueError("Expected a nonempty list of unique packages")
+    retoc.verify(work / "verify", container)
+    entries = sorted(retoc.list_packages(work / "list", container))
+    if not entries or len(set(map(str.casefold, entries))) != len(entries):
+        raise ValueError(f"Missing or duplicate packages in {container}. See {work}")
+    if expected is not None and entries != sorted(paths):
+        missing, extra = sorted(set(paths) - set(entries)), sorted(set(entries) - set(paths))
+        report = work / "package-mismatch.json"
+        write(report, dict(missing=missing, unexpected=extra))
+        raise ValueError(f"Package mismatch: {len(missing)} missing, {len(extra)} unexpected. See {report}")
+    if game is not None and inventory(game, container) != set(entries):
+        raise ValueError(f"CUE4Parse and retoc disagree about {container}. See {work}")
+    return dict(status="passed", packageCount=len(entries), packageSetMatches=True if expected is not None else None,
+                packages=entries, container=str(container))
 
 
 def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_objects=False):
@@ -31,11 +99,6 @@ def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_
     run.output.mkdir()
     container = run.output / ((layout or Layout(run.mod.name)).stem + ".utoc")
     retoc.encode(work / "encode", run.stage, container)
-    retoc.verify(work / "verify", container)
-    entries = retoc.list_packages(work / "list", container)
-    if sorted(entries) != sorted(paths) or inventory(game, container) != paths:
-        raise ValueError(f"Packed packages differ from {paths}: {entries}. See {work}")
-    report = dict(status="passed", packageCount=len(entries), packageSetMatches=True,
-                  packages=sorted(entries), container=str(container))
+    report = _verify(container, paths, game, work)
     write(run.output / "container-validation.json", report)
     return report, container

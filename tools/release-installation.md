@@ -3,15 +3,10 @@
 Use the owning mod's public producer for a new candidate. This guide covers an
 already-built IoStore triplet. The [shared release rule](../docs/release-and-installation-rule.md)
 owns version identity, candidate retention, installation, and rollback.
-For Voyage Tools Python releases, follow the manifest procedure below.
-For legacy candidates whose payload needs no mod-specific coupled file writes,
-use the producer's release manifest directly with the shared installer. When
-installation also copies a packaged INI or another coupled payload file,
-use the installation entry point documented by that mod's index. It supplies the
-INI archive path to the shared operation below; a container-only install does
-not replace it. Exact commands and additional contracts belong to that mod.
-The read-only status snapshot below is for a specific installation question or
-unexpected result.
+Use the mod's [public producer](release-build.md#python-builds) to create
+the Vortex ZIP and its original release manifest together. Voyage Tools selects
+the layout from the mod declaration, checks the archive against the staged
+files and publishes the manifest only after validation.
 
 ## Python candidates
 
@@ -34,7 +29,7 @@ it identifies the layout from the ZIP inventory. The command uses
 build and destinations without writing to the game. Close Voyage before
 installation. A failed recovery reports the transaction directory under
 `Tmp/<Mod>/installations/`. Keep its backups until the failure is resolved.
-Use the existing release workflow below for publication retention and legacy formats.
+See [recovery](#interrupted-installations) for an interrupted write.
 
 A catalogue can accompany a patch, an ordinary content plugin or a DML
 actor. The installer preserves the patch's `_P` suffix, leaves standalone
@@ -72,119 +67,60 @@ This inventory cannot establish runtime mount order or gameplay compatibility.
 
 ## Install a candidate with settings
 
-For [Python candidates](#python-candidates), the DML declaration selects
-the INI automatically. The following switch applies to PowerShell producers.
-
-`Install-VoyageRelease.ps1 -SettingsArchivePath <entry>` includes one complete
-INI from the selected ZIP in the same installation and recovery operation as
-the container and optional content-plugin descriptor. Mod wrappers supply only
-the archive entry, `-ExpectedMod <name>` and any actual mod-specific blockers.
-They do not extract, merge, copy, back up or restore settings themselves.
-
-```powershell
-python -B tools/run_powershell.py tools/Install-VoyageRelease.ps1 `
-  -ReleaseManifest './Tmp/Example/candidate/release-manifest.json' `
-  -ExpectedMod Example -SettingsArchivePath 'Voyage/Content/Paks/Example.ini'
-```
-
-The exact entry must be unique and match the container's Paks or LogicMods
-destination. Flat Paks archives use `Example.ini`; game-root archives use
-`Voyage/Content/Paks/Example.ini` or
-`Voyage/Content/Paks/LogicMods/Example.ini`. Legacy `LogicMods/Example.ini`
-entries are also supported. The installed filename comes from that entry.
-Existing settings are replaced byte for byte, including comments; installation
-does not parse settings, merge values or migrate keys. Validate schema/INI edits
-through the [settings preparation guide](mod-setup.md#runtime-ini-preparation).
-
-`-ValidateOnly` checks the archive entry and destination without writing files.
-`-AllowDirtySource` retains the release's existing dirty-source policy.
-Success returns `status: installed`, `settingsPath`, `paksDirectory`, `fileCount`
-and `installManifestPath` (null after normal temporary-recovery cleanup).
-Failure uses the existing common rollback for all files and reports retained
-recovery evidence when needed. `-KeepRecoveryEvidence` also retains the INI's
-predecessor for the shared restore tool; no separate settings journal is needed.
+Use the same [installer command](#python-candidates). The layout selects
+the archived INI and its exact destination. The complete INI participates in
+the same backup, replacement and readback as the container and any plugin
+descriptor. Keep any personal settings you need separately.
 
 ## Release installation
 
-For a triplet built without a Vortex ZIP, call the shared archive producer:
+To install a candidate or reinstall a previous ready package after a gameplay
+test, pass its original manifest to the [installer](#python-candidates). A successful installation
+discards the previous files.
 
-```powershell
-.\tools\New-VoyageVortexArchive.ps1 `
-  -Container '.\Tmp\Example\build\Example_P.utoc' `
-  -Archive '.\Tmp\Example\build\Example-V1.zip'
+For a [local handoff](../docs/release-and-installation-rule.md#finalize-a-release-locally)
+finalize the number in `version.txt` and the matching changelog first. Then run
+
+```sh
+python -B -m tools.voyage_tools retain Tmp/Example/build/output/release-manifest.json
 ```
 
-Add `-AdditionalFile` for an INI or another payload file. Use
-`-ContentPluginDescriptor` for a content plugin, or `-LogicMods` for a DML
-actor. The producer chooses and verifies the matching ZIP layout; consult
-[Vortex layouts](../docs/vortex-release-archive-knowledge.md) when choosing a
-nonstandard destination or diagnosing an unexpected archive result. For a
-game-root layout, every entry starts with `Voyage/`; Vortex 1.1.0 and newer
-deploy those paths directly. The archive path must be new. No ZIP goes in Paks.
+`retain_release(manifest)` checks the candidate using its recorded Steam build.
+It requires neither a local game nor an installation. For a selected dirty
+candidate use `--allow-dirty-source` explicitly. The first handoff requires
+the finalized version number. The operation stages the exact ZIP and manifest,
+reads them back and publishes the pair under
+`artifacts/installations/<Mod>-V<N>/`. A repeat returns `reused` only for an
+identical pair. A conflicting or incomplete directory stops the operation.
+Retention leaves source files, the game and Nexus untouched.
 
-Create the release manifest for an already-built triplet and ZIP:
+The installer and retention support release schemas 4 and 5. Keep historical
+artifacts intact. Older manifest formats require separate investigation before
+reuse. A completed legacy installation record remains available for
+[read-only comparison](#read-only-installation-status).
 
-```powershell
-.\tools\New-VoyageReleaseManifest.ps1 `
-  -ReleaseRoot '.\Tmp\Example\V1-candidate' `
-  -Mod 'Example' -Version 'V1' `
-  -Container '.\Tmp\Example\V1-candidate\package\Example_P.utoc' `
-  -Archive '.\Tmp\Example\V1-candidate\Example-V1.zip' `
-  -SourcePath '.\mods\Example'
+## Interrupted installations
+
+The installer backs up existing files under `Tmp/<Mod>/installations/` before
+the first replacement. It checks for a closed game again before writing and
+reads back the entire payload. On failure it attempts immediate rollback.
+If the process died or rollback could not finish, keep the reported directory.
+A pending transaction blocks another installation of this mod to the same game.
+
+```sh
+python -B -m tools.voyage_tools recover "Tmp/Example/installations/V2-<id>/pending-install.json"
 ```
 
-The producer writes `release-manifest.json` only after validating the archive
-and payload through the shared installer's `-ValidateOnly`, and refuses to
-replace an existing manifest. A calling build does not need to repeat that same
-check; a separate call is useful when requesting a new read-only plan for an
-existing candidate. Use
-`-ContentPluginDescriptor` when that exact file is part of the release; the
-producer and installer support one content-only plugin descriptor. A dirty
-development candidate needs explicit `-AllowDirtySource`. For a LogicMods ZIP,
-pass `-LogicMods` so manifest validation checks the correct destination.
+Replace the sample path with the actual pending record. By default
+`recover_installation(transaction)` previews the files to restore or remove.
+Close the game and repeat with `--apply` to perform the rollback. Use the same
+`--game-root` override as the installation if needed.
 
-Install the candidate produced by the public builder:
-
-```powershell
-.\tools\Install-VoyageRelease.ps1 `
-  -ReleaseManifest '.\Tmp\Example\V1-candidate\release-manifest.json'
-```
-
-The installer validates the archive and destinations, checks that the game is
-closed immediately before mutation, uses temporary recovery data, and reads
-back installed files. Its operation-local digests exist only to protect copy,
-rollback, and ownership decisions under the shared
-[hash rule](../docs/hash-usage-rule.md). It selects Paks or LogicMods from the ZIP layout.
-Add `-ValidateOnly` when a read-only plan is specifically
-needed. If it reports `recovery-failed`, stop and preserve the reported files
-under `Tmp/` for diagnosis.
-
-For a requested release candidate, update the release number and changelog
-as part of the [local handoff](../docs/release-and-installation-rule.md#finalize-a-release-locally).
-Retain the validated ZIP and original manifest without writing to the game:
-
-```powershell
-.\tools\Install-VoyageRelease.ps1 `
-  -ReleaseManifest '.\Tmp\Example\V1-candidate\release-manifest.json' `
-  -RetainPublishedRelease
-```
-
-This requires the manifest version to equal the integer in `version.txt` and
-writes `artifacts/installations/<Mod>-V<N>/`. An existing version directory is
-a conflict on a new retention attempt. Despite its historical name,
-`-RetainPublishedRelease` validates and copies the archive locally. Its
-success message does not verify Nexus publication. Use the returned
-`archivePath` for the handoff. The candidate switches remain obsolete.
-
-For a failed gameplay test, reinstall the previous ready package. Use
-`Restore-VoyageReleaseInstallation.ps1` only for an interrupted or coupled
-installation whose temporary recovery files are still available:
-
-```powershell
-.\tools\Restore-VoyageReleaseInstallation.ps1 `
-  -InstallManifest '<completed install-manifest.json>' `
-  -ValidateOnly
-```
-
-Inspect the restore plan; remove `-ValidateOnly` only when restoration is
-authorized. An unfinished transaction needs diagnosis before another mutation.
+Recovery reconstructs destinations from the supported layout and checks the
+game location, Steam build, backups and current files before writing. The
+temporary [digests](../docs/hash-usage-rule.md) distinguish interrupted writes
+from unrelated changes even if the candidate is gone. Files already restored
+are skipped. If another tool or a user changed a target, resolve the conflict
+before retrying. Older records named `install-transaction.json` cannot be
+used as pending work. A successful operation retires the record and removes its
+backups. Never use recovery for a completed installation.

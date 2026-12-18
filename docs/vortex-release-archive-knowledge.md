@@ -3,7 +3,7 @@
 This knowledge describes ZIP layouts for The Last Caretaker's Vortex extension.
 Use the [release rule](release-and-installation-rule.md) for candidate identity,
 retention, and acceptance. The ZIP contains files Vortex must deploy, with no
-enclosing version directory. `tools/New-VoyageVortexArchive.ps1` selects and
+enclosing version directory. The [Python producer](../tools/release-build.md#python-builds) selects and
 checks these layouts for a standard three-file IoStore container.
 
 | Payload | ZIP entries | Vortex destination | Override |
@@ -20,13 +20,9 @@ content-plugin bundle therefore places its container at
 `Voyage/Mods/<Plugin>/<Plugin>.uplugin`. It contains neither
 `vortex_override_instructions.json` nor FOMOD metadata.
 
-A LogicMod with an INI or another file needing a separate destination also uses
-the game-root layout: put its triplet under
-`Voyage/Content/Paks/LogicMods/` and every other payload at its exact
-`Voyage/...` destination. For another mixed destination without a plugin or
-LogicMods, the archive producer's `-RootLayout` and `-AdditionalDestination`
-parameters select the same layout. Every entry in that layout must start with
-`Voyage/`.
+A LogicMod with an INI also uses the game-root layout. Its triplet and
+INI go under `Voyage/Content/Paks/LogicMods/`. In this layout every payload
+entry must start with `Voyage/`.
 
 The flat `pakalt` layout remains useful when files must go directly under
 `Voyage/Content/Paks/` rather than `~mods/`. Its override is a JSON array with

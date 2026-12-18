@@ -161,6 +161,6 @@ Installation replaces the complete INI with the selected archive's file under
 the [release contract](../docs/release-and-installation-rule.md#installation-and-rollback).
 Keep a temporary backup for failed-install recovery; do not merge old values or
 migrate keys. The [shared installer](release-installation.md#install-a-candidate-with-settings)
-owns these mechanics; mod installers supply the exact INI archive entry.
+owns these mechanics and selects the archived INI from the release layout.
 Runtime read policy and schema authoring belong to the
 [INI recipe](../docs/runtime-configuration-patterns-knowledge.md).

@@ -4,7 +4,7 @@ from pathlib import Path
 import tempfile
 import unittest
 
-from pak_files import ROOT, prepare, verify
+from pak_files import ROOT, check_list, mappings, prepare, verify
 
 
 class PackagingTests(unittest.TestCase):
@@ -32,7 +32,7 @@ class PackagingTests(unittest.TestCase):
         for files in cases:
             output = self.root / 'rejected'
             with self.assertRaises(ValueError):
-                prepare(self.manifest(files), output)
+                prepare(mappings(self.manifest(files)), output)
             self.assertFalse(output.exists())
 
     def test_mount_and_bytes_both_matter(self):
@@ -42,7 +42,7 @@ class PackagingTests(unittest.TestCase):
                  {'source': 'b.bin', 'mountPath': '../../../Voyage/B/same.bin'}]
         for case in ('valid', 'wrong-mount', 'wrong-bytes'):
             output = self.root / case
-            prepare(self.manifest(files), output)
+            request = prepare(mappings(self.manifest(files)), output)
             readback = output / 'readback'
             for name, content in [('A', b'one'), ('B', b'two')]:
                 (readback / name).mkdir(parents=True)
@@ -55,11 +55,11 @@ class PackagingTests(unittest.TestCase):
             if case == 'wrong-bytes':
                 (readback / 'B/same.bin').write_bytes(b'bad')
             if case == 'valid':
-                self.assertEqual(verify(output, log)['fileCount'], 2)
+                self.assertEqual(verify(request, check_list(request, log))['fileCount'], 2)
                 self.assertFalse(readback.exists())
             else:
                 with self.assertRaises(ValueError):
-                    verify(output, log)
+                    verify(request, check_list(request, log))
                 self.assertTrue(readback.exists())
 
 

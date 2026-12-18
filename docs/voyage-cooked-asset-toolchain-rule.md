@@ -59,8 +59,7 @@ Use the [Python installer](../tools/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.
 
-For standalone operations and PowerShell producers use the wrappers listed
-in the [tool catalog](../tools/tool-catalog.md):
+For standalone operations use the [tool catalog](../tools/tool-catalog.md).
 
 - read the installation identity with `new_voyage_mappings.py --fingerprint`;
 - resolve the existing reviewed mapping with `new_voyage_mappings.py --resolve`; create a
@@ -85,12 +84,13 @@ in the [tool catalog](../tools/tool-catalog.md):
   reference alone does not establish ownership or runtime dispatch.
 - build or prepare fork source only while deliberately changing a dependency
   checkpoint or diagnosing an unexpected publisher/tool result;
-- create the common schema-4 manifest for an ordinary triplet and ZIP, or
-  schema 5 when the release owns one exact content-plugin descriptor, with
-  `New-VoyageReleaseManifest.ps1`; give it the exact source scope and let its
-  installer validation gate publish the immutable manifest;
-- validate or install an already-built standalone IoStore release through
-  `Install-VoyageRelease.ps1`; retain finalized packages under the
+- use the [Python producer](../tools/release-build.md#python-builds) with the
+  exact source scope to create and validate the ZIP and manifest together.
+  Use schema 4 for ordinary releases and schema 5 for releases with a
+  content-plugin descriptor.
+- validate or install a ready package through the
+  [shared installer](../tools/release-installation.md#python-candidates).
+  Retain finalized packages under the
   [release workflow](release-and-installation-rule.md#finalize-a-release-locally);
   use temporary transaction data during mutation and reinstall the
   previous ready package if a game test fails;

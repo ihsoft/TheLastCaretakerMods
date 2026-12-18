@@ -9,6 +9,7 @@ from pathlib import Path
 import re
 import stat
 import subprocess
+import tempfile
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
 
 from .build import _check_path, _unlinked
@@ -152,8 +153,18 @@ class Layout:
                 + ([self.descriptor] if self.plugin else []))
 
     def validate(self, manifest: Path, build: str, allow_dirty: bool):
+        version, files, _, _ = self._read_release(manifest, build, allow_dirty)
+        return version, files
+
+    def _read_release(self, manifest: Path, build: str | None, allow_dirty: bool):
         _unlinked(manifest)
-        data = read(manifest)
+        original = manifest.read_bytes()
+        data = json.loads(original.decode("utf-8-sig"))
+        if build is None:
+            fingerprint = data.get("gameFingerprint")
+            build = fingerprint.get("steamBuildId") if isinstance(fingerprint, dict) else None
+            if not isinstance(build, str) or not build.isascii() or not build.isdigit():
+                raise ValueError("Missing or invalid Steam build ID")
         version = data.get("version")
         schema = 5 if self.plugin else 4
         if (data.get("schemaVersion") != schema or data.get("mod") != self.name
@@ -200,7 +211,47 @@ class Layout:
         for name, path in loose.items():
             if path.exists() and path.read_bytes() != files[name]:
                 raise ValueError(f"Loose file differs from ZIP: {name}")
-        return version, files
+        return version, files, raw, original
+
+
+def retain_release(manifest: Path, *, allow_dirty_source: bool = False):
+    """Keep the validated ZIP and original manifest without requiring a local game."""
+    layout = Layout.from_manifest(manifest)
+    version, _, raw, original = layout._read_release(manifest, None, allow_dirty_source)
+    label = f"{layout.name}-{version}"
+    destination = REPO / "artifacts/installations" / label
+    _check_path(REPO, destination)
+    pair = {label + ".zip": raw, "release-manifest.json": original}
+    report = dict(mod=layout.name, artifactVersion=version, archivePath=str(destination / (label + ".zip")),
+                  releaseManifestPath=str(destination / "release-manifest.json"))
+
+    def matches(directory):
+        if not directory.is_dir() or {p.name for p in directory.iterdir()} != pair.keys():
+            return False
+        for name, expected in pair.items():
+            path = directory / name
+            _unlinked(path)
+            if not path.is_file() or path.read_bytes() != expected:
+                return False
+        return True
+
+    if destination.exists():
+        if matches(destination):
+            return dict(report, status="reused")
+        raise FileExistsError(f"Conflicting retained release: {destination}")
+    mod = REPO / "mods" / layout.name
+    if (mod / "version.txt").read_text(encoding="utf-8-sig").strip() != version[1:]:
+        raise ValueError(f"Finalize {layout.name} version.txt for {version} before retention")
+    destination.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=destination.parent, prefix=f".{label}-") as tmp:
+        staged = Path(tmp) / label
+        staged.mkdir()
+        for name, content in pair.items():
+            (staged / name).write_bytes(content)
+        if not matches(staged):
+            raise OSError(f"Retained release readback failed: {label}")
+        staged.rename(destination)
+    return dict(report, status="retained")
 
 
 def _artifact_path(root, record, content):

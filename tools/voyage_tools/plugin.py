@@ -7,10 +7,10 @@ import re
 import shutil
 import subprocess
 
-from tools.AssetPackaging import pak_files
 from tools.UnrealEditorSupport.host import current_host
 
-from .native import run_tool, write
+from .container import create_pak
+from .native import write
 from .project import CookedProject
 
 
@@ -59,21 +59,9 @@ class ContentPlugin:
         if not names or names - selected or self.registry is None and names != selected:
             raise ValueError(f"Plugin registry package set differs from selection: {names ^ selected}")
         root = cook.run.scratch / "registry-pak"
-        manifest = cook.run.scratch / "registry-files.json"
         mount = f"../../../Voyage/Mods/{self.name}/AssetRegistry.bin"
-        write(manifest, dict(schemaVersion=1, files=[dict(source=str(registry), mountPath=mount)]))
-        request = pak_files.prepare(manifest, root)
-        pak = Path(request["pakPath"])
-        exe = current_host().unreal_pak(cook.engine)
-        run_tool(root / "create", exe, pak, "-Create=" + str(root / "response.txt"), "-Dest=../../../",
-                 timeout=120)
-        run_tool(root / "list", exe, "-List", pak)
-        listing = root / "list/stdout.log"
-        pak_files.check_list(root, listing)
-        readback = root / "readback"
-        readback.mkdir()
-        run_tool(root / "extract", exe, pak, "-Extract", readback)
-        pak_files.verify(root, listing)
+        result = create_pak([(registry, mount)], root, engine=cook.engine)
+        pak = Path(result["pakPath"])
         pak.replace(container.with_suffix(".pak"))
 
         self._stage_descriptor(cook.run)

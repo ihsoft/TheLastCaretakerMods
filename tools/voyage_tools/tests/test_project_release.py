@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from tools.UnrealEditorSupport.host import EditorHost
 
-from .. import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, plugin
+from .. import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, container, plugin
 from ..archive import Layout, publish_candidate
 from ..paths import REPO
 from ..settings import stage_ini
@@ -33,7 +33,8 @@ class ProjectReleaseTests(unittest.TestCase):
             binaries = cook.engine / "Engine/Binaries/Linux"
             with (patch.object(plugin, "current_host", return_value=EditorHost.LINUX),
                   patch.object(plugin.subprocess, "run") as editor,
-                  patch.object(plugin, "run_tool", side_effect=InterruptedError) as pak):
+                  patch.object(container, "current_host", return_value=EditorHost.LINUX),
+                  patch.object(container, "run_tool", side_effect=InterruptedError) as pak):
                 with self.assertRaises(InterruptedError):
                     ContentPlugin("ExampleCatalogue").stage(cook, run.output / "Example.utoc")
             command = editor.call_args.args[0]

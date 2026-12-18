@@ -6,12 +6,31 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import BuildCheck, BuildRun, Game
+from .. import BuildCheck, BuildRun, Game, verify_container
 from ..paths import REPO
 from ..release import package_release, pack_stage
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_exact_container_expectation_does_not_hide_duplicates(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as folder:
+            path = Path(folder) / "Mod.utoc"
+            path.write_bytes(b"toc")
+            path.with_suffix(".ucas").write_bytes(b"data")
+            entries = ["Voyage/Content/A.uasset", "Voyage/Content/B.umap"]
+            with (patch("tools.voyage_tools.container.retoc.verify"),
+                  patch("tools.voyage_tools.container.retoc.list_packages", return_value=entries),
+                  patch("tools.voyage_tools.cli.inspection_output", return_value=path.parent)):
+                self.assertIsNone(verify_container(path)["packageSetMatches"])
+                self.assertTrue(verify_container(path, ["/Game/A", "../../../" + entries[1]])["packageSetMatches"])
+                with self.assertRaisesRegex(ValueError, "mismatch"):
+                    verify_container(path, ["/Game/A"])
+                with self.assertRaisesRegex(ValueError, "unique"):
+                    verify_container(path, ["/Game/A", *entries])
+                entries.append(entries[0])
+                with self.assertRaisesRegex(ValueError, "duplicate"):
+                    verify_container(path)
+
     def test_container_inventory_cannot_hide_an_unrelated_property_change(self):
         parent = REPO / "Tmp" / "VoyageTools"
         parent.mkdir(parents=True, exist_ok=True)

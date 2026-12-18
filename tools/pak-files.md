@@ -1,11 +1,24 @@
 # Package additional files in a PAK
 
-`New-VoyagePak.ps1` packages an explicit file-to-mount-path mapping with UnrealPak,
+`create_pak(files, output)` packages an explicit file-to-mount-path mapping with UnrealPak,
 then checks the exact archive paths and extracted bytes. Use it for extra files
 such as a content-plugin registry. It does not generate registries, cook assets,
 assemble IoStore containers or install files.
 
-Create a JSON manifest; relative sources resolve from its directory:
+Python producers pass an iterable of source paths and exact mount paths.
+The [content plugin](release-build.md) uses this operation for its registry.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import create_pak
+
+source = Path("Tmp/Example/build/AssetRegistry.bin")
+mount = "../../../Voyage/Mods/ExampleCatalogue/AssetRegistry.bin"
+result = create_pak([(source, mount)], Path("Tmp/Example/build/extra-pak"))
+```
+
+The command line accepts a JSON manifest. Relative sources resolve from
+the manifest directory.
 
 ```json
 {
@@ -19,15 +32,13 @@ Create a JSON manifest; relative sources resolve from its directory:
 }
 ```
 
-```powershell
-python -B tools/run_powershell.py tools/New-VoyagePak.ps1 `
-  -Manifest Tmp/Example/build/extra-files.json `
-  -OutputRoot Tmp/Example/build/extra-pak -EngineRoot '<Unreal installation>'
+```sh
+python -B -m tools.voyage_tools pak Tmp/Example/build/extra-files.json --output Tmp/Example/build/extra-pak
 ```
 
-`EngineRoot` is the installation directory containing `Engine/`. Start outside
-the restricted sandbox so UnrealPak can access its engine directory.
-`OutputRoot` must be fresh, unlinked and below repository `Tmp/`; selected output
+Set `paths.engine_root` in `voyage.local.toml` to the installation directory
+containing `Engine/`. The host selects the Windows or Linux UnrealPak.
+The output directory must be fresh, unlinked and below repository `Tmp/`. Selected output
 for a mod belongs under its `Tmp/<Mod>/` directory. Inputs must be existing files.
 This bounded operation uses the shared process runner, with no editor/cook stage.
 
@@ -41,16 +52,13 @@ extracting anything. Callers supply paths, not a guessed common mount point or
 raw UnrealPak arguments.
 
 Success returns `status: passed`, `pakPath`, `fileCount`, `mountPoint` and
-`reportPath`. The output contains `files.pak`, the normalized request, response
+`reportPath`. The output contains `files.pak`, the response
 file, native logs and `result.json`. Successful readback scratch is removed;
 failures retain diagnostics and must not be treated as completed archives.
 Keep source files stable during the operation; a byte mismatch fails validation.
 
-Pass `pakPath` as `CompanionPak` to the
-[shared container operation](mod-setup.md#cook-and-container-stages) when that
-container owns the extra files. This replaces its companion PAK, not merges
-with another archive. The consumer owns all required extra-file entries and
-their mount destinations.
+A content plugin replaces the container's companion PAK with the verified
+file. The producer owns all entries and their mount destinations.
 
 For changes to request or verification logic, run
 `python -B tools/AssetPackaging/test_packaging.py`. For native packaging changes,

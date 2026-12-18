@@ -2,10 +2,13 @@
 import argparse
 from pathlib import Path
 
+from tools.AssetPackaging.pak_files import mappings
+
 from . import asset_query, executable, materials
 from .exporters import MODES
 from .native import read
-from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod,
+from . import (Game, InstallOptions, ValidatedRelease, cli, create_mod, create_pak,
+               recover_installation, retain_release, verify_container,
                installation_status, preview_model, validate_settings)
 
 
@@ -14,6 +17,19 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     asset_query.arguments(actions)
     executable.arguments(actions)
+    pak = actions.add_parser("pak", help="Pack mapped files and verify the PAK")
+    pak.add_argument("manifest", type=Path)
+    pak.add_argument("--output", type=Path, required=True)
+    verify = actions.add_parser("verify-container", help="Check a mod IoStore with retoc")
+    verify.add_argument("container", type=Path)
+    verify.add_argument("--expect", type=Path, help="Exact package set, one package per line")
+    retain = actions.add_parser("retain", help="Keep the finalized ZIP and original release manifest")
+    retain.add_argument("manifest", type=Path)
+    retain.add_argument("--allow-dirty-source", action="store_true")
+    recover = actions.add_parser("recover", help="Preview rollback of an interrupted installation")
+    recover.add_argument("transaction", type=Path)
+    recover.add_argument("--game-root", type=Path)
+    recover.add_argument("--apply", action="store_true", help="Restore files after checking the whole plan")
     preview = actions.add_parser("preview-model", help="Create an offline interactive HTML from a rigid GLB")
     preview.add_argument("glb", type=Path)
     preview.add_argument("--output", type=Path, required=True)
@@ -40,6 +56,19 @@ def main():
     args = parser.parse_args()
     if hasattr(args, "operation"):
         result = args.operation(Game.open(), args)
+    elif args.action == "pak":
+        result = create_pak(mappings(args.manifest), args.output)
+    elif args.action == "verify-container":
+        expected = None
+        if args.expect:
+            expected = [line.strip() for line in args.expect.read_text(encoding="utf-8-sig").splitlines()
+                        if line.strip()]
+        result = verify_container(args.container, expected)
+        del result["packages"]
+    elif args.action == "retain":
+        result = retain_release(args.manifest, allow_dirty_source=args.allow_dirty_source)
+    elif args.action == "recover":
+        result = recover_installation(args.transaction, game_root=args.game_root, apply=args.apply)
     elif args.action == "preview-model":
         result = preview_model(args.glb, args.output, title=args.title)
     elif args.action == "materials":

@@ -669,20 +669,22 @@ game's mappings.
 
 ## Release container verification
 
-```powershell
-$check = & .\tools\Test-VoyageContainer.ps1 -Container '<exact .utoc>'
-$check = & .\tools\Test-VoyageContainer.ps1 -Container '<exact .utoc>' `
-    -ExpectedPackageList '<release-owned expected-paths.txt>'
+Every producer checks its staged package set with retoc and reopens the
+result with CUE4Parse. For an independent diagnostic of a mod container run
+
+```sh
+python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc
+python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc --expect Tmp/Example/expected.txt
 ```
 
-The tool verifies one exact container and returns `status`, `packageCount`,
-`packageSetMatches`, `reportPath`, and `packageListPath`. Supply an independently
-maintained expected package list when exact scope matters; comparing the
-container against its own returned list is circular. Without an expectation,
-`packageSetMatches` is null. Read the detailed report only for a failed or
-unexpected result.
+The command uses retoc without starting the editor or requiring a game.
+Supply an independent list of mounted paths, one per line, for exact comparison.
+Use `Voyage/Content/A.uasset` or `Voyage/Content/Map.umap`. A leading
+`../../../` is optional. `/Game/A` denotes a .uasset. Duplicates fail.
+Without a list, `packageSetMatches` is null. The JSON at `reportPath` includes
+the package names. Python callers get the full result from
+`verify_container(container, expected=None)` and can pass `game=Game.open()`
+for the additional CUE4Parse comparison.
 
-The check does not establish mount precedence, game compatibility, or gameplay
-behavior. For an already-built release, continue with the
-[installation guide](release-installation.md). Tool-development regressions
-belong in [toolchain validation](toolchain-validation.md).
+The check does not establish mount precedence or gameplay compatibility.
+See [release installation](release-installation.md) for deployment.

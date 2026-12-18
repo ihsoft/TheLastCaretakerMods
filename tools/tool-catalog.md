@@ -92,7 +92,7 @@ failure handling.
 | Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |
-| Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
+| Package explicitly mapped extra files and verify their PAK mount paths and bytes | `python -B -m tools.voyage_tools pak` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
 | Build model and material exporters or test a local toolchain fork | `python -m tools.voyage_tools.prepare model material`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
@@ -107,13 +107,12 @@ failure handling.
 | Refresh an editable Nanite mesh from game assets | `mod.derive_static_mesh(package, recipe=...)` | [Derived StaticMeshes](release-build.md#derived-staticmeshes) |
 | Require decoded Nanite triangles in a shipped project mesh | `mod.require_static_mesh(package, min_nanite_triangles=1)` | [Packed StaticMesh checks](release-build.md#packed-staticmesh-checks) |
 | Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Maintained Unreal projects](release-build.md#maintained-unreal-projects) |
-| Verify an IoStore container | `Test-VoyageContainer.ps1` | [Release build](release-build.md) |
-| Create a Vortex archive | `New-VoyageVortexArchive.ps1` | [Release installation](release-installation.md) |
-| Create a release manifest | `New-VoyageReleaseManifest.ps1` | [Release installation](release-installation.md) |
+| Verify an IoStore container | `python -B -m tools.voyage_tools verify-container` | [Container verification](release-build.md#release-container-verification) |
+| Create the Vortex ZIP and release manifest together | Mod's Python producer | [Release build](release-build.md#python-builds) |
 | Inspect the installed game and mods | `python -B -m tools.voyage_tools status` | [Release installation](release-installation.md) |
 | Validate or install a Python candidate | `python -m tools.voyage_tools.install` | [Python candidates](release-installation.md#python-candidates) |
-| Validate, install (including a complete packaged INI), or retain a release | `Install-VoyageRelease.ps1` | [Release installation](release-installation.md) |
-| Restore an interrupted installation | `Restore-VoyageReleaseInstallation.ps1` | [Release installation](release-installation.md) |
+| Retain the selected ZIP and original manifest | `python -B -m tools.voyage_tools retain` | [Local handoff](release-installation.md#release-installation) |
+| Preview or apply recovery after an interrupted install | `python -B -m tools.voyage_tools recover` | [Recovery](release-installation.md#interrupted-installations) |
 | Verify or publish a retained Nexus release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | `python -m tools.voyage_tools native` | [Executable inspection](executable-inspection.md) |
 | Diagnose one native instruction window | `Inspect-VoyageNativeMemberAccess.py` | [Executable inspection](executable-inspection.md) |
