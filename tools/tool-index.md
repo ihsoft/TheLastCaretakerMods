@@ -39,6 +39,7 @@ including when a guide shows an older direct `.ps1` invocation.
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |
 | Inspect the shipping executable | [Executable inspection](executable-inspection.md) |
 | Repair a missing or invalid published binary, or change a toolchain | [Toolchain maintenance](toolchain-maintenance.md) |
+| Maintain UAssetAPI or UAssetGUI, or investigate a gap in Voyage Tools | [Optional fork maintenance](uasset.md) |
 | Diagnose an unexpected native tool result or test a toolchain change | [Toolchain validation](toolchain-validation.md) |
 | Report game-asset and release tool use | [Tool use and reporting](tool-use-and-reporting.md) |
 | Measure explicitly requested agent work | [Agent work measurement](agent-work-measurement.md) |

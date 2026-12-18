@@ -25,12 +25,9 @@ only for a failed case. The test does not install a mod or prove game behavior.
 
 ## UAssetGUI JSON round trip
 
-`Test-UAssetGuiJsonRoundtrip.ps1 -CandidateGui <exe> -InputAsset <uasset>
--Mappings <usmap> -EngineVersion 5.8` checks a candidate GUI's JSON read/write
-path. Use a provenance-matched asset that parses fully. `-TestCanPlace` adds a
-case specific to `BP_FabricationPlacementComponent.GenerateAndSetLocation`;
-omit it for other assets. Results and the detailed report stay below `Tmp/`.
-Successful serialization is not a game test.
+For fork development or a serialization question beyond Voyage Tools,
+use the [portable JSON round trip](uasset.md#json-round-trip) or
+[container stress inspection](uasset.md#stress-inspection).
 
 ## Bounded native diagnostic
 

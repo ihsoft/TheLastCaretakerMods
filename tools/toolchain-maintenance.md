@@ -10,7 +10,6 @@ python -m tools.voyage_tools.prepare
 python -m tools.voyage_tools.prepare retoc
 python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
-python -m tools.voyage_tools.prepare uassetapi
 ```
 
 The first command selects retoc and CUE4Parse. Specify one or more names to
@@ -41,16 +40,11 @@ The result reports `built` or `reused` for each tool.
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.
 
-### Optional managed writer
+### Optional fork maintenance
 
-Only recipes that write custom cooked packages with UAssetAPI require
-`python -m tools.voyage_tools.prepare uassetapi`. Run it after the default
-setup, or select all three tools in one invocation. A fresh build publishes
-the pinned fork's .NET 10 library to `.tools/bin/UAssetAPI/`. The preparer
-checks the bundle inventory, assembly version and Python publication's source
-revision. It also reuses a valid standalone publication whose manifest predates
-source metadata. An explicit `uassetapi --rebuild` replaces that publication
-with the pinned fork revision. Close processes using the writer before replacement.
+[UAssetAPI and UAssetGUI](uasset.md) have a separate Python publisher for
+fork development and diagnostics beyond the coverage of Voyage Tools.
+Ordinary setup and mod builds need neither fork.
 
 ### CUE4Parse and ACL
 
@@ -106,9 +100,9 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `VoyageExecutableInspector.exe` | `Publish-VoyageExecutableInspectorBinary.ps1` |
 | `retoc.exe` | `Publish-RetocBinary.ps1` |
 | `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
-| `UAssetAPI/` | `Publish-UAssetApiBinary.ps1` |
+| `UAssetAPI/` | `python -m tools.uasset prepare api` |
 | `CUE4Parse/` | `Publish-Cue4ParseBinary.ps1` |
-| `UAssetGUI.exe` | `Publish-UAssetGuiBinary.ps1` |
+| `UAssetGUI.exe` | `python -m tools.uasset prepare gui` |
 | `VoyageStaticMeshBuilder/` | `VoyageStaticMeshBuilder/Publish-VoyageStaticMeshBuilder.ps1` |
 | `VoyageStaticMeshValidator.exe` | `VoyageStaticMeshValidator/Publish.ps1` |
 
@@ -149,15 +143,6 @@ empty ownerless paths still serialize as null. Rebuild and test
 the private StaticMesh validator and single-file AssetInspector separately
 after changing the shared bundle. They carry their own copies of the reader.
 
-`Prepare-UAssetApiVoyageUe58.ps1` copies the publisher-approved UAssetAPI
-source to a new ignored directory for deliberate tool development. It is not
-needed for an ordinary asset query:
-
-```powershell
-.\tools\Prepare-UAssetApiVoyageUe58.ps1 `
-  -OutputRoot '.\Tmp\tools\uassetapi-development'
-```
-
 `Build-RetocUe58Compatibility.ps1` and
 `build_jmap.py --output-root <new-directory>` are lower-level development builders.
 Use their public publishers for a canonical binary.
@@ -167,24 +152,6 @@ When repacking raw IoStore chunks to a temporary output name, pass
 The final stem determines the container ID stored in the TOC. Move the resulting
 `.utoc` and `.ucas` together to the final stem. Without this option, the output
 filename stem determines the ID.
-
-## UAssetGUI stress inspection
-
-Use the published `UAssetGUI.exe stress-open` only when diagnosing or
-validating GUI asset parsing. Supply one exact container, a virtual prefix, a
-fresh output directory, the engine profile, and a reviewed mapping:
-
-```powershell
-.\.tools\bin\UAssetGUI.exe --portable stress-open `
-  '<stock-container.utoc>' '<virtual-prefix>' `
-  '.\Tmp\tools\uassetgui-stress' UE5_8 '<reviewed.usmap>'
-```
-
-Inspect `summary.json` first and `results.jsonl` only for reported failures.
-Use `--resume` to continue an interrupted run. Binary equality and successful
-export parsing are separate results; neither proves gameplay behavior. If the
-canonical executable is missing or invalid, call `Publish-UAssetGuiBinary.ps1`
-and inspect its failure report before opening source.
 
 ## Mapping dumper fallback
 

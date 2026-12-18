@@ -19,10 +19,12 @@ tool log/manifest, minimal reproducer, then source.
 
 ## Tool boundary
 
-The public scripts in [the tool catalog](../tools/tool-catalog.md) select the
-published retoc, UAssetAPI/UAssetGUI, CUE4Parse and executable-inspection
-tools needed for each operation. Run the selected public interface first and
-evaluate its result. Normal callers do not compare tool commits, sizes, or
+Use the repository's [public tools](../tools/tool-catalog.md) first for
+inspection, mapping generation, builds and verification. We maintain the
+[UAssetAPI and UAssetGUI forks](../tools/uasset.md) separately. Use them for
+fork maintenance or a specific diagnostic question the repository tools
+cannot answer. Keep both out of the mod build and verification pipeline.
+Normal callers do not compare tool commits, sizes, or
 hashes in advance; the shared [hash-usage rule](hash-usage-rule.md) applies.
 
 For mappings, follow the [offline workflow](../tools/mappings.md). The
@@ -72,10 +74,9 @@ in the [tool catalog](../tools/tool-catalog.md):
   full returned summary only when the compact records are insufficient;
 - extract an exact loose package with `Extract-VoyagePackage.ps1`;
 - inspect packages and reflection with `Inspect-VoyageAsset.ps1`;
-- publish and stress the exact GUI with `Publish-UAssetGuiBinary.ps1` and
-  `.tools/bin/UAssetGUI.exe stress-open`;
-- publish retoc, jmap, UAssetAPI, and CUE4Parse through their dedicated
-  `Publish-*` wrappers, then consume only `.tools/bin/` on the normal path;
+- publish retoc, jmap and CUE4Parse through their
+  [dedicated publishers](../tools/toolchain-maintenance.md#repair-a-published-binary),
+  then consume the published tools under `.tools/bin/`;
 - when a third-party tool requires source changes, maintain them as clear,
   human-readable commits in an owned fork. Keep the original repository as
   `upstream`, record the upstream base, and make comments and commit messages

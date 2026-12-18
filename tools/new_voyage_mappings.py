@@ -28,8 +28,7 @@ def run(args):
         return result
     if args.resolve:
         return resolve(game)
-    return capture(game, args.output_root, primary_only=args.primary_assets_only,
-                   install=args.install_for_uassetgui)
+    return capture(game, args.output_root, primary_only=args.primary_assets_only)
 
 
 def main():
@@ -44,7 +43,6 @@ def main():
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--expected-build")
     parser.add_argument("--required-name", action="append")
-    parser.add_argument("--install-for-uassetgui", action="store_true")
     parser.add_argument("--output-root", type=Path, default=ROOT / "Tmp/mappings")
     args = parser.parse_args()
     if not args.validate and (args.manifest or args.expected_build or args.required_name):

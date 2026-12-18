@@ -2,9 +2,7 @@
 
 from collections import Counter
 from datetime import UTC, datetime
-import os
 from pathlib import Path
-import shutil
 from tempfile import TemporaryDirectory
 
 from .assets import mappings, validate_mapping
@@ -27,22 +25,7 @@ def resolve(game):
     manifest = path.with_name("mapping-manifest.json")
     meta = read(manifest)
     return dict(mappingsPath=str(path), manifestPath=str(manifest), length=path.stat().st_size,
-                steamBuildId=game.steam_build_id, engineVersion=meta["engineVersion"],
-                uassetApiEngineVersion=meta["uassetApiEngineVersion"])
-
-
-def install_gui(mapping, build, timestamp):
-    folder = Path(os.environ["LOCALAPPDATA"]) / "UAssetGUI/Mappings"
-    folder.mkdir(parents=True, exist_ok=True)
-    target = folder / f"Voyage-{build}.usmap"
-    data = mapping.read_bytes()
-    if target.exists() and target.read_bytes() != data:
-        with (folder / f"Voyage-{build}.backup-{timestamp}.usmap").open("xb") as backup:
-            backup.write(target.read_bytes())
-    shutil.copyfile(mapping, target)
-    if target.read_bytes() != data:
-        raise OSError(f"UAssetGUI copy failed: {target}")
-    return str(target)
+                steamBuildId=game.steam_build_id, engineVersion=meta["engineVersion"])
 
 
 def _check_types(result):
@@ -106,10 +89,8 @@ def _generate(game, folder, reviewed):
     return summary
 
 
-def capture(game, output, *, primary_only=False, install=False):
+def capture(game, output, *, primary_only=False):
     """Build a candidate from a single installation. Write the manifest last."""
-    if primary_only and install:
-        raise ValueError("Profile-only capture cannot install a USMAP")
     build = game.steam_build_id
     reviewed = mappings(build) if primary_only else None
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
@@ -136,6 +117,5 @@ def capture(game, output, *, primary_only=False, install=False):
                 coverage=summary, attributeLimitations=LIMITS)
     validate_mapping(path, meta, build)
     write(manifest, meta)
-    gui = install_gui(path, build, timestamp) if install else None
-    return dict(response, mappingsPath=str(path), length=meta["mappingLength"], uassetGuiPath=gui,
+    return dict(response, mappingsPath=str(path), length=meta["mappingLength"],
                 coverage=summary)

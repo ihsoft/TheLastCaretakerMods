@@ -80,14 +80,9 @@ for enum fields lacking a definition. `coverage.nativeEnums` counts EXE
 definitions. `coverage.engineEnums` records any supplementary header, engine
 version and changelist.
 
-The current UAssetAPI build can report `PPTH` and `EATR` in `Usmap.FailedExtensions`
-when two packages declare enums with the same short name. Check that list
-before relying on its package or attribute lookups. The producer retains both
-declarations and validates the extensions with the Python reader.
-
-Use `--install-for-uassetgui` to copy the validated result to
-`%LOCALAPPDATA%\UAssetGUI\Mappings\Voyage-<build>.usmap`. The default leaves
-both the GUI and registry untouched. On a changed layout, investigate the
+The producer leaves the registry and GUI profile untouched. For optional
+[UAssetGUI diagnostics](uasset.md#diagnostics), install a validated mapping
+separately. On a changed layout, investigate the
 reported stage before registration. Check missing cooked definitions against
 the package headers and the coverage report.
 
@@ -131,8 +126,8 @@ require review. To refresh just the profile for an existing reviewed mapping, ru
 python -B tools/new_voyage_mappings.py --primary-assets-only
 ```
 
-This mode requires an existing reviewed mapping and cannot install a USMAP
-for UAssetGUI. Review the returned `candidateDirectory` and use the registration
+This mode requires an existing reviewed mapping. Review the returned
+`candidateDirectory` and use the registration
 command below. Keep the raw `primary-assets.json` and fingerprint in
 `Tmp/`.
 

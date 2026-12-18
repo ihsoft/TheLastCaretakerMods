@@ -24,8 +24,6 @@ param(
     [ValidateRange(1, 60)]
     [int]$RetryIntervalSeconds = 3,
 
-    [switch]$InstallForUAssetGUI,
-
     [switch]$PrimaryAssetsOnly
 )
 
@@ -41,7 +39,6 @@ foreach ($option in 'DumperPath','Concurrency','ReflectionTimeoutSeconds','Minim
 }
 if ($OutputRoot) { $arguments += @('--output-root', $OutputRoot) }
 if ($PrimaryAssetsOnly) { $arguments += '--primary-assets-only' }
-if ($InstallForUAssetGUI) { $arguments += '--install-for-uassetgui' }
 $result = & python -B (Join-Path $PSScriptRoot 'new_voyage_mappings.py') @arguments
 if ($LASTEXITCODE -ne 0) { throw 'Voyage New-VoyageMappings failed.' }
 $result | ConvertFrom-Json

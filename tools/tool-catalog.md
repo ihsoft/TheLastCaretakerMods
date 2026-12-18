@@ -98,7 +98,6 @@ failure handling.
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `Read-VoyageDataAsset.ps1` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `New-VoyagePak.ps1` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
-| Prepare the managed writer for custom cooked edits | `python -m tools.voyage_tools.prepare uassetapi` | [Optional managed writer](toolchain-maintenance.md#optional-managed-writer) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |
@@ -121,8 +120,11 @@ failure handling.
 | Diagnose one native instruction window | `Inspect-VoyageNativeMemberAccess.py` | [Executable inspection](executable-inspection.md) |
 | Bound a failing native process | `Invoke-VoyageBoundedTool.ps1` | [Toolchain validation](toolchain-validation.md) |
 | Publish or repair canonical binaries | `Publish-*.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
-| Prepare UAssetAPI source for development | `Prepare-UAssetApiVoyageUe58.ps1` | [Toolchain maintenance](toolchain-maintenance.md) |
-| Stress-inspect GUI asset parsing | `UAssetGUI.exe stress-open` | [Toolchain maintenance](toolchain-maintenance.md) |
+| Prepare or repair UAssetAPI and UAssetGUI | `python -m tools.uasset prepare both` | [Fork maintenance](uasset.md#prepare-the-forks) |
+| Export UAssetAPI source for development | `python -m tools.uasset source <output>` | [Fork maintenance](uasset.md#prepare-the-forks) |
+| Install a mapping for interactive GUI diagnostics | `python -m tools.uasset install-mapping <usmap>` | [Diagnostics](uasset.md#diagnostics) |
+| Test GUI JSON conversion | `python -m tools.uasset roundtrip <asset> <usmap>` | [JSON round trip](uasset.md#json-round-trip) |
+| Stress-inspect GUI asset parsing | `UAssetGUI.exe --portable stress-open` | [Stress inspection](uasset.md#stress-inspection) |
 | Run toolchain regressions | `Test-*.ps1` | [Toolchain validation](toolchain-validation.md) |
 | Coordinate Git mutations | `commit-repository-changes.ps1` | [Git coordination](repository-git-coordination.md) |
 | Start or finish an explicit agent-work measurement | `measure-agent-work.py` | [Agent work measurement](agent-work-measurement.md) |

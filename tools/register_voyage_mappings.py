@@ -30,14 +30,12 @@ def registry_manifest(candidate, version, basis):
     if candidate["kind"] != "Voyage reflection mappings" or candidate["mappingFile"] != "Mappings.usmap":
         raise ValueError("Expected an original new_voyage_mappings.py candidate.")
 
-    major, minor = engine.split(".")[:2]
     return {
         "kind": candidate["kind"],
         "gameVersion": version,
         "gameVersionBasis": basis.strip(),
         "steamBuildId": build,
         "engineVersion": engine,
-        "uassetApiEngineVersion": f"VER_UE{major}_{minor}",
         "generator": candidate["dumper"],
         **{key: candidate[key] for key in ("attributeLimitations", "coverage") if key in candidate},
         "generatedAtUtc": candidate["generatedAtUtc"],

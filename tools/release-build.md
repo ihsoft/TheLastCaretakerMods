@@ -85,8 +85,7 @@ python -m tools.voyage_tools.prepare
 ```
 
 This prepares the Python dependencies, retoc and CUE4Parse. Repeat the command
-to check or repair them. For a custom cooked edit that requires the managed
-writer, also run `python -m tools.voyage_tools.prepare uassetapi`. See
+to check or repair them. See
 [toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) for
 selective rebuilds. Producers never download tools. They check the default
 dependencies before joining the Unreal queue.
@@ -111,7 +110,8 @@ If settings are missing, the producer prints the file path and required keys.
 Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
-the Inspector executable or UAssetGUI. Git and the retoc CLI run as external tools.
+the Inspector executable or either [optional UAsset fork](uasset.md).
+Git and the retoc CLI run as external tools.
 Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
@@ -393,9 +393,7 @@ in the producer so reviewers can see what happens outside the project.
   reads one stock package. Omit `to` to patch it in place. The recipe takes
   a `StockAsset`, destination header path and private working directory.
   Write the header and export stream and return the complete list of expected
-  export objects. Voyage Tools compares it with the packed result. The
-  [managed writer loader](voyage_tools/assets.py) exposes UAssetAPI in the
-  Python process through `load_uasset_api()`.
+  export objects. Voyage Tools compares it with the packed result.
 - For a project, `prepare_cooked=prepare` calls `prepare(cook)` before packing.
   Use `cook.header(package)` for a staged file, `cook.registry` for the
   cooked registry and `cook.extract_stock(*packages)` for original inputs.

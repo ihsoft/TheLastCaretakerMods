@@ -10,7 +10,7 @@ import time
 from tools.processes import process_api, running_processes
 from .assets import mappings, validate_mapping
 from .game import Game
-from .mapping_capture import ENGINE, fingerprint, install_gui
+from .mapping_capture import ENGINE, fingerprint
 from .native import read, write
 from .primary_profile import normalize
 from .reflection import Mappings
@@ -76,10 +76,8 @@ def run_native(command, folder, stdout, stderr, timeout, concurrency):
             raise RuntimeError(f"{error}. See {folder / stderr}") from error
 
 
-def capture(game, dumper, output, *, primary_only=False, install=False, concurrency=128,
+def capture(game, dumper, output, *, primary_only=False, concurrency=128,
             minimum_age=60, samples=3, interval=3, timeout=180, dump_timeout=600):
-    if primary_only and install:
-        raise ValueError("Profile-only capture cannot install a USMAP")
     build = game.steam_build_id
     reviewed = mappings(build) if primary_only else None
     proc = stock_process(game)
@@ -136,7 +134,6 @@ def capture(game, dumper, output, *, primary_only=False, install=False, concurre
         raise ValueError(f"Missing PPTH/EATR. Rebuild both tools. Candidate: {folder}")
     normalize(profile, reflection)
     write(manifest, meta)
-    gui = install_gui(mapping, build, timestamp) if install else None
     return dict(result="success", candidateDirectory=str(folder), gameProcessId=proc.pid,
                 mappingsPath=str(mapping), manifestPath=str(manifest), length=meta["mappingLength"],
-                steamBuildId=build, uassetGuiPath=gui)
+                steamBuildId=build)
