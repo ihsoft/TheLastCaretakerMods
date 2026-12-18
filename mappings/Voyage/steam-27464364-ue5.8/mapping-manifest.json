@@ -5,13 +5,68 @@
   "steamBuildId": "27464364",
   "engineVersion": "5.8",
   "uassetApiEngineVersion": "VER_UE5_8",
-  "generator": "ihsoft/jmap Voyage UE 5.8 compatibility fork",
-  "generatedAtUtc": "2026-12-17T21:52:05.4390068Z",
+  "generator": "Voyage Python offline UE 5.8 (EXE, CUE4Parse IoStore and Game.ini)",
+  "attributeLimitations": {
+    "structFlags": [
+      "STRUCT_ZeroConstructor"
+    ],
+    "propertyFlags": [
+      "CPF_ZeroConstructor"
+    ],
+    "reason": "No runtime zero-initialization probe. Unconfirmed bits are clear."
+  },
+  "coverage": {
+    "packages": 29238,
+    "exports": {
+      "UserDefinedEnum": 156,
+      "BlueprintGeneratedClass": 1690,
+      "ControlRigBlueprintGeneratedClass": 7,
+      "OptimusNode_ConstantValueGeneratorClass": 2,
+      "UserDefinedStruct": 64,
+      "WidgetBlueprintGeneratedClass": 458,
+      "AnimBlueprintGeneratedClass": 39,
+      "ScriptStruct": 42,
+      "RigVMBlueprintGeneratedClass": 6,
+      "RigVMMemoryStorageGeneratorClass": 6
+    },
+    "cueCommit": "8ebf6c340cd93690dabf7d8bbacf2e0b3f8255ec",
+    "containers": [
+      "global.utoc",
+      "pakchunk0-Windows.utoc",
+      "pakchunk0optional-Windows.utoc"
+    ],
+    "engineEnums": {
+      "/Script/FunctionalTesting.EComparisonMethod": {
+        "header": "Source/Developer/FunctionalTesting/Classes/FunctionalTest.h",
+        "version": "5.8.2",
+        "changelist": 56702186
+      }
+    },
+    "nativeSchemas": 14991,
+    "nativeEnums": 3016,
+    "schemas": 17305,
+    "enums": 3173,
+    "unresolvedEnumReferences": {},
+    "fields": 76068,
+    "headers": {
+      "objects": 355820,
+      "declarations": 2470,
+      "objectClasses": 2995,
+      "blueprintDataAssets": 28,
+      "nativeImports": 2238,
+      "mappedNativeImports": 2235,
+      "missingNativeImports": [
+        "/Script/AssetTools.AssetRenameData",
+        "/Script/AssetTools.AssetTools",
+        "/Script/AssetTools.AssetToolsHelpers"
+      ]
+    }
+  },
+  "generatedAtUtc": "2026-12-18T02:46:44.858206+00:00",
   "mappingFile": "Voyage-0.12.0.656598.usmap",
-  "mappingLength": 2564688,
+  "mappingLength": 3876938,
   "validation": {
-    "mappingGate": "Test-VoyageMappings.ps1",
-    "capture": "Voyage Update 8.0 main menu with deployed mod containers, mod plugin descriptors and native mod loader inactive."
+    "mappingGate": "tools.voyage_tools.assets.validate_mapping"
   },
   "revalidateWhen": "Steam build ID changes",
   "primaryAssets": {
