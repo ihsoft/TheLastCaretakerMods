@@ -1,6 +1,7 @@
 """Build rigid preview scenes directly from the CUE4Parse conversion DTOs."""
 
 from contextlib import contextmanager
+import json
 from pathlib import Path
 import sys
 
@@ -32,20 +33,25 @@ def _conversion(folder):
         sys.path[:] = previous
 
 
-def _scene(source, nanite):
+def _options(nanite):
     from CUE4Parse.UE4.Assets.Exports.Material import EMaterialDepth
+    from CUE4Parse_Conversion.Options import ExportOptions, EMeshFormat, ENaniteMeshFormat
+
+    return ExportOptions(meshFormat=EMeshFormat.Gltf2, materialDepth=EMaterialDepth.AllLayers,
+                         naniteMeshFormat=ENaniteMeshFormat.NaniteOnly if nanite else ENaniteMeshFormat.NoNanite)
+
+
+def _scene(source, nanite, mode):
     from CUE4Parse.UE4.Assets.Exports.StaticMesh import UStaticMesh
     from CUE4Parse_Conversion.Dto import BlueprintDto, MeshMaterialDto, StaticMeshDto, StaticMeshComponentDto
-    from CUE4Parse_Conversion.Options import ExportOptions, EMeshFormat, ENaniteMeshFormat
     from CUE4Parse_Conversion.Writers.Gltf import GltfStaticMeshBuilder
-    from SharpGLTF.Scenes import SceneBuilder, NodeBuilder
+    from SharpGLTF.Scenes import SceneBuilder, NodeBuilder, SceneBuilderSchema2Settings
     from System.Numerics import Vector3, Quaternion
     from .preview_materials import PreviewMaterials
 
-    options = ExportOptions(meshFormat=EMeshFormat.Gltf2, materialDepth=EMaterialDepth.AllLayers,
-                            naniteMeshFormat=ENaniteMeshFormat.NaniteOnly if nanite else ENaniteMeshFormat.NoNanite)
+    options = _options(nanite)
     builder = GltfStaticMeshBuilder(options)
-    materials = PreviewMaterials(options)
+    materials = PreviewMaterials(options, builder.Materials, mode)
     scene = SceneBuilder(str(source.Name))
     meshes = []
     omissions = []
@@ -62,7 +68,7 @@ def _scene(source, nanite):
             result = builder.Build(node.Name, lod)
             if result.IsEmpty:
                 raise ValueError(f"No triangles exported for {mesh.GetPathName()}")
-            materials.apply(result, dto.Materials)
+            materials.apply_mesh(result, lod)
             scene.AddRigidMesh(result, node)
             meshes.append(dict(node=str(node.Name), mesh=str(mesh.GetPathName()),
                                sourceTriangles=sum(s.NumFaces for s in lod.Sections)))
@@ -94,27 +100,75 @@ def _scene(source, nanite):
             visit(actor.RootComponent)
     if not meshes:
         raise ValueError(f"No rigid meshes in {source.Name}, omitted {omissions}")
-    return scene.ToGltf2(), dict(components=meshes, materials=materials.report, omissions=omissions)
+    # Components sharing a CLR vertex type can have different UV counts.
+    # Let the GLB writer pack buffers after SharpGLTF has built individual meshes.
+    settings = SceneBuilderSchema2Settings()
+    settings.MergeBuffers = False
+    return scene.ToGltf2(settings), dict(components=meshes, materials=materials.report, omissions=omissions)
 
 
-def export_preview(job, *, asset, geometryMode, modContainerPath):
-    folder = job.executable.parent
+def _samples(reader, packages, mode):
+    from CUE4Parse_Conversion.Writers.Gltf import GltfMaterialExporter
+    from SharpGLTF.Geometry import MeshBuilder, VertexBuilder
+    from SharpGLTF.Geometry.VertexTypes import VertexPositionNormal, VertexTexture1, VertexEmpty
+    from SharpGLTF.Scenes import SceneBuilder, NodeBuilder
+    from System.Numerics import Vector2, Vector3
+    from System.Text.Json.Nodes import JsonNode
+    from .preview_materials import PreviewMaterials
+
+    options = _options(False)
+    exporter = GltfMaterialExporter(options)
+    recipes = PreviewMaterials(options, exporter, mode)
+    scene = SceneBuilder("Materials")
+    vertex = VertexBuilder[VertexPositionNormal, VertexTexture1, VertexEmpty]
+    panel = MeshBuilder[VertexPositionNormal, VertexTexture1, VertexEmpty]
+
+    def corner(x, y):
+        return vertex(VertexPositionNormal(Vector3(x - .5, y - .5, 0), Vector3.UnitZ),
+                      VertexTexture1(Vector2(x, 1 - y)), VertexEmpty())
+
+    corners = [corner(0, 0), corner(1, 0), corner(1, 1), corner(0, 1)]
+    for index, package in enumerate(packages):
+        material = exporter.Build(reader.material(package))
+        recipes.apply(material)
+        material.Extras = JsonNode.Parse(json.dumps({"package": package}))
+        mesh = panel(material.Name)
+        surface = mesh.UsePrimitive(material)
+        surface.AddTriangle(corners[0], corners[1], corners[2])
+        surface.AddTriangle(corners[0], corners[2], corners[3])
+        node = NodeBuilder(material.Name)
+        node.WithLocalTranslation(Vector3(1.1 * (index % 6), -1.1 * (index // 6), 0))
+        scene.AddRigidMesh(mesh, node)
+    model = scene.ToGltf2()
+    by_path = {item["path"].rsplit(".", 1)[0]: item for item in recipes.report}
+    ordered = [by_path[json.loads(m.Extras.ToJsonString())["package"]] for m in model.LogicalMaterials]
+    model.Extras = JsonNode.Parse(json.dumps(dict(schemaVersion=4, materialMode=mode,
+                                cueCommit=reader.cue_commit, materials=ordered), allow_nan=False))
+    return model, dict(materials=ordered)
+
+
+def export_preview(job, output, *, asset=None, geometryMode="Ordinary", modContainerPath=None, materials=None):
     container = Path(modContainerPath) if modContainerPath else None
     nanite = geometryMode == "Nanite"
-    with open_assets(job.game, container, bundle=folder) as reader, _conversion(folder):
+    with open_assets(job.game, container, bundle=job.bundle) as reader, _conversion(job.bundle):
         from SharpGLTF.Schema2 import ModelRoot
 
-        with reader.rigid_model(asset, decode_nanite=nanite) as source:
-            model, details = _scene(source, nanite)
-        path = job.evidence / job.output.name
+        if materials:
+            model, details = _samples(reader, materials, job.mode)
+            selection = dict(materialCount=len(materials))
+        else:
+            with reader.rigid_model(asset, decode_nanite=nanite) as source:
+                model, details = _scene(source, nanite, job.mode)
+            selection = dict(asset=asset, geometryMode=geometryMode)
+        path = job.evidence / "scene.glb"
         model.SaveGLB(str(path))
         check = ModelRoot.Load(str(path))
-        if not check.LogicalMeshes.Count:
-            raise ValueError(f"No meshes in {path}")
-        result = dict(asset=asset, glbPath=str(job.output), bytes=path.stat().st_size,
-                      materialMode=job.mode, geometryMode=geometryMode, cueCommit=reader.cue_commit,
+        if not check.LogicalMeshes.Count or (materials and check.LogicalMaterials.Count != len(materials)):
+            raise ValueError(f"Unexpected mesh or material count in {path}")
+        result = dict(**selection, glbPath=str(output), bytes=path.stat().st_size, evidence=str(job.evidence),
+                      steamBuildId=job.game.steam_build_id, materialMode=job.mode, cueCommit=reader.cue_commit,
                       nodes=check.LogicalNodes.Count, meshes=check.LogicalMeshes.Count,
                       triangles=sum(p.IndexAccessor.Count // 3 for m in check.LogicalMeshes for p in m.Primitives))
         write(job.evidence / "preview.json", {**result, **details})
-        path.rename(job.output)
+        path.rename(output)
         return result

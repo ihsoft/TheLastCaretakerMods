@@ -48,12 +48,12 @@ def main():
     preview.add_argument("glb", type=Path)
     preview.add_argument("--output", type=Path, required=True)
     preview.add_argument("--title")
-    samples = actions.add_parser("materials", help="Export material samples, a contact sheet, pack or bundle")
+    samples = actions.add_parser("materials", help="Export material samples or a contact sheet")
     samples.add_argument("packages", nargs="*", help="Exact virtual material packages")
     samples.add_argument("--file", type=Path, help="A JSON array of packages in place of positional arguments")
     samples.add_argument("--output", type=Path, required=True)
     samples.add_argument("--material-mode", choices=MODES, required=True)
-    samples.add_argument("--profile", choices=materials.PROFILES, help="Single material pack only")
+    samples.add_argument("--preview-bundle", type=Path, help="Private CUE4Parse folder")
     new = actions.add_parser("new-mod", help="Create a documentation-only mod skeleton")
     new.add_argument("name")
     new.add_argument("--summary", required=True)
@@ -97,7 +97,7 @@ def main():
         packages = read(args.file) if args.file else args.packages
         if not isinstance(packages, list):
             samples.error("Expected a JSON array of packages")
-        result = materials.export_materials(packages, args.output, args.material_mode, profile=args.profile)
+        result = materials.export_materials(packages, args.output, args.material_mode, preview_bundle=args.preview_bundle)
     elif args.action == "new-mod":
         result = create_mod(args.name, args.summary)
     elif args.action == "validate-settings":

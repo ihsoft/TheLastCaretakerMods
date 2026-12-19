@@ -1,7 +1,6 @@
-"""Shared stock provenance and native GLB export for models and materials."""
+"""Shared stock provenance and in-process GLB export for models and materials."""
 
 from dataclasses import dataclass
-import json
 import os
 from pathlib import Path
 import re
@@ -14,7 +13,7 @@ from .build import BuildRun, _check_path
 from .container import pack
 from .game import Game
 from .mapping_capture import ENGINE, fingerprint, resolve
-from .native import published_exporter, run_tool, write
+from .native import write
 from .paths import REPO, ToolPaths
 from .project import copy_project
 from .project_mod import cook_selection
@@ -32,7 +31,7 @@ def exact_package(name):
 
 @dataclass(frozen=True)
 class Export:
-    executable: Path
+    bundle: Path
     output: Path
     evidence: Path
     game: Game
@@ -51,52 +50,26 @@ class Export:
             _check_path(REPO, path)
             if path.exists():
                 raise FileExistsError(f"Output or evidence already exists: {path}")
-        if mode == "ConversionPreview":
-            from .assets import cue_bundle
-            folder = cue_bundle(Path(preview_bundle).resolve(strict=True)) if preview_bundle else cue_bundle()
-            executable = folder / "CUE4Parse-Conversion.dll"
-            if not executable.is_file():
-                raise FileNotFoundError("Build the preview fork with prepare cue4parse --sources .tools "
-                                        "--output Tmp/PreviewTools and pass --preview-bundle Tmp/PreviewTools/CUE4Parse")
-        else:
-            if preview_bundle is not None:
-                raise ValueError("--preview-bundle requires ConversionPreview")
-            executable = published_exporter(tool)
+        from .assets import cue_bundle
+        folder = cue_bundle(Path(preview_bundle).resolve(strict=True)) if preview_bundle else cue_bundle()
+        if not (folder / "CUE4Parse-Conversion.dll").is_file():
+            raise FileNotFoundError("Run python -m tools.voyage_tools.prepare cue4parse --rebuild")
         game = Game.open(paths, game_root=game_root)
         mapping = resolve(game)
         if mapping["engineVersion"] != ENGINE:
             raise ValueError("Unsupported game mapping")
         evidence.mkdir(parents=True)
         write(evidence / "fingerprint.json", fingerprint(game))
-        shutil.copyfile(executable.parent / "publish-manifest.json", evidence / "tool-manifest.json")
-        return cls(executable, output, evidence, game, mode, mapping)
-
-    def invoke(self, log, *args):
-        text = run_tool(log, self.executable, *args, timeout=None)
-        try:
-            result = json.loads(text.rstrip().splitlines()[-1])
-        except (IndexError, ValueError) as error:
-            raise ValueError(f"Missing exporter result in {log}") from error
-        if not isinstance(result, dict):
-            raise ValueError(f"Expected an exporter result object in {log}")
-        return result
-
-    def extract(self, folder, output, **selection):
-        request = folder / "request.json"
-        write(request, dict(**selection, output=str(output), materialMode=self.mode,
-                            fingerprintPath=str(self.evidence / "fingerprint.json"),
-                            mappingPath=self.mapping["mappingsPath"], mappingManifestPath=self.mapping["manifestPath"]))
-        if self.mode == "ConversionPreview":
-            from .conversion_preview import export_preview
-            return export_preview(self, **selection)
-        return self.invoke(folder / "export", request)
+        shutil.copyfile(folder / "publish-manifest.json", evidence / "tool-manifest.json")
+        return cls(folder, output, evidence, game, mode, mapping)
 
     def glb(self, output, **selection):
-        result = self.extract(self.evidence, output, **selection)
-        if (result.get("glbPath") != str(output) or not output.is_file() or not output.stat().st_size
-                or result.get("bytes") != output.stat().st_size or result.get("materialMode") != self.mode):
-            raise ValueError(f"GLB readback mismatch: {self.evidence}")
-        return result
+        from .conversion_preview import export_preview
+
+        write(self.evidence / "request.json", dict(**selection, output=str(output), materialMode=self.mode,
+              fingerprintPath=str(self.evidence / "fingerprint.json"), mappingPath=self.mapping["mappingsPath"],
+              mappingManifestPath=self.mapping["manifestPath"]))
+        return export_preview(self, output, **selection)
 
 
 def _project_container(project, packages, engine, game, evidence):
@@ -131,4 +104,5 @@ def export_model(asset, output, material_mode, *, geometry_mode="Ordinary", proj
                      modContainerPath=str(Path(mod_container).resolve(strict=True)) if mod_container else None)
     if result.get("geometryMode") != geometry_mode:
         raise ValueError(f"Unexpected geometry mode: {job.evidence}")
+    write(job.evidence / "result.json", result)
     return result

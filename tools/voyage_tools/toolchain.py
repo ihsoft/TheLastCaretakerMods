@@ -5,7 +5,6 @@ from datetime import UTC, datetime
 from importlib import metadata
 from importlib.util import find_spec
 import os
-import re
 from pathlib import Path
 import shutil
 import stat
@@ -21,7 +20,7 @@ from . import viewer_assets
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
-from .native import BIN, EXPORTERS, executable_name, published_binary, published_exporter, read, write
+from .native import BIN, executable_name, published_binary, read, write
 from .package_header import LIBRARY as HEADER_LIBRARY, published_header_library
 from .paths import REPO, ToolPaths
 
@@ -30,15 +29,13 @@ from .paths import REPO, ToolPaths
 RETOC_ORIGIN = "https://github.com/ihsoft/retoc.git"
 RETOC_UPSTREAM = "https://github.com/trumank/retoc.git"
 RETOC_REF = "refs/tags/v0.1.5-rc4"
-# UE 5.8 FastGeo, retained ray-tracing fields and ownerless field paths.
-CUE_REF = "8ebf6c340cd93690dabf7d8bbacf2e0b3f8255ec"
+# UE 5.8 reader and public glTF mesh/material builders.
+CUE_REF = "3cebac1524a06d2df1dd0655ad06663845025ec8"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 
-# Stage the reader before either exporter, regardless of argument order.
 _TARGETS = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
-            "cue4parse": ("CUE4Parse",), "viewer": (viewer_assets.BUNDLE,),
-            **{key: (project,) for key, project in EXPORTERS.items()}}
+            "cue4parse": ("CUE4Parse",), "viewer": (viewer_assets.BUNDLE,)}
 
 
 def require_build_tools() -> None:
@@ -240,12 +237,9 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
     references = ET.SubElement(project, "ItemGroup")
     ET.SubElement(references, "ProjectReference", Include=str(source / "CUE4Parse/CUE4Parse.csproj"))
     conversion = source / "CUE4Parse-Conversion"
-    # Older reader pins predate the public rigid scene builder.
-    preview = (conversion / "Writers/Gltf/GltfStaticMeshBuilder.cs").is_file()
-    if preview:
-        ET.SubElement(references, "ProjectReference", Include=str(conversion / "CUE4Parse-Conversion.csproj"))
-        ET.SubElement(references, "PackageReference", Include="SkiaSharp.NativeAssets.Linux.NoDependencies",
-                      Version="2.88.9")
+    ET.SubElement(references, "ProjectReference", Include=str(conversion / "CUE4Parse-Conversion.csproj"))
+    ET.SubElement(references, "PackageReference", Include="SkiaSharp.NativeAssets.Linux.NoDependencies",
+                  Version="2.88.9")
     ET.SubElement(references, "PackageReference", Include="Microsoft.Bcl.Memory", Version=BCL_MEMORY)
     # The host's default compile glob must not include the dependency sources.
     host = work / "host/Cue4ParsePublishHost.csproj"
@@ -265,10 +259,9 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
              output / "CUE4Parse-Natives.dll", timeout=30)
     folder = stage / "CUE4Parse"
     folder.mkdir()
-    if preview:
-        # pythonnet loads the flat bundle without a .deps.json runtime resolver.
-        rid, library = ("win-x64", "libSkiaSharp.dll") if sys.platform == "win32" else ("linux-x64", "libSkiaSharp.so")
-        shutil.copy2(output / "runtimes" / rid / "native" / library, folder / library)
+    # pythonnet loads the flat bundle without a .deps.json runtime resolver.
+    rid, library = ("win-x64", "libSkiaSharp.dll") if sys.platform == "win32" else ("linux-x64", "libSkiaSharp.so")
+    shutil.copy2(output / "runtimes" / rid / "native" / library, folder / library)
     for path in output.iterdir():
         if path.is_file() and not path.name.startswith(host.stem + "."):
             shutil.copy2(path, folder / path.name)
@@ -292,13 +285,16 @@ def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE
              library, timeout=15)
     elif name == "viewer":
         viewer_assets.validate(folder)
-    elif name in EXPORTERS:
-        published_exporter(name, folder=folder)
     else:
         bundle = cue_bundle(folder / "CUE4Parse")
         manifest = read(bundle / "publish-manifest.json")
         if (manifest["sourceCommit"], manifest["upstreamBaseCommit"]) != cue_revision:
             raise ValueError(f"CUE4Parse revision differs from the selected fork or upstream base: {bundle}")
+        native = "libSkiaSharp.dll" if sys.platform == "win32" else "libSkiaSharp.so"
+        for dependency in ("CUE4Parse-Conversion.dll", "SharpGLTF.Core.dll", "SharpGLTF.Toolkit.dll",
+                           "SkiaSharp.dll", native):
+            if not (bundle / dependency).is_file():
+                raise ValueError(f"Missing conversion dependency: {bundle / dependency}")
         if _assembly_version(bundle) != manifest["assemblyVersion"]:
             raise ValueError(f"Wrong CUE4Parse assembly version: {bundle}")
 
@@ -325,34 +321,6 @@ def _check_inspection(work, paths):
     print(output, file=sys.stderr)
 
 
-def _build_exporter(work, stage, name, reader, *, local=None):
-    project = EXPORTERS[name]
-    source = work / "CUE4Parse"
-    manifest = read(reader / "publish-manifest.json")
-    revision = manifest["sourceCommit"]
-    if not isinstance(revision, str) or not re.fullmatch("[0-9a-f]{40}", revision):
-        raise ValueError(f"Expected a CUE4Parse commit to fetch for conversion in {reader}")
-    if not source.exists():
-        if local and _local_revision(work, local, CUE_ORIGIN, CUE_UPSTREAM)[0] != revision:
-            raise ValueError(f"Conversion source differs from {reader}. Prepare cue4parse and {name} together.")
-        _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, revision, local=local)
-
-    print(f"Publishing {project}", file=sys.stderr, flush=True)
-    bundle = stage / project
-    csproj = REPO / "tools" / project / (project + ".csproj")
-    _run(work, "dotnet", "publish", csproj, "-c", "Release", "--nologo", "-v", "quiet",
-         "--artifacts-path", work / "dotnet", "-p:RestoreLockedMode=true",
-         f"-p:CueBundle={reader}", f"-p:CueConversion={source / 'CUE4Parse-Conversion'}", "-o", bundle)
-    write(bundle / "publish-manifest.json", dict(
-        kind=project, publishedAtUtc=datetime.now(UTC).isoformat(),
-        cueCommit=revision, nativeBackend=manifest["nativeBackend"],
-        files=[dict(path=p.relative_to(bundle).as_posix(), length=p.stat().st_size)
-               for p in sorted(bundle.rglob("*")) if p.is_file()]))
-    exe = published_exporter(name, folder=stage)
-    if name == "material":
-        _run(work, exe, "--self-test", work / "material-tests", timeout=60)
-
-
 def _can_reuse(name, work, *, acl):
     try:
         _validate(name, BIN, work)
@@ -361,11 +329,7 @@ def _can_reuse(name, work, *, acl):
         if name == "retoc":
             return not read(BIN / "retoc.manifest.json").get("localSource")
         reader = read(BIN / "CUE4Parse/publish-manifest.json")
-        if name == "cue4parse":
-            return not acl or reader["nativeBackend"]
-        exporter = read(BIN / EXPORTERS[name] / "publish-manifest.json")
-        return (exporter["cueCommit"] == reader["sourceCommit"] and
-                exporter["nativeBackend"] == reader["nativeBackend"])
+        return not acl or reader["nativeBackend"]
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
         return False
 
@@ -392,9 +356,7 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
                 _check_tree(target)
                 if target.exists() and target.is_dir() != (name != "retoc"):
                     raise ValueError(f"Unexpected installation target: {target}")
-        new_reader = result.get("cue4parse") == "built"
-        force = rebuild or sources or output or (name in EXPORTERS and new_reader)
-        if not force and _can_reuse(name, work, acl=acl):
+        if not (rebuild or sources or output) and _can_reuse(name, work, acl=acl):
             result[name] = "reused"
             continue
         if name == "retoc":
@@ -403,9 +365,6 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
             viewer_assets.prepare(work, stage, _run)
         elif name == "cue4parse":
             _build_cue(work, stage, acl=acl, local=local_cue, revision=cue_revision)
-        else:
-            root = stage if new_reader else BIN
-            _build_exporter(work, stage, name, cue_bundle(root / "CUE4Parse"), local=local_cue)
         result[name] = "built"
     if output:
         for name in requested:

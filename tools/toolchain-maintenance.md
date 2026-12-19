@@ -13,9 +13,9 @@ python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
 The first command selects retoc and CUE4Parse. Specify one or more names to
-select tools explicitly. The `model` and `material`
-exporters and the [interactive GLB viewer](glb-tools.md#interactive-preview)
-are optional. `python -m tools.voyage_tools.prepare viewer` installs the
+select tools explicitly. Model and material export use the shared reader and
+the image libraries from the [viewer](glb-tools.md#interactive-preview).
+`python -m tools.voyage_tools.prepare viewer` installs the
 pinned Three.js modules and their license alongside NumPy and Pillow in
 an interpreter-specific directory. It requires network access on first
 setup. Viewer-only setup skips the native build tools and game configuration.
@@ -50,20 +50,17 @@ Run these from the repository root. Choose a new output directory for each
 private run.
 
 ```text
-python -m tools.voyage_tools.prepare model material --rebuild
+python -m tools.voyage_tools.prepare cue4parse viewer
 python -m tools.voyage_tools.prepare retoc --sources .tools --output Tmp/VoyageTools/retoc-test
-python -m tools.voyage_tools.prepare cue4parse model material --sources .tools --output Tmp/VoyageTools/reader-test
+python -m tools.voyage_tools.prepare cue4parse --sources .tools --output Tmp/VoyageTools/reader-test
 ```
 
-- Each exporter uses the installed CUE4Parse bundle and the conversion
-  sources from its exact Git revision. Include `cue4parse` in the selection
-  to prepare the reader first and build against it in the same transaction.
-  Add `--acl` when rebuilding a reader that needs the decoder.
+- The reader bundle includes CUE4Parse-Conversion from the same commit,
+  SharpGLTF and the platform SkiaSharp library. Add `--acl` for ACL decoding.
 - `--sources .tools` selects clean local `retoc` and/or `CUE4Parse` forks.
   The preparer checks the remotes and tracked state and builds private
   checkouts of their commits. Untracked and ignored files stay out.
-  If the conversion checkout and installed reader differ, select them
-  together. A subsequent default setup restores pinned tools after a local
+  A subsequent default setup restores pinned tools after a local
   retoc publication or a different CUE4Parse revision.
 - `--output` writes the selected binaries and manifests to a fresh folder
   under `Tmp/`. It leaves the binaries under `.tools/bin/` alone. Python
@@ -71,12 +68,9 @@ python -m tools.voyage_tools.prepare cue4parse model material --sources .tools -
   and skip the stock controls that read the installed bundle.
   Both `--sources` and `--output` force a build. The Python equivalent is
   `prepare_tools("retoc", sources=Path(".tools"), output=Path("Tmp/VoyageTools/retoc-test"))`.
-- Exporter builds require the .NET 10 SDK and locked NuGet packages.
-  They share [conversion settings](VoyageExporter/VoyageExporter.props)
-  and include SkiaSharp for Linux. Windows builds copy the optional
-  `.tools/bin/oo2core_9_win64.dll` when present. Material publication runs
-  the built-in self-test. After source changes, rebuild explicitly and
-  check a real [model](model-export.md) or [material](material-export.md).
+- Pass `--preview-bundle Tmp/VoyageTools/reader-test/CUE4Parse` to a
+  [model](model-export.md) or [material](material-export.md) export to test
+  a private reader in a fresh Python process.
 
 ### Optional fork maintenance
 
@@ -137,8 +131,6 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `python -m tools.uasset prepare api` |
 | `CUE4Parse/` | `python -m tools.voyage_tools.prepare cue4parse` |
-| `VoyageModelExporter/` | `python -m tools.voyage_tools.prepare model` |
-| `VoyageMaterialLibrary/` | `python -m tools.voyage_tools.prepare material` |
 | `UAssetGUI.exe` | `python -m tools.uasset prepare gui` |
 
 [Asset inspection](asset-inspection.md) and [StaticMesh checks](static-mesh-assets.md)
@@ -169,8 +161,7 @@ retains the ray tracing proxy and its rendering LOD flag. Check that
 `FFieldPath` preserves nonempty paths with null owners in JSON while
 empty ownerless paths still serialize as null. After changing the reader,
 exercise the [mesh inspector](static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh).
-Rebuild and test affected exporters separately because they carry their own
-copies of the reader.
+Exercise both model and material exports against the same installed bundle.
 
 For retoc development use the [private build](#exporters-and-private-builds)
 and the [reader/writer controls](toolchain-validation.md#retoc-import-compatibility).

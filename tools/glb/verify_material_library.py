@@ -25,8 +25,11 @@ def verify(path):
         raise ValueError('Not self-contained')
     evidence = doc['extras']
     schema = evidence['schemaVersion']
-    if schema not in (1, 2, 3) or len(evidence['materials']) != len(doc['materials']):
+    if schema not in (1, 2, 3, 4) or len(evidence['materials']) != len(doc['materials']):
         raise ValueError('Material provenance/count mismatch')
+    if schema == 4 and (not evidence.get('cueCommit') or
+                        evidence.get('materialMode') not in ('PbrApproximation', 'BakeReconstructed')):
+        raise ValueError('Missing conversion metadata')
     images = []
     for image in doc.get('images', []):
         if image.get('mimeType') != 'image/png' or 'uri' in image:
@@ -39,7 +42,7 @@ def verify(path):
         with Image.open(io.BytesIO(png)) as decoded:
             dimensions = decoded.size
             decoded.verify()
-        images.append((hashlib.sha256(png).hexdigest().upper(), dimensions))
+        images.append((hashlib.sha256(png).hexdigest().upper() if schema != 4 else None, dimensions))
     failures = 0
     described = set()
     pipeline = evidence.get('materialPipeline') if schema == 3 else None
@@ -83,7 +86,7 @@ def verify(path):
                 not artifact_by_source and all(source in known_sources for source in operation['InputTextures'])
             if operation['Fidelity'] != 'reconstructed' or not inputs_present:
                 raise ValueError('Invalid bake operation')
-    for record in evidence['textures']:
+    for record in evidence['textures'] if schema != 4 else ():
         if record['Error'] is not None:
             failures += 1
             if (schema == 1 and record['ImageIndex'] is not None) or (schema == 2 and record['Variants']):
@@ -102,6 +105,11 @@ def verify(path):
             described.add(index)
     for index, record in enumerate(evidence['materials']):
         material = doc['materials'][index]
+        if schema == 4:
+            if (record['path'].rsplit('.', 1)[0] != material['extras']['package']
+                    or record['name'] != material['name'] or not record['recipe']):
+                raise ValueError('Material identity mismatch')
+            continue
         if material['extras']['Source'] != record['Source']:
             raise ValueError('Material identity mismatch')
         if not record['Warnings']:
@@ -109,7 +117,7 @@ def verify(path):
     for texture in doc.get('textures', []):
         if not 0 <= texture['source'] < len(images):
             raise ValueError('Invalid texture/image link')
-    if schema in (2, 3):
+    if schema in (2, 3, 4):
         used_textures = set()
         for material in doc['materials']:
             for key in ('normalTexture', 'occlusionTexture', 'emissiveTexture'):
@@ -124,15 +132,15 @@ def verify(path):
         if used_textures != set(range(len(textures))):
             raise ValueError('Unbound texture or invalid material binding')
         used_images = {textures[i]['source'] for i in used_textures}
-        if described != used_images:
+        if schema != 4 and described != used_images:
             raise ValueError('Unbound or unprovenanced image payload')
-        if schema == 2 and used_images != set(range(len(images))):
+        if schema in (2, 4) and used_images != set(range(len(images))):
             raise ValueError('Unbound or unprovenanced image payload')
         if schema == 3 and used_images | artifact_images != set(range(len(images))):
             raise ValueError('Image lacks PBR or material-pipeline provenance')
     return {'status': 'verified', 'glb': str(Path(path).resolve()),
             'materials': len(doc['materials']), 'images': len(images),
-            'materialMode': pipeline['requestedMode'] if pipeline else None,
+            'materialMode': pipeline['requestedMode'] if pipeline else evidence.get('materialMode'),
             'sourceArtifacts': len(pipeline['sourceArtifacts']) if pipeline else 0,
             'unavailableTextures': failures, 'selfContained': True,
             'byteLength': len(data)}

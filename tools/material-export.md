@@ -1,36 +1,25 @@
 # Voyage material export
 
-Run `python -m tools.voyage_tools materials` from the repository root with the
-[published material exporter](toolchain-maintenance.md#exporters-and-private-builds).
-The output name selects the operation. PNG and both archives also need Blender
-5 or later. Set `blender` under `[paths]` in `voyage.local.toml` to its executable.
+Run `python -m tools.voyage_tools.prepare cue4parse viewer` from the repository
+root. Use `--acl` when rebuilding a reader with ACL support. Both material and
+[model](model-export.md) exports use the same in-process Python pipeline.
+A PNG also requires Blender 5 or later configured as `paths.blender`.
 
-| Destination | Result |
-| --- | --- |
-| `.glb` | Assignable material samples on synthetic panels |
-| `.png` | Contact sheet with isolated Blender renders |
-| `<MaterialName>.materialpack.zip` | One material with a sphere preview, PBR maps and reconstruction metadata |
-| `<BundleName>.materialbundle.zip` | Compact comparison set with deduplicated PBR images |
-
-Choose `--material-mode` explicitly. Ask which representation is wanted if the
-request leaves it open. `PbrApproximation` transfers supported active PBR
-bindings. `BakeReconstructed` applies known recipes to cooked parameters.
-Neither recovers or runs the original Unreal shader graph.
-
-Supply 1–128 unique virtual package paths or `--file` with a UTF-8 JSON array
-of paths. Omit object suffixes and extensions. Bundle entries need unique
-short names. The bundle name may contain ASCII letters, digits, dots,
-underscores and hyphens.
+Supply 1–128 unique exact virtual material package paths or `--file` with a
+UTF-8 JSON array. Omit object suffixes and extensions. Use a fresh output
+below `Tmp/`. For a [private bundle](toolchain-maintenance.md#exporters-and-private-builds)
+pass `--preview-bundle Tmp/PreviewTools/CUE4Parse`.
 
 ```text
 python -m tools.voyage_tools materials /Game/AssetSets/Sockets/MI_Socket_NoEmis --material-mode PbrApproximation --output Tmp/material-export/socket.glb
-python -m tools.voyage_tools materials --file tools/VoyageMaterialLibrary/socket-materials.example.json --material-mode BakeReconstructed --output Tmp/material-export/sockets.png
-python -m tools.voyage_tools materials /Game/AssetSets/Sockets/MI_Socket_NoEmis --material-mode BakeReconstructed --profile Reconstructable --output Tmp/material-export/MI_Socket_NoEmis.materialpack.zip
-python -m tools.voyage_tools materials --file tools/VoyageMaterialLibrary/socket-materials.example.json --material-mode PbrApproximation --output Tmp/material-export/sockets.materialbundle.zip
+python -m tools.voyage_tools materials --file tools/socket-materials.example.json --material-mode BakeReconstructed --output Tmp/material-export/sockets.png
 ```
 
-To inspect exported panels from several angles, open their GLB with
-[interactive preview](glb-tools.md#interactive-preview).
+`PbrApproximation` transfers the selected PBR channels and converts linear color
+inputs to sRGB. `BakeReconstructed` also applies enabled RGB ColorMask tints,
+the StackedOpaque microtexture recipe and the masked Recycler guide's Tint
+with preview emission strength 9. These recipes approximate selected effects.
+They do not execute Unreal shaders or reproduce runtime lighting.
 
 ## Python API
 
@@ -39,33 +28,20 @@ from tools.voyage_tools import export_materials
 
 result = export_materials(
     ["/Game/AssetSets/Sockets/MI_Socket_NoEmis", "/Game/AssetSets/Sockets/MI_Socket_Metal_Trim"],
-    "Tmp/material-export/trim.png",
-    material_mode="BakeReconstructed",
+    "Tmp/material-export/trim.png", material_mode="BakeReconstructed",
 )
 ```
 
-A single package string works too. Only a single pack accepts `profile=`
-or `--profile`. The profile determines source texture handling.
-
-- `Full` (default) keeps full-resolution PBR maps and source metadata.
-- `AnalysisCompact` limits PBR resolution and keeps source metadata.
-- `Reconstructable` keeps full resolution and includes selected source images
-  for known skipped effects.
-
-Bundles always use `AnalysisCompact`. The exporter stages each material,
-renders the sphere previews in one Blender session and verifies the archive
-after assembly. Archives exclude geometry. When an image is absent, consult
-the recorded scalar or factor, warnings and skipped effects.
+A single package string also works. A GLB contains independent assignable
+panels and schema 4 metadata for material identity, recipe, mode and reader
+revision. Use [GLB tools](glb-tools.md) to validate it. PNG output renders
+isolated swatches from the same GLB. Its intermediate `samples.glb` remains
+in the sibling evidence directory.
 
 ## Output location
 
-Use a fresh destination under `Tmp/<Mod>/` or `Tmp/material-export/`.
-[Retention](../docs/artifact-lifecycle-rule.md) under `artifacts/` needs a
-continuing consumer. Existing results and sibling `<output>.evidence` paths
-are protected. Choose a new path after a failed run.
-
-Read the compact result first. `partial-textures` indicates incomplete
-decoding even if the archive passed format validation. The evidence directory
-holds the game fingerprint, tool manifest, requests, diagnostics and
-`result.json` on success. Each archive material has its own numbered
-`export-report.json` in input order, starting at zero.
+The sibling `<output>.evidence` directory contains the game fingerprint,
+reader manifest, request, preview details, result and any Blender diagnostics.
+Inspect `preview.json` for each source and applied recipe. The export includes
+bound images only. Existing destinations and evidence paths are protected.
+Use [retained output](../docs/artifact-lifecycle-rule.md) only for a continuing consumer.

@@ -138,29 +138,3 @@ def published_binary(name: str, *, folder=BIN) -> Path:
             or meta.get("executableLength") != exe.stat().st_size):
         raise ValueError(f"Invalid published binary: {exe}")
     return exe
-
-
-EXPORTERS = {"model": "VoyageModelExporter", "material": "VoyageMaterialLibrary"}
-
-
-def published_exporter(name: str, *, folder=BIN) -> Path:
-    """Resolve a complete, exporter bundle without starting any builds."""
-    project = EXPORTERS[name]
-    bundle = folder / project
-    exe = bundle / executable_name(project)
-    manifest = bundle / "publish-manifest.json"
-    hint = f"Run python -m tools.voyage_tools.prepare {name} --rebuild"
-    if not manifest.is_file():
-        raise FileNotFoundError(f"Missing {manifest}. {hint}")
-    try:
-        meta = read(manifest)
-        files = {f["path"].replace("\\", "/"): f["length"] for f in meta["files"]}
-        actual = {p.relative_to(bundle).as_posix(): p.stat().st_size for p in bundle.rglob("*")
-                  if p.is_file() and p != manifest}
-        required = {exe.name, project + ".dll", project + ".runtimeconfig.json", "CUE4Parse.dll"}
-        if (meta["kind"] == project and required <= files.keys() and
-                len(files) == len(meta["files"]) and actual == files):
-            return exe
-    except (ValueError, AttributeError, KeyError, TypeError) as error:
-        raise ValueError(f"Invalid {manifest}. {hint}") from error
-    raise ValueError(f"Incomplete or incompatible {bundle}. {hint}")

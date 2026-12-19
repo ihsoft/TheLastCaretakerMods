@@ -32,11 +32,9 @@ class ExportTests(unittest.TestCase):
         self.enterContext(patch.object(exporters, "REPO", self.root))
         paths = ToolPaths(self.root, {"blender": Path(__file__)})
         self.enterContext(patch.object(ToolPaths, "load", return_value=paths))
-        self.enterContext(patch.object(exporters, "published_exporter",
-                                       side_effect=AssertionError("unexpected native setup")))
 
     def test_every_format_protects_existing_results_and_sibling_evidence(self):
-        for name in ("MI.glb", "MI.png", "MI.materialpack.zip", "Set.materialbundle.zip"):
+        for name in ("MI.glb", "MI.png"):
             for suffix in ("", ".evidence"):
                 with self.subTest(output=name, existing=suffix):
                     target = self.root / "Tmp" / ("existing" + suffix) / name
@@ -53,16 +51,19 @@ class ExportTests(unittest.TestCase):
                 export("/Game/A", self.root / "Tmp/../mods/A.glb", "PbrApproximation")
         self.assertFalse((self.root / "mods").exists())
 
-    def test_package_identity_and_archive_name_are_distinct_constraints(self):
+    def test_invalid_material_selection_fails_before_loading_game(self):
         for packages, name in ((["/Game/A", "/game/a"], "samples.glb"),
-                               (["/Game/A", "/Plugin/a"], "set.materialbundle.zip"),
-                               (["/Game/A", "/Game/B"], "A.materialpack.zip"),
-                               (["/Game/A"], "B.materialpack.zip"),
+                               (["/Game/A"], "set.zip"),
+                               ([], "samples.png"),
                                (["/Game/A.A"], "samples.png")):
             with self.subTest(packages=packages, name=name), self.assertRaises(ValueError):
                 export_materials(packages, self.root / "Tmp" / name, "PbrApproximation")
 
-    def test_bundle_cannot_silently_discard_requested_source_textures(self):
-        with self.assertRaisesRegex(ValueError, "profile"):
-            export_materials("/Game/A", self.root / "Tmp/set.materialbundle.zip", "BakeReconstructed",
-                             profile="Reconstructable")
+    @unittest.skipUnless((BIN / BUNDLE / "python").is_dir(), "requires prepared viewer packages")
+    def test_linear_color_conversion_leaves_opacity_unchanged(self):
+        from ..preview_materials import _to_srgb
+        with patch.object(sys, "path", [str(BIN / BUNDLE / "python"), *sys.path]):
+            import numpy as np
+            data = np.array([[[0, 128, 255, 73]]], dtype=np.uint8)
+            _to_srgb(data)
+            self.assertEqual(data.tolist(), [[[0, 188, 255, 73]]])

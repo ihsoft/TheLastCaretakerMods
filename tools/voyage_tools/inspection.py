@@ -302,6 +302,19 @@ class AssetReader:
         with _strict_read():
             return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
 
+    def material(self, package: str):
+        """Resolve a named material inside the active asset session."""
+        from CUE4Parse.UE4.Assets.Exports.Material import UMaterialInterface
+
+        with _read_lock:
+            source = self._provider.LoadPackage(self._export_file(self.resolve(package)))
+            index = source.GetExportIndex(package.rsplit("/", 1)[1])
+            if source.Name == package and index >= 0:
+                obj, = source.GetExports(index, 1)
+                if isinstance(obj, UMaterialInterface):
+                    return obj
+        raise ValueError(f"Missing material in {package}")
+
     @contextmanager
     def rigid_model(self, package: str, *, decode_nanite=False):
         """Keep the selected export and its component references alive during scene conversion."""

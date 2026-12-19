@@ -76,7 +76,7 @@ failure handling.
 | Extract one cooked package | `python -m tools.voyage_tools extract PACKAGE` | [Asset inspection](asset-inspection.md) |
 | Export a stock or local Unreal model | `export_voyage_model_glb.py` | [Model export](model-export.md) |
 | Inspect cooked StaticMesh slots, rendering LODs, Nanite and ray tracing | `python -m tools.voyage_tools mesh PACKAGE` | [StaticMesh tools](static-mesh-assets.md) |
-| Export material samples, a contact sheet, a pack or a bundle | `python -m tools.voyage_tools materials`, `export_materials()` | [Material export](material-export.md) |
+| Export material samples or a contact sheet | `python -m tools.voyage_tools materials`, `export_materials()` | [Material export](material-export.md) |
 | Inspect a GLB or owning model registry | `glb/inspect_glb.py` | [GLB tools](glb-tools.md) |
 | Select whole triangles on one side of a mesh-local plane | `glb/select_glb.py` | [GLB selection](glb-tools.md#select-whole-triangles) |
 | View a rigid GLB offline with PBR materials or neutral geometry | `python -m tools.voyage_tools preview-model`, `preview_model()` | [Interactive GLB](glb-tools.md#interactive-preview) |
@@ -94,7 +94,7 @@ failure handling.
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `python -B -m tools.voyage_tools pak` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
-| Build model and material exporters or test a local toolchain fork | `python -m tools.voyage_tools.prepare model material`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
+| Prepare model and material export or test a local toolchain fork | `python -m tools.voyage_tools.prepare cue4parse viewer`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](asset-inspection.md#strict-python-inspection) |

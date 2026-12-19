@@ -1,4 +1,4 @@
-"""Export one stock, cooked or maintained project model using the published GLB exporter."""
+"""Export one stock, cooked or maintained project model through CUE4Parse Conversion."""
 import argparse
 import json
 from pathlib import Path
