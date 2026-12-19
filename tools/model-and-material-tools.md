@@ -17,7 +17,8 @@ for that operation's syntax, result, and representation boundary:
 | Analyze a material batch | [Material export](material-export.md) | `.materialbundle.zip` |
 
 Model and material exporters require an explicit `--material-mode`. Choose
-`PbrApproximation` or `BakeReconstructed`. Ask which representation is wanted
+`PbrApproximation` or `BakeReconstructed`. Model export also supports
+[`ConversionPreview`](model-export.md#python-preview) for visual inspection. Ask which representation is wanted
 when the request does not establish it. Exported geometry and PBR materials do
 not imply runtime Blueprint behavior, animation, widgets, or complete Unreal
 shader fidelity; inspect the tool's omission report for the selected output.

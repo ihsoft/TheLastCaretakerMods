@@ -12,7 +12,7 @@
   <ItemGroup>
     <Compile Include="$(MSBuildThisFileDirectory)MaterialInputs.cs" />
     <Using Include="VoyageExporter" />
-    <Reference Include="$(CueBundle)/*.dll" Exclude="$(CueBundle)/CUE4Parse-Natives.dll"><Private>true</Private></Reference>
+    <Reference Include="$(CueBundle)/*.dll" Exclude="$(CueBundle)/CUE4Parse-Natives.dll;$(CueBundle)/CUE4Parse-Conversion.dll;$(CueBundle)/libSkiaSharp.dll"><Private>true</Private></Reference>
     <Content Include="$(CueBundle)/CUE4Parse-Natives.dll" Condition="Exists('$(CueBundle)/CUE4Parse-Natives.dll')"
              Link="CUE4Parse-Natives.dll" CopyToOutputDirectory="PreserveNewest" />
     <Content Include="$(MSBuildThisFileDirectory)../../.tools/bin/oo2core_9_win64.dll"

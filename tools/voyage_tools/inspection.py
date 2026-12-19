@@ -303,6 +303,30 @@ class AssetReader:
             return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
 
     @contextmanager
+    def rigid_model(self, package: str, *, decode_nanite=False):
+        """Keep the selected export and its component references alive during scene conversion."""
+        from CUE4Parse.UE4.Assets.Exports.StaticMesh import UStaticMesh
+        from CUE4Parse.UE4.Objects.Engine import UBlueprintGeneratedClass
+
+        file = self._export_file(self.resolve(package))
+        with _read_lock:
+            previous = self._provider.ReadNaniteData
+            try:
+                self._provider.ReadNaniteData = decode_nanite
+                source = self._provider.LoadPackage(file)
+                name = package.rsplit("/", 1)[1]
+                for suffix, expected in (("_C", UBlueprintGeneratedClass), ("", UStaticMesh)):
+                    index = source.GetExportIndex(name + suffix)
+                    if source.Name == package and index >= 0:
+                        obj, = source.GetExports(index, 1)
+                        if isinstance(obj, expected):
+                            yield obj
+                            return
+                raise ValueError(f"Expected a StaticMesh or generated Blueprint class in {package}")
+            finally:
+                self._provider.ReadNaniteData = previous
+
+    @contextmanager
     def static_mesh(self, package: str, *, decode_nanite=False):
         """Keep bulk data available during a strict read of the named mesh export."""
         if not package.startswith("/"):
@@ -382,8 +406,8 @@ def load_coreclr():
         raise RuntimeError(f"Expected .NET 10, loaded {Environment.Version}")
 
 
-def _load_runtime():
-    folder = cue_bundle()
+def _load_runtime(bundle=None):
+    folder = cue_bundle(bundle) if bundle else cue_bundle()
     load_coreclr()
     from System.Reflection import Assembly
     for filename in ("CUE4Parse.dll", "Newtonsoft.Json.dll"):
@@ -395,7 +419,7 @@ def _load_runtime():
 
 
 @contextmanager
-def open_assets(game, container: Path | None = None, *, catalog_only=False):
+def open_assets(game, container: Path | None = None, *, catalog_only=False, bundle=None):
     if container is not None:
         container = container.resolve(strict=True)
         if not container.is_file() or container.suffix.lower() != ".utoc":
@@ -406,7 +430,7 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False):
     selected = [container] if container else stock
     mounted = selected if catalog_only else stock + ([container] if container else [])
     mapping = None if catalog_only else mappings(game.steam_build_id)
-    manifest = _load_runtime()
+    manifest = _load_runtime(bundle)
     from System import StringComparer
     from System.IO import DirectoryInfo, FileInfo, SearchOption
     from CUE4Parse.FileProvider import DefaultFileProvider

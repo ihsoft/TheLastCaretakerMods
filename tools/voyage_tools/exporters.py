@@ -20,6 +20,7 @@ from .project import copy_project
 from .project_mod import cook_selection
 
 MODES = ("PbrApproximation", "BakeReconstructed")
+MODEL_MODES = (*MODES, "ConversionPreview")
 
 
 def exact_package(name):
@@ -39,8 +40,8 @@ class Export:
     mapping: dict
 
     @classmethod
-    def start(cls, tool, output, mode, paths, game_root=None):
-        if mode not in MODES:
+    def start(cls, tool, output, mode, paths, game_root=None, *, preview_bundle=None):
+        if mode not in (MODEL_MODES if tool == "model" else MODES):
             raise ValueError(f"Select a material mode from {MODES}")
         output = Path(os.path.abspath(output))
         if not {REPO / "Tmp", REPO / "artifacts"}.intersection(output.parents):
@@ -50,7 +51,17 @@ class Export:
             _check_path(REPO, path)
             if path.exists():
                 raise FileExistsError(f"Output or evidence already exists: {path}")
-        executable = published_exporter(tool)
+        if mode == "ConversionPreview":
+            from .assets import cue_bundle
+            folder = cue_bundle(Path(preview_bundle).resolve(strict=True)) if preview_bundle else cue_bundle()
+            executable = folder / "CUE4Parse-Conversion.dll"
+            if not executable.is_file():
+                raise FileNotFoundError("Build the preview fork with prepare cue4parse --sources .tools "
+                                        "--output Tmp/PreviewTools and pass --preview-bundle Tmp/PreviewTools/CUE4Parse")
+        else:
+            if preview_bundle is not None:
+                raise ValueError("--preview-bundle requires ConversionPreview")
+            executable = published_exporter(tool)
         game = Game.open(paths, game_root=game_root)
         mapping = resolve(game)
         if mapping["engineVersion"] != ENGINE:
@@ -75,6 +86,9 @@ class Export:
         write(request, dict(**selection, output=str(output), materialMode=self.mode,
                             fingerprintPath=str(self.evidence / "fingerprint.json"),
                             mappingPath=self.mapping["mappingsPath"], mappingManifestPath=self.mapping["manifestPath"]))
+        if self.mode == "ConversionPreview":
+            from .conversion_preview import export_preview
+            return export_preview(self, **selection)
         return self.invoke(folder / "export", request)
 
     def glb(self, output, **selection):
@@ -101,7 +115,7 @@ def _project_container(project, packages, engine, game, evidence):
 
 
 def export_model(asset, output, material_mode, *, geometry_mode="Ordinary", project=None,
-                 additional_package=(), mod_container=None, engine=None, game_root=None):
+                 additional_package=(), mod_container=None, engine=None, game_root=None, preview_bundle=None):
     """Export an exact stock, container or maintained project model."""
     exact_package(asset)
     if (project and mod_container) or (not project and additional_package):
@@ -109,7 +123,7 @@ def export_model(asset, output, material_mode, *, geometry_mode="Ordinary", proj
     if geometry_mode not in ("Ordinary", "Nanite") or Path(output).suffix.lower() != ".glb":
         raise ValueError("Expected Ordinary or Nanite geometry and a .glb output")
     paths = ToolPaths.load()
-    job = Export.start("model", output, material_mode, paths, game_root)
+    job = Export.start("model", output, material_mode, paths, game_root, preview_bundle=preview_bundle)
     if project:
         mod_container = _project_container(project, [asset, *additional_package],
                                            paths.require("engine_root", override=engine), job.game, job.evidence)

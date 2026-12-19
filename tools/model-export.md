@@ -50,6 +50,8 @@ Choose `--material-mode` explicitly:
 - `PbrApproximation` transfers supported active glTF PBR bindings.
 - `BakeReconstructed` applies supported cooked-parameter recipes and records
   unresolved layers and source identities. It is not Unreal shader baking.
+- `ConversionPreview` builds a [Python preview](#python-preview) with the fork's
+  SharpGLTF builder. The exact geometry contract below applies to the first two modes.
 
 `--geometry-mode Ordinary` is the default. Use `--geometry-mode Nanite` only when
 the untrimmed Nanite representation matters. That mode is limited to direct
@@ -60,6 +62,36 @@ The output must be a fresh `.glb` below `Tmp/`, or below ignored `artifacts/`
 only when a continuing consumer justifies retention. Its sibling evidence
 directory contains the fingerprint, request, report, omissions, tool manifest,
 and detailed log. Consume the compact result and omission summary first.
+
+## Python preview
+
+Use the local fork containing `GltfStaticMeshBuilder` and the viewer's Python
+image dependencies. The current remote reader pin predates this API. Prepare
+a private bundle once, choosing a fresh directory. Omit the viewer preparation
+if it is already installed.
+
+```powershell
+python -B -m tools.voyage_tools.prepare viewer
+python -B -m tools.voyage_tools.prepare cue4parse --sources .tools --output Tmp/PreviewTools
+python -B tools/export_voyage_model_glb.py --material-mode ConversionPreview `
+  --preview-bundle Tmp/PreviewTools/CUE4Parse `
+  --asset /Game/Blueprints/Modules/Utility/BP_Module_Fabricator `
+  --output Tmp/Fabricator.glb
+```
+
+Use `preview_bundle=Path(...)` with the Python API. Omit this option when
+the installed reader already contains the conversion assembly. Use a fresh
+process when changing .NET bundles. The GLB and adjacent `.glb.evidence/preview.json`
+record the result and component, material and omission details. Check the
+per-material records for unresolved bindings.
+
+The preview uses the first requested LOD of rigid static meshes. SharpGLTF
+can merge vertices and remove degenerate triangles. Missing Nanite tangents
+are omitted. Use the other modes for topology work or inferred atlas transforms.
+The preview applies enabled RGB ColorMask tints in linear space and uses
+the Recycler guide's Tint with an illustrative emissive strength of 9.
+This represents the lit state only. It does not evaluate runtime lighting,
+widgets, instanced or spline meshes, or arbitrary Unreal material graphs.
 
 ## Representation boundary
 

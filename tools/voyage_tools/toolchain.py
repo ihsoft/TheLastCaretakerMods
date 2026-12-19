@@ -239,6 +239,13 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
     ET.SubElement(ET.SubElement(project, "PropertyGroup"), "TargetFramework").text = "net10.0"
     references = ET.SubElement(project, "ItemGroup")
     ET.SubElement(references, "ProjectReference", Include=str(source / "CUE4Parse/CUE4Parse.csproj"))
+    conversion = source / "CUE4Parse-Conversion"
+    # Older reader pins predate the public rigid scene builder.
+    preview = (conversion / "Writers/Gltf/GltfStaticMeshBuilder.cs").is_file()
+    if preview:
+        ET.SubElement(references, "ProjectReference", Include=str(conversion / "CUE4Parse-Conversion.csproj"))
+        ET.SubElement(references, "PackageReference", Include="SkiaSharp.NativeAssets.Linux.NoDependencies",
+                      Version="2.88.9")
     ET.SubElement(references, "PackageReference", Include="Microsoft.Bcl.Memory", Version=BCL_MEMORY)
     # The host's default compile glob must not include the dependency sources.
     host = work / "host/Cue4ParsePublishHost.csproj"
@@ -258,6 +265,10 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
              output / "CUE4Parse-Natives.dll", timeout=30)
     folder = stage / "CUE4Parse"
     folder.mkdir()
+    if preview:
+        # pythonnet loads the flat bundle without a .deps.json runtime resolver.
+        rid, library = ("win-x64", "libSkiaSharp.dll") if sys.platform == "win32" else ("linux-x64", "libSkiaSharp.so")
+        shutil.copy2(output / "runtimes" / rid / "native" / library, folder / library)
     for path in output.iterdir():
         if path.is_file() and not path.name.startswith(host.stem + "."):
             shutil.copy2(path, folder / path.name)

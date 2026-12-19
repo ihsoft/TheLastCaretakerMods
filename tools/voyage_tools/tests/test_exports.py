@@ -1,14 +1,30 @@
 """Exercise path ownership and lossy format boundaries without Blender or a game."""
 from pathlib import Path
+import sys
 from tempfile import TemporaryDirectory
 import unittest
 from unittest.mock import patch
 
 from .. import export_materials, export_model, exporters
 from ..paths import REPO, ToolPaths
+from ..native import BIN
+from ..preview_materials import masked_color
+from ..viewer_assets import BUNDLE
 
 
 class ExportTests(unittest.TestCase):
+    @unittest.skipUnless((BIN / BUNDLE / "python").is_dir(), "requires prepared viewer packages")
+    def test_preview_tints_in_linear_space_preserving_alpha_and_disabled_channels(self):
+        with patch.object(sys, "path", [str(BIN / BUNDLE / "python"), *sys.path]):
+            from PIL import Image
+
+            base = Image.new("RGBA", (1, 129), (255, 255, 255, 17))
+            mask = Image.new("RGB", base.size, (0, 0, 255))
+            mask.putpixel((0, 128), (255, 255, 0))
+            out = masked_color(base, mask, [(0, (.5, 1, 1)), (1, (.5, .5, 1))])
+            self.assertEqual(out[0, 0].tolist(), [255, 255, 255, 17])
+            self.assertEqual(out[128, 0].tolist(), [137, 188, 255, 17])
+
     def setUp(self):
         base = REPO / "Tmp/VoyageTools"
         base.mkdir(parents=True, exist_ok=True)
