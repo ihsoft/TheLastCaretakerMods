@@ -205,29 +205,12 @@ a private pair with `python -B tools/build_jmap.py --output-root Tmp/mappings/<n
 Add `--allow-dirty` only for development builds. Publication requires clean
 tracked fork sources and installs the pair together.
 
-When the standalone path itself is under investigation,
-`tools/VoyageMappingsDumper` is an exceptional UE4SS fallback. Install it as a
-temporary mod at
-`<GameRoot>/Voyage/Binaries/Win64/ue4ss/Mods/VoyageMappingsDumper`, enable
-`VoyageMappingsDumper : 1` in `ue4ss/Mods/mods.txt`, start the game, and
-inspect the UE4SS log for `Mappings.usmap`. Keep the candidate and diagnostic
-log below `Tmp/mappings/`, then disable the temporary mod. Use the dump only for comparison. It does not include the
-[primary asset profile](mappings.md#primary-asset-profile).
-
-## Shared generator helpers
-
-`UnrealEditorGeneratorCommon` contains header-only editor helpers, never
-runtime payload. Keep only engine-level reflected identities and semantic graph
-helpers there. Game paths, reconstructed Voyage contracts, and mod tuning stay
-with their owning mod. Extend an existing semantic group before adding another;
-consuming generators address semantic roles rather than raw reflected pins such
-as `A`, `B`, or `bPickA`.
+## C++ generator conventions
 
 In C++ generator code, replace every repeated `TEXT("...")` literal with a
 named constant. Also name a single-use literal when it represents a logical
 contract, tuning value, asset identity, or naturally belongs to an existing
-constant group. Keep reusable engine-level names in shared headers under
-`tools/` and game- or mod-specific values with their owner. Keep diagnostic and
+constant group. Keep constants with the tool or mod that owns them. Keep diagnostic and
 assertion format strings inline even when repeated; they are messages, not
 shared identities or contracts. Helpers may store raw reflected pin names
 internally, but call sites use semantic roles such as left/right operands or

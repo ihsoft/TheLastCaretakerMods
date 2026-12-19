@@ -54,7 +54,7 @@ and repository helpers. A small operation can stay in one file.
   settings, requirements, installation or removal change. Update affected
   files alongside the mod. This does not authorize a remote edit.
 - When changing C++ editor tooling, follow the
-  [shared helper conventions](../tools/toolchain-maintenance.md#shared-generator-helpers)
+  [C++ generator conventions](../tools/toolchain-maintenance.md#c-generator-conventions)
   for named constants and semantic reflected-pin roles.
 - Keep toolchain-specific ignore rules in the owning mod. The repository root
   should contain only genuinely repository-wide ignore patterns.

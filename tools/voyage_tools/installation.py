@@ -11,7 +11,7 @@ from uuid import uuid4
 from tools.file_lock import try_lock
 from tools.processes import game_processes
 
-from .archive import ArchiveLayoutMismatch, Layout
+from .archive import Layout
 from .build import _check_path, _unlinked
 from .game import Game
 from .native import read, write
@@ -75,14 +75,6 @@ class ValidatedRelease:
     @classmethod
     def from_manifest(cls, options: InstallOptions):
         return cls(Layout.from_manifest(options.release_manifest), options)
-
-    @classmethod
-    def for_patch(cls, name: str, options: InstallOptions):
-        """The shared patch command accepts both flat patch ZIP formats."""
-        try:
-            return cls(Layout(name), options)
-        except ArchiveLayoutMismatch:
-            return cls(Layout(name, settings=True), options)
 
     def __init__(self, layout: Layout, options: InstallOptions):
         self._layout = layout

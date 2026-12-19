@@ -31,29 +31,14 @@ def print_result(result):
     print(json.dumps(result) if isinstance(result, dict) else result)
 
 
-def _install_parser(description):
-    parser = argparse.ArgumentParser(description=description)
+def parse_install_args():
+    parser = argparse.ArgumentParser(description="Install a Voyage candidate from its release manifest")
     parser.add_argument("--release-manifest", type=Path, required=True)
     parser.add_argument("--game-root", type=Path)
     parser.add_argument("--allow-dirty-source", action="store_true")
     parser.add_argument("--validate-only", action="store_true")
-    return parser
-
-
-def _install_options(args):
-    return InstallOptions(args.release_manifest, args.game_root, args.allow_dirty_source)
-
-
-def parse_install_args():
-    args = _install_parser("Install a Voyage candidate from its release manifest").parse_args()
-    return _install_options(args), args.validate_only
-
-
-def parse_patch_args():
-    parser = _install_parser("Install a validated Voyage patch")
-    parser.add_argument("--expected-mod", required=True)
     args = parser.parse_args()
-    return args.expected_mod, _install_options(args), args.validate_only
+    return InstallOptions(args.release_manifest, args.game_root, args.allow_dirty_source), args.validate_only
 
 
 @contextmanager

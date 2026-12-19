@@ -312,7 +312,7 @@ class InstallationTests(unittest.TestCase):
         self.assertEqual(desc.read_bytes(), (run.output / descriptor).read_bytes())
         self.assertEqual(ini.read_bytes(), b"Example.ini")
 
-    def test_shared_patch_installer_recognizes_ini_from_the_archive(self):
+    def test_manifest_installer_recognizes_patch_with_ini(self):
         layout = Layout("Example", settings=True)
         root = self.manifest.parent.parent / "patch-candidate"
         run = BuildRun(root / "Example", "V2", root)
@@ -320,7 +320,7 @@ class InstallationTests(unittest.TestCase):
         for name in layout.files:
             (run.output / name).write_bytes(name.encode())
         publish_candidate(run, layout, [REPO / "tools/voyage_tools"], "42", True)
-        release = installation.ValidatedRelease.for_patch(
-            "Example", InstallOptions(run.output / "release-manifest.json", self.game, True))
+        release = ValidatedRelease.from_manifest(
+            InstallOptions(run.output / "release-manifest.json", self.game, True))
         release.install()
         self.assertEqual((self.target.parent / "Example.ini").read_bytes(), b"Example.ini")
