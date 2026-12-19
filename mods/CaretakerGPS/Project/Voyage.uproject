@@ -1,0 +1,11 @@
+{
+  "FileVersion": 3,
+  "EngineAssociation": "5.8",
+  "Description": "CaretakerGPS navigation HUD",
+  "Plugins": [
+    {
+      "Name": "CaretakerGPSSupport",
+      "Enabled": true
+    }
+  ]
+}

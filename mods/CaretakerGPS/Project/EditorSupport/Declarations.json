@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "members": [
+    "VoyageCharacterBatteryWidget.ChargeProgressBar",
+    "VoyageGameStateWidget.BatteryWidget",
+    "VoyageHUD.GameStateTopWidgets",
+    "VoyageLocatorProperties.Address",
+    "VoyageLocatorProperties.DisplayName",
+    "VoyageLocatorProperties.Group",
+    "VoyageLocatorProperties.Name",
+    "VoyageLocatorSubsystem.GetLocatorComponent",
+    "VoyageLocatorSubsystem.GetLocatorProgress",
+    "VoyageLocatorSubsystem.GetLocatorProperties",
+    "VoyageLocatorSubsystem.GetLocatorWorldLocation",
+    "VoyageLocatorSubsystem.GetRegisteredVirtualLocators",
+    "VoyageLocatorSubsystem.OnLocatorRegister",
+    "VoyageLocatorSubsystem.OnLocatorUnregister",
+    "VoyageLocatorSubsystem.OnLocatorUpdated",
+    "VoyageLocatorSubsystem.OnVirtualLocatorRegister",
+    "VoyageLocatorSubsystem.OnVirtualLocatorUnregister",
+    "VoyageLocatorSubsystem.OnVirtualLocatorUpdated",
+    "VoyageLocatorSubsystem.TestLocatorFlag",
+    "VoyageMiscBlueprintFunctionLibrary.GetCharacterOrDriver",
+    "VoyageSeabedGeneratorConfig.SeaLevelZ",
+    "VoyageSeabedSettings.Generator"
+  ]
+}
