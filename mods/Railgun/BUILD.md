@@ -12,23 +12,20 @@ owns installation, game acceptance and candidate selection.
 | --- | --- |
 | `Project/Content/` | Authored assets and required editor reference stubs. |
 | `Project/Config/` | Required renderer, collision, packaging and project settings. |
-| `Project/EditorSupport/` | Native game API mirrors and editor test support. |
-| `Project/Tests/Native/` | Saved Blueprint settings-loader integration test. |
+| `Project/EditorSupport/` | Local declaration selection and generated Voyage module. |
 | `Assets/` | Model review/editing copy and distributed INI template. |
 | `Settings/` | Runtime settings schema and bindings. |
 | `Build/` | Content plugin descriptor. |
 | `Nexus/` | [Page texts, publication settings and Slideshow images](../../docs/nexus-publication-knowledge.md#mod-owned-page-files). |
 
 [EditorSupport.json](Project/EditorSupport.json) declares the native
-`RailgunSupport` plugin. Its `Voyage` module preserves `/Script/Voyage` identities;
-`RailgunEditor` exposes the saved settings-loader test to Unreal Python. Public BPT
-preparation supplies this support and `BlueprintTextWorkspace`, using the shared
-[native support provider](../../tools/unreal-editor-support.md) for build/reuse
-and loading checks. Neither plugin's DLLs belong in the game payload.
+`RailgunSupport` plugin. Its `Voyage` module preserves `/Script/Voyage` identities.
+Public BPT preparation supplies this support and `BlueprintTextWorkspace`
+through the shared [native support provider](../../tools/unreal-editor-support.md).
+Keep editor binaries out of the game payload.
 
 Use the [working copy example](#interactive-and-bpt-authoring) for editing.
-Build and test commands create their own copies. Inspect the reported work
-directory if an operation fails.
+The producer creates its own copy. Inspect the reported work directory if an operation fails.
 
 ### Model authoring and preview
 
@@ -83,11 +80,11 @@ resources below `Tmp/Railgun/` for visual/audio review.
 
 ### Game-derived editor inputs
 
-The `Voyage` mirror headers retain their source Steam build and reconstruction
-method: reviewed UE 5.8 mappings, native metadata and the named stock consumers.
-These are partial hand-reconstructed editor definitions, not a native game SDK.
-The current accepted build is recorded in [game-build.json](game-build.json);
-it does not replace the individual headers' source provenance.
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated Voyage declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+Keep the selected default components, root identities and stored fields with
+the authored assets. After a game update compare changed class defaults
+and the cooked overrides before accepting [the game pin](game-build.json).
 
 Saved stock-reference packages in `Project/Content/` are reconstructed editor
 placeholders for package/class identities, input actions and localization.
@@ -118,18 +115,10 @@ a separate shader library. The build validates the INI against its schema,
 the cooked inventory, registry package set and archive layout. Model or
 material edits still require [visual review](#model-authoring-and-preview).
 
-When changing settings bindings, schema bounds, fallbacks or reload behavior,
-run the saved Blueprint loader in a separate working copy.
-
-```text
-python -B -m tools.voyage_tools.editor_tests mods/Railgun/Project/Voyage.uproject
-```
-
-[ValidateEditor.py](Project/Tests/ValidateEditor.py) invokes the
-[native test](Project/Tests/Native/RailgunSettingsTest.cpp). The returned
-`reportPath` points to `editor-validation.json`. It covers schema-derived
-bindings, inclusive bounds, fallback values and reload/reset behavior.
-Check the in-game lifecycle separately.
+When changing the loader, check an explicit override, a boundary value and
+the fallback for a missing key in game. Re-enter the station after editing
+the INI and check that the new setting affects its consumer. Schema validation
+alone cannot verify live reload.
 
 ## Install an existing candidate
 
@@ -148,8 +137,8 @@ The PAK carries the [catalogue](ARCHITECTURE.md#primary-assets-and-research).
 ## Changing settings
 
 Edit [the schema](Settings/Railgun.settings.json) and [the distributed INI](Assets/Railgun.ini)
-together. Run the producer to validate the file and the editor test to
-validate the saved loader. Installation replaces the complete INI.
+together. Run the producer and follow the [loader checks](#build-and-test).
+Installation replaces the complete INI.
 
 ## Primary DataAsset serialization
 
@@ -157,17 +146,14 @@ Unreal cooks the two items and skill with [tagged properties and no native
 version block](../../docs/voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties).
 The [working copy](#interactive-and-bpt-authoring) supplies the
 [shared primary asset declaration](../../tools/release-build.md#voyage-primary-assets)
-for both the item and skill headers. Keep the extra
-[catalogue tags](Project/EditorSupport/Source/Voyage/VoyageCatalogue.cpp)
-consistent with the project fields. After an identity change, resave the
-asset, check the [three expected primary records](ARCHITECTURE.md#primary-assets-and-research)
+for both items and the skill. After an identity change, resave the asset,
+check the [three expected primary records](ARCHITECTURE.md#primary-assets-and-research)
 in the cooked registry, then check research and both recipes in game.
 
-The gun's authored `properties` map is explicitly empty and has no owned property
-subobjects. The editor `VoyageItem` mirror uses a map sentinel to retain that
-override; its [serializer](Project/EditorSupport/Source/Voyage/VoyageItem.cpp)
-preserves complete map values without shipping the sentinel. General
-format constraints belong to the shared [serialization contract](../../docs/voyage-cooked-asset-toolchain-knowledge.md#package-serialization-is-a-separate-compatibility-contract).
+The gun's authored `Properties` map is empty. Standard serialization may omit
+it. Keep the normal item serializer. For ammunition, check the
+[carrier and drop behavior](ARCHITECTURE.md#primary-assets-and-research)
+after serialization changes.
 
 ## Interactive and BPT authoring
 
@@ -202,8 +188,8 @@ Review the full state and changes there, then accept the saved asset. JSON stays
 with the workspace. Unreal's Details editor is also available; export the current
 saved state when beginning a subsequent BPT editing cycle.
 
-Preserve native class/property identities, serialization defaults and
-`VoyageItem::Serialize` behavior when extending the partial mirrors. Save,
+Preserve native class and property identities and check effective defaults
+when extending the declaration selection. Save,
 review and transfer the intended asset change back, then use the public producer
 and check discovery and the affected behavior in game. The mirrors cover maintained
 fields, not the complete game API or arbitrary owned-object creation.

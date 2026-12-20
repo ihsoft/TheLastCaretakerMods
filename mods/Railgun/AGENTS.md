@@ -19,8 +19,8 @@ not alter GLB geometry unless explicitly requested.
   BPT property editing, temporary previews and catalogue ownership.
 - [Settings parser](ARCHITECTURE.md#settings-parser): the mod-owned shared INI
   component, reload policy and schema bindings.
-- [Candidate producer](build_railgun.py) and [editor checks](BUILD.md#build-and-test):
-  build from the maintained project or exercise the saved settings loader separately.
+- [Candidate producer](build_railgun.py) and [validation](BUILD.md#build-and-test)
+  cover project packaging and checks for changes to the settings loader.
 - [Install an existing candidate](BUILD.md#install-an-existing-candidate):
   shared Python installer, complete INI replacement and dirty-source policy.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.

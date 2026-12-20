@@ -16,7 +16,7 @@ def main():
                      cook_settings=CookSettings(embed_material_shaders=True,
                                                 target_d3d_shaders=True),
                      ini="Assets/Railgun.ini", ini_schema="Railgun.settings.json")
-    # The project supplies the catalogue tags. Ship the material shaders with the meshes.
+    # Ship the material shaders with the meshes.
     cli.print_result(mod.build().summary())
 
 

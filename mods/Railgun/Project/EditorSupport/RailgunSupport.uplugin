@@ -2,11 +2,10 @@
   "FileVersion": 3,
   "Version": 1,
   "VersionName": "1",
-  "FriendlyName": "Railgun editor contracts and checks",
+  "FriendlyName": "Railgun editor contracts",
   "CanContainContent": false,
   "Modules": [
-    { "Name": "Voyage", "Type": "Runtime", "LoadingPhase": "Default" },
-    { "Name": "RailgunEditor", "Type": "Editor", "LoadingPhase": "Default" }
+    { "Name": "Voyage", "Type": "Runtime", "LoadingPhase": "Default" }
   ],
   "Plugins": [
     { "Name": "EnhancedInput", "Enabled": true },

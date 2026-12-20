@@ -52,9 +52,11 @@ character's stock actions for opening the inventory, entering the gun and quick
 reload. The possessed station uses its own contexts.
 
 Two native input-controls components own those contexts. The gameplay controller
-refreshes both on device changes; one stock hint widget renders the complete
-provided-action list. Native input lifetime and camera processing follow [Voyage
-input integration](../../docs/voyage-input-integration-knowledge.md).
+refreshes both on device changes. One stock hint widget renders the complete
+provided-action list. Keep the editor write exception for
+`VoyageDynamicPlayerInputWidget.ContextAsset`. The HUD assigns the prepared
+live character context to the hint widget so the stock renderer can resolve
+the actual control bindings. See [Voyage input integration](../../docs/voyage-input-integration-knowledge.md).
 
 The station holster has one hidden bar slot at index 0. Both the holster slot
 and the station's hand-equipment item use `Primary`. On entry, the operator
@@ -93,15 +95,11 @@ shared library's grammar. The operator contains no local line or number parser.
 `Assets/Railgun.ini` owns distributed values and formatting;
 `Settings/Railgun.settings.json` owns runtime bindings, fallbacks and bounds.
 When adding a setting, update both files, its operator member, shared-parser
-getter and consuming behavior. The loader integration test derives numeric
-cases from the schema; extend its binding map or coverage only when the new
-consumer contract needs it. The
-getter defaults and bounds must agree with the schema. Fixed presentation values
-that are not user options belong with their audio or HUD owner, not in the INI
-or schema. [Build and test](BUILD.md#build-and-test) owns schema checks,
-saved-loader tests and installation; the [shared settings
-recipe](../../docs/runtime-configuration-patterns-knowledge.md) owns file
-grammar and player-value preservation.
+getter and consuming behavior. Keep getter defaults and bounds consistent
+with the schema. Fixed presentation values belong with their audio or HUD
+owner. [Build and test](BUILD.md#build-and-test) covers schema and live
+loader checks. The [shared settings recipe](../../docs/runtime-configuration-patterns-knowledge.md)
+covers grammar and player-value preservation.
 
 ## Runtime contracts
 
@@ -137,6 +135,9 @@ grammar and player-value preservation.
 - Operator control uses a dedicated child of the common Voyage vehicle pawn.
   The station owns possession, exit, camera, input contexts and the seated HUD
   and action hints. The physical weapon remains stationary.
+  `BP_RailgunOperator` stores `ExitComponentTag=HC21OperatorPoint` in its
+  class defaults. Station initialization tags the live root component with
+  the same name. Keep the default and component tag paired.
 - Station entry and exit follow the exact inherited Pawn possession events. Each
   transition schedules one next-tick continuation so Voyage's native possession
   and camera work completes first. Repeated events at the same callsite coalesce
@@ -372,7 +373,7 @@ fully replenish the configured loss.
   `Voyage/Mods/RailgunCatalogue/AssetRegistry.bin`. A loose content plugin
   descriptor enables it. Among all cooked records exactly three have primary
   IDs, the two items and the skill. The [shared editor base](../../tools/release-build.md#voyage-primary-assets)
-  supplies their IDs. The project adds [availability and item tags](Project/EditorSupport/Source/Voyage/VoyageCatalogue.cpp).
+  supplies their IDs. Use the registry produced by the shared content plugin builder.
   The input service's equipment under `/Game/Mods/Railgun/Inputs/` stays
   outside the scanned directories and has no primary ID.
   The game's own registry remains untouched.
