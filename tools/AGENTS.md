@@ -1,3 +1,6 @@
+# Restricted Paths
+- Never read, list, or search inside `tools/keys/`. Let build/runtime tools access those files directly.
+
 # Tools index
 
 For normal tool use, start with [tool index](tool-index.md), choose the task,
