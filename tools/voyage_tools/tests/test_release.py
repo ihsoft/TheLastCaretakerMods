@@ -12,14 +12,37 @@ from ..release import package_release, pack_stage
 
 
 class ReleaseTests(unittest.TestCase):
+    def test_producer_requires_exact_reader_inventory_without_retoc(self):
+        from .. import container
+
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as folder:
+            run = BuildRun(Path(folder) / "Example", "V1", Path(folder))
+            source = run.stage / "Voyage/Content/A.uasset"
+            source.parent.mkdir(parents=True)
+            source.write_bytes(b"header")
+            source.with_suffix(".uexp").write_bytes(b"body")
+
+            def encode(engine, game, stage, output, work, *args):
+                work.mkdir()
+                output.write_bytes(b"toc")
+                output.with_suffix(".ucas").write_bytes(b"data")
+                return dict(chunks=2, bytesRead=7)
+
+            with (patch.object(container, "engine_slot"),
+                  patch.object(container.iostore, "encode", side_effect=encode),
+                  patch.object(container, "inventory", return_value={"Voyage/Content/B.uasset"}),
+                  patch("tools.voyage_tools.retoc._run", side_effect=AssertionError("unexpected retoc")),
+                  self.assertRaisesRegex(ValueError, "1 missing, 1 unexpected")):
+                container.pack(run, object(), ["/Game/A"], engine=Path(folder))
+
     def test_exact_container_expectation_does_not_hide_duplicates(self):
         with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as folder:
             path = Path(folder) / "Mod.utoc"
             path.write_bytes(b"toc")
             path.with_suffix(".ucas").write_bytes(b"data")
             entries = ["Voyage/Content/A.uasset", "Voyage/Content/B.umap"]
-            with (patch("tools.voyage_tools.container.retoc.verify"),
-                  patch("tools.voyage_tools.container.retoc.list_packages", return_value=entries),
+            with (patch("tools.voyage_tools.retoc.verify"),
+                  patch("tools.voyage_tools.retoc.list_packages", return_value=entries),
                   patch("tools.voyage_tools.cli.inspection_output", return_value=path.parent)):
                 self.assertIsNone(verify_container(path)["packageSetMatches"])
                 self.assertTrue(verify_container(path, ["/Game/A", "../../../" + entries[1]])["packageSetMatches"])

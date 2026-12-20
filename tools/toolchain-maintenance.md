@@ -12,8 +12,9 @@ python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
-The first command selects retoc and CUE4Parse. Specify one or more names to
-select tools explicitly. Model and material export use the shared reader and
+The first command selects CUE4Parse. Use `prepare retoc` for stock extraction,
+cooked parent refresh and standalone container diagnostics. Use
+`prepare cue4parse retoc` to prepare both. Model and material export use the shared reader and
 the image libraries from the [viewer](glb-tools.md#interactive-preview).
 `python -m tools.voyage_tools.prepare viewer` installs the
 pinned Three.js modules and their license alongside NumPy and Pillow in
@@ -27,10 +28,9 @@ The result reports `built` or `reused` for each tool.
 - Setup reuses matching pythonnet and psutil versions or installs the
   [pinned dependencies](voyage_tools/requirements-inspection.txt) under
   `.tools/voyage-python/` for the interpreter and platform.
-- [The preparer](voyage_tools/toolchain.py) checks the published retoc
-  executable, header library and CUE4Parse bundle under `.tools/bin/`. It runs
-  retoc's version check, checks the library entry point and reads .NET
-  assembly metadata. Reuse needs the
+- [The preparer](voyage_tools/toolchain.py) checks the selected tools under
+  `.tools/bin/`. For retoc it checks the CLI version and library entry point.
+  For CUE4Parse it reads .NET assembly metadata. Reusing CUE4Parse needs the
   .NET 10 runtime. Valid tools can be reused offline.
 - A rebuild fetches pinned fork revisions into private working directories.
   It leaves development checkouts alone. Optional `cargo_home` and
@@ -60,8 +60,8 @@ python -m tools.voyage_tools.prepare cue4parse --sources .tools --output Tmp/Voy
 - `--sources .tools` selects clean local `retoc` and/or `CUE4Parse` forks.
   The preparer checks the remotes and tracked state and builds private
   checkouts of their commits. Untracked and ignored files stay out.
-  A subsequent default setup restores pinned tools after a local
-  retoc publication or a different CUE4Parse revision.
+  To restore pinned tools after a local publication, run setup again for
+  the same selection without `--sources`.
 - `--output` writes the selected binaries and manifests to a fresh folder
   under `Tmp/`. It leaves the binaries under `.tools/bin/` alone. Python
   package setup remains shared. Private runs validate the staged files

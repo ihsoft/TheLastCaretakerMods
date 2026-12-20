@@ -13,7 +13,7 @@ from .build import BuildRun, _check_tree, _unlinked
 from .game import Game
 from .native import run_tool, write
 from .paths import ToolPaths
-from . import iostore, retoc
+from . import iostore
 
 
 def create_pak(files: Iterable[tuple[Path, str]], output: Path, *, engine: Path | None = None):
@@ -42,39 +42,46 @@ def _mounted(package):
     return path
 
 
-def verify_container(container: Path, expected: Iterable[str] | None = None, *, game: Game | None = None):
-    """Verify a mod IoStore, optionally checking exact membership and a second reader."""
-    from .cli import inspection_output
-
-    work = inspection_output("container")
-    report = _verify(container.absolute(), expected, game, work)
-    report["reportPath"] = str(work / "container-validation.json")
-    write(Path(report["reportPath"]), report)
-    return report
-
-
-def _verify(container, expected, game, work):
+def _check_container(container: Path):
     if container.suffix.lower() != ".utoc":
         raise ValueError(f"Expected a .utoc file: {container}")
     for path in (container, container.with_suffix(".ucas")):
         _unlinked(path)
         if not path.is_file() or not path.stat().st_size:
             raise ValueError(f"Missing or empty container file: {path}")
+
+
+def verify_container(container: Path, expected: Iterable[str] | None = None, *, game: Game | None = None):
+    """Standalone diagnostic without a Cook manifest, staging tree or engine."""
+    from . import retoc
+    from .cli import inspection_output
+
+    work = inspection_output("container")
+    container = container.absolute()
+    _check_container(container)
+    retoc.verify(work / "verify", container)
+    entries = retoc.list_packages(work / "list", container)
+    report = _inventory_report(container, entries, expected, work)
+    if game is not None and inventory(game, container) != set(entries):
+        raise ValueError(f"CUE4Parse and retoc disagree about {container}. See {work}")
+    report["reportPath"] = str(work / "container-validation.json")
+    write(Path(report["reportPath"]), report)
+    return report
+
+
+def _inventory_report(container, entries, expected, work):
+    entries = sorted(entries)
+    if not entries or len(set(map(str.casefold, entries))) != len(entries):
+        raise ValueError(f"Missing or duplicate packages in {container}. See {work}")
     if expected is not None:
         paths = [_mounted(p) for p in expected]
         if not paths or len(set(map(str.casefold, paths))) != len(paths):
             raise ValueError("Expected a nonempty list of unique packages")
-    retoc.verify(work / "verify", container)
-    entries = sorted(retoc.list_packages(work / "list", container))
-    if not entries or len(set(map(str.casefold, entries))) != len(entries):
-        raise ValueError(f"Missing or duplicate packages in {container}. See {work}")
-    if expected is not None and entries != sorted(paths):
-        missing, extra = sorted(set(paths) - set(entries)), sorted(set(entries) - set(paths))
-        report = work / "package-mismatch.json"
-        write(report, dict(missing=missing, unexpected=extra))
-        raise ValueError(f"Package mismatch: {len(missing)} missing, {len(extra)} unexpected. See {report}")
-    if game is not None and inventory(game, container) != set(entries):
-        raise ValueError(f"CUE4Parse and retoc disagree about {container}. See {work}")
+        if entries != sorted(paths):
+            missing, extra = sorted(set(paths) - set(entries)), sorted(set(entries) - set(paths))
+            report = work / "package-mismatch.json"
+            write(report, dict(missing=missing, unexpected=extra))
+            raise ValueError(f"Package mismatch: {len(missing)} missing, {len(extra)} unexpected. See {report}")
     return dict(status="passed", packageCount=len(entries), packageSetMatches=True if expected is not None else None,
                 packages=entries, container=str(container))
 
@@ -101,7 +108,8 @@ def pack(run: BuildRun, game: Game, packages: list[str], *, engine: Path, layout
     with engine_slot(f"Pack {run.mod.name} IoStore"):
         native = iostore.encode(engine, game, run.stage, container, work, packages,
                                 set(additions), metadata, files)
-    report = _verify(container, paths, game, work)
+    _check_container(container)
+    report = _inventory_report(container, inventory(game, container), paths, work)
     report["unrealPak"] = native
     write(run.output / "container-validation.json", report)
     return report, container

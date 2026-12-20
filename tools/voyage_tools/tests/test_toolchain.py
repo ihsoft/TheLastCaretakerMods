@@ -27,6 +27,12 @@ class ToolchainTests(unittest.TestCase):
               patch.object(toolchain, "_can_reuse", return_value=True)):
             self.assertEqual(toolchain._prepare(work, ("viewer",), False), {"viewer": "reused"})
 
+    def test_default_setup_does_not_request_rust_tools(self):
+        with (patch.object(toolchain, "preparation_work", return_value=nullcontext(self.root)),
+              patch.object(toolchain, "_prepare") as prepare):
+            toolchain.prepare_tools()
+            self.assertEqual(prepare.call_args.args[1], ("cue4parse",))
+
     def test_unprepared_build_reports_one_command_before_paths_or_unreal(self):
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "find_spec", return_value=None),
               patch.object(ToolPaths, "load", side_effect=AssertionError("configuration read too soon"))):
@@ -34,7 +40,8 @@ class ToolchainTests(unittest.TestCase):
                 with self.subTest(mod=type(mod).__name__), self.assertRaises(RuntimeError) as failure:
                     mod.build()
                 message = str(failure.exception)
-                for dependency in ("psutil", "pythonnet", "retoc", "CUE4Parse"):
+                self.assertNotIn("retoc", message)
+                for dependency in ("psutil", "pythonnet", "CUE4Parse"):
                     self.assertIn(dependency, message)
                 self.assertEqual(message.splitlines().count("python -m tools.voyage_tools.prepare"), 1)
 

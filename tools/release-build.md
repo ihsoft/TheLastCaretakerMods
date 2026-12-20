@@ -76,19 +76,26 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 ### Prepare a checkout
 
 From the repository root, run the following command once per environment.
-First setup needs pip, Git, Rust with Cargo and a native linker, the .NET 10
-SDK and network access to fetch sources and dependencies. Put the command-line
+First setup needs pip, Git, the .NET 10 SDK and network access to fetch
+sources and dependencies. Put the command-line
 tools on `PATH`. Setup can run before installing Voyage or Unreal.
 
 ```text
 python -m tools.voyage_tools.prepare
 ```
 
-This prepares the Python dependencies, retoc and CUE4Parse. Repeat the command
+This prepares the Python dependencies and CUE4Parse. Repeat the command
 to check or repair them. See
 [toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) for
 selective rebuilds. Producers never download tools. They check the default
 dependencies before joining the Unreal queue.
+
+For stock extraction and standalone `verify-container`, also run
+`python -m tools.voyage_tools.prepare retoc`. Building these optional tools
+requires Rust with Cargo and a native linker. ScopeFix extracts stock assets
+on every build. Project imports and cooked parents need extraction when their
+sources must be created or refreshed, including after a game update.
+Packing and checking a staged project requires no retoc installation.
 
 Create the ignored file `voyage.local.toml` at the repository root. Replace
 the example paths with local directories. Relative paths start at that root.
@@ -114,7 +121,7 @@ Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or either [optional UAsset fork](uasset.md).
-Git, UnrealPak and the retoc CLI run as external tools.
+Git and UnrealPak run as external tools. Stock extraction invokes the retoc CLI.
 Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
@@ -156,8 +163,8 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 [reader.inspect(path)](asset-inspection.md#strict-python-inspection).
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
-Voyage Tools uses UnrealPak for packing and readback, and the retoc CLI
-for extraction and independent verification.
+Voyage Tools uses UnrealPak for packing and readback. The optional retoc CLI
+handles stock extraction and standalone container diagnostics.
 Each CLI call has a timeout and records `result.json`, `stdout.log` and
 `stderr.log` in its working directory.
 
@@ -294,9 +301,9 @@ Keep the relocated `.uasset` and `.uexp` in `Project/Content/` with the
 recipe and Steam build in `Project/StockAssets.json`. A checkout with both
 files and a matching recipe and build needs no extraction. A missing file
 or stale input triggers refresh. The [retoc header library](voyage_tools/package_header.py)
-runs in the Python process during refresh. The standard setup includes it.
-Run `python -B -m tools.voyage_tools.prepare retoc` to upgrade an older
-CLI-only installation. The producer refuses to overwrite an existing asset
+runs in the Python process during refresh. Install it with the CLI using
+`python -B -m tools.voyage_tools.prepare retoc`.
+The producer refuses to overwrite an existing asset
 without a matching ownership record.
 
 Both paths must be under `/Game` and use distinct Blueprint names. The
@@ -803,7 +810,9 @@ with the selected manifest entries and staged files, including BulkData.
 UnrealPak then reads all chunks with `IoStore -ProfileReadSpeed -ReadType=Read -Validate`.
 Warnings, incomplete reads and mismatched byte counts fail the build even on
 exit code zero. See `unrealPak` in `container-validation.json` for the counts.
-The producer also runs retoc verify and list and reopens packages with CUE4Parse.
+The producer also mounts the result with CUE4Parse and compares its package
+paths directly with the selected packages. This comparison excludes stock
+dependency mounts.
 For a standalone diagnostic of a mod container run
 
 ```sh
@@ -811,7 +820,9 @@ python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Exampl
 python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc --expect Tmp/Example/expected.txt
 ```
 
-The command uses retoc without starting the editor or requiring a game.
+The standalone command uses the optional retoc CLI without requiring the
+engine or a game. It verifies chunk integrity and lists packages. It has
+no staged files or Cook manifest against which to check bulk membership.
 Supply an independent list of mounted paths, one per line, for exact comparison.
 Use `Voyage/Content/A.uasset` or `Voyage/Content/Map.umap`. A leading
 `../../../` is optional. `/Game/A` denotes a .uasset. Duplicates fail.

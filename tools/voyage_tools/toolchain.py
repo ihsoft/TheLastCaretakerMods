@@ -42,12 +42,10 @@ def require_build_tools() -> None:
     """Report incomplete setup before allocating a build or waiting for Unreal."""
     use_local_packages()
     missing = [name for name in ("psutil", "pythonnet") if find_spec(name) is None]
-    for name, check in (("retoc", lambda: published_binary("retoc", folder=BIN)),
-                        ("CUE4Parse", lambda: cue_bundle(BIN / "CUE4Parse"))):
-        try:
-            check()
-        except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
-            missing.append(name)
+    try:
+        cue_bundle(BIN / "CUE4Parse")
+    except (FileNotFoundError, ValueError, KeyError, TypeError, AttributeError):
+        missing.append("CUE4Parse")
     if missing:
         raise RuntimeError(
             f"Missing or invalid build dependencies: {', '.join(missing)}.\n"
@@ -392,12 +390,12 @@ def _remove_readonly(function, path, error):
 
 def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False,
                   sources: Path | None = None, output: Path | None = None) -> dict[str, str]:
-    """Publish the selected tools, defaulting to retoc and CUE4Parse.
+    """Publish the selected tools, defaulting to CUE4Parse.
 
     sources selects clean local forks instead of the pinned remote sources.
     output builds a private set under Tmp without replacing shared binaries.
     """
-    requested = tuple(dict.fromkeys(names or ("retoc", "cue4parse")))
+    requested = tuple(dict.fromkeys(names or ("cue4parse",)))
     if acl and "cue4parse" not in requested:
         raise ValueError("The ACL backend requires cue4parse in the requested tools")
     if set(requested) - _TARGETS.keys():

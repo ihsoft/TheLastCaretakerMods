@@ -94,7 +94,8 @@ failure handling.
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `python -B -m tools.voyage_tools pak` | [Additional-file PAK](pak-files.md) |
-| Prepare Python dependencies, retoc and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
+| Prepare Python dependencies and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
+| Prepare stock extraction and standalone container checks | `python -m tools.voyage_tools.prepare retoc` | [Toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) |
 | Prepare model and material export or test a local toolchain fork | `python -m tools.voyage_tools.prepare cue4parse viewer`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |
