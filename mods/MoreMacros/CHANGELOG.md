@@ -2,6 +2,8 @@
 
 ## Next
 
+- Internal improvements and optimizations.
+
 ## V3
 
 - Support for Update 8.0 (v0.12.0.656598)

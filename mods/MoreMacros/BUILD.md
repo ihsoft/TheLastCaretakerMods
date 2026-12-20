@@ -39,7 +39,8 @@ back without restarting. Check the keyboard and number pad mappings.
 Bind Fill Tasks, track a repair and a multi-unit recipe sharing a material,
 and put part of the total in the backpack. Verify the combined shortfall.
 Before opening Tasks, check the HUD counts for both a fully supplied
-component and a partially supplied one. Compare them with the Tasks screen.
+component and a partially supplied one. Move an item manually and check the
+counts again before opening Tasks. Compare them with the Tasks screen.
 Press again to check that no excess transfers. Check a direct item,
 an empty task list and a container with nearby access disabled. Rebind the
 action and check that the hint, old slot and new slot follow the assignment.
@@ -56,16 +57,17 @@ on the tree.
 ## Editor declarations
 
 Create editor and BPT copies through `PatchMod.copy_project()` with the
-[producer's project and plugin](build_more_macros.py). The [Voyage module](Project/EditorSupport/Source/Voyage/TaskContracts.h)
+[producer's project and plugin](build_more_macros.py). The [generated Voyage module](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
 uses the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
 Keep the [definition and class names paired](ARCHITECTURE.md#extension-contract).
 The class supplies the default `Macro` type. The producer needs no per-action
 ID table. See [input and account declarations](ARCHITECTURE.md#input-and-account-declarations)
 for stock identities and the editor-only account mirror.
 
-Most game-specific editor declarations come from Steam build 27024100,
-Unreal Engine 5.8. The reviewed mapping and native registration tables provide
-the repair task layout, inventory types and inventory operation signatures.
+Update the [local selection](Project/EditorSupport/Declarations.json) with
+[declare](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+Reviewed mappings and native registrations supply the task and inventory
+types and signatures.
 BP_Base_Character supplies the personal VoyageFabricatorComponent. The
 native Gather raw materials handler supplies the inventory exclusions.
 The macro catalogue supplies the Inventory action. The eight editor input
@@ -74,8 +76,8 @@ controller use the [stock HUD card contract](../../docs/voyage-hud-messages-know
 The stock HUD and Playing widget supply the `GameStateTopWidgets` and
 `TaskListWidget` references. Native registration tables identify
 `UVoyageTaskListWidget::PlayerInventoryChanged()` as a private reflected
-callback with no arguments or return value. Only the editor declaration
-in `HudMessageContracts.h` marks it Blueprint-callable.
+callback with no arguments or return value. Preserve the editor-only
+[callback exception for Fill Tasks](ARCHITECTURE.md#fill-tasks).
 
 The `BP_FarmingSeed` and `FarmingSeedFruitSocket` editor stubs are independent
 copies of PearFix's reconstruction from inspected stock identities on Steam

@@ -61,11 +61,12 @@ The eight input assets mirror the stock Boolean actions and their
 and the `Macros` category in `ST_KeybindsCategories`. Check the stock assets,
 their consumers and the cooked overrides when the game changes.
 
-[AccountContracts.h](Project/EditorSupport/Source/Voyage/AccountContracts.h)
+The [generated account mirror](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
 declares the subset needed for Blueprint field reads. The reviewed mappings
 supply `Save`, `Macros`, `InputSlot` and `MacroItem`. Native slot lookup and
-in-game dispatch establish the live account path. The partial editor struct
-is unsuitable for constructing or serializing a complete macro.
+in-game dispatch establish the live account path. Keep the generated layout
+checks for `FVoyageMacro` when reading array elements. The host only reads
+the account and leaves save ownership with the game.
 
 ## Fill Tasks
 
@@ -90,13 +91,17 @@ matching slot indices for traversal and rechecks membership and the current
 shortfall as transfers mutate the inventories. The HUD reports units moved
 and units still missing across all materials.
 
-After each collection pass, even if nothing moved, `RefreshTaskTracker`
-gets the player controller's `VoyageHUD` and follows
-`GameStateTopWidgets["Playing"].TaskListWidget`. It calls
-`PlayerInventoryChanged()` once on that live list to refresh the visible
-task rows. The full Tasks screen owns a separate list. If the HUD, Playing
-entry or task list is unavailable, execution continues to `ShowResult`.
-The direct refresh was verified in Voyage on Steam build `27024100`.
+Before collecting, `BindTaskTracker` follows the local controller's
+`VoyageHUD.GameStateTopWidgets["Playing"].TaskListWidget`. It binds the
+live list's `PlayerInventoryChanged` handler to the destination backpack's
+`OnInventoryChanged` event on every invocation. The multicast binding is
+unique per receiver and handler. This also covers subsequent manual transfers.
+The full Tasks screen owns a separate list.
+
+Keep the private callback in the [editor selection](Project/EditorSupport/Declarations.json)
+so the graph can bind the stock handler. Collection proceeds if the HUD is
+unavailable. Binding by itself cannot refresh stale counts when no inventory
+change occurs.
 
 ## Harvest Pears
 
