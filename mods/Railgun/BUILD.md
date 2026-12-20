@@ -94,6 +94,13 @@ remain authored project content. On a game update, use the candidate workflow
 below to revalidate these dependencies; a failed reference or serialization
 check requires correcting the affected input before release.
 
+The HUD uses empty UE 5.8 `FontFactory` assets marked as stubs for
+`ShareTechMono-Regular_Font`, `DSEG7Classic-Bold_Font` and `NotoSans-Regular_Font`.
+Their package paths and `Font` class match the stock assets checked with AssetNav
+on Steam build 27464364. Recheck these identities and the default typefaces
+after game updates. For [local HUD previews](../../tools/blueprint-text.md#local-hud-fonts),
+keep font files and generated HTML under `Tmp/`.
+
 ## Build and test
 
 Configure `game_root` and `engine_root` using the [Python build guide](../../tools/release-build.md#python-builds).

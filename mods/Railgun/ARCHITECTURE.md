@@ -281,14 +281,14 @@ not a second serialization test on every produced package.
 - The HUD resolves its exact owning station once from the owning player pawn in
   widget construction. It first identity-safely unregisters any prior station,
   stores reciprocal transient widget/station references, then takes initial
-  charge, ammunition, style and view-mode snapshots. Missing or wrong ownership
+  charge, ammunition and view-mode snapshots. Missing or wrong ownership
   stops that binding path without retry, timer or actor discovery. Widget
   destruction clears the station reference only when it still points to that
   exact widget; station teardown also clears its HUD reference.
 - Charge refresh follows the station's existing energy event path. The module's
   event-maintained ammunition synchronization notifies the station only after
-  its cached count changes. Completed settings reads and zoom changes refresh
-  style and mode directly. Notifications that precede widget construction are
+  its cached count changes. Zoom changes switch the visible HUD elements.
+  Notifications that precede widget construction are
   covered by the construction snapshot. Target name/range retain their per-frame
   optical trace. The hit component resolves through Voyage's shared destructible
   provider and `VoyageItemInterface.GetItemName`; the localized `FText` is
@@ -302,9 +302,11 @@ not a second serialization test on every produced package.
   supply getters; the charging icon blinks through an authored looping UMG
   animation. Its animation identity/timing follows the [cooked UMG
   contract](../../docs/vehicle-and-hud-modding-patterns-knowledge.md#cooked-widget-animations).
-  Fixed layout, fonts, colors and opacity are authored in the saved HUD and its
-  `RefreshRailgunHudStyle` graph. The station retains the required font-object
-  references. These style values are not runtime configuration options.
+- The HUD WidgetTree owns the fixed layout, font references and base opacity.
+  Center-aligned, auto-sized Canvas slots place `OpticalTargetRange` at the
+  small brackets (705/1049 of the mask height) and `DetectedSharkName` below
+  them (330 units below center at 1080 high). Both follow the viewport height.
+  The mask supplies its own aiming dot. Only wide view shows `RailgunWideCenter`.
 - The model-authored charge-indicator render mesh keeps its project transform,
   ancestry, dimensions and UVs. The shell disables collision, overlap and shadow
   and tags it for runtime binding. Each station caches its mesh component,
