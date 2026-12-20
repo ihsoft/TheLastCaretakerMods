@@ -18,7 +18,10 @@ stock Blueprint stubs. Only the actor ships. The editor plugin retains the
 `ElectrifiedBoatGenerator` module name because the saved graph references
 its [weak array node](Project/EditorSupport/Source/ElectrifiedBoatGenerator/WeakActorArrayGetNode.h).
 The module is `UncookedOnly`. It compiles the existing graph without regenerating it.
-The Voyage mirror declares `OwnedActors` as a weak array.
+The generated Voyage mirror exposes `OwnedActors` as a read-only weak array.
+Keep the custom node. A saved standard array-get node can compile with a
+strong object temporary for a weak element. Check for `EX_ArrayGetByRef`
+in the cooked helper after compiler changes.
 
 After changing this contract, exercise the compiled helper with a null entry
 between two live actors.

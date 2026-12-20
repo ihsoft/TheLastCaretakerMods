@@ -1,8 +1,9 @@
 # Game-derived contract registry
 
 The [maintained project](Project/Voyage.uproject) owns the DML actor.
-The stock Blueprint stubs and native mirrors provide only the identities
-required for editor compilation. Keep inspection output outside the project.
+The [native selection](Project/EditorSupport/Declarations.json) supplies
+[generated editor declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+Keep inspection output outside the project.
 
 The accepted Steam build is in [game-build.json](game-build.json). The
 [producer](build_electrified_boat.py) reports a mismatch and uses the installed
@@ -31,9 +32,9 @@ game. Recheck changed contracts before accepting a new pin.
 ## Boat ownership and external registration
 
 - `VoyageLevelInstanceComponent.OwnedActors` is a weak Actor array. The editor
-  mirror preserves that layout. A generated Blueprint helper reads each element
-  through `EX_ArrayGetByRef`; a weak/null/weak `ProcessEvent` canary runs before
-  the asset is saved.
+  mirror preserves that layout. The saved helper reads each element
+  through `EX_ArrayGetByRef`. The [editor check](ARCHITECTURE.md#editor-support)
+  exercises a null slot between two live actors.
 - The stock electricity external-port actor resolves its parent through
   `GetParentModule(AActor*& Actor)`. Native static
   `VoyageMiscBlueprintFunctionLibrary.GetModuleFromActor(AActor*)` returns the
@@ -45,9 +46,9 @@ game. Recheck changed contracts before accepting a new pin.
 - Stock wall post-load calls
   `SetSocketID(Conv_StringToName(GetObjectName(Self)))`. ElectrifiedBoat follows
   that path and does not add a cross-socket collision policy.
-- The complete live `FModuleSocketIOData Port` and five reflected registration
-  booleans are copied from the selected stock reference. Socket ID, transform,
-  cable references, and visual mesh are not copied.
+- Copy the live `FModuleSocketIOData Port` and three virtual-group flags
+  following the [external socket contract](../../docs/boat-resource-socket-architecture-knowledge.md#external-socket-registration).
+  Recheck transfer after reconnecting and restoring a connected wall socket.
 - The mod records each successful external registration and removes it at
   actor EndPlay only when the current owner is still the recorded module.
 

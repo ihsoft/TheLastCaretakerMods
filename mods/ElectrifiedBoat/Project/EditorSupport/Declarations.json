@@ -1,0 +1,25 @@
+{
+  "schema": 1,
+  "members": [
+    "ModuleSocketComponent.ModuleOwner",
+    "ModuleSocketComponent.Port",
+    "ModuleSocketComponent.SetSocketID",
+    "ModuleSocketComponent.bIsVirtual",
+    "ModuleSocketComponent.bIsVirtualGrouped",
+    "ModuleSocketComponent.bIsVirtualShareToGroup",
+    "ModuleSocketIOData",
+    "VoyageBoatPawn",
+    "VoyageLevelInstanceComponent.OwnedActors",
+    "VoyageMiscBlueprintFunctionLibrary.GetModuleFromActor",
+    "VoyageMiscBlueprintFunctionLibrary.GetRootPrimitiveComponent",
+    "VoyageModuleActor.ModuleComponent",
+    "VoyageModuleComponent.AddExternalSocket",
+    "VoyageModuleComponent.GetSecondaryGroupId",
+    "VoyageModuleComponent.RemoveExternalSocket",
+    "VoyageModuleComponent.RemoveSecondaryGroup",
+    "VoyageModuleComponent.Sockets",
+    "VoyageModuleSocketViewComponent",
+    "VoyagePersistentSubsystem.OnActorAttached",
+    "VoyageVirtualActorSocket.VoyageModuleSocketView"
+  ]
+}

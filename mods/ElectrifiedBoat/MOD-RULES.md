@@ -27,8 +27,8 @@ game identities.
   [weak-array access](../../docs/voyage-cooked-asset-toolchain-knowledge.md#reflected-weak-object-arrays).
 - Boat power sharing uses `AddExternalSocket`, not secondary-group membership.
   Preserve the existing view and cable references, copy the complete live
-  `Port` and five stock registration flags, and initialize the ID from the wall
-  actor's own name. Do not copy the reference ID or add a collision scan.
+  `Port` and three virtual-group flags, and initialize the ID from the wall
+  actor's own name. Preserve automatic initialization and module requirements.
   The exact flags and native behavior are in
   [external registration](../../docs/boat-resource-socket-architecture-knowledge.md#external-socket-registration).
 - `PairedModule` is saved by the game: clear both ends of an old pair and their
