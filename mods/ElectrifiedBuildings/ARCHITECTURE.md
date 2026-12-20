@@ -45,21 +45,21 @@ no-incoming-flow timeout does not discard stored energy. The game continues to
 charge the reserve and consume it for connected loads. Other resource entries
 are untouched.
 
-With `BidirectionalSockets=false`, stock inlet sockets are untouched and added
-sockets receive `ST_Output` policy and default direction before finishing spawn.
-With `true`, added sockets remain bidirectional and the inlet's electrical
-sockets allow Input, Output and Equalize: `Port.Type`
-and `Port.DefaultDirection` become `ST_Any`, automatic initialization is disabled,
-and the current direction is initialized through `SetSocketDirectionType`.
-`BroadcastConnectionsChanged` notifies the native network. Configuration is
-recorded once per inlet/socket; later discovery does not reset a player's mode.
+With `BidirectionalSockets=false`, the stock inlet stays untouched and added
+sockets receive `ST_Output` policy before finishing spawn. With `true`, added
+sockets keep `ST_Any`. The manager sets the inlet's electrical port policy
+to `ST_Any`, requests the initial direction through `SetSocketDirectionType`
+and notifies the network through `BroadcastConnectionsChanged`.
+Configure each socket once so later discovery preserves the player's choice.
+Keep the inlet's automatic initialization and default direction intact.
+A mode change alone does not establish transfer beyond the inlet reserve.
 Before finishing spawn, `AttachOutlet` converts a positive `AddedSocketBandwidthKW`
 to watts and sets both `Port.Bandwidth.Input` and `Port.Bandwidth.Output` on the
 added socket. Zero keeps its authored unlimited values (`-1/-1`). Cable bandwidth,
 peer policies and available energy still constrain transfer.
 
-Original capacity and socket settings are recorded for conditional EndPlay
-restoration on valid objects whose settings still match the mod's values.
+EndPlay conditionally restores the original capacity and inlet port type on
+valid objects whose settings still match the mod's values.
 Electricity membership is restored only on inlets where the mod removed it.
 These ownership records are session state, not a separate energy or cable save
 system. The game owns stored resource amounts and their consumption.
@@ -108,10 +108,9 @@ building socket and mod-owned INI parser. The [producer](build_electrified_build
 cooks them once for both editions. Only the distributed INI differs.
 The mod is additive and requires DML; editor support is excluded from the payload.
 
-[RuntimeContracts.h](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
-declares editor-only `/Script/Voyage` identities. Runtime implementations come
-from the game. The declarations follow native reflection, reviewed mappings
-and stock asset properties.
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+for the editor. Voyage supplies runtime implementations.
 
 `FModuleRuntimeRequirements` retains its full reflected field order for Blueprint
 struct operations. The serialized socket root also requires the native order of
@@ -120,9 +119,10 @@ including zero-valued fields. Nonserialized module/volume declarations expose
 only the members used by the graphs. Empty method bodies supply editor reflection,
 not gameplay implementations.
 
-The authored `Port.Type` is `ST_Any`; its distinct editor default `ST_Max` keeps
-that zero-valued override in the unversioned cook. Preserve the complete Port
-value and initialization flags. Collision-channel names in `DefaultEngine.ini`
+Keep the added socket's authored `Port.Type=ST_Any` and
+`bAutoInitialize=false` explicit against the native defaults. Electricity
+and unlimited bandwidth can be inherited. Recheck these effective values
+after a game update. Collision-channel names in `DefaultEngine.ini`
 match the stock socket's interaction responses. Reinspect affected declarations
 when game changes or observed behavior contradict these contracts.
 
