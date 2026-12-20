@@ -35,7 +35,7 @@ public:
     UPROPERTY(EditAnywhere, Category="Voyage") int32 VelocityIterations;
     UPROPERTY(EditAnywhere, Category="Voyage") int32 ProjectionIterations;
     UPROPERTY(EditAnywhere, Category="Voyage") float MaxStepTime;
-    UPROPERTY(EditAnywhere, Category="Voyage") int32 MaxSubsteps;
+    UPROPERTY(EditAnywhere, Category="Voyage") int32 MaxSubSteps;
     UPROPERTY(EditAnywhere, Category="Voyage") bool bEnableCCD;
     UPROPERTY(EditAnywhere, Category="Voyage") float MaxDepenetrationVelocity;
     UPROPERTY(EditAnywhere, Category="Voyage") float ContactImpulseScale;
@@ -335,7 +335,7 @@ class VOYAGE_API UModuleSocketComponent : public UBoxComponent
 public:
     UPROPERTY(EditAnywhere, Category="Voyage") TSoftObjectPtr<UObject> MountedCableSelector;
     UPROPERTY(EditAnywhere, Category="Voyage") float ItemTransferTimer;
-    UPROPERTY(EditAnywhere, Category="Voyage") uint32 SocketId;
+    UPROPERTY(EditAnywhere, Category="Voyage") uint32 SocketID;
     UPROPERTY(EditAnywhere, Category="Voyage") float LeakMultiplier;
     UPROPERTY(EditAnywhere, Category="Voyage") bool bAddModuleRequirement;
     UPROPERTY(EditAnywhere, Category="Voyage") FModuleCustomRequirement CustomRequirement;
@@ -378,7 +378,7 @@ class VOYAGE_API UVoyageModuleSocketViewComponent : public UModuleSocketComponen
     GENERATED_BODY()
 public:
     UPROPERTY(EditAnywhere, Category="Voyage") TObjectPtr<UObject> Socket;
-    UPROPERTY(EditAnywhere, Category="Voyage") TObjectPtr<UObject> mesh;
+    UPROPERTY(EditAnywhere, Category="Voyage") TObjectPtr<UObject> Mesh;
     UPROPERTY(EditAnywhere, Category="Voyage") TSoftObjectPtr<UObject> DataAsset;
     UPROPERTY(EditAnywhere, Category="Voyage") bool bMultiplyScale;
 };
