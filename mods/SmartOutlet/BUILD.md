@@ -21,9 +21,9 @@ run the [editor checks](Project/Tests/ValidateEditor.py).
 python -B -m tools.voyage_tools.editor_tests mods/SmartOutlet/Project/Voyage.uproject
 ```
 
-The runner first [validates the template](Settings/validate_template.py)
-including section names, threshold ordering and material slots. It then
-executes all six compiled Blueprint suites in one Unreal session.
+The runner [validates the template](Settings/validate_template.py) including
+section names, threshold ordering and material slots. It exercises the
+[controller and research logic](#validation-boundary) in one editor session.
 
 ## Installation and settings
 
@@ -47,19 +47,15 @@ remain `/Game/Mods/SmartOutlet/` regardless of the working directory.
 
 ## Validation boundary
 
-Editor tests execute the compiled Blueprints against native mirrors: input and
-output hysteresis, per-port independence, configuration and discovery, latch
-snapshots, bandwidth preservation, notifications, reconciliation and visual
-cleanup. They also check optional mode profiles, class lookup, mode selection,
-hint text, HUD attachment/gating, input debouncing, research and restoration.
-These tests do not simulate native network transfer or the game save pipeline.
-Run them for changes to the covered behavior. Profile fixtures supply their own
-values so changes to distributed defaults do not redefine the test. Visual
-ownership and material restoration are tested; authored appearance is accepted
-visually rather than frozen as scalar or color constants. The editor runner checks the shipped INI independently of fixture defaults.
+The editor checks exercise mode selection and hints, saved tags, restoration
+of the port type and bandwidth, and research changes. The producer validates
+the packaged INI. Test live interaction, HUD visibility, threshold switching,
+notifications and cleanup in game.
 
-Changes to native flow, attachment/restoration or persistence require their
-corresponding game tests; editor mirrors cannot establish those contracts.
+For persistence, close an output in smart mode and reload with a connected
+load. Check actual flow as well as the indicator. Return to Normal and
+check that the port policy and original bandwidth are restored. Reconnect
+and verify that resource transfer resumes where the stock policy allows it.
 Recheck affected identities and notification behavior when the native contract
 changes. Technical identity changes require a fresh DML discovery/load check.
 Candidate acceptance belongs to release evidence under the

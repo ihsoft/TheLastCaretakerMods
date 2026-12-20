@@ -56,9 +56,10 @@ Actor ticks are disabled; discovery does not run periodically.
 
 After a next-tick delay, a controller resolves its storage module and named
 socket, then restores the selected mode. Entering smart control captures the
-original port type, bandwidth, automatic initialization flag and connection
-direction. It restores the mode's latch, disables automatic initialization,
-opens the type to `ST_Any`, requests the selected direction and applies limits.
+original port type and bandwidth. It restores the mode's latch, opens
+the type to `ST_Any`, requests the selected direction and applies limits.
+Leave native automatic initialization intact. `GetPlugType` identifies the
+cable end and cannot supply a saved direction for return to Normal.
 See the shared [socket control contract](../../docs/module-socket-runtime-control-knowledge.md)
 for native direction restrictions and network notifications.
 
@@ -74,7 +75,7 @@ change. `OnModuleSocketConnectionChanged` schedules a coalesced next-tick
 reconciliation. Unchanged limits do not trigger another notification.
 
 Storage EndPlay destroys its controller. Cleanup unbinds module delegates and
-restores captured socket fields, direction and material when their objects
+restores the captured port type, bandwidth and material when their objects
 remain valid. ModActor EndPlay removes its attachment listener and destroys
 its controllers. Missing visuals do not block resource control. A negative
 indicator slot disables visuals; out-of-range slots are ignored.
@@ -123,14 +124,12 @@ for the shader packaging contract.
 
 The [maintained project](Project/Voyage.uproject) owns the assets; the
 [build guide](BUILD.md) owns working-copy and validation commands.
-`Project/EditorSupport/Source/Voyage/` supplies minimal editor-only reflection
-mirrors. Required stock input/widget identities are
-compilation stubs; [editor provenance](#editor-dependencies-and-provenance)
-owns reconstruction and revalidation boundaries.
-Their test getters and notification counter do not enter the game.
-`ModuleSocketIOData` is deliberately
-partial: use member writes by reference, never serialize a complete native
-socket or replace its full Port value from this mirror.
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+See [editor provenance](#editor-dependencies-and-provenance) for the required
+stock input and widget identities. Preserve the generated layout checks for
+`ModuleSocketIOData`. Write members by reference so that changes to the
+port type or limits leave all other live port data intact.
 
 The [public producer](build_smart_outlet.py) discovers seven authored packages
 under `/Game/Mods/SmartOutlet/`. The DML entry is
@@ -144,14 +143,10 @@ inline material shader code; it is not installed as game configuration.
 
 ## Editor dependencies and provenance
 
-The editor identities were reconstructed from Voyage Steam build 25982825,
-UE 5.8, through reviewed mappings, asset summaries and native reflection
-inspection. The native mirrors under `Project/EditorSupport/Source/Voyage`
-describe only fields, functions and delegates used by compiled Blueprint
-bytecode and editor fixtures. They are not
-native ABI replacements and no native module ships. Revalidate affected owners,
-signatures and enum values when the game contract changes or current inspection
-disagrees. The producer's game pin and mapping resolver own build selection.
+Reviewed mappings and native registrations supply the selected fields,
+functions and delegates. Keep the named action struct limited to its
+graph use and set `bEnabled` explicitly. Recheck owners, signatures and enum
+values if a game update changes these contracts. No native module ships.
 
 The following project assets are identity-only editor stubs, created through
 Unreal factories rather than copied from cooked game content:

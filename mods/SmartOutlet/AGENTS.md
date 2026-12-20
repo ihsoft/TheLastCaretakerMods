@@ -10,8 +10,7 @@ Use the [repository index](../../AGENTS.md) for shared rules and knowledge.
   and creates the additive DML candidate and release manifest.
 - [Installer](../../tools/release-installation.md#python-candidates) deploys a candidate and its complete
   packaged INI. [Commented INI](Assets/SmartOutlet.ini) owns rule keys and defaults.
-- [Editor checks](BUILD.md#build-and-validation) execute compiled Blueprint
-  suites against editor mirrors.
+- [Editor and game checks](BUILD.md#validation-boundary) separate controller logic from live flow and persistence.
 - [Editor dependencies](ARCHITECTURE.md#editor-dependencies-and-provenance): required identities,
   reconstruction and revalidation conditions.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
