@@ -15,7 +15,7 @@ function element(){const classes=new Set();return {dataset:{},style:{},children:
  setAttribute(k,v){this.attributes[k]=v},append(...v){this.children.push(...v)},replaceChildren(){this.children=[]},addEventListener(){}}}
 function createViewer(data,canvas){
 const source=html.replace('__DATA__',JSON.stringify(data)).match(/<script>([\s\S]*?)<\/script>/)[1];
-const ids=Object.fromEntries(['reset-visibility','stage','asset','viewport','guides','textures','tree','selection','summary','details','metrics','clear','warnings',
+const ids=Object.fromEntries(['reset-visibility','stage','asset','viewport','guides','textures','tree','selection','summary','details','metrics','clear','warnings','font-warning',
  'review-editor','edit-text','edit-color','edit-opacity','opacity-value','move-info','reset-widget','review-output','review-count','copy-review','reset-review','review-status'].map(k=>[k,element()]));
 ids.viewport.value='1920,1080';ids.guides.checked=true;ids.textures.checked=true;
 const document={getElementById:k=>ids[k],createElement:tag=>tag==='canvas'&&canvas?canvas:element(),createElementNS:(ns,tag)=>Object.assign(element(),{tag}),addEventListener(){}};
@@ -172,6 +172,9 @@ for(const kind of ['HorizontalBox','VerticalBox']){
   'An empty box inside ScaleBox has finite bounds');
 }
 (async()=>{
+ const rejected=createViewer({...data,fontWarnings:["PAK key in folder 'Beta' rejected by stock.pak"]});
+ assert.equal(rejected.ids['font-warning'].hidden,false);
+ assert.match(rejected.ids['font-warning'].textContent,/Beta.*rejected.*system font/);
  const digits={id:'digits',kind:'TextBlock',name:'Digits',fontIndex:0,parent:'root',children:[],raw:{},
   props:{Text:'123',Font:{Size:24,TypefaceFontName:'Bold'},Justification:'Center'},
   slot:{bAutoSize:true,LayoutData:{Anchors:{Minimum:{X:.5,Y:.5},Maximum:{X:.5,Y:.5}},Alignment:{X:.5,Y:.5}}}};

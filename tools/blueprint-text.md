@@ -1441,7 +1441,7 @@ For each runtime Font, BPT selects the named entry in
 It follows `LocalFontFaceAsset` by package and zero-based export index.
 The [Voyage Tools reader](asset-inspection.md#read-a-cooked-font-face) reads
 inline data or an accessible cooked `.ufont`. For a protected stock PAK,
-the reader looks for the local key matching the installed game version.
+the reader uses the user-maintained `Latest` folder by default.
 BPT receives only the font bytes. Only single TTF or OTF faces with subface
 index zero are supported.
 
@@ -1453,9 +1453,17 @@ without changing its files, run
 python -B tools/BlueprintText/render_widget.py Tmp/BlueprintText/HUD.json --game-fonts --output Tmp/BlueprintText/HUD.html
 ```
 
+To use another key folder for one run, add `--key-folder Beta` to workspace
+Export or Preview, single-asset Export with `--preview-resources`, or
+`render_widget.py`. Supply one folder name only. In standalone rendering
+this implies `--game-fonts`. The choice does not change the installed game,
+mappings or workspace settings. Pass it again on the next run if needed.
+
 For an explicit local override, set `BPT_FONT_ROOT` when producing new
 resources or use `--font-root <directory>` instead of `--game-fonts` when
-rendering. These options still use the installed game to identify faces.
+rendering. An explicit `--key-folder` takes precedence over `BPT_FONT_ROOT`
+and cannot be combined with `--font-root`. Local overrides still use the
+installed game to identify faces.
 They take font bytes only from the supplied directory, which mirrors
 the cooked inventory path of the FontFace package, with the export name as
 the filename. For example, a face named `Digits` in `/Game/UI/Faces` uses
@@ -1465,9 +1473,11 @@ can supply a substitute. The resolver ignores developer import paths and
 downloads nothing. The Steam build identifies the lookup. It cannot establish
 that local bytes match the shipped font.
 
-Missing or rejected faces use a system font with a warning. After a game
-update, a missing key affects only faces that need it. Voyage Tools never
-tries keys from earlier versions. Without reviewed mappings for the new
+Missing or rejected faces use a system font with a warning. A missing,
+malformed or rejected key is reported in the widget page header and in
+`fontWarnings` for workspace and single-asset exports and workspace Preview.
+The standalone renderer includes details in `warnings`. The reader tries
+only the chosen folder. Without reviewed mappings for the new
 Steam build, BPT cannot resolve stock fonts for a new snapshot. Existing
 bundles and HTML pages retain their embedded fonts in either case.
 Select a TextBlock to see the face and source or fallback. Preview text changes

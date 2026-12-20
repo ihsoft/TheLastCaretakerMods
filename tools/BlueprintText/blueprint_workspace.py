@@ -206,7 +206,9 @@ def engine_error_detail(text):
 
 
 class Workspace:
-    def __init__(self, root, engine):
+    def __init__(self, root, engine, *, key_folder=None):
+        self.key_folder = key_folder
+        self.font_warnings = set()
         self.root = Path(root).resolve()
         if not any(self.root.is_relative_to(owner.resolve()) and self.root != owner.resolve() for owner in (OWNER, LEGACY_OWNER)):
             raise ValueError('Workspace must be below Tmp/BlueprintText')
@@ -274,6 +276,9 @@ class Workspace:
         return dict(status='previewed', asset=asset, source='saved-project',
                     previewUrl=(output / 'index.html').as_uri(), **report)
 
+    def bundle_widget_fonts(self, document, manifest):
+        self.font_warnings.update(bundle_fonts(document, manifest, key_folder=self.key_folder))
+
     def export_one(self, asset, output, name, resources=False):
         native_path = self.run / (name + '.native.json')
         self.engine_run('Export', name, Asset=asset, Output=native_path)
@@ -282,7 +287,7 @@ class Workspace:
         if resources and 'widget' in document:
             self.engine_run('Export', name + '-resources', Asset=asset, Output=native_path,
                             PreviewResources=output.with_suffix('.resources'))
-            bundle_fonts(document, output.with_suffix('.resources') / 'manifest.json')
+            self.bundle_widget_fonts(document, output.with_suffix('.resources') / 'manifest.json')
         return document
 
     def load(self):
@@ -571,6 +576,7 @@ class Workspace:
         return dict(status='applied', assets=len(entries), changed=changed, added=added)
 
     def export(self, project, assets, *, prepared=False):
+        self.font_warnings.clear()
         if self.manifest.exists() or self.root.exists() and any(p.name != '.workspace' for p in self.root.iterdir()):
             raise ValueError('Export requires a new or empty workspace')
         self.project = Path(project).resolve()
@@ -602,7 +608,10 @@ class Workspace:
             records.append(dict(source=str(source.relative_to(self.root))))
         write(self.internal / 'baseline.json', baseline)
         write(self.manifest, dict(schema=1, project=str(self.project), assets=records))
-        return dict(status='exported', assets=len(records))
+        result = dict(status='exported', assets=len(records))
+        if self.font_warnings:
+            result['fontWarnings'] = sorted(self.font_warnings)
+        return result
 
     def call_templates(self, operations, asset=None):
         if not operations or len(set(operations)) != len(operations) or any(
@@ -681,6 +690,7 @@ class Workspace:
 
     def preview(self):
         from render_preview_index import generate
+        self.font_warnings.clear()
         data, entries = self.load()
         self.check(entries)
         self.prepare(self.project)
@@ -776,7 +786,7 @@ class Workspace:
                 resources = inside(self.run / 'catalog', native_path).with_suffix('.resources') / 'manifest.json'
                 if not resources.is_file():
                     raise ValueError('Preview catalog omitted current widget resources: ' + asset)
-                bundle_fonts(document, resources)
+                self.bundle_widget_fonts(document, resources)
                 record['resources'] = str(resources)
             before = inside(self.internal, old['before']) if old and old.get('before') else None
             if before and (codec.compare(read(before), document) or review_marks(read(before), document)):
@@ -796,19 +806,22 @@ class Workspace:
                 record['source'] = str(source)
                 resources = native.with_suffix('.resources') / 'manifest.json'
                 if resources.is_file():
-                    bundle_fonts(document, resources)
+                    self.bundle_widget_fonts(document, resources)
                     record['resources'] = str(resources)
             records.append(record)
         preview_manifest = self.run / 'preview.json'
         write(preview_manifest, dict(title=data.get('title', 'Blueprint workspace'), description=data.get('description', ''), assets=records))
         result = generate(preview_manifest, self.run / 'preview')
-        return dict(status='previewed', preview=result['index'], previewUrl=Path(result['index']).as_uri(),
+        report = dict(status='previewed', preview=result['index'], previewUrl=Path(result['index']).as_uri(),
                     assets=result['assets'], graphs=result['graphs'], selectedAssets=len(entries),
                     editableAssets=result['editableAssets'], listedAssets=result['listedAssets'],
                     stubs=sum(r['placeholder'] for r in records), missingDependencies=len(missing),
                     informationalAssets=sum('source' not in r for r in records),
                     unsupportedBlueprints=[a for a, row in catalog.items()
                                            if row['class'].endswith('Blueprint') and row.get('reason') and a not in selected])
+        if self.font_warnings:
+            report['fontWarnings'] = sorted(self.font_warnings)
+        return report
 
     def refresh_module(self, module):
         """Refresh only the shared module, retaining its complete previous tree."""
@@ -903,17 +916,19 @@ class Workspace:
 
 def execute(action, workspace, *, engine=None, project=None, asset=None, source=None, graph=None,
             node=None, name=None, boundary_names=None, operation=None, comparison_workspace=None,
-            comparison_label=None):
+            comparison_label=None, key_folder=None):
     """Dispatch a workspace operation with the same locks and diagnostics as the CLI."""
     root = workspace
     workspace = None
     try:
-        workspace = Workspace(root, engine)
+        workspace = Workspace(root, engine, key_folder=key_folder)
         # Lock outside the workspace so Export can require an empty directory.
         lock_path = workspace.root.parent / (workspace.root.name + '.workspace.lock')
         with ExitStack() as stack:
             stack.enter_context(lock(lock_path))
             data_assets = action == 'ExportDataAsset' or (workspace.manifest.exists() and read(workspace.manifest).get('kind') == 'dataAssets')
+            if key_folder is not None and (data_assets or action not in ('Export', 'Preview')):
+                raise ValueError('--key-folder is supported only by Blueprint Export and Preview')
             if (comparison_workspace or comparison_label) and (not data_assets or action != 'Preview'):
                 raise ValueError('ComparisonWorkspace/ComparisonLabel are supported only by DataAsset Preview')
             if data_assets:
@@ -1031,6 +1046,7 @@ def main():
     parser.add_argument('--operation', action='append')
     parser.add_argument('--comparison-workspace')
     parser.add_argument('--comparison-label')
+    parser.add_argument('--key-folder', help='Local PAK key folder for game fonts (default Latest)')
     parser.add_argument('--engine')
     args = parser.parse_args()
     try:

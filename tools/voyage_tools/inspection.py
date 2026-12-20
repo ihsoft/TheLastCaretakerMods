@@ -151,25 +151,30 @@ class InspectedAsset:
         return cdo.get("Properties", {})
 
 
-def _stock_font_key(mapping):
-    """Use only the local key for the installed build's validated mapping."""
-    if mapping is None:
+def _stock_font_key(folder):
+    """Read one explicitly selected local key. Never search other folders."""
+    if folder is None:
         raise ValueError("No stock key for a mod font")
-    version = read(mapping.with_name("mapping-manifest.json")).get("gameVersion")
-    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", version):
-        raise ValueError("No game version for stock font lookup")
-    path = REPO / "tools/keys" / ("v" + version) / "key.aes"
+    if (not isinstance(folder, str) or not re.fullmatch(r"[\w-][\w. -]*", folder)
+            or folder.endswith((".", " ")) or re.fullmatch(r"(?:0[xX])?[a-fA-F0-9]{64}", folder)):
+        raise ValueError("Expected one PAK key folder name, not a path or key")
+    root = (REPO / "tools/keys").resolve()
+    path = root / folder / "key.aes"
+    if path.resolve() != path:
+        raise ValueError("PAK key folder and file must not redirect to another path")
     if not path.is_file():
-        raise ValueError(f"No local PAK key for game {version}")
+        raise ValueError(f"No local PAK key in folder '{folder}'")
     from CUE4Parse.Encryption.Aes import FAesKey
 
     try:
         return FAesKey(path.read_text(encoding="utf-8-sig").strip())
+    except OSError:
+        raise ValueError(f"Cannot open PAK key file in folder '{folder}'") from None
     except Exception:
-        raise ValueError(f"Invalid local PAK key for game {version}") from None
+        raise ValueError(f"Invalid PAK key format in folder '{folder}'") from None
 
 
-def _font_sidecar(file, face_name, versions, game_root, mapping):
+def _font_sidecar(file, face_name, versions, game_root, key_folder):
     """UE cooks the face's object name beside its owning package, even for nested faces."""
     if not face_name or any(c in face_name for c in "/\\:"):
         raise ValueError(f"Invalid FontFace name in {file.Path}")
@@ -190,18 +195,21 @@ def _font_sidecar(file, face_name, versions, game_root, mapping):
     pak = Path(file.Vfs.Path).with_suffix(".pak")
     if pak.is_file():
         from CUE4Parse.UE4.Pak import PakFileReader
+        from CUE4Parse.UE4.Exceptions import InvalidAesKeyException
         from System import Exception as ClrError, StringComparer
 
         source = PakFileReader(str(pak), versions)
         try:
             if source.IsEncrypted:
-                source.AesKey = _stock_font_key(mapping)
+                source.AesKey = _stock_font_key(key_folder)
             source.Mount(StringComparer.OrdinalIgnoreCase)
             if source.Files.ContainsKey(str(path)):
                 entry = source.Files[str(path)]
                 if entry.IsEncrypted and not source.IsEncrypted:
-                    source.AesKey = _stock_font_key(mapping)
+                    source.AesKey = _stock_font_key(key_folder)
                 return bytes(entry.Read())
+        except InvalidAesKeyException:
+            raise ValueError(f"PAK key in folder '{key_folder}' rejected by {pak.name}") from None
         except ClrError:
             # CUE4Parse can include the key in the exception text.
             raise ValueError(f"Cannot read {path} from {pak.name}. Check the archive and local key.") from None
@@ -363,7 +371,7 @@ class AssetReader:
         with _strict_read():
             return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
 
-    def font_bytes(self, package: str, *, export: int) -> bytes:
+    def font_bytes(self, package: str, *, export: int, key_folder: str = "Latest") -> bytes:
         """Read one FontFace as a standalone TTF/OTF without resolving a composite font."""
         file = self._export_file(self.resolve(package))
         from CUE4Parse.UE4.Assets.Exports.Engine.Font import UFontFace
@@ -382,7 +390,7 @@ class AssetReader:
                 else:
                     root = self._game.root if self.mod_container is None else None
                     raw = _font_sidecar(file, face.Name, self._provider.Versions, root,
-                                        self.mapping if self.mod_container is None else None)
+                                        key_folder if self.mod_container is None else None)
                     # FFontFaceData starts with TArray<uint8>. Geometry can follow it.
                     size = int.from_bytes(raw[:4], "little", signed=True)
                     if not 0 < size <= len(raw) - 4:

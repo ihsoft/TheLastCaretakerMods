@@ -463,7 +463,10 @@ Supported Blueprint sources in that scope have graph/widget cards. References ap
 named Blueprint property, with stub or missing-local-asset labels when known.
 For TextBlocks, Export and Preview automatically embed [available game
 fonts](blueprint-text.md#local-hud-fonts) in new resource bundles and widget
-pages. Keep these previews local. The viewer identifies system font fallbacks.
+pages. Keep these previews local. The default key folder is `Latest`. For a
+different branch, add `--key-folder Beta` to Export and Preview separately.
+The option applies to that run only. Check `fontWarnings` in the result
+and the warning at the top of the widget page if a system font appears.
 Other assets, including DataAssets and unselected editor stubs, appear only in
 a compact reference list at the bottom. Their presence is not a claim of BPT
 editing support. In particular, a stub's empty graphs are not the original game

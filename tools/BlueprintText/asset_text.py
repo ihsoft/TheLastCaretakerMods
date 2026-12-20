@@ -52,12 +52,15 @@ def rebuild(work, source, output, batch):
     return None if batch else data['asset']
 
 
-def run(action, project, output, *, source=None, asset=None, preview_resources=False, engine=None):
+def run(action, project, output, *, source=None, asset=None, preview_resources=False, engine=None, key_folder=None):
     project, output = owned(project), owned(output)
     if not project.is_file() or project.suffix != '.uproject':
         raise ValueError('Expected a prepared .uproject')
     if preview_resources and action != 'Export':
         raise ValueError('--preview-resources requires Export')
+    if key_folder is not None and not preview_resources:
+        raise ValueError('--key-folder requires --preview-resources')
+    warnings = []
     evidence = output.parent / f'asset-text-{action.lower()}-{uuid.uuid4().hex[:8]}'
     work = Workspace(evidence, selected_engine(engine))
     work.project, work.run = project, evidence
@@ -71,12 +74,15 @@ def run(action, project, output, *, source=None, asset=None, preview_resources=F
             document = codec.compact(read(native))
             write(output, document)
             if preview_resources:
-                bundle_fonts(document, output.with_suffix('.resources') / 'manifest.json')
+                warnings = bundle_fonts(document, output.with_suffix('.resources') / 'manifest.json', key_folder=key_folder)
         elif action in ('Import', 'ImportBatch') and source:
             asset = rebuild(work, Path(source).resolve(), output, action == 'ImportBatch')
         else:
             raise ValueError('Export requires --asset, Import and ImportBatch require --input')
-    return dict(status='passed', action=action, asset=asset, output=str(output), evidence=str(evidence))
+    result = dict(status='passed', action=action, asset=asset, output=str(output), evidence=str(evidence))
+    if warnings:
+        result['fontWarnings'] = warnings
+    return result
 
 
 def main():
@@ -87,6 +93,7 @@ def main():
     parser.add_argument('--input', dest='source')
     parser.add_argument('--asset')
     parser.add_argument('--preview-resources', action='store_true')
+    parser.add_argument('--key-folder', help='Local PAK key folder for game fonts (default Latest)')
     parser.add_argument('--engine', type=Path)
     print(json.dumps(run(**vars(parser.parse_args()))))
 

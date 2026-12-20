@@ -7,6 +7,7 @@
 </style>
 <style>#edit-text{min-height:64px;font:13px system-ui}#edit-text:disabled{opacity:.45}</style>
 <header><h1>HUD · widget-tree preview</h1><p id="asset"></p>
+<div id="font-warning" role="alert" style="color:#ffcf70;overflow-wrap:anywhere" hidden></div>
 <p>Local layout preview. Embedded fonts and images travel with this file. Browser text metrics, automatic sizing, ScaleBox and RadialSlider are approximate. Blueprint logic, bindings, DPI rules and animations are not executed.</p>
 <div class="controls"><label>Viewport <select id="viewport"><option value="1920,1080">1920 × 1080</option><option value="2560,1440">2560 × 1440</option><option value="2560,1080">2560 × 1080</option><option value="1280,720">1280 × 720</option></select></label><label><input id="textures" type="checkbox" checked>Original textures</label><label><input id="guides" type="checkbox" checked>Layout outlines</label><button id="reset-visibility">Reset visibility</button><button id="clear">Clear selection</button></div></header>
 <main><aside><h2>Widget tree</h2><p>Checkboxes temporarily show or hide widgets. Exported Hidden widgets keep their layout space; Collapsed widgets take no space. A hidden parent hides its descendants without changing their checkboxes. Click a name to inspect; selection does not change visibility.</p><div class="tree" id="tree"></div></aside>
@@ -26,6 +27,11 @@ const widgets=new Map(data.widgets.map(w=>[w.id,w])),stage=document.getElementBy
 const ns='http://www.w3.org/2000/svg';let selected=null,boxes=new Map();const visibilityOverrides=new Map(),treeRows=new Map();
 const adjustments=new Map();let drag=null;
 document.getElementById('asset').textContent=data.asset;
+if(data.fontWarnings?.length){
+ const alert=document.getElementById('font-warning');
+ alert.textContent=data.fontWarnings.join(' · ')+'. Using a system font for affected text.';
+ alert.hidden=false;
+}
 document.getElementById('warnings').textContent=data.warnings.join('\n');
 function el(tag,attrs={},text){const n=document.createElementNS(ns,tag);for(const [k,v] of Object.entries(attrs))n.setAttribute(k,v);if(text!==undefined)n.textContent=text;return n}
 function xy(v){return {X:0,Y:0,...v}}function pad(v){return {Left:0,Top:0,Right:0,Bottom:0,...v}}

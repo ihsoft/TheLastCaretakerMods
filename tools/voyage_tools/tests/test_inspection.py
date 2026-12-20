@@ -77,11 +77,9 @@ class StrictInspectionTests(unittest.TestCase):
             self.reader.font_bytes("/Game/A", export=2)
         self.assertFalse(self.settings.FatalObjectSerializationErrors)
 
-    def test_stock_font_pak_uses_only_the_mapped_version_and_redacts_errors(self):
+    def test_stock_font_pak_uses_one_selected_folder_and_redacts_errors(self):
         root = Path(self.enterContext(TemporaryDirectory()))
         self.enterContext(patch("tools.voyage_tools.inspection.REPO", root))
-        self.reader.mapping = root / "mapping.usmap"
-        (root / "mapping-manifest.json").write_text(json.dumps({"gameVersion": "1.2.3.4"}))
         self.reader._game.root = root
         self.Versions = None
         self.file.Vfs = self.reader._sources[0]
@@ -93,6 +91,9 @@ class StrictInspectionTests(unittest.TestCase):
         archive = Mock(IsEncrypted=True, Files=type(self.file.Vfs.Files)({"Voyage/Content/NestedFace.ufont": entry}))
         sys.modules["System"].StringComparer = SimpleNamespace(OrdinalIgnoreCase=None)
         sys.modules["CUE4Parse.UE4.Pak"] = SimpleNamespace(PakFileReader=lambda *_: archive)
+        class Rejected(RuntimeError):
+            pass
+        sys.modules["CUE4Parse.UE4.Exceptions"] = SimpleNamespace(InvalidAesKeyException=Rejected)
         sys.modules["CUE4Parse.Encryption.Aes"] = SimpleNamespace(FAesKey=str)
         keys = root / "tools/keys"
         other = keys / "v1.2.3.5/key.aes"
@@ -103,19 +104,35 @@ class StrictInspectionTests(unittest.TestCase):
         archive.Mount.assert_not_called()
         archive.Dispose.assert_called_once()
 
-        key = keys / "v1.2.3.4/key.aes"
+        key = keys / "Latest/key.aes"
         key.parent.mkdir()
         key.write_text("test-secret\n")
         self.assertEqual(self.reader.font_bytes("/Game/A", export=2), data)
         self.assertEqual(archive.AesKey, "test-secret")
-        archive.Mount.side_effect = RuntimeError("Invalid key: test-secret")
-        with self.assertRaisesRegex(ValueError, "Cannot read") as failure:
-            self.reader.font_bytes("/Game/A", export=2)
+        self.assertEqual(self.reader.font_bytes("/Game/A", export=2, key_folder="v1.2.3.5"), data)
+        self.assertEqual(archive.AesKey, "other")
+        with self.assertRaisesRegex(ValueError, "No local PAK key in folder 'Beta'"):
+            self.reader.font_bytes("/Game/A", export=2, key_folder="Beta")
+        for bad in ("", ".", "..", "../Latest", "a/b", "C:\\path", "Latest."):
+            with self.subTest(bad=bad), self.assertRaisesRegex(ValueError, "folder name"):
+                self.reader.font_bytes("/Game/A", export=2, key_folder=bad)
+        archive.Mount.reset_mock()
+        archive.Mount.side_effect = Rejected("Invalid key: test-secret")
+        with self.assertRaisesRegex(ValueError, "folder 'v1.2.3.5' rejected") as failure:
+            self.reader.font_bytes("/Game/A", export=2, key_folder="v1.2.3.5")
+        archive.Mount.assert_called_once()
         self.assertNotIn("test-secret", "".join(traceback.format_exception(failure.exception)))
+        archive.Mount.side_effect = RuntimeError("Archive failure")
+        with self.assertRaisesRegex(ValueError, "Cannot read"):
+            self.reader.font_bytes("/Game/A", export=2)
+        with patch.object(sys.modules["CUE4Parse.Encryption.Aes"], "FAesKey", side_effect=ValueError("test-secret")):
+            with self.assertRaisesRegex(ValueError, "Invalid PAK key format in folder 'Latest'"):
+                self.reader.font_bytes("/Game/A", export=2)
+        archive.Dispose.reset_mock()
         self.reader.mod_container = root / "stock.utoc"
         with self.assertRaisesRegex(ValueError, "No stock key"):
             self.reader.font_bytes("/Game/A", export=2)
-        self.assertEqual(archive.Dispose.call_count, 4)
+        archive.Dispose.assert_called_once()
 
     def LoadPackage(self, file):
         return SimpleNamespace(Name="/Game/A", ExportMapLength=len(self.objects), GetExports=self.get_exports)

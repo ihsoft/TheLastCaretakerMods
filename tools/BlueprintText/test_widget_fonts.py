@@ -39,8 +39,8 @@ class Reader:
     def resolve(self, package):
         return 'Voyage/Content/UI/Faces.uasset'
 
-    def font_bytes(self, package, *, export):
-        self.reads.append((package, export))
+    def font_bytes(self, package, *, export, key_folder):
+        self.reads.append((package, export, key_folder))
         if self.payloads[export] is None:
             raise ValueError('Missing cooked font')
         return self.payloads[export]
@@ -61,7 +61,9 @@ class FontTests(unittest.TestCase):
         reader = Reader()
         keys = {(FONT, name) for name in ('Default', 'Light', 'Bold')}
         bold, default, light = collect(reader, None, keys)
-        self.assertEqual(reader.reads, [('/Game/UI/Faces', 1), ('/Game/UI/Faces', 0)])
+        self.assertEqual(reader.reads, [('/Game/UI/Faces', 1, 'Latest'), ('/Game/UI/Faces', 0, 'Latest')])
+        collect(reader, None, {(FONT, 'Bold')}, key_folder='Beta')
+        self.assertEqual(reader.reads[-1], ('/Game/UI/Faces', 1, 'Beta'))
         self.assertEqual(bold['export'], 1)
         self.assertEqual((bold['origin'], bold['steamBuildId']), ('game', 'test'))
         self.assertEqual(base64.b64decode(bold['data']), reader.payloads[1])
@@ -121,7 +123,7 @@ class FontTests(unittest.TestCase):
             self.assertEqual(manifest.read_bytes(), original)
             with patch.dict(os.environ, BPT_FONT_ROOT=''), patch('render_widget.stock_fonts', return_value=game) as stock:
                 bundle_fonts(doc, manifest)
-                stock.assert_called_once_with(widget_tree(doc)[1], '')
+                stock.assert_called_once_with(widget_tree(doc)[1], '', key_folder=None)
             self.assertEqual(json.loads(manifest.read_text())['fonts'], game)
             with patch('render_widget.stock_fonts', side_effect=AssertionError):
                 self.assertEqual(render(source, output, manifest)['fonts'], 1)
@@ -134,7 +136,7 @@ class FontTests(unittest.TestCase):
             self.assertEqual(local[0]['origin'], 'local .ttf')
             with patch.dict(os.environ, BPT_FONT_ROOT=str(root)), patch('render_widget.stock_fonts', return_value=local) as stock:
                 bundle_fonts(doc, manifest)
-                stock.assert_called_once_with(widget_tree(doc)[1], str(root))
+                stock.assert_called_once_with(widget_tree(doc)[1], str(root), key_folder=None)
             face.unlink()
             self.assertEqual(render(source, output, manifest)['fonts'], 1)
             self.assertIn(base64.b64encode(RAW).decode(), output.read_text(encoding='utf-8'))
@@ -142,6 +144,17 @@ class FontTests(unittest.TestCase):
             data['fonts'][0]['data'] = 'not base64'
             manifest.write_text(json.dumps(data))
             self.assertEqual(render(source, output, manifest)['fonts'], 0)
+            rejection = "PAK key in folder 'Beta' rejected by stock.pak"
+            errors = [dict(font=FONT, requested='Bold', error=rejection)]
+            with patch.dict(os.environ, BPT_FONT_ROOT=str(root)), patch('render_widget.stock_fonts', return_value=errors) as stock:
+                self.assertEqual(bundle_fonts(doc, manifest, key_folder='Beta'), [rejection])
+                stock.assert_called_once_with(widget_tree(doc)[1], None, key_folder='Beta')
+            with patch('render_widget.stock_fonts', return_value=errors) as stock:
+                self.assertEqual(render(source, output, manifest, key_folder='Beta')['fonts'], 0)
+                stock.assert_called_once()
+                self.assertIsNone(stock.call_args.args[1])
+                self.assertEqual(stock.call_args.kwargs['key_folder'], 'Beta')
+            self.assertIn(rejection, render(source, output, manifest)['warnings'][0])
             self.assertEqual(json.loads(source.read_text()), doc)
 
 

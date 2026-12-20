@@ -89,7 +89,7 @@ def local_font(root, relative):
     raise ValueError(f'No local font for {relative.as_posix()}')
 
 
-def collect(reader, root, keys):
+def collect(reader, root, keys, *, key_folder=None):
     resources = []
     payloads = {}
     for path, requested in sorted(keys):
@@ -100,7 +100,8 @@ def collect(reader, root, keys):
             identity = (face.package, face.ordinal)
             if identity not in payloads:
                 if root is None:
-                    raw = check_font(reader.font_bytes(face.package, export=face.ordinal))
+                    raw = check_font(reader.font_bytes(face.package, export=face.ordinal,
+                                                       key_folder='Latest' if key_folder is None else key_folder))
                     origin = 'game'
                 else:
                     relative = Path(reader.resolve(face.package)).with_name(face.name + '.ufont')
@@ -113,7 +114,7 @@ def collect(reader, root, keys):
     return resources
 
 
-def stock_fonts(widgets, root=None):
+def stock_fonts(widgets, root=None, *, key_folder=None):
     keys = {key for w in widgets if (key := font_key(w))}
     if not keys:
         return []
@@ -123,6 +124,6 @@ def stock_fonts(widgets, root=None):
             sys.path.insert(0, repo)
         from tools.voyage_tools import Game
         with Game.open().open_assets() as reader:
-            return collect(reader, Path(root).resolve() if root else None, keys)
+            return collect(reader, Path(root).resolve() if root else None, keys, key_folder=key_folder)
     except (ImportError, OSError, ValueError, RuntimeError) as exc:
         return [dict(font=path, requested=name, error=f'Stock fonts unavailable: {exc}') for path, name in sorted(keys)]

@@ -890,9 +890,12 @@ except ValueError:
             bw.write(fields['Output'], dict(schema=1, assets=[dict(asset=self.document['asset'],
                      role='unclassified', **{'class': 'WidgetBlueprint'}, dependencies=[], native=str(native))]))
         fonts = [dict(font='/Game/UI/Display.Display', requested='None', error='Unavailable face')]
+        self.ws.key_folder = 'Beta'
         with patch.object(self.ws, 'prepare'), patch.object(self.ws, 'engine_run', side_effect=engine) as engine_mock, \
-                patch.dict('os.environ', BPT_FONT_ROOT=''), patch('render_widget.stock_fonts', return_value=fonts):
+                patch.dict('os.environ', BPT_FONT_ROOT=''), patch('render_widget.stock_fonts', return_value=fonts) as lookup:
             result = self.ws.preview()
+        self.assertEqual('Beta', lookup.call_args.kwargs['key_folder'])
+        self.assertEqual(['Unavailable face'], result['fontWarnings'])
         self.assertEqual(1, engine_mock.call_count)
         self.assertEqual(fonts, bw.read(resources)['fonts'])
         self.assertIn('Unavailable face', (self.ws.run / 'preview/blueprint-000/source.widget.html').read_text(encoding='utf-8'))

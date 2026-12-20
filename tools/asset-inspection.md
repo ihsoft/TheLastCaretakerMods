@@ -132,12 +132,17 @@ for game sessions, and the matching PAK. It ignores import paths such as
 `SourceFilename`. A missing or inaccessible source, a wrong export or an
 unsupported font format raises `ValueError`.
 
-For a stock PAK that requires a key, the reader uses the user-supplied
-local file `tools/keys/v<gameVersion>/key.aes`. The version comes from the
-mapping manifest for the installed Steam build. The file contains one
-hexadecimal key, optionally prefixed with `0x`. Only the matching version
-is used. Mod sessions never receive the stock key. Keep keys in the ignored
-directory and out of commands, reports and generated artifacts.
+For a protected stock PAK, the reader defaults to the user-maintained
+`Latest` folder. Pass `key_folder="Beta"` to `font_bytes` to choose one
+other folder for this call. This selects only the local key folder. The
+installed game and its Steam build still determine the containers and
+mappings. Leave the directory opaque and let the reader open the file.
+Never pass key material in commands or include it in reports or artifacts.
+
+The reader distinguishes missing files, invalid key format and explicit
+key rejection from other archive failures. It raises `ValueError` without
+the key or the underlying library message and never retries another folder.
+Mod sessions never receive the stock key.
 
 ## Read a loose cooked package
 

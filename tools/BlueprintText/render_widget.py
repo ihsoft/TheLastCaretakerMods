@@ -93,24 +93,30 @@ def widget_tree(document):
     return root, widgets
 
 
-def bundle_fonts(document, manifest):
+def font_warnings(rows):
+    return sorted({str(row['error']) for row in rows if isinstance(row, dict) and 'error' in row}) if isinstance(rows, list) else []
+
+
+def bundle_fonts(document, manifest, *, key_folder=None):
     """Enrich only a newly produced resource manifest, never a saved snapshot."""
     tree = document.get('widget')
     if not tree or not manifest.is_file():
-        return
+        return []
     objects = tree['objects']
     if not any(o['class'].endswith('.TextBlock') for o in objects):
-        return
+        return []
     root = next((o['properties'].get('RootWidget') for o in objects if o['id'] == tree['tree']), None)
     if not root or root == 'None':
-        return
+        return []
     data = json.loads(manifest.read_text(encoding='utf-8-sig'))
     if data.get('asset') != document['asset']:
-        return
-    fonts = stock_fonts(widget_tree(document)[1], os.environ.get('BPT_FONT_ROOT'))
+        return []
+    local = os.environ.get('BPT_FONT_ROOT') if key_folder is None else None
+    fonts = stock_fonts(widget_tree(document)[1], local, key_folder=key_folder)
     if fonts:
         data['fonts'] = fonts
         manifest.write_text(json.dumps(data, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+    return font_warnings(fonts)
 
 
 def load_resources(path, asset):
@@ -169,7 +175,9 @@ def bind_fonts(widgets, rows, warnings):
     return faces
 
 
-def render(source, output, resources=None, *, font_root=None, game_fonts=False):
+def render(source, output, resources=None, *, font_root=None, game_fonts=False, key_folder=None):
+    if font_root and key_folder is not None:
+        raise ValueError('--key-folder cannot be combined with --font-root')
     source, output = Path(source), Path(output)
     if source.resolve() == output.resolve():
         raise ValueError('Output must not overwrite widget source')
@@ -181,7 +189,8 @@ def render(source, output, resources=None, *, font_root=None, game_fonts=False):
     # Retain the original resource strings for inspection; the viewer lookup uses them.
     lookup = {}
     warnings = [f"{item['resource']}: {item['reason']}" for item in unsupported]
-    rows = stock_fonts(widgets, font_root) if game_fonts or font_root else bundle.get('fonts', [])
+    refresh_fonts = game_fonts or font_root or key_folder is not None
+    rows = stock_fonts(widgets, font_root, key_folder=key_folder) if refresh_fonts else bundle.get('fonts', [])
     fonts = bind_fonts(widgets, rows, warnings)
     supported = {'InvalidationBox', 'CanvasPanel', 'HorizontalBox', 'VerticalBox',
                  'ScaleBox', 'TextBlock', 'Image', 'RadialSlider'}
@@ -197,7 +206,7 @@ def render(source, output, resources=None, *, font_root=None, game_fonts=False):
             else:
                 warnings.append(f"{widget['name']}: no preview image for {path}")
     data = dict(asset=document['asset'], source=str(source), root=root, widgets=widgets,
-                textures=lookup, fonts=fonts, warnings=sorted(set(warnings)))
+                textures=lookup, fonts=fonts, fontWarnings=font_warnings(rows), warnings=sorted(set(warnings)))
     template = Path(__file__).with_name('widget_viewer.html').read_text(encoding='utf-8')
     html = template.replace('__DATA__', json.dumps(data, ensure_ascii=False, allow_nan=False).replace('<', '\\u003c'))
     output.parent.mkdir(parents=True, exist_ok=True)
@@ -210,12 +219,13 @@ def main():
     parser.add_argument('source', type=Path)
     parser.add_argument('--output', type=Path, required=True)
     parser.add_argument('--resources', type=Path, help='Manifest; default: <source stem>.resources/manifest.json')
+    parser.add_argument('--key-folder', help='Read game fonts using this local PAK key folder instead of Latest')
     fonts = parser.add_mutually_exclusive_group()
     fonts.add_argument('--game-fonts', action='store_true', help='Read fonts from the installed game instead of the saved snapshot')
     fonts.add_argument('--font-root', type=Path, help='Resolve stock font identities using local cooked paths under this directory')
     args = parser.parse_args()
     try:
-        print(json.dumps(render(args.source, args.output, args.resources, font_root=args.font_root, game_fonts=args.game_fonts)))
+        print(json.dumps(render(**vars(args))))
     except (ValueError, KeyError, TypeError, OSError) as exc:
         parser.exit(2, f'Widget preview failed: {exc}\n')
 
