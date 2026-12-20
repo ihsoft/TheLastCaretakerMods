@@ -159,6 +159,58 @@ def prepare_blueprints(project: Path, engine: Path, workspace: Path):
         return bpt.prepare(project)
 
 
+def _prepare_test_reader(project: Path):
+    """Give the disposable Voyage module BPT's file reader in place of the empty mirror."""
+    from .declarations import HEADER, PROFILE, pending
+    from .graph_declarations import validate_profile
+
+    selection = project.parent / PROFILE
+    if not selection.is_file():
+        return
+    profile = json.loads(selection.read_bytes())
+    validate_profile(profile)
+    owner = "VoyageEditorBlueprintFunctionLibrary"
+    reader = f"{owner}.LoadFileToArray"
+    if reader not in profile["members"]:
+        return
+    # UHT must see exactly one declaration of the reflected class.
+    profile["members"].remove(reader)
+    if any(key.partition(".")[0] == owner for key in profile["members"]):
+        raise ValueError(f"The BPT test reader cannot supply other members of {owner} in {selection}")
+    source = Path(__file__).resolve().parents[1] / f"BlueprintText/Tests/IniParser/EditorSupport/Source/Voyage/{owner}.h"
+    target = (project.parent / HEADER).with_name(source.name)
+    selection.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
+    plan = pending(project, Game.open(), regenerate=True)
+    if plan:
+        plan.stage(project)
+    with target.open("xb") as header:
+        header.write(source.read_bytes())
+
+
+def _check_editor_report(report: Path, returncode: int):
+    log = report.with_name("editor.log")
+    if not report.is_file():
+        errors = []
+        if log.is_file():
+            errors = [line for line in log.read_text(encoding="utf-8", errors="replace").splitlines()
+                      if "LogPython: Error:" in line]
+        raise RuntimeError(f"Editor exited with code {returncode} without a test report. See {log}\n"
+                           + "\n".join(errors[-12:]))
+    try:
+        result = json.loads(report.read_text(encoding="utf-8-sig"))
+    except ValueError as error:
+        raise RuntimeError(f"Unreadable editor test report {report}: {error}") from error
+    if not isinstance(result, dict):
+        raise RuntimeError(f"Expected an editor test report object in {report}")
+    if returncode or result.get("status") != "passed":
+        raise RuntimeError(f"Editor tests failed (exit {returncode}). See {report}\n"
+                           f"{result.get('output', '')}")
+    checks = result.get("checks")
+    if (not isinstance(checks, list) or not checks
+            or not all(isinstance(name, str) and name.strip() for name in checks)):
+        raise RuntimeError(f"Expected a nonempty list of completed test names in {report}")
+
+
 def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root: Path | None = None,
                      project_file: Path | None = None) -> dict:
 
@@ -170,9 +222,11 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
         root.mkdir(parents=True, exist_ok=False)
         try:
             project = copy_project(mod, root / "Project", project_file=project_file)
-            script = project.parent / "Tests/ValidateEditor.py"
-            if not script.is_file():
-                raise FileNotFoundError(script)
+            tests = project.parent / "Tests"
+            if not any(tests.glob("test_*.py")):
+                raise FileNotFoundError(f"No editor tests in {tests}")
+            _prepare_test_reader(project)
+            script = Path(__file__).with_name("_run_editor_tests.py")
             prepared = prepare_blueprints(project, engine, workspace)
             (root / "prepare.json").write_text(json.dumps(prepared, indent=2), encoding="utf-8")
             report = root / "editor-validation.json"
@@ -180,10 +234,8 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
                     f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash",
                     "-nullrhi", "-RenderOffscreen", "-ddc=NoZenLocalFallback", f"-abslog={root / 'editor.log'}"]
             with (root / "test-console.log").open("xb") as log:
-                env = dict(os.environ, VOYAGE_EDITOR_TEST_RUN=str(root), VOYAGE_EDITOR_TEST_MOD=str(mod))
-                result = subprocess.run(args, env=env, stdout=log, stderr=subprocess.STDOUT)
-            if result.returncode or json.loads(report.read_text(encoding="utf-8-sig")).get("status") != "passed":
-                raise RuntimeError(f"Editor tests failed: {report}")
+                result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT)
+            _check_editor_report(report, result.returncode)
             _check_path(REPO, project.parent)
             _check_tree(project.parent)
             shutil.rmtree(project.parent)

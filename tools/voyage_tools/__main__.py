@@ -75,7 +75,7 @@ def main():
     new = actions.add_parser("new-mod", help="Create a documentation-only mod skeleton")
     new.add_argument("name")
     new.add_argument("--summary", required=True)
-    settings = actions.add_parser("validate-settings", help="Check a flat schema and distributed INI")
+    settings = actions.add_parser("validate-settings", help="Check a distributed INI against its settings schema")
     settings.add_argument("--schema", type=Path, required=True)
     settings.add_argument("--ini", type=Path, required=True)
     status = actions.add_parser("status", help="Inspect installed packages without writing to the game")

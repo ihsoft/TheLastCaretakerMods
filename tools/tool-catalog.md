@@ -107,7 +107,7 @@ failure handling.
 | Import stock DataAssets with automatic VoyageItem declarations and targeted reference edits | `mod.import_data_asset(package)`, `replace`, `redirect_map_entry` | [Editable stock DataAssets](release-build.md#importing-editable-stock-dataassets) |
 | Refresh an editable Nanite mesh from game assets | `mod.derive_static_mesh(package, recipe=...)` | [Derived StaticMeshes](release-build.md#derived-staticmeshes) |
 | Require decoded Nanite triangles in a shipped project mesh | `mod.require_static_mesh(package, min_nanite_triangles=1)` | [Packed StaticMesh checks](release-build.md#packed-staticmesh-checks) |
-| Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Maintained Unreal projects](release-build.md#maintained-unreal-projects) |
+| Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Editor tests](release-build.md#editor-tests) |
 | Verify an IoStore container | `python -B -m tools.voyage_tools verify-container` | [Container verification](release-build.md#release-container-verification) |
 | Create the Vortex ZIP and release manifest together | Mod's Python producer | [Release build](release-build.md#python-builds) |
 | Inspect the installed game and mods | `python -B -m tools.voyage_tools status` | [Release installation](release-installation.md) |

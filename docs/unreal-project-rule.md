@@ -110,7 +110,7 @@ the mod owns. Keep local tool and game paths in the checkout configuration.
 | --- | --- |
 | `mod.copy_project(destination)` | Copy maintained inputs, including intended uncommitted source, to a fresh working project below `Tmp/<Mod>/` without launching Unreal. |
 | `build_<mod>.py` | Show mod-specific imports, changes and checks. Build and validate one candidate without installing it. |
-| [Editor tests](../tools/release-build.md#project-copies-and-editor-checks) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
+| [Editor tests](../tools/release-build.md#editor-tests) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
 | [Installation](../tools/release-installation.md#python-candidates) | Install an existing candidate through the shared installer. Keep copying, readback and rollback there. |
 
 Engine operations enter the shared Unreal queue for their full duration.

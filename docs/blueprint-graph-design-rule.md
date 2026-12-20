@@ -200,6 +200,8 @@ stage in an operation named for its purpose, such as `AcquireAltitudeLock` or
 
 Extract a complete calculation, decision or side effect with a small, explicit
 boundary. A single caller is sufficient when the operation has a useful meaning.
+For decisions that can be checked independently of the game, follow the
+[testability rule](testing-rule.md#make-important-decisions-directly-testable).
 Keep guards at the level whose policy they express: a stage's eligibility should
 remain visible to its coordinator; checks internal to component processing can
 stay with that processing. Do not hide an unchanged large graph behind one call

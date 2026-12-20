@@ -258,10 +258,10 @@ cache under `Project/Intermediate/`. A warm build reuses matching inputs and
 verifies the packaged result. The editable assets remain under `Project/Content/`.
 
 Pass the mod-relative source path with `ini="Assets/<Mod>.ini"`. The layout
-packages those bytes as `<Mod>.ini` at the runtime destination. For a flat
-file, an optional `ini_schema="<file>.json"` in `Settings/` validates the
-distributed bytes. For a sectioned file, supply the same source path and omit
-the flat schema. The runtime parser is a Blueprint in the project. Its caller
+packages those bytes as `<Mod>.ini` at the runtime destination. An optional
+`ini_schema="<file>.json"` in `Settings/` validates the distributed bytes
+for both [flat and sectioned files](mod-setup.md#runtime-ini-preparation).
+The runtime parser is a Blueprint in the project. Its caller
 selects the flat or section-aware class. See the [INI parser integration guide](BlueprintText/Library/IniFileParser/integration.md).
 
 When only the INI differs between editions, declare the default INI on the
@@ -448,12 +448,53 @@ print(mod.copy_project(Path("Tmp/SmartOutlet/authoring/Project")))
 
 Open the returned project through the [BlueprintText workflow](blueprint-workspace.md).
 Review the changed assets and transfer intended edits back to the
-[maintained project](../docs/unreal-project-rule.md). For projects with
-`Project/Tests/ValidateEditor.py`, run the shared editor checks on a separate
-copy with `python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject`.
-The script can read source inputs from `VOYAGE_EDITOR_TEST_MOD`. Write its
-`editor-validation.json` with `status` set to `passed` on success under
-`VOYAGE_EDITOR_TEST_RUN`. Modify only the disposable project.
+[maintained project](../docs/unreal-project-rule.md).
+
+### Editor tests
+
+Run the project's tests in one editor session on a disposable copy.
+
+```sh
+python -B -m tools.voyage_tools.editor_tests mods/<Mod>/Project/Voyage.uproject
+```
+
+Write ordinary `unittest.TestCase` cases in `Project/Tests/test_*.py`. Follow
+the [test scope rule](../docs/testing-rule.md#make-important-decisions-directly-testable).
+Call the production Blueprint directly and label varying inputs with
+`subTest`. Keep checks that need only Python, such as INI template validation,
+outside the editor.
+
+The optional [editor fixtures](voyage_tools/testing.py) resolve a package with
+`blueprint_class(package)`. Use `EditorTestCase.spawn` for actors that need
+cleanup. For Blueprint fields that aren't editable on instances, use
+`set_inputs(controller, Mode=mode, Enabled=True)`. It reads back each
+assignment. For floating-point fields it also accepts the exact value
+rounded to single precision. Losing a nonzero input to zero still fails.
+Keep configuration and expected behavior in the
+[mod's tests](../mods/SmartOutlet/Project/Tests/test_outlet.py).
+
+The runner writes `editor-validation.json` at the returned `reportPath`.
+Success requires a zero editor exit code, `status` set to `passed` and a
+nonempty `checks` list of completed test names. Skipped tests are reported
+separately. An empty or entirely skipped suite fails. A failed run keeps
+the project copy for inspection. Check the report for the failing case and
+traceback, or `editor.log` if the editor exited before writing the report.
+
+#### Testing INI consumers
+
+When the project's declarations include
+`VoyageEditorBlueprintFunctionLibrary.LoadFileToArray`, the test runner
+uses the configured game and mappings to regenerate the other declarations
+in the disposable copy. It supplies the [BPT test file reader](BlueprintText/Tests/IniParser/EditorSupport/Source/Voyage/VoyageEditorBlueprintFunctionLibrary.h)
+there. Ordinary project copies and builds retain their generated declarations.
+
+Use `self.write_ini("Paks/LogicMods/Example.ini", text)` in an
+`EditorTestCase`. Give the path relative to the copied project's Content
+directory. The helper creates a new file and removes it after the test.
+Call the mod's settings loader and check the result where the mod uses it.
+Choose distinct values that differ from the defaults so a missing file
+or crossed bindings fail the test. See the
+[container capacity test](../mods/ContainerLidLabel/Project/Tests/test_containers.py).
 
 ### Custom cooked edits and checks
 

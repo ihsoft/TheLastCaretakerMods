@@ -64,6 +64,42 @@ that exercises the risk; a large population or stress run needs an actual
 scale-dependent claim. A fixed bug warrants a retained test only if recurrence
 is plausible, not as a permanent record of the fix.
 
+## Make important decisions directly testable
+
+Before keeping a test, name the behavior that could break and the part of
+the mod a failure would point to. Count the work of keeping fixtures and
+expectations current. If the test mainly detects harmless changes to the
+implementation, narrow it or drop it.
+
+When a mod makes a meaningful decision from data it reads from the game,
+give that decision a natural home in the production code or Blueprint.
+Keep world queries, readiness checks and effects in the caller. Pass the
+observations the decision needs, including prior state when relevant.
+The decision can use its own configuration and return the desired outcome.
+The caller still owns any work needed to enforce an unchanged outcome.
+
+Exercise that same operation directly. Choose cases that distinguish plausible
+mistakes. For example, a switch with two thresholds can fail at equality,
+skip a threshold on a large update, or forget its state between thresholds.
+Try the same intermediate value from both prior states. Report the inputs,
+expected outcome and actual outcome so a failure identifies the broken case.
+
+When a mod temporarily changes shared state, exercise its actual apply and
+cleanup operations on the same objects. Check the state between operations
+so a no-op cannot pass a restoration test. If ownership is the risk, give
+two objects different initial values, revisit one, or change a field from
+outside the mod before cleanup. Check the resulting fields directly instead
+of inspecting the mod's bookkeeping.
+
+When testing restoration, start the receiving object in a state that differs
+from the saved one. If a default could hide a missed write, exercise both
+directions of the transition on the same identity.
+
+Avoid test-only entry points, duplicate algorithms and imitations of native
+game services. If the risk lies in event delivery, persistence or a physical
+effect, check that interaction where it actually occurs. A direct decision
+test cannot establish that the caller supplied live data or applied the result.
+
 ## Keep responsibility with its owner
 
 Shared tools and libraries own tests of their contracts. A mod checks its own

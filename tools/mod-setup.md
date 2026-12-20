@@ -125,8 +125,8 @@ for entry in entries:
 Each `Setting` separates the schema fallback (`default`), decoded shipped value
 (`value`) and INI token (`raw`). `validate_settings(schema, ini)` returns the
 compact CLI report. Both accept `content=` for the exact bytes selected for
-packaging. Groups in the schema share the flat key space. Sectioned INIs
-without a flat schema remain complete project-owned files.
+packaging. Groups in the schema share the flat key space. Each named section
+has its own key space, identified by `Setting.section` (empty for global keys).
 
 A minimal numeric schema entry is:
 
@@ -148,12 +148,31 @@ For maintained Blueprint consumers, the schema fields mean:
 | `key` | Case-sensitive INI key. |
 | `runtimeName` | Consumer member/value-pin name; the maintained graph must use the same binding. |
 | `type` | `number`, `boolean` or `string`. |
-| `default` | Required runtime fallback, expressed as a JSON value of the selected type. |
+| `default` | Runtime fallback of the selected type. Required for global settings. Omit in a section when a missing field invalidates the profile. |
 | `minimum`, `maximum` | Optional inclusive numeric bounds; the schema fallback and distributed value must satisfy them. |
-| `storage` | Numeric storage, `double` by default; use `float` only for a float consumer property. |
+| `storage` | Numeric storage, `double` by default. Use `float` for a float property and `int32` for an integer getter. |
 
 The distributed INI owns player comments, order, formatting and shipped values.
 Its values and the schema's runtime fallbacks have distinct roles.
+
+### Sectioned INI
+
+Use the same `ini_schema` and `validate-settings` command. See
+[SmartOutlet](../mods/SmartOutlet/Settings/SmartOutlet.settings.json) for
+input and output profiles with opposite threshold order.
+
+- Put global keys in the root `settings` array. Omit it for a sections-only file.
+- Each entry in `sections` describes a family of profiles with a common
+  `settings` array and one or more `rules`. The shipped file must contain at
+  least one section per family. Each header must fully match exactly one
+  rule's case-sensitive regular expression in `pattern`.
+- Use `"lessThan": ["Low", "High"]` on a rule or at the root to require
+  two numeric INI keys in that scope to satisfy `Low < High`. The comparison
+  uses the decoded values after storage conversion.
+- All declared keys must appear exactly once per applicable section.
+  The repository validator rejects duplicate headers, unknown keys and
+  unknown profiles. The Blueprint parser owns recovery from user edits.
+  A pattern checks the name format only. It cannot verify a game class exists.
 
 ### Existing user INI
 

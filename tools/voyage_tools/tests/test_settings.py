@@ -1,4 +1,4 @@
-"""Flat settings API, including the cases formerly owned by IniFileParser."""
+"""Distributed INI contracts shared by authoring and packaging."""
 import json
 from pathlib import Path
 import tempfile
@@ -41,6 +41,35 @@ class SettingsTests(unittest.TestCase):
         self.assertEqual(validate_settings(self.schema, self.ini, content=b"Speed=2")["settingsCount"], 1)
         with self.assertRaises(ValueError):
             self.load([dict(item, runtimeName="Other")], "Speed=2")
+
+    def test_same_keys_can_have_opposite_constraints_in_different_sections(self):
+        self.schema.write_text(json.dumps({
+            "schemaVersion": 2,
+            "settings": [{"id": "Enabled", "type": "boolean", "default": False}],
+            "sections": [{
+                "settings": [{"id": "Start", "type": "number"}, {"id": "Stop", "type": "number"}],
+                "rules": [{"pattern": ".+:In", "lessThan": ["Start", "Stop"]},
+                          {"pattern": ".+:Out", "lessThan": ["Stop", "Start"]}]
+            }]
+        }))
+        prefix = b"Enabled=true\n[A#1:In] # comment\nStart=10\nStop=90\n"
+        output = b"[A#1:Out]\nStart=80\nStop=20\n"
+        rows = read_settings(self.schema, self.ini, content=prefix + output)
+        self.assertEqual([(row.section, row.value) for row in rows if row.key == "Start"],
+                         [("A#1:In", 10), ("A#1:Out", 80)])
+        for invalid, reason in [(output.replace(b"80", b"20"), "A#1:Out.*Stop < Start"),
+                                (output.replace(b"Stop=20", b""), "A#1:Out.*Stop"),
+                                (output.replace(b"Out", b"In"), "duplicate INI section"),
+                                (output.replace(b"Out", b"Other"), "A#1:Other")]:
+            with self.subTest(invalid=invalid), self.assertRaisesRegex(ValueError, reason):
+                validate_settings(self.schema, self.ini, content=prefix + invalid)
+
+    def test_integer_consumer_rejects_fractional_and_out_of_range_values(self):
+        item = dict(id="Slot", type="number", storage="int32", default=-1)
+        self.assertEqual(self.load([item], "Slot=3.0")[0].value, 3)
+        for raw in ("0.5", "2147483648", "-2147483649"):
+            with self.subTest(raw=raw), self.assertRaisesRegex(ValueError, "int32.*Slot"):
+                self.load([item], "Slot=" + raw)
 
     def test_invalid_schema(self):
         base = dict(id="Value", type="number", default=1)

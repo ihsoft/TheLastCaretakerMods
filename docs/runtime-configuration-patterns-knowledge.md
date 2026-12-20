@@ -38,14 +38,14 @@ the existing Voyage file-reading API; no separately installed runtime parser
 package is needed. Their editor tests establish parser behavior, not another
 consumer's game lifecycle.
 
-For flat, schema-driven settings:
+For schema-driven settings:
 
 1. Keep the distributable default INI under the mod. It owns shipped values,
    player comments, order and formatting. Choose the installed path from the
    runtime reader's contract.
-2. Keep the key, type, required runtime fallback, optional inclusive bounds,
-   final storage and binding in the settings schema. Distributed values and
-   runtime fallbacks have distinct roles.
+2. Keep the key, type, optional inclusive bounds, final storage and binding
+   in the settings schema. Record the runtime fallback for global settings.
+   A missing profile field can invalidate a mode instead of supplying a value.
 3. Use the [INI preparation guide](../tools/mod-setup.md#runtime-ini-preparation)
    to validate changes to the schema or canonical INI. Python release builds
    with `ini_schema` also validate the distributed bytes. The consuming
@@ -54,9 +54,9 @@ For flat, schema-driven settings:
    fallback. BPT getters return that fallback for missing or invalid values;
    a separate reset-before-read chain is unnecessary.
 
-Sectioned parser support does not by itself establish section support in a
-flat schema validator. Define the consumer's profile and validation contract
-through their supported interfaces before promising that behavior.
+For [sectioned files](../tools/mod-setup.md#sectioned-ini), declare repeated
+profile fields and the ordering of related keys in the same schema. A profile
+name matching a pattern still needs to match the actual consumer in game.
 
 The library owns the full lexical and numeric contract. In particular, it
 handles `#` comments outside quoted strings, typed fallbacks, inclusive bounds
@@ -67,6 +67,11 @@ Apply effective values through the actual owning setter or consumer path.
 A field write may not update derived state, modifiers or presentation. For a
 Blueprint override, establish its declaring function and lifecycle; use owned
 references or lifecycle events instead of polling for the owner.
+
+When a wrong file path, key, section or unit conversion could silently
+select a fallback, exercise the mod's loader with a
+[temporary INI in the editor](../tools/release-build.md#testing-ini-consumers).
+Check the consumer's result. The shared library owns grammar tests.
 
 ## Distribute the complete INI
 
