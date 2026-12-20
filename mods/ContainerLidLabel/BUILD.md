@@ -29,11 +29,12 @@ is defined in architecture. Building does not install the candidate.
 python -B -m tools.voyage_tools.editor_tests mods/ContainerLidLabel/Project/Voyage.uproject
 ```
 
-[The shared test runner](../../tools/voyage_tools/editor_tests.py) runs the mod's
-checks on a disposable project copy and returns `reportPath` with
-`status: passed`. Use `--engine-root` to override the editor. An explicit `--output-root` must be fresh below
-`Tmp/ContainerLidLabel`. Use this runner rather than launching ValidateEditor.py directly.
-The suite checks exact container class matching and capacity selection.
+The [editor tests](Project/Tests/test_containers.py) check that Small matches
+only its own class. They call `InitializeSettings` with distinct capacities
+in a temporary INI and check the selected weight for each box size. Use the
+[shared runner](../../tools/release-build.md#editor-tests) for a disposable
+copy and the test report.
+
 For gameplay acceptance, check a fresh and a restored container. Rename
 each and change both icons. On Small, verify that the right icon updates
 independently. Open and close the lid, check the capacity and meter, then
