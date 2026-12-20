@@ -1,0 +1,8 @@
+{
+  "schema": 1,
+  "members": [
+    "VoyageItem.Icon",
+    "VoyageItemMacro.ActionClass",
+    "VoyageItemMacro.Archetype"
+  ]
+}

@@ -6,7 +6,9 @@ Hello World runs alongside the host's actions as a `BP_MacroAction` child.
 ## Editor and game dependencies
 
 The [producer](build_hello_macro.py) builds a standalone content plugin.
-The [editor module](Project/EditorSupport/Source/Voyage/MacroContracts.h)
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated classes](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+The [editor module](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
 uses the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
 `VoyageItemMacro` defaults to `Macro`. The object name supplies the rest of
 `Macro:DA_Macro_HelloWorld`, independently of the display text `Hello World`.
