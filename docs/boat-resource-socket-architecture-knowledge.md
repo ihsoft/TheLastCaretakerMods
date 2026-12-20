@@ -98,19 +98,18 @@ as ineligible. `RemoveExternalSocket` removes membership but does not clear the
 weak owner reference; cleanup should confirm the socket is still owned by the
 recorded owner. Do not edit either module's socket list manually.
 
-To reproduce a stock electric external port's registration, copy its complete
-`Port` value and `bAutoInitialize`, `bAddModuleRequirement`, `bIsVirtual`,
-`bIsVirtualGrouped`, and `bIsVirtualShareToGroup`. Do not infer absent serialized
-flags are false: inherited/native defaults still apply. Do not copy the reference
-socket's identity, transform, mesh, or cable references. Stock wall-socket
-post-load initializes its identity with
-`SetSocketID(Conv_StringToName(GetObjectName(Self)))`; this path contains no
-battery-wide collision scan.
+For a wall socket registered as an external electric port, copy the complete
+live `Port` and the reference socket's `bIsVirtual`, `bIsVirtualGrouped`
+and `bIsVirtualShareToGroup`. Preserve the wall socket's own
+`bAutoInitialize` and `bAddModuleRequirement`. An absent serialized flag
+inherits its default. Recheck the effective values on both endpoints if
+the templates change. Keep the wall's transform, mesh and cable references.
+Stock wall post-load sets its own ID with
+`SetSocketID(Conv_StringToName(GetObjectName(Self)))`.
 
-External battery ownership supports Boat power sharing with stable cable flow.
-Secondary-group membership alone is not equivalent to this ownership contract.
-The five registration flags are a combined stock configuration; this does not
-establish that any single flag independently determines flow stability.
+External battery ownership enables Boat power sharing. Group membership
+alone does not establish ownership. Verify actual cable flow again after
+restoring an attached, connected socket.
 
 Wall-socket `PairedModule` is a stock SaveGame property: never store a Boat
 battery, Boat master, or mod object there. For an existing pair, clear both

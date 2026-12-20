@@ -3,6 +3,7 @@
 from dataclasses import dataclass, field
 from pathlib import Path
 
+from . import declarations
 from .blueprint_import import _accept, _asset_file, source_packages
 from .data_import import GENERATOR as DATA_GENERATOR, prepare_data_assets
 from .game import Game
@@ -10,6 +11,34 @@ from .item_stubs import ItemProfile
 from .mesh_import import GENERATOR as MESH_GENERATOR, MATERIAL_GENERATOR, prepare_meshes
 from .native import write
 from .paths import REPO
+
+
+@dataclass
+class ProjectDeclarations:
+    """Resolve ownership before copying any editor project for this build."""
+    graph: declarations.DeclarationPlan | None
+    items: ItemProfile | None
+
+    @classmethod
+    def plan(cls, project, game, packages):
+        if project is None:
+            raise ValueError("Building a maintained project requires an explicit .uproject path")
+        # Graph ownership comes from the declared imports, even if a previous
+        # standalone graph generation did not see the missing item header.
+        graphs = (project.parent / declarations.PROFILE).is_file()
+        items = ItemProfile.pending(project, game, packages, importing=graphs)
+        return cls(declarations.pending(project, game, items=items), items)
+
+    def discover_items(self, project, game, packages):
+        # Without graphs an ordinary rebuild needs no stock asset inspection.
+        if self.items is None and not (project.parent / declarations.PROFILE).is_file():
+            self.items = ItemProfile.pending(project, game, packages, importing=True)
+
+    def stage(self, project):
+        if self.items:
+            self.items.stage(project)
+        if self.graph:
+            self.graph.stage(project)
 
 
 @dataclass
@@ -26,11 +55,13 @@ class ProjectUpdate:
 
     @property
     def packages(self):
-        return self.requests.keys() | self.stubs.keys() | self.data.keys()
+        return self.requests.keys() | self.stubs.keys() | self.data.keys() | self.templates.keys()
+
+    @property
+    def templates(self):
+        return self.profile.templates if self.profile else {}
 
     def stage(self, copy):
-        if self.profile:
-            self.profile.stage(copy)
         for package in self.packages:
             target = _asset_file(copy, package)
             target.parent.mkdir(parents=True, exist_ok=True)
@@ -52,19 +83,23 @@ class ProjectUpdate:
                        self.before, work, native=self.profile, remove=self.remove)
 
 
-def generate(mod, inspected, engine, game, work, meshes, data_assets, rows, *, stock=None, profile=None):
+def generate(mod, inspected, engine, game, work, meshes, data_assets, rows, *, headers, stock=None):
     from tools.UnrealEditorSupport.project_support import run_in_fresh_project
     from .project import copy_project
 
     project = copy_project(mod.mod, work / "Project", project_file=mod.project_file, game=game,
-                           empty_content=not (mod.project_file.parent / "Content").exists())
+                           empty_content=not (mod.project_file.parent / "Content").exists(),
+                           declarations=headers)
     if stock:
         stock.stage_parents(project)
-    if data_assets and not profile:
-        profile = ItemProfile.pending(inspected, game, mod._data_imports, importing=True)
-    if profile:
-        profile.stage(project)
+    profile = headers.items
     before = {}
+    templates = profile.templates if profile else {}
+    for package in templates:
+        row = rows.get(package, {})
+        if row.get("role") != "stub" or not row.get("blueprint"):
+            raise ValueError(f"Expected an existing Blueprint stub at {package}")
+        before[_asset_file(mod.project_file, package)] = _asset_file(inspected, package).read_bytes()
     for package in meshes | data_assets:
         target = _asset_file(project, package)
         checked = _asset_file(inspected, package)
@@ -77,7 +112,7 @@ def generate(mod, inspected, engine, game, work, meshes, data_assets, rows, *, s
         before[_asset_file(mod.project_file, package)] = _asset_file(inspected, package).read_bytes()
     write(project.parent / "sources.json", dict(assets=requests, build=game.steam_build_id,
           generator=MESH_GENERATOR, stubs=stubs, materialGenerator=MATERIAL_GENERATOR,
-          dataAssets=data, dataGenerator=DATA_GENERATOR))
+          dataAssets=data, dataGenerator=DATA_GENERATOR, itemTemplates=templates))
     providers = [REPO / "tools/UnrealStockBlueprint/UnrealStockBlueprint.uplugin"] if data else []
     run_in_fresh_project(project, engine, work / "author", providers,
                          Path(__file__).with_name("_import_sources.py"), [])

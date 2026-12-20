@@ -1,26 +1,121 @@
 """Regression cases for the offline UE5.8 producer, independent of a game installation."""
 
 from pathlib import Path
+import struct
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
 from tools.register_voyage_mappings import MANIFEST, _replace_entry
-from .. import mapping_capture
+from .. import editor_reflection, mapping_capture, mapping_defaults, native_defaults
 from ..mapping_attributes import Attributes, Capabilities, HASH, NO_DTOR, POD, ZERO
 from ..mapping_cooked import _schema
 from ..mapping_coverage import HeaderCoverage
+from ..mapping_defaults import _constant
 from ..mapping_engine import COMPARISON, comparison_method, supplement
 from ..mapping_exe import enum_entries
 from ..mapping_settings import parse_settings
 from ..native import write
 from ..paths import REPO
-from ..reflection import EnumDefinition, Properties, Property, PropertyType, Schema, _Reader
+from ..reflection import EnumDefinition, Mappings, Properties, Property, PropertyType, Schema, _Reader
 from ..usmap_writer import mapping, serialize
 
 
 class OfflineMappingTests(TestCase):
+    def test_default_requires_the_same_object_at_the_field_store(self):
+        for reg, alias in (("rbx", "bl"), ("rdi", "edi"), ("r12", "r12w")):
+            start = [(0, 3, "mov", f"{reg}, rcx"), (3, 3, "mov", f"qword ptr [{reg}], rax")]
+            store = (9, 4, "mov", f"byte ptr [{reg} + 0x40], 1")
+            self.assertEqual(_constant(start + [store], reg, 64, 1, "Mode"), b"\1")
+            for op, args in (("mov", f"{reg}, rdx"), ("xor", f"{alias}, {alias}"),
+                             ("lea", f"{reg}, [{reg} + 8]"), ("xchg", f"rax, {reg}")):
+                with self.subTest(args=args), self.assertRaisesRegex(ValueError, "Mode"):
+                    _constant(start + [(6, 3, op, args), store], reg, 64, 1, "Mode", inherited=True)
+
+    def test_null_object_exit_and_constant_from_cleared_register(self):
+        rows = [(0, 3, "mov", "rbx, qword ptr [rcx]"), (3, 3, "test", "rbx, rbx"),
+                (6, 2, "je", "0x18"), (8, 2, "xor", "edi, edi"),
+                (10, 5, "lea", "rcx, [rbx + 0x108]"), (15, 2, "xor", "edx, edx"),
+                (17, 3, "mov", "qword ptr [rcx], rdi"), (20, 4, "mov", "word ptr [rbx + 0x30], di"),
+                (24, 1, "pop", "rbx"), (25, 1, "ret", "")]
+        self.assertEqual(_constant(rows, "rbx", 48, 1, "Aim"), bytes(1))
+        for index, op, args in ((1, "test", "rax, rax"), (2, "je", "0x14"),
+                                (5, "mov", "dil, 1"), (5, "lea", "rdi, [rbx]"),
+                                (5, "call", "0x400"), (8, "mov", "eax, 1")):
+            changed = rows.copy()
+            changed[index] = (*rows[index][:2], op, args)
+            with self.subTest(args=args), self.assertRaisesRegex(ValueError, "Aim"):
+                _constant(changed, "rbx", 48, 1, "Aim")
+
+    def test_null_guard_tail_jump_requires_the_matching_return(self):
+        entry = [(0, 3, "mov", "rax, qword ptr [rcx]"), (3, 3, "test", "rax, rax"),
+                 (6, 2, "je", "0x13"), (8, 3, "mov", "rdx, rcx"), (11, 3, "mov", "rcx, rax"),
+                 (14, 5, "jmp", "0x900"), (19, 1, "ret", "")]
+        self.assertEqual(mapping_defaults._initializer(0, entry), 0x900)
+        entry[2] = (6, 2, "je", "0xe")
+        self.assertEqual(mapping_defaults._initializer(0, entry), 0)
+
+    def test_optional_call_must_rejoin_before_the_store(self):
+        call = (2, 5, "call", "0x200")
+        store = (7, 4, "mov", "word ptr [rdi + 0x40], 1")
+        self.assertEqual(_constant([(0, 2, "je", "0x7"), call, store], "rdi", 64, 1, "Enabled"), b"\1")
+        with self.assertRaisesRegex(ValueError, "Enabled"):
+            _constant([(0, 2, "je", "0xb"), call, store], "rdi", 64, 1, "Enabled")
+
+    def test_vector_store_requires_an_intact_read_only_constant(self):
+        source = (0x20, 8, "movups", "xmm2, xmmword ptr [rip + 0x18]")
+        target = (0x30, 8, "movups", "xmmword ptr [rbx + 0x50], xmm2")
+        image = Mock()
+        raw = struct.pack("<4f", 1.0, 0.5, 0.25, 0.0)
+        image.ro.read.return_value = (raw,)
+        middle = (0x28, 8, "mov", "dword ptr [rbx + 0x60], 1")
+        rows = [source, middle, target]
+        self.assertEqual(_constant(rows, "rbx", 80, 16, "Color", image=image), raw)
+        image.ro.read.assert_called_once_with("16s", 0x40)
+        for op, args in (("call", "0x200"), ("xorps", "xmm2, xmm2"), ("movaps", "xmm2, xmm1")):
+            with self.subTest(op=op), self.assertRaisesRegex(ValueError, "Color"):
+                _constant([source, (0x28, 8, op, args), target], "rbx", 80, 16, "Color", image=image)
+        image.ro.contains.return_value = False
+        with self.assertRaisesRegex(ValueError, "Color"):
+            _constant(rows, "rbx", 80, 16, "Color", image=image)
+
+    def test_native_store_may_span_two_fields_but_cannot_be_partial_or_ambiguous(self):
+        store = (0, 2, "mov", "word ptr [rbx + 0x40], 0x1234")
+        other = (0, 2, "mov", "byte ptr [rdi + 0x40], 0")
+        self.assertEqual(_constant([other, store], "rbx", 64, 1, "Mode"), b"\x34")
+        self.assertEqual(_constant([store], "rbx", 65, 1, "Kind"), b"\x12")
+        self.assertIsNone(_constant([other], "rbx", 64, 1, "Mode", inherited=True))
+        for rows, size in (([other], 1), ([store], 4), ([store, store], 1),
+                           ([(0, 2, "jne", "0x80"), store], 1),
+                           ([(0, 2, "mov", "byte ptr [rbx + 64], al")], 1)):
+            with self.subTest(rows=rows, size=size), self.assertRaisesRegex(ValueError, "Mode"):
+                _constant(rows, "rbx", 64, size, "Mode")
+
+    def test_native_defaults_follow_registered_layout_and_detect_child_override(self):
+        mode = PropertyType("Enum", "EMode", (PropertyType("Byte"),))
+        settings = [Property("Mode", mode, 0, 1), Property("Enabled", PropertyType("Bool"), 1, 1)]
+        data = Property("Settings", PropertyType("Struct", "Settings"), 0, 1)
+        types = [Schema("Object", None, Properties([]), 0),
+                 Schema("Settings", None, Properties(settings), 2),
+                 Schema("Device", "Object", Properties([data]), 1),
+                 Schema("Panel", "Device", Properties([]), 0)]
+        schema = Mappings({s.name: s for s in types}, {"EMode": {7: "Fast"}})
+        init = (0, 1, "mov", "qword ptr [rsi], rax")
+        panel = [init]
+        classes = {"Device": ([init, (1, 1, "mov", "word ptr [rsi + 0x24], 7")], None), "Panel": (panel, None)}
+        fields = {"Device": ("Settings.Mode", "Settings.Enabled")}
+        layouts = {"Settings": (8, 4, {"Mode": 4, "Enabled": 5})}
+        with (patch.object(native_defaults, "FIELDS", fields),
+              patch.object(mapping_defaults, "_constructor", side_effect=lambda image, rows: rows),
+              patch.object(mapping_defaults, "_offsets_for", return_value={"Settings": 32}),
+              patch.object(editor_reflection, "value_layouts", return_value=layouts)):
+            values = mapping_defaults.read_native_defaults(None, schema, classes)
+            self.assertEqual(values, {"Device": {"Settings.Mode": "Fast", "Settings.Enabled": False}})
+            panel.append((1, 1, "mov", "byte ptr [rsi + 0x25], 1"))
+            with self.assertRaisesRegex(ValueError, "Panel overrides"):
+                mapping_defaults.read_native_defaults(None, schema, classes)
+
     def test_registry_correction_checks_identity_and_rolls_back_if_manifest_is_locked(self):
         parent = REPO / "Tmp/VoyageTools"
         parent.mkdir(parents=True, exist_ok=True)

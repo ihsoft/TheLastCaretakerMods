@@ -530,5 +530,53 @@
       "VoyageWeatherPreset": "Preset"
     },
     "names": {}
+  },
+  "nativeDefaults": {
+    "ModuleSocketComponent": {
+      "bAutoInitialize": true,
+      "bAddModuleRequirement": true,
+      "Port.Type": "ST_Input",
+      "Port.ResourceType": "Electricity",
+      "Port.Bandwidth.Input": -1.0,
+      "Port.Bandwidth.Output": -1.0
+    },
+    "VoyageBaseInventoryComponent": {
+      "bAllowFiltering": true,
+      "bAllowNearbyQueries": true,
+      "bAutoCloseHudWhenEmpty": true
+    },
+    "VoyageCraftingLocationGenerator": {
+      "bSupportsPlacementWithoutAim": false,
+      "bStandOnBottom": true
+    },
+    "VoyageCraftingLocationValidator": {
+      "AllowWithWater": true
+    },
+    "VoyageInventoryWeightLimitedComponent": {
+      "bAllowBeyondWeightLimit": true
+    },
+    "VoyageItem": {
+      "bIsRecyclable": true
+    },
+    "VoyageMinimapWidget": {
+      "DefaultZoom": 0.5,
+      "PathLineColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "PathLineThickness": 1.0,
+      "ForwardLineColor": [
+        1.0,
+        1.0,
+        1.0,
+        1.0
+      ],
+      "ForwardLineThickness": 1.0
+    },
+    "VoyagePhysicalSnapSocketComponent": {
+      "bEnabled": true
+    }
   }
 }

@@ -14,7 +14,6 @@ from tools.UnrealEditorSupport.host import current_host
 
 from .archive import Layout
 from .assets import virtual_path
-from . import declarations
 from .build import BuildOptions, BuildRun, _check_path
 from .container import pack
 from .cooked_parent import CookedParent
@@ -22,8 +21,7 @@ from .game import Game
 from .installation import InstallOptions, ValidatedRelease
 from .data_import import DataAssetEdits, pending_data_assets, verify_data_assets
 from .mesh_import import MeshRecipeContext, MeshSource, pending_meshes
-from .item_stubs import ItemProfile
-from .project_import import ProjectUpdate, generate
+from .project_import import ProjectDeclarations, ProjectUpdate, generate
 from .native import read, write
 from .paths import REPO
 from .plugin import ContentPlugin
@@ -260,7 +258,7 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    def _inspect_and_cook(self, project, engine, game, work, adopt, update, parents):
+    def _inspect_and_cook(self, project, engine, game, work, adopt, update, parents, *, refresh_templates=False):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project
         from .blueprint_import import source_packages
 
@@ -282,6 +280,7 @@ class ProjectMod:
               allowEmpty=bool(getattr(self, "_overrides", None)),
               meshes=list(self._mesh_recipes), adopt=adopt, generated=update.requests if update else {},
               dataAssets=list(self._data_imports),
+              refreshTemplates=refresh_templates, itemTemplates=update.templates if update else {},
               dataHistory={p: r["history"] for p, r in update.data.items()} if update else {},
               materialStubs=update.stubs if update else {}))
         output = work / "support"
@@ -292,33 +291,25 @@ class ProjectMod:
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
 
-    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, mirrors):
-        if self.project_file is None:
-            raise ValueError("Building a maintained project requires an explicit .uproject path")
+    def _project_inputs(self, run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, headers):
         from .blueprint_import import _NativeRefresh, pending, refresh_inputs, refresh_workspace
         update = None
-        profile = None
         refreshed = False
         # A regenerated native module must be ready before the editor can load the project.
         for phase in ("cook", "refresh-cook", "final-cook"):
             work = run.scratch / phase
             project = copy_project(self.mod, work / "Project", project_file=self.project_file, game=game,
-                                   empty_content=not (self.project_file.parent / "Content").exists())
-            if mirrors:
-                mirrors.stage(project)
+                                   empty_content=not (self.project_file.parent / "Content").exists(),
+                                   declarations=headers)
             if stock:
                 stock.stage_parents(project)
             if update:
                 update.stage(project)
-            else:
-                profile = ItemProfile.pending(project, game, self._data_imports)
-                if profile:
-                    if not refresh_sources:
-                        raise ValueError("Missing or outdated item declarations")
-                    profile.stage(project)
             native = _NativeRefresh.pending(project, game.steam_build_id, self._imports) if self._imports else None
+            refresh_templates = bool(headers.items and headers.items.templates and not update)
             rows, log = (None, None) if native else self._inspect_and_cook(
-                project, engine, game, work, adopt, update, stock.parents if stock else {})
+                project, engine, game, work, adopt, update, stock.parents if stock else {},
+                refresh_templates=refresh_templates)
             missing = pending(rows, game.steam_build_id, self._imports) if self._imports and not native else set()
             if native or missing:
                 if not refresh_blueprints or refreshed or update:
@@ -326,20 +317,23 @@ class ProjectMod:
                         raise ValueError("Missing or outdated native Blueprint declarations")
                     raise ValueError(f"Missing or outdated Blueprint inputs: {sorted(missing)}")
                 with refresh_workspace(self) as workspace:
-                    refresh_inputs(self, project, engine, game, self._imports, workspace, native=native, rows=rows)
+                    refresh_inputs(self, project, engine, game, self._imports, workspace, native=native, rows=rows,
+                                   headers=headers)
                 refreshed = True
                 continue
             meshes = pending_meshes(rows, game.steam_build_id, self._mesh_recipes, adopt)
             data = pending_data_assets(rows, game.steam_build_id, self._data_imports, adopt)
-            if not meshes and not data:
-                if profile and not update:
+            if not meshes and not data and not refresh_templates:
+                if headers.items and not update:
                     # Repair editor support without overwriting a current, possibly edited item.
-                    update = ProjectUpdate(project, project, profile)
+                    update = ProjectUpdate(project, project, headers.items)
                 return project, rows, log, update
             if not refresh_sources or update:
                 raise ValueError(f"Missing or outdated project inputs: {sorted(meshes | data)}")
+            if data:
+                headers.discover_items(self.project_file, game, self._data_imports)
             update = generate(self, project, engine, game, run.scratch / "source-refresh", meshes, data, rows,
-                              stock=stock, profile=profile)
+                              stock=stock, headers=headers)
             adopt = ()
         raise RuntimeError("Project inputs are still outdated after refresh")
 
@@ -353,12 +347,14 @@ class ProjectMod:
                 self.mod, output_root=options.output_root) as run:
             game = Game.open(paths, game_root=options.game_root)
             check = game.check_version(self.mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
-            mirrors = declarations.pending(self.project_file, game)
-            if mirrors and not refresh_sources:
+            headers = ProjectDeclarations.plan(self.project_file, game, self._data_imports)
+            if headers.items and not refresh_sources:
+                raise ValueError("Missing or outdated item declarations")
+            if headers.graph and not refresh_sources:
                 raise ValueError(f"Outdated editor declarations. Run python -m tools.voyage_tools declare {self.name}")
             stock = self._prepare_stock(run, game)
             project, rows, cook_log, update = self._project_inputs(
-                run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, mirrors)
+                run, engine, game, refresh_blueprints, refresh_sources, adopt, stock, headers)
             packages = project_packages(project.parent / "Content", rows, allow_empty=bool(stock))
             if stock and any(edit.package not in packages for edit in stock.parents.values()):
                 raise ValueError("Every inherited Blueprint needs an authored child in the project")
@@ -400,13 +396,17 @@ class ProjectMod:
                     accepted = update.accept(self, game, workspace)
                     if update.profile:
                         validation["refreshedItemDeclarations"] = update.profile.path.as_posix()
+                    templates = {"Content/" + p[6:] + ".uasset" for p in update.templates}
+                    if templates.intersection(accepted):
+                        validation["refreshedItemTemplates"] = [p for p in accepted if p in templates]
                     data = {"Content/" + p[6:] + ".uasset" for p in update.data}
                     if data:
                         validation["refreshedDataAssets"] = [p for p in accepted if p in data]
                     if update.requests:
-                        validation["refreshedMeshes"] = [p for p in accepted if p.startswith("Content/") and p not in data]
-            if mirrors:
-                validation["refreshedDeclarations"] = mirrors.accept(game, run.root / "declarations")
+                        validation["refreshedMeshes"] = [p for p in accepted if p.startswith("Content/")
+                                                         and p not in data and p not in templates]
+            if headers.graph:
+                validation["refreshedDeclarations"] = headers.graph.accept(game, run.root / "declarations")
             yield run, game, check, validation, stock.changes if stock else []
 
     def validate_release(self, options: InstallOptions) -> ValidatedRelease:

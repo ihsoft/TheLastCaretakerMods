@@ -41,8 +41,8 @@ class ReflectionTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 parse(invalid)
 
-    def test_reflected_editor_methods_reject_missing_and_changed_signatures(self):
-        from ..inherited_stubs import _methods
+    def test_inherited_methods_follow_registrations_and_reject_incomplete_signatures(self):
+        from ..inherited_stubs import generate
 
         setter = dict(owner="Vehicle", name="SetSpeed", flags="0x4020401", native=True,
                       static=False, access="public", blueprintCallable=True, signature="decoded",
@@ -51,12 +51,29 @@ class ReflectionTests(unittest.TestCase):
         event = dict(setter, name="GetActions", flags="0x8020c00", blueprintCallable=False,
                      parameters=[], returnType="Array<Struct<Action>>")
         methods = ["Vehicle.SetSpeed", "Vehicle.GetActions"]
-        self.assertEqual(_methods(methods, [setter, event]),
-                         ({"Vehicle.GetActions": "Action"}, {"Vehicle.SetSpeed": "Speed"}))
-        for bad in ([], [dict(setter, signature="partial")], [dict(setter, parameters=[])],
+        types = [Schema("Object", None, Properties([]), 0), Schema("Vehicle", "Object", Properties([]), 0),
+                 Schema("Action", None, Properties([Property("Button", PropertyType("Object"), 0, 1, 5),
+                                                    Property("Callback", PropertyType("Delegate"), 1, 1)]), 2)]
+        mappings = Mappings({s.name: s for s in types}, {})
+        profile = dict(methods=methods, blueprintFields=["Action.Button"])
+        targets = [("Action", "Button", "Object", "Object")]
+
+        def render(*rows):
+            return generate(mappings, None, [], profile, functions=[event, *rows], targets=targets).header
+
+        text = render(setter)
+        self.assertIn("void SetSpeed(float Speed)", text)
+        self.assertIn("virtual TArray<FAction> GetActions_Implementation()", text)
+        self.assertIn("USTRUCT(BlueprintType)", text)
+        self.assertIn("TObjectPtr<UObject> Button", text)
+        self.assertNotIn("Callback", text)
+        self.assertEqual(mappings.types["Action"].slots, 2)
+        self.assertIn("void SetSpeed(int32 Count)", render(dict(setter, parameters=[
+            dict(setter["parameters"][0], type="Int", name="Count")])))
+        for bad in ([], [dict(setter, signature="partial")], [dict(setter, access="private")],
                     [dict(setter, owner="Other")], [setter, setter]):
             with self.assertRaises(ValueError):
-                _methods(methods, [event, *bad])
+                render(*bad)
 
     def test_invalid_ancestry_does_not_block_unrelated_class_queries(self):
         types = [Schema(name, base, Properties([]), 0) for name, base in

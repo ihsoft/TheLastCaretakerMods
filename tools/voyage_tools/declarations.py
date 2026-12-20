@@ -7,7 +7,9 @@ from uuid import uuid4
 
 from .build import _check_path
 from .game import Game
-from .graph_declarations import generate_header, validate_profile
+from .native_defaults import for_profile
+from .blueprint_header import blueprint_writable
+from .graph_declarations import generate_header, root_members, validate_profile
 from .paths import REPO
 
 PROFILE = Path("EditorSupport/Declarations.json")
@@ -47,52 +49,84 @@ class DeclarationPlan:
         return accept_files(self.project, updates, before, work)
 
 
-def stamp(game, profile):
+def stamp(game, profile, defaults=None):
+    if defaults is None:
+        defaults = for_profile(game, profile)
     inputs = json.dumps(profile, sort_keys=True, separators=(",", ":"))
-    return MARKER + f"// Steam build {game.steam_build_id}\n// Inputs: {inputs}\n".encode()
+    result = MARKER + f"// Steam build {game.steam_build_id}\n".encode()
+    if defaults:
+        result += ("// Native defaults: " + json.dumps(defaults, sort_keys=True, separators=(",", ":")) + "\n").encode()
+    return result + f"// Inputs: {inputs}\n".encode()
 
 
-def pending(project, game, members=(), *, regenerate=False):
+def pending(project, game, members=(), *, regenerate=False, items=None, expose_callbacks=(), writes=(),
+            serialized=(), stored=(), spawnable=(), named=(), subobjects=(), roots=()):
     if project is None:
         return None
     previous = _read(project, PROFILE)
-    if previous is None and not members:
+    options = dict(exposeCallbacks=expose_callbacks, writes=writes, serialized=serialized,
+                   stored=stored, spawnable=spawnable, named=named, subobjects=subobjects)
+    requested = set(members).union(*options.values(), root_members(roots))
+    options["roots"] = roots
+    if previous is None and not requested:
         return None
     if not (project.parent / HEADER.parent / "Voyage.Build.cs").is_file():
         raise ValueError("Editor declarations require a local EditorSupport/Source/Voyage module")
     profile = json.loads(previous) if previous is not None else {"schema": 1, "members": []}
     if previous is not None:
         validate_profile(profile)
-    additions = set(members) - set(profile.get("members", []))
-    updates = {}
-    if additions:
-        profile["members"] = sorted(set(profile.get("members", [])) | additions)
-        validate_profile(profile)
-        updates[PROFILE] = (json.dumps(profile, indent=2) + "\n").encode()
+    extended = dict(profile)
+    for key, entries in dict(options, members=requested).items():
+        if set(entries) - set(profile.get(key, [])):
+            extended[key] = sorted(set(profile.get(key, [])) | set(entries))
+    if extended != profile:
+        validate_profile(extended)
     old = _read(project, HEADER)
     current = (old or b"").replace(b"\r\n", b"\n")
     if old is not None and not current.startswith(MARKER):
         raise ValueError(f"Refusing to overwrite handwritten header: {project.parent / HEADER}")
-    prefix = stamp(game, profile)
-    if not regenerate and current.startswith(prefix) and not updates:
+    defaults = for_profile(game, extended)
+    if items is None and not regenerate and extended == profile and current.startswith(stamp(game, profile, defaults)):
         return None
-    generated = prefix + generate_header(game, profile).encode()
+    from .item_stubs import provided_types
+    supplied = items.types if items is not None else provided_types(project, game)
+    body = generate_header(game, extended, supplied=supplied, defaults=defaults)
+    # Validate all requested writes first. Keep only deliberate overrides so
+    # an ordinary property becoming read-only in a game update stays read-only.
+    if "writes" in extended:
+        exceptions = []
+        for key in extended["writes"]:
+            owner, field = key.split(".")
+            if not blueprint_writable(game.reflection.types[owner].properties[field]):
+                exceptions.append(key)
+        if exceptions:
+            extended["writes"] = exceptions
+        else:
+            del extended["writes"]
+    updates = {}
+    if extended != profile:
+        updates[PROFILE] = (json.dumps(extended, indent=2) + "\n").encode()
+    generated = stamp(game, extended, defaults) + body.encode()
     if current == generated and not updates:
         return None
     updates[HEADER] = generated
     return DeclarationPlan(project, game.steam_build_id, {PROFILE: previous, HEADER: old}, updates)
 
 
-def declare(project: Path, *members: str, preview=False, prune=False):
-    """Add Owner.Member selections, regenerate the current header, or prune unused selections."""
+def declare(project: Path, *members: str, preview=False, prune=False, check=False, expose_callbacks=(), writes=(),
+            serialized=(), stored=(), spawnable=(), named=(), subobjects=(), roots=()):
+    """Add members, regenerate or check the current header, or prune unused selections."""
     project = Path(project).absolute()
     _check_path(REPO / "mods", project)
     parts = project.relative_to(REPO / "mods").parts
     if len(parts) != 3 or ".." in parts or parts[1:] != ("Project", "Voyage.uproject") or not project.is_file():
         raise ValueError("Expected mods/<Mod>/Project/Voyage.uproject")
-    if not members and not (project.parent / PROFILE).exists():
-        raise ValueError("Supply at least one Owner.Member for a new declaration profile")
-    if prune and members:
+    adding = any((members, expose_callbacks, writes, serialized, stored, spawnable, named, subobjects, roots))
+    if check and (adding or preview or prune):
+        raise ValueError("Use --check alone to compare the current header with a fresh generation")
+    if not adding and not (project.parent / PROFILE).exists():
+        raise ValueError("Supply at least one Type or Owner.Member for a new declaration profile")
+    if prune and adding:
         raise ValueError("Use --prune separately from adding declarations")
     game = Game.open()
     report = dict(mod=parts[0], steamBuildId=game.steam_build_id, header=str(project.parent / HEADER))
@@ -103,9 +137,13 @@ def declare(project: Path, *members: str, preview=False, prune=False):
         plan, evidence = checked_removal(project, game, work)
         report.update(evidence)
     else:
-        plan = pending(project, game, members, regenerate=not members)
+        plan = pending(project, game, members, regenerate=not adding, expose_callbacks=expose_callbacks,
+                       writes=writes, serialized=serialized, stored=stored,
+                       spawnable=spawnable, named=named, subobjects=subobjects, roots=roots)
     if plan is None:
         return dict(report, status="current", changed=[])
+    if check:
+        return dict(report, status="outdated", changed=[], outdated=[p.as_posix() for p in plan.updates])
     if preview:
         work.mkdir(parents=True, exist_ok=True)
         for relative, content in plan.updates.items():

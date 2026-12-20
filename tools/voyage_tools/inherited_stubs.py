@@ -1,9 +1,11 @@
 """Editor declarations derived from cooked parents and their component templates."""
 
+from dataclasses import replace
 import re
 
-from .native_stubs import NativeStubs, _Declarations, _Header, _identifier
-from .reflection import Mappings, Properties, Property, PropertyType, Schema
+from .blueprint_header import _BlueprintHeader, blueprint_writable
+from .native_stubs import _Declarations, _Header, _identifier
+from .reflection import Properties, Property, PropertyType, Schema
 
 
 def _field_type(field):
@@ -48,10 +50,11 @@ def _actor_schema(reader, package, name, templates):
     return Schema(name, package.split(".")[1], Properties(props), len(props)), asset
 
 
-class _ParentHeader(_Header):
+class _ParentHeader(_BlueprintHeader):
     engine_classes = dict(_Header.engine_classes, Pawn="GameFramework/Pawn.h",
                           GameUserSettings="GameFramework/GameUserSettings.h",
-                          CameraComponent="Camera/CameraComponent.h", InputAction="InputAction.h")
+                          CameraComponent="Camera/CameraComponent.h", InputAction="InputAction.h",
+                          InputMappingContext="InputMappingContext.h")
     engine_structs = _Header.engine_structs | {
         "Quat", "PrimaryAssetType", "SoftObjectPath", "TopLevelAssetPath", "CollisionProfileName",
         "Rotator", "Vector2D", "Vector4", "Color", "Guid", "GameplayTag", "GameplayTagContainer",
@@ -59,17 +62,44 @@ class _ParentHeader(_Header):
         "Box", "RuntimeFloatCurve",
     }
 
-    def __init__(self, mappings, hints, profile, events, setters):
-        super().__init__(mappings, hints)
+    def __init__(self, mappings, hints, profile, functions, targets):
+        super().__init__(mappings, hints, targets=targets)
         self.includes.update(["Engine/EngineBaseTypes.h", "GameplayTagContainer.h"])
         self.aliases = profile.get("aliases", {})
         self.exposed = set(profile.get("blueprintFields", []))
-        self.blueprint_types = set(profile.get("blueprintTypes", []))
-        self.events = events
-        self.setters = setters
-        self.implementations = []
-        self.required = set(self.exposed) | set(self.events) | self.blueprint_types | self.aliases.keys()
-        self.required.update(setters)
+        self.required = self.exposed | self.aliases.keys()
+        self.blueprint_types = set()
+        self.event_values = set()
+        for key in profile.get("methods", []):
+            self.select_method(key, functions)
+        for key in self.events:
+            # Event value pins use the reflected prefix before the native callbacks.
+            result = re.fullmatch(r"Array<Struct<(\w+)>>", self.functions[key]["returnType"])
+            if not result:
+                continue
+            item = result[1]
+            self.event_values.add(item)
+            self.blueprint_types.add(item)
+            schema = mappings.types[item]
+            props = list(schema.properties)
+            while props and props[-1].type.kind == "Delegate":
+                props.pop()
+            mappings.types[item] = replace(schema, properties=Properties(props),
+                                           slots=sum(p.array_size for p in props))
+            for p in props:
+                self.expose_type(p.type)
+        for key in self.exposed:
+            owner, field = key.split(".")
+            fields = mappings.types[owner].properties
+            if field not in fields:
+                raise ValueError(f"Unresolved inherited field: {key}")
+            self.expose_type(fields[field].type)
+
+    def expose_type(self, t):
+        if t.kind in ("Struct", "Enum"):
+            self.blueprint_types.add(t.name)
+        for arg in t.arguments:
+            self.expose_type(arg)
 
     def type_name(self, name):
         if name in self.aliases:
@@ -88,95 +118,46 @@ class _ParentHeader(_Header):
                     raise ValueError(f"Cannot omit nonempty {base.name}")
         return super().declare(name, is_class=is_class)
 
-    def enum(self, name):
+    def enum(self, name, *, scoped=True):
         if name == "ECollisionChannel":
             return "TEnumAsByte<ECollisionChannel>"
-        if name == "EMouseLockMode":
-            return name
-        result = super().enum(name)
-        if name in self.blueprint_types:
-            self.required.discard(name)
-            self.blocks[name] = self.blocks[name].replace("UENUM()", "UENUM(BlueprintType)")
-        return result
+        return super().enum(name, blueprint=name in self.blueprint_types, scoped=scoped)
 
     def struct_macro(self, name):
         if name in self.blueprint_types:
-            self.required.discard(name)
             return "USTRUCT(BlueprintType)"
         return super().struct_macro(name)
+
+    def cpp(self, t, key, *, nested=False):
+        if key in self.exposed and t.kind in ("Object", "SoftObject", "WeakObject"):
+            return self.object_reference(*self.registered_target(t, key))
+        return super().cpp(t, key, nested=nested)
 
     def field(self, owner, name, ctype, suffix):
         key = f"{owner}.{name}"
         self.required.discard(key)
-        expose = key in self.exposed or (owner in self.events.values() and "WeakObjectPtr" not in ctype)
-        flags = 'BlueprintReadWrite, Category="Voyage"' if expose else ""
+        flags = ""
+        if key in self.exposed or (owner in self.event_values and "WeakObjectPtr" not in ctype):
+            prop = self.mappings.types[owner].properties[name]
+            access = "BlueprintReadWrite" if blueprint_writable(prop) else "BlueprintReadOnly"
+            flags = f'{access}, Category="Voyage"'
         return f"    UPROPERTY({flags}) {ctype} {name}{suffix}{{}};"
 
-    def methods(self, name, cpp):
-        for key, arg in self.setters.items():
-            owner, function = key.split(".")
-            if owner == name:
-                self.required.discard(key)
-                yield '    UFUNCTION(BlueprintCallable, Category="Input")'
-                yield f"    void {_identifier(function)}(float {_identifier(arg)}) {{}}"
-        for key, item in self.events.items():
-            owner, function = key.split(".")
-            if owner != name:
-                continue
-            self.required.discard(key)
-            result = "TArray<" + self.declare(item, is_class=False) + ">"
-            yield '    UFUNCTION(BlueprintNativeEvent, Category="Input")'
-            yield f"    {result} {_identifier(function)}();"
-            self.implementations.append(f"{result} {cpp}::{function}_Implementation()\n{{\n    return {{}};\n}}\n")
 
-
-def _methods(requested, functions):
-    """Accept only exact public instance signatures supported by this editor module."""
-    events, setters = {}, {}
-    for row in functions:
-        key = row["owner"] + "." + row["name"]
-        if key not in requested:
-            continue
-        if (row["signature"] != "decoded" or row["access"] != "public" or row["static"]
-                or not row["native"] or key in events or key in setters):
-            raise ValueError(f"Unsupported native declaration: {key}")
-        args = row["parameters"]
-        result = re.fullmatch(r"Array<Struct<(\w+)>>", row["returnType"])
-        flags = int(row["flags"], 16)
-        if result and not args and flags & 0x08000000 and not row["blueprintCallable"]:
-            events[key] = result[1]
-        elif (row["returnType"] == "void" and row["blueprintCallable"] and not flags & 0x58000000
-              and len(args) == 1 and args[0]["type"] == "Float"
-              and not any(args[0][flag] for flag in ("reference", "out", "const"))):
-            setters[key] = args[0]["name"]
-        else:
-            raise ValueError(f"Unsupported native signature: {key}")
-    missing = set(requested) - events.keys() - setters.keys()
-    if missing:
-        raise ValueError(f"Missing native declarations: {sorted(missing)}")
-    return events, setters
-
-
-def generate(mappings, reader, packages, profile, *, functions=()):
+def generate(mappings, reader, packages, profile, *, functions=(), targets=()):
     """Use a private schema overlay. Never mutate the shared per-game mappings."""
-    unknown = set(profile) - {"classes", "aliases", "childActors", "blueprintTypes",
-                              "blueprintFields", "objects", "methods"}
+    unknown = set(profile) - {"classes", "aliases", "childActors", "blueprintFields", "methods"}
     if unknown:
         raise ValueError(f"Unknown inherited stub options: {sorted(unknown)}")
     schemas = mappings.types.copy()
-    hints = _Declarations(object_types=profile.get("objects", {}).copy())
+    hints = _Declarations()
     roots = set(profile.get("classes", []))
+    for key in (*profile.get("blueprintFields", ()), *profile.get("methods", ())):
+        owner, _ = key.split(".")
+        if owner in mappings.classes:
+            roots.add(owner)
     child_actors = profile.get("childActors", {})
     found = {}
-    # Event return pins use only the value fields before trailing callbacks.
-    events, setters = _methods(profile.get("methods", []), functions)
-    for item in set(events.values()):
-        schema = schemas[item]
-        props = list(schema.properties)
-        while props and props[-1].type.kind == "Delegate":
-            props.pop()
-        slots = sum(p.array_size for p in props)
-        schemas[item] = Schema(item, schema.parent, Properties(props), slots)
     for package in packages:
         asset = reader.load(package)
         if not asset.parent.startswith("/Script/Voyage."):
@@ -210,10 +191,10 @@ def generate(mappings, reader, packages, profile, *, functions=()):
     # Generic reflected object slots still need concrete constructor types.
     for members in hints.constructors.values():
         roots.update(kind for kind, _, _, _ in members.values())
-    layout = Mappings(schemas, mappings.enums)
-    writer = _ParentHeader(layout, hints, profile, events, setters)
-    header = writer.render("VoyageInherited", sorted(roots))
-    if writer.required:
-        raise ValueError(f"Unresolved inherited declarations: {sorted(writer.required)}")
-    source = hints.source(layout, "VoyageInherited", inherited=True)
-    return NativeStubs(header, source + "\n".join(["", *writer.implementations]))
+    layout = replace(mappings, types=schemas)
+    writer = _ParentHeader(layout, hints, profile, functions, targets)
+    module = writer.render_module("VoyageInherited", roots, inherited=True)
+    missing = writer.required | {key for key, fn in writer.functions.items() if fn["owner"] not in writer.blocks}
+    if missing:
+        raise ValueError(f"Unresolved inherited declarations: {sorted(missing)}")
+    return module

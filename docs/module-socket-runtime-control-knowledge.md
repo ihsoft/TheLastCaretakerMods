@@ -20,10 +20,15 @@ For an existing bidirectional connection, request the desired direction before
 fixing the controlled endpoint's type. This setter is not a universal operation
 for arbitrary fixed-direction peers.
 
-Automatic socket initialization can replace bandwidth from the owning module.
-A controller taking ownership of a socket's limits captures its original
-values and `bAutoInitialize`, then disables automatic initialization for the
-duration of that ownership. Restore captured state on cleanup when valid.
+`GetPlugType` identifies the cable end. Never pass that value to
+`SetSocketDirectionType` as a snapshot of the current flow direction.
+Keep port policy, default direction and live direction distinct.
+
+Capture the port type and limits the controller owns and restore them on
+release. Native initialization can recalculate bandwidth from the owning
+module when `bAutoInitialize` is set. Preserve the socket's initialization
+policy and check actual transfer after reconnect and save reload. A correct
+mode indicator alone cannot establish the effective limits.
 
 ## Notify the network after a limit change
 
@@ -41,10 +46,10 @@ connection notification and broadcasts unconditionally can create a feedback
 loop. Coalesce connection handling to the next tick, and ensure unchanged
 reconciliation does not broadcast again.
 
-Editor tests can verify writes and notification counts. Native flow acceptance
-requires an actual consumer on the controlled cable; neither a colored rim,
-cable glow nor total battery discharge proves that this particular port is
-passing or blocking power. Other ports may still supply energy.
+Use an actual consumer on the controlled cable to verify native flow.
+Check the consumer's energy separately from any local buffer. A colored rim,
+cable glow or total battery discharge cannot establish which port supplied
+energy. Other ports may still supply the consumer.
 
 ## Continuous power with optional resource use
 

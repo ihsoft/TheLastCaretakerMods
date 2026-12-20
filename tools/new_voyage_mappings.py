@@ -28,7 +28,8 @@ def run(args):
         return result
     if args.resolve:
         return resolve(game)
-    return capture(game, args.output_root, primary_only=args.primary_assets_only)
+    return capture(game, args.output_root, primary_only=args.primary_assets_only,
+                   native_only=args.native_defaults_only)
 
 
 def main():
@@ -38,6 +39,8 @@ def main():
     mode.add_argument("--fingerprint", action="store_true")
     mode.add_argument("--validate", type=Path, metavar="USMAP")
     mode.add_argument("--primary-assets-only", action="store_true")
+    mode.add_argument("--native-defaults-only", action="store_true",
+                      help="Refresh constructor defaults for an existing reviewed USMAP")
     parser.add_argument("--game-root", type=Path)
     parser.add_argument("--output-path", type=Path, help="Write the fingerprint to this file")
     parser.add_argument("--manifest", type=Path)

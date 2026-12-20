@@ -25,6 +25,10 @@ class Property:
     array_size: int
     flags: int | None = None
 
+    @property
+    def instanced(self) -> bool:
+        return bool((self.flags or 0) & 0x80000)  # CPF_InstancedReference
+
 
 class Properties:
     """Local declarations in serialization order. A static array is one declaration."""

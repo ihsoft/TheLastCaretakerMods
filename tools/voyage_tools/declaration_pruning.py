@@ -7,8 +7,9 @@ import re
 from tools.unreal_coordination import engine_slot
 from .build import _check_tree
 from .declarations import DeclarationPlan, HEADER, PROFILE, _read, stamp
-from .graph_declarations import render_selection, validate_profile
+from .graph_declarations import render_selection, root_members, validate_profile
 from .native import read, write
+from .native_defaults import for_profile
 from .paths import ToolPaths
 from .project import copy_project
 
@@ -83,26 +84,43 @@ def _compile(project, packages, blueprints, work):
         raise RuntimeError(f"Incomplete editor compilation coverage: {work}")
 
 
-def _reduce(game, profile, old, names):
+def _reduce(game, profile, old, names, *, supplied=()):
     from .editor_reflection import declarations
 
     members = profile["members"]
-    keep = [key for key in members if key.split(".")[1].casefold() in names]
+    pinned = {name for option in ("serialized", "spawnable", "named")
+              for name in profile.get(option, [])}
+    # Tagged data can intentionally rely on a default absent from saved names.
+    pinned.update(profile.get("stored", []))
+    # The native constructor can be the only reference to a component.
+    pinned.update(profile.get("subobjects", []))
+    pinned.update(root_members(profile.get("roots", [])))
+    # A named projection must never collapse into an empty or full layout.
+    for owner in profile.get("named", []):
+        fields = [key for key in members if key.startswith(owner + ".")]
+        if not any(key.split(".")[1].casefold() in names or key in pinned for key in fields):
+            pinned.update(fields)
+    keep = [key for key in members if key in pinned or key.rsplit(".", 1)[-1].casefold() in names]
     removed = sorted(set(members) - set(keep))
     if not removed:
         return {}, []
     # Both generations use the same registrations, including transitive dependencies.
     evidence = declarations(game, members)
-    original, types = render_selection(game.reflection, profile, evidence)
-    if stamp(game, profile) + original.encode() != old.replace(b"\r\n", b"\n"):
+    defaults = for_profile(game, profile)
+    original, types = render_selection(game.reflection, profile, evidence, supplied=supplied, defaults=defaults)
+    if stamp(game, profile, defaults) + original.encode() != old.replace(b"\r\n", b"\n"):
         raise ValueError("The existing generated header has local changes or needs refreshing")
     reduced = dict(profile, members=keep)
-    body, remaining = render_selection(game.reflection, reduced, evidence)
+    for option in ("exposeCallbacks", "writes"):
+        retained = [key for key in reduced.pop(option, []) if key in keep]
+        if retained:
+            reduced[option] = retained
+    body, remaining = render_selection(game.reflection, reduced, evidence, supplied=supplied, defaults=defaults)
     missing = sorted(t for t in types - remaining if t.casefold() in names)
     if missing:
         raise ValueError(f"Pruning would remove referenced types: {missing}")
     return {PROFILE: (json.dumps(reduced, indent=2) + "\n").encode(),
-            HEADER: stamp(game, reduced) + body.encode()}, removed
+            HEADER: stamp(game, reduced, defaults) + body.encode()}, removed
 
 
 def checked_removal(project, game, work):
@@ -116,13 +134,14 @@ def checked_removal(project, game, work):
     if not (previous[HEADER] or b"").replace(b"\r\n", b"\n").startswith(stamp(game, profile)):
         raise ValueError("Refresh the generated editor declarations before pruning")
     names, packages, blueprints = _scan(root, game)
-    updates, removed = _reduce(game, profile, previous[HEADER], names)
+    from .item_stubs import provided_types
+    updates, removed = _reduce(game, profile, previous[HEADER], names,
+                               supplied=provided_types(project, game))
     report = dict(packages=packages, removed=removed)
     plan = None
     if updates:
         plan = DeclarationPlan(project, game.steam_build_id, previous, updates)
-        copy = copy_project(root.parent, work / "Project", project_file=project, game=game)
-        plan.stage(copy)
+        copy = copy_project(root.parent, work / "Project", project_file=project, game=game, declarations=plan)
         _compile(copy, packages, blueprints, work)
         report.update(compiled=sorted(blueprints), evidence=str(work))
     if before != _snapshot(root):

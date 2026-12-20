@@ -20,11 +20,29 @@ def main():
     executable.arguments(actions)
     declarations = actions.add_parser("declare", help="Manage local editor declarations for Blueprint graphs")
     declarations.add_argument("mod", help="Directory name under mods/")
-    declarations.add_argument("members", metavar="Owner.Member", nargs="*",
-                              help="Members to add. Omit to regenerate the current header.")
+    declarations.add_argument("members", metavar="Type[.Member]", nargs="*",
+                              help="Add Type or Owner.Member. Omit to regenerate the current header.")
+    declarations.add_argument("--expose-callback", action="append", default=[], metavar="Owner.Method",
+                              help="Expose a private native void callback with no arguments in this editor project")
+    declarations.add_argument("--write", action="append", default=[], metavar="Owner.Field",
+                              help="Allow a graph write in the editor even when native Blueprint flags do not")
+    declarations.add_argument("--store", action="append", default=[], metavar="Owner.Field",
+                              help="Keep an editable tagged property without exposing a Blueprint pin")
+    declarations.add_argument("--serialize", action="append", default=[], metavar="Class",
+                              help="Keep every mapped slot of a serialized class")
+    declarations.add_argument("--subobject", action="append", default=[], metavar="Actor.Component",
+                              help="Create a same-named default component of the field's registered type")
+    declarations.add_argument("--root", action="append", default=[], metavar="Actor.Field|Actor.Instance=Type",
+                              help="Set the actor root from a component field or a named scene component")
+    declarations.add_argument("--spawnable", action="append", default=[], metavar="Class",
+                              help="Allow Add Component in editor graphs")
+    declarations.add_argument("--named", action="append", default=[], metavar="Struct",
+                              help="Project only named Blueprint fields, without native layout guarantees")
     declarations.add_argument("--prune", action="store_true",
                               help="Remove unused declarations after compiling a disposable project copy")
     declarations.add_argument("--preview", action="store_true", help="Write proposed changes only under Tmp")
+    declarations.add_argument("--check", action="store_true",
+                              help="Regenerate in memory and exit 1 if the project needs updates")
     diagnostic = actions.add_parser("diagnose", help="Run one native diagnostic with time and tree memory limits")
     diagnostic.add_argument("--memory-mib", type=int, default=1024)
     diagnostic.add_argument("--timeout", type=float, default=60)
@@ -72,7 +90,9 @@ def main():
         result = args.operation(Game.open(), args)
     elif args.action == "declare":
         result = declare(REPO / "mods" / args.mod / "Project/Voyage.uproject", *args.members,
-                         preview=args.preview, prune=args.prune)
+                         preview=args.preview, prune=args.prune, check=args.check, expose_callbacks=args.expose_callback,
+                         writes=args.write, stored=args.store, serialized=args.serialize,
+                         spawnable=args.spawnable, named=args.named, subobjects=args.subobject, roots=args.root)
     elif args.action == "diagnose":
         result = diagnose_tool(args.executable, *args.arguments, memory_mib=args.memory_mib,
                                timeout=args.timeout, cwd=args.cwd)
@@ -111,6 +131,8 @@ def main():
         result = installation_status(Game.open(game_root=args.game_root), install_manifest=args.install_manifest,
                                      summary=args.summary)
     cli.print_result(result)
+    if args.action == "declare" and result["status"] == "outdated":
+        raise SystemExit(1)
     if args.action == "diagnose" and result["status"] != "passed":
         raise SystemExit(1)
     if args.action == "inspect" and result.get("status") in ("partial", "failed"):

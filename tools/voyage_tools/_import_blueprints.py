@@ -115,8 +115,10 @@ def cook():
     from tools.voyage_tools.blueprint_import import pending, source_dependencies
     from tools.voyage_tools.mesh_import import MATERIAL_GENERATOR, pending_meshes
     from tools.voyage_tools.data_import import pending_data_assets
+    from tools.voyage_tools.item_stubs import sync_templates
     from tools.voyage_tools.project_mod import project_packages
 
+    sync_templates(plan.get("itemTemplates", {}), author=False)
     rows = catalog()
     if plan["imports"] and pending(rows, plan["steamBuildId"], plan["imports"]):
         return  # The host must refresh Blueprint sources before taking a new copy.
@@ -126,7 +128,7 @@ def cook():
     except ValueError:
         # Let the host report the exact ownership error from this catalog.
         return
-    if needed or data:
+    if needed or data or plan.get("refreshTemplates"):
         if needed:
             record_material_users(rows, MATERIAL_GENERATOR)
         return

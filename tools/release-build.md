@@ -337,22 +337,18 @@ own editor modules. See the [DonkLift profile](../mods/DonkLiftKeyboardControl/P
 and its [source contracts](../mods/DonkLiftKeyboardControl/GAME_DERIVED_SOURCES.md#editor-declarations).
 
 The generator reads the native Voyage base, export classes, component
-references and attachments from the game. It combines them with the reviewed
-mapping for the installed build. The profile supplies extra classes, editor
-aliases and the fields exposed to Blueprint. `childActors` maps stock Blueprint
-names to editor bases for existing empty Actor stubs. Their first slot must
-be unused in the inherited templates because the stub supplies a scene root.
-The generator follows the stock Blueprint chain for the remaining slots.
+references and attachments from the game. The profile selects the reflected
+`blueprintFields` and `methods` as `DeclaringClass.Member`. The game supplies
+the field types, method signatures and access flags. Use `aliases` for C++
+name collisions. Missing or ambiguous registrations require review.
 
-List required native functions in `methods` as `DeclaringClass.Function`.
-The generator reads signatures and parameter names from the installed
-game's native registrations. It accepts public instance events with no
-parameters returning an array of structs and public Blueprint-callable
-setters taking one float by value. Missing, ambiguous or unsupported
-signatures stop generation. The editor view omits trailing delegate fields.
-Use `objects` to specify the class of an object field when the mapping
-lacks that information. Set values needed by the graph explicitly in the
-Blueprint, including enable flags on constructed structs.
+`childActors` maps stock Blueprint names to editor bases for existing empty
+Actor stubs. Their first slot must be unused in the inherited templates
+because the stub supplies a scene root. The generator follows the stock
+Blueprint chain for the remaining slots. For events returning an array of
+structs, the editor exposes the value fields preceding trailing delegates.
+Set required fields such as enable flags explicitly in the Blueprint.
+Keep that projection out of native data serialization.
 
 Keep the generated pair `EditorSupport/Source/Voyage/VoyageInherited.h`
 and `VoyageInherited.cpp` with `StockAssets.json`. The generated source owns
@@ -363,24 +359,57 @@ container. Handwritten files at those paths block replacement.
 
 ### Editor declarations for Blueprint graphs
 
-Find the Voyage field, method or delegate in [AssetNav](asset_nav/AGENTS.md#reflection-and-native-code).
-Use its reflected owner and name before making the [editing copy](#project-copies-and-editor-checks).
-Replace `MyMod` with the mod directory name.
+Use `declare` for native Voyage types needed by authored graphs and tagged
+DataAssets. Each project keeps its own selection and generated header. For
+[imported Blueprints](#importing-editable-stock-blueprints), [imported items](#generated-voyageitem-declarations)
+and [cooked parents](#editor-declarations-for-cooked-parents), start with
+the corresponding producer. It already owns those declarations.
+
+Find the reflected owner and member in [AssetNav](asset_nav/AGENTS.md#reflection-and-native-code).
+Add them before making an [editing copy](#project-copies-and-editor-checks).
 
 ```sh
 python -B -m tools.voyage_tools declare MyMod VoyageHUD.GameStateTopWidgets VoyageGameStateWidget.BatteryWidget
 ```
 
 The project needs a local [Voyage editor module](unreal-editor-support.md#prepare-declared-project-dependencies),
-matching game mappings, `pefile` and `capstone`. Each call adds members to
-`Declarations.json` and generates `Source/Voyage/RuntimeContracts.h`. Keep both
-under `Project/EditorSupport/` and commit them together. The tool protects
-handwritten headers. If generation stops, check the owner and signature
-against the current game.
+matching game mappings, `pefile` and `capstone`. Supply a type name for an
+identity or `Owner.Member` for a field, method or delegate. The command updates
+`EditorSupport/Declarations.json` and generates `EditorSupport/Source/Voyage/RuntimeContracts.h`.
+Keep both with the project. Make changes through the selection and generator.
+The game supplies signatures, Blueprint access and execution pins. If a
+signature fails to resolve, check the owner and current registration before
+changing the graph.
 
-Builds refresh the header on game updates. Run `declare MyMod` without members
-to regenerate it before editing. Add `--preview` to inspect changes under
-`Tmp/` without updating the mod.
+| Need | Selection |
+| --- | --- |
+| Editable tagged data without a graph pin | `--store Owner.Field` |
+| Complete mapped slot order for a class loading unversioned data | `--serialize Class` |
+| Selected struct members for a named graph operation only | `--named Struct` with the required members. Avoid using this partial view for native defaults. |
+| Add a component from a graph | `--spawnable Class` |
+| Create a default component bound to a property | `--subobject Actor.Field` |
+| Set a scene root | `--root Actor.Field` or `--root Actor.Instance=Type` for an unbound instance |
+
+Prefer the game's public methods. `--write Owner.Field` allows a deliberate
+editor write to a read-only property. `--expose-callback Owner.Method`
+allows a private reflected void handler with no arguments. These exceptions
+change only editor access. Check the live receiver, side effects and gameplay
+before relying on either. Record the reason with the mod.
+
+Builds refresh declarations on game changes. Selected stored properties
+also depend on [native defaults](mappings.md#native-constructor-defaults).
+An ordinary build can reuse a current header. After generator changes or
+during final review, compare the full output explicitly.
+
+```sh
+python -B -m tools.voyage_tools declare MyMod --check
+```
+
+Use `--check` alone. It regenerates the graph header in memory and reports
+`outdated` with exit code 1 on drift. Inspect the proposed files under
+`Tmp/` with `--preview`, then run `declare MyMod` without options to apply.
+If imported headers are missing, run the project producer first so the
+importer can identify the stock types it owns.
 
 #### Clean up unused declarations
 
@@ -401,6 +430,7 @@ Resolve any reported compilation errors before retrying.
 
 Python callers use `tools.voyage_tools.declare(PROJECT, *members)` or
 `declare(PROJECT, prune=True)`. Both accept `preview=True`.
+`declare(PROJECT, check=True)` returns the comparison status without writing.
 
 ### Project copies and editor checks
 
@@ -448,12 +478,12 @@ in the producer so reviewers can see what happens outside the project.
 
 ### Voyage primary assets
 
-For a native Voyage data asset, add `#include "VoyagePrimaryAsset.h"` to an
-editor support header under `Source/Voyage/`. Derive the project's mirror from
-`UVoyageBaseDataAsset`, preserving the native class names and the scan base
-in its inheritance chain. Keep the mod's own fields and any extra registry
-tags in that module. The shared base supplies `Type`, `PrimaryAssetNameOverride`,
-`Name`, `Description` and `GetPrimaryAssetId()`.
+Select the native DataAsset class and its required fields through
+[editor declarations](#editor-declarations-for-blueprint-graphs).
+The generator preserves the native inheritance chain and includes
+`VoyagePrimaryAsset.h` when needed. The shared base supplies `Type`,
+`PrimaryAssetNameOverride`, `Name`, `Description` and `GetPrimaryAssetId()`.
+Use the saved asset for per-instance values.
 
 Use `mod.copy_project(destination)` for interactive and BlueprintText work.
 The copy operation adds the shared class and generated defaults to editor
@@ -529,11 +559,18 @@ The item generator also supplies instanced crafting objects and constructor
 defaults that the mapping cannot express. Keep the generated header with
 the project. The builder declares only the imported assets and their edits.
 
-The header records the Steam build and import list. A change to either
-or a missing required header triggers generation in the working copy.
-Repairing declarations alone preserves edits to a current project asset.
-The build checks the cooked result before accepting generated sources.
-Handwritten headers at the managed path block replacement.
+The header records the Steam build, imports and relevant native defaults.
+The producer plans item and graph declarations together before loading
+the editor. A missing required header can be restored without replacing a
+current, possibly edited item. Inspection, asset generation and final cook
+use the planned declarations. The build verifies the cooked result before
+accepting updates. Handwritten headers at managed paths block replacement.
+
+For supported owned crafting objects the importer resolves the registered
+class and the defaults on its direct Blueprint template. Keep that template
+as a marked editor stub. A Blueprint can override the native default and the
+item can override it again. Recheck the saved template and cooked item when
+these inputs change. Unsupported ownership or template layouts require review.
 
 ### Refreshing project DataAssets and meshes
 

@@ -8,7 +8,7 @@ failure handling.
 | Query shared tool dependencies with incremental refresh | `query_graph.py` | [Graphify](graphify.md) |
 | Wait for a shared Unreal execution slot and run a producer | `unreal_coordination.py` | [Unreal coordination](unreal-coordination.md) |
 | Build or attach native editor support for content and C++ projects, or recover its installation | `UnrealEditorSupport/prepare.py` | [Unreal editor support](unreal-editor-support.md) |
-| Add or refresh Blueprint editor declarations, or prune unused stubs | `python -m tools.voyage_tools declare`, `declare()` | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
+| Generate, check or prune local editor declarations | `python -m tools.voyage_tools declare`, `declare()` | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
 | Inspect, export or explicitly import project Texture2D/SoundWave resources | `unreal_assets.py resources` | [Project resources](unreal-resources.md) |
 | Import a complete rigid GLB hierarchy as project resources and an Actor Blueprint | `unreal_assets.py import-glb` | [GLB model import](unreal-glb-import.md) |
 | Check GLB import request boundaries and coordinate conversion without Unreal | `UnrealGlbImport/test_import.py` | [Importer checks](unreal-glb-import.md#tool-maintenance-checks) |
@@ -86,7 +86,8 @@ failure handling.
 | Verify a material-library GLB | `glb/verify_material_library.py` | [GLB tools](glb-tools.md) |
 | Resolve reviewed mappings | `new_voyage_mappings.py --resolve` | [Mappings](mappings.md) |
 | Generate offline mappings and primary asset settings and check coverage | `new_voyage_mappings.py` | [Mappings and prerequisites](mappings.md#capture-mappings) |
-| Generate the offline profile for a reviewed USMAP | `new_voyage_mappings.py --primary-assets-only` | [Primary asset profile](mappings.md#primary-asset-profile) |
+| Refresh primary asset settings for a reviewed USMAP | `new_voyage_mappings.py --primary-assets-only` | [Primary asset profile](mappings.md#primary-asset-profile) |
+| Refresh selected native class defaults for a reviewed USMAP | `new_voyage_mappings.py --native-defaults-only` | [Native constructor defaults](mappings.md#native-constructor-defaults) |
 | Register a reviewed mapping, correct the same build or update its profile | `register_voyage_mappings.py` | [Registration](mappings.md#register_voyage_mappingspy) |
 | Rebuild optional live verification tools | `build_jmap.py` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
 | Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |

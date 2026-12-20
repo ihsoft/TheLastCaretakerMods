@@ -100,7 +100,7 @@ def _target(mod: Path, destination: Path) -> Path:
 
 
 def copy_project(mod: Path, destination: Path, *, project_file: Path | None = None,
-                 empty_content: bool = False, game: Game | None = None) -> Path:
+                 empty_content: bool = False, game: Game | None = None, declarations=None) -> Path:
     target = _target(mod, destination)
     descriptor = project_file or mod / "Project/Voyage.uproject"
     if descriptor.name != "Voyage.uproject" or not descriptor.is_relative_to(mod):
@@ -123,6 +123,18 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
 
     declaration = source / "EditorSupport.json"
     target.mkdir(parents=True, exist_ok=False)
+    if empty_content:
+        (target / "Content").mkdir()
+    for p in entries:
+        if p == declaration or (empty_content and p.name == "Content"):
+            continue
+        if p.is_dir():
+            shutil.copytree(p, target / p.name)
+        else:
+            shutil.copy2(p, target / p.name)
+    # A refreshed header can add or remove a dependency on the primary asset base.
+    if declarations:
+        declarations.stage(target / descriptor.name)
     if declaration.is_file():
         support = json.loads(declaration.read_text(encoding="utf-8-sig"))
         if support.get("schema") != 1:
@@ -132,18 +144,8 @@ def copy_project(mod: Path, destination: Path, *, project_file: Path | None = No
             plugin["source"] = copied(origin)
             for overlay in plugin.get("overlays", []):
                 overlay["source"] = copied(Path(os.path.abspath(origin.parent / overlay["source"])))
-            _primary_asset_support(plugin, origin, target, game)
-    if empty_content:
-        (target / "Content").mkdir()
-    for p in entries:
-        if empty_content and p.name == "Content":
-            continue
-        if p == declaration:
-            (target / p.name).write_text(json.dumps(support, indent=2) + "\n", encoding="utf-8")
-        elif p.is_dir():
-            shutil.copytree(p, target / p.name)
-        else:
-            shutil.copy2(p, target / p.name)
+            _primary_asset_support(plugin, Path(plugin["source"]), target, game)
+        (target / declaration.name).write_text(json.dumps(support, indent=2) + "\n", encoding="utf-8")
     if any((target / "Content").rglob("*.uexp")):
         enable_cooked_content(target / "Voyage.uproject")
     return target / "Voyage.uproject"

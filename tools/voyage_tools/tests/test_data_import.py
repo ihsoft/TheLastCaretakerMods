@@ -7,15 +7,19 @@ from pathlib import Path
 from tempfile import TemporaryDirectory
 from types import SimpleNamespace
 import unittest
-from unittest.mock import Mock
+from unittest.mock import Mock, patch
 
 from ..data_import import DataAssetEdits, pending_data_assets, verify_data_assets
-from ..item_stubs import ItemProfile, generate
+from .. import declarations, editor_reflection, project_import, project_mod
+from ..item_stubs import ItemProfile, _render, _template_defaults
+from ..native_defaults import ITEM_FIELDS, for_classes
 from ..reflection import Mappings
 
 ITEM = "/Game/Data/Item"
 ORIGINAL = "/Game/Stock/Pilot.Pilot_C"
 PILOT = "/Game/Mods/Pilot.Pilot_C"
+TARGETS = [("VoyageItem", "CraftingLocationGenerator", "Object", "VoyageCraftingLocationGenerator"),
+           ("VoyageItem", "CraftingLocationValidator", "Object", "VoyageCraftingLocationValidator")]
 
 
 def row(build="10", owner="DataAsset"):
@@ -23,17 +27,112 @@ def row(build="10", owner="DataAsset"):
 
 
 class ItemProfileTests(unittest.TestCase):
+    @patch.object(editor_reflection, "instanced_targets", return_value=TARGETS)
+    @patch.object(editor_reflection, "declarations", return_value=([], []))
+    def test_missing_item_and_graph_headers_share_ownership_through_source_refresh(self, evidence, targets):
+        root = Path(self.enterContext(TemporaryDirectory()))
+        self.enterContext(patch.object(project_mod, "REPO", root))
+        project = root / "mods/Test/Project/Voyage.uproject"
+        module = project.parent / declarations.HEADER.parent
+        module.mkdir(parents=True)
+        (module / "Voyage.Build.cs").touch()
+        project.touch()
+        (project.parent / declarations.PROFILE).write_text(json.dumps(
+            dict(schema=1, members=["VoyageItemCable"])))
+        mod = project_mod.PatchMod(project)
+        mod.import_data_asset(ITEM)
+        game = Mock(steam_build_id="27464364", reflection=Mappings.for_build("27464364"))
+        reader = Mock()
+        reader.inspect.return_value = SimpleNamespace(status="ok", name=ITEM, exports={
+            1: dict(Package=ITEM, Name="Item", Type="VoyageItem")})
+        game.open_assets.side_effect = lambda: nullcontext(reader)
+        headers = project_import.ProjectDeclarations.plan(project, game, mod._data_imports)
+        copies = []
+
+        def check(copy, *args, **kwargs):
+            graph = (copy.parent / declarations.HEADER).read_bytes()
+            items = (copy.parent / ItemProfile.path).read_bytes()
+            self.assertIn(b'#include "VoyageItemMirrors.h"', graph)
+            self.assertIn(b'UVoyageItemCable : public UVoyageItem', graph)
+            self.assertNotIn(b'class VOYAGE_API UVoyageItem :', graph)
+            self.assertIn(b'class VOYAGE_API UVoyageItem :', items)
+            copies.append((graph, items))
+            return ({ITEM: row(game.steam_build_id)} if len(copies) == 3 else {}), None
+
+        def author(copy, *args):
+            check(copy)
+            target = copy.parent / "Content/Data/Item.uasset"
+            target.parent.mkdir(parents=True)
+            target.write_bytes(b"generated")
+            (copy.parent / "sources-saved.txt").touch()
+
+        run = SimpleNamespace(scratch=root / "Tmp/Test/run")
+        with patch.object(project_mod.ProjectMod, "_inspect_and_cook", side_effect=check), \
+                patch.object(project_import, "prepare_data_assets", return_value=({ITEM: {}}, {})), \
+                patch("tools.UnrealEditorSupport.project_support.run_in_fresh_project", side_effect=author):
+            mod._project_inputs(run, None, game, False, True, (), None, headers)
+        self.assertEqual(copies, [copies[0]] * 3)
+        self.assertFalse((project.parent / declarations.HEADER).exists())
+        self.assertFalse((project.parent / ItemProfile.path).exists())
+        reader.inspect.assert_called_once()
+        headers.stage(project)
+        headers = project_import.ProjectDeclarations.plan(project, game, mod._data_imports)
+        self.assertIsNone(headers.graph)
+        self.assertIsNone(headers.items)
+        reader.inspect.assert_called_once()
+
     def test_nested_layout_follows_reviewed_build_and_keeps_editor_semantics(self):
-        old = generate(Mappings.for_build("27024100"), {"VoyageItem"})
-        new = generate(Mappings.for_build("27464364"), {"VoyageItem"})
-        self.assertNotIn("FarProxyMesh", old)
+        old = Mappings.for_build("27024100")
+        game = SimpleNamespace(steam_build_id="27464364", reflection=Mappings.for_build("27464364"))
+        new, _ = _render(game.reflection, {"VoyageItem"}, TARGETS, for_classes(game, ITEM_FIELDS.keys()))
+        self.assertNotIn("FarProxyMesh", old.types["VoyageItemDropVariation"].properties)
+        with self.assertRaisesRegex(ValueError, "Missing ownership flags"):
+            _render(old, {"VoyageItem"}, TARGETS)
         self.assertLess(new.index(" RenderAsset{"), new.index(" FarProxyMesh{"))
         self.assertLess(new.index(" FarProxyMesh{"), new.index(" PhysicalMaterialOverride{"))
-        self.assertIn("bool bIsRecyclable{true}", new)
+        self.assertIn("bIsRecyclable = true;", new)
+        self.assertIn("bSupportsPlacementWithoutAim = false;", new)
+        self.assertEqual(new.count("EditInlineNew"), 2)
+        self.assertIn("Instanced) TObjectPtr<UVoyageCraftingLocationGenerator> CraftingLocationGenerator", new)
         self.assertIn("Instanced) TObjectPtr<UVoyageCraftingLocationValidator>", new)
         self.assertNotIn("class VOYAGE_API UPrimaryDataAsset", new)
 
-    def test_discovery_repair_and_current_build_do_not_require_per_build_extraction(self):
+    def test_instance_type_follows_registration_and_rejects_missing_or_ambiguous_classes(self):
+        m = Mappings.for_build("27464364")
+        owner, field, _, target = TARGETS[0]
+        alternative = (owner, field, "Object", TARGETS[1][3])
+        new, _ = _render(m, {"VoyageItem"}, [alternative, TARGETS[1]])
+        self.assertIn("TObjectPtr<UVoyageCraftingLocationValidator> CraftingLocationGenerator", new)
+        for rows in ([], TARGETS + [alternative], [(owner, field, "Class", target)],
+                     [(owner, field, "Object", "MissingClass")]):
+            with self.subTest(rows=rows), self.assertRaisesRegex(ValueError, "VoyageItem.CraftingLocationGenerator"):
+                _render(m, {"VoyageItem"}, rows)
+
+    def test_owned_template_uses_stock_override_and_resets_removed_overrides(self):
+        reader = Mock()
+        reader.load.return_value = SimpleNamespace(parent="/Script/Voyage.Placement",
+                                                   defaults={"Aim": True, "Unrelated": 10})
+        obj = {"Class": "BlueprintGeneratedClass'/Game/BP.BP_C'", "Type": "BP_C", "Name": "BP_C_0",
+               "Template": {"ObjectPath": "/Game/BP.3", "ObjectName": "BP_C'Default__BP_C'"}}
+        defaults = {"Placement": {"Aim": False, "Enabled": True}}
+        templates = {}
+        _template_defaults(reader, [obj, obj], defaults, templates)
+        reader.load.assert_called_once_with("/Game/BP")
+        self.assertEqual(templates["/Game/BP"]["values"], {"Aim": True, "Enabled": True})
+        reader.load.return_value.defaults = {}
+        templates = {}
+        _template_defaults(reader, [obj], defaults, templates)
+        self.assertEqual(templates["/Game/BP"]["values"], defaults["Placement"])
+        reader.load.return_value.defaults = {"Aim": 1}
+        with self.assertRaisesRegex(ValueError, "Unsupported template defaults"):
+            _template_defaults(reader, [obj], defaults, {})
+        with self.assertRaisesRegex(ValueError, "Unsupported item template"):
+            _template_defaults(reader, [dict(obj, Type="Other_C")], defaults, {})
+        with self.assertRaisesRegex(ValueError, "Missing item template"):
+            _template_defaults(reader, [dict(obj, Template=None)], defaults, {})
+
+    @patch.object(editor_reflection, "instanced_targets", return_value=TARGETS)
+    def test_discovery_repair_and_current_build_do_not_require_per_build_extraction(self, targets):
         with TemporaryDirectory() as directory:
             project = Path(directory) / "Voyage.uproject"
             header = project.parent / ItemProfile.path
@@ -46,13 +145,17 @@ class ItemProfileTests(unittest.TestCase):
             game.open_assets.side_effect = lambda: nullcontext(reader)
             self.assertIsNone(ItemProfile.pending(project, game, [ITEM]))
             game.open_assets.assert_not_called()
+            targets.assert_not_called()
             self.assertIsNone(ItemProfile.pending(project, game, [ITEM], importing=True))
             root["Type"] = "VoyageItem"
             profile = ItemProfile.pending(project, game, [ITEM], importing=True)
             profile.stage(project)
+            targets.assert_called_once_with(game)
+            targets.reset_mock()
             game.open_assets.reset_mock()
             self.assertIsNone(ItemProfile.pending(project, game, [ITEM]))
             game.open_assets.assert_not_called()
+            targets.assert_not_called()
             header.write_text("// my own declarations")
             with self.assertRaisesRegex(ValueError, "handwritten"):
                 ItemProfile.pending(project, game, [ITEM])

@@ -13,6 +13,15 @@ from ..properties import Replacement
 
 
 class ImportEditTests(unittest.TestCase):
+    def test_planning_accepts_both_scs_guid_spellings_without_changing_stock(self):
+        for key in ("VariableGuid", "VariableGUID"):
+            fields = {key: "1234abcd-11223344-55667788-99aabbcc"}
+            self.assertEqual(blueprint_import._component_guid(fields), fields[key])
+            self.assertEqual(list(fields), [key])
+        for fields in ({}, dict(VariableGuid="A", VariableGUID="B")):
+            with self.assertRaisesRegex(ValueError, "component GUID"):
+                blueprint_import._component_guid(fields)
+
     def test_tagged_import_preserves_guid_and_collision_values_across_reader_spellings(self):
         def view(key, guid, response):
             return blueprint_import._import_view([

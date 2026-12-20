@@ -67,6 +67,14 @@ def _import_edits(changes, objects, nodes):
     return json.dumps(dict(schema=1, edits=edits), allow_nan=False, separators=(",", ":"))
 
 
+def _component_guid(fields):
+    # USMAP and tagged packages can spell the same FName differently.
+    values = [fields[k] for k in ("VariableGUID", "VariableGuid") if k in fields]
+    if len(values) != 1 or not values[0]:
+        raise ValueError(f"Missing or ambiguous component GUID for {fields.get('InternalVariableName')}")
+    return values[0]
+
+
 def _blueprint(asset, changes, stub):
     exports = asset.objects
     cls, = (x for x in exports if x["Type"] == "BlueprintGeneratedClass")
@@ -82,7 +90,7 @@ def _blueprint(asset, changes, stub):
             template = exports[int(fields["ComponentTemplate"]["ObjectPath"].rsplit(".", 1)[1])]
             children = [exports[int(ref["ObjectPath"].rsplit(".", 1)[1])]["Name"]
                         for ref in fields.get("ChildNodes", [])]
-            nodes.append(dict(name=fields["InternalVariableName"], guid=fields["VariableGUID"], node=name,
+            nodes.append(dict(name=fields["InternalVariableName"], guid=_component_guid(fields), node=name,
                               template=template["Name"], component=_class_path(fields["ComponentClass"]),
                               children=children))
         elif kind in {"BlueprintGeneratedClass", "SimpleConstructionScript"}:
@@ -201,8 +209,9 @@ def _import_view(objects):
     result = deepcopy(objects)
     for obj in result:
         props = obj.get("Properties", {})
-        if obj["Type"] == "SCS_Node" and "VariableGuid" in props and "VariableGUID" not in props:
-            props["VariableGUID"] = props.pop("VariableGuid")
+        if obj["Type"] == "SCS_Node":
+            props["VariableGUID"] = _component_guid(props)
+            props.pop("VariableGuid", None)
         responses = props.get("BodyInstance", {}).get("CollisionResponses", {})
         for entry in responses.get("ResponseArray", []):
             response = entry.get("Response")
@@ -439,7 +448,7 @@ def refresh_workspace(mod):
         work.rmdir()
 
 
-def refresh_inputs(mod, source, engine, game, edits, work, *, native=None, rows=None):
+def refresh_inputs(mod, source, engine, game, edits, work, *, native=None, rows=None, headers=None):
     from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
     from .game import Game
     from .paths import ToolPaths
@@ -468,7 +477,8 @@ def refresh_inputs(mod, source, engine, game, edits, work, *, native=None, rows=
     updates = needed | (packages - rows.keys())
     before = {_asset_file(project, p): _asset_file(source, p).read_bytes() for p in updates & owned}
 
-    generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True, game=game)
+    generated = copy_project(mod.mod, work / "Project", project_file=project, empty_content=True, game=game,
+                             declarations=headers)
     if native:
         for relative in native.previous:
             shutil.copyfile(source.parent / relative, generated.parent / relative)

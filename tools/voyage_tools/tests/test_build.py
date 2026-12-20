@@ -128,6 +128,26 @@ class BuildTests(unittest.TestCase):
             self.assertFalse((project / "EditorSupport/Catalogue" / name).exists())
         self.assertEqual(json.loads(declaration.read_text())["plugins"], plugins)
 
+    def test_missing_header_is_staged_before_selecting_primary_asset_support(self):
+        import json
+        from types import SimpleNamespace
+        from ..declarations import DeclarationPlan, HEADER
+
+        project = self.mod / "Project"
+        (project / HEADER.parent).mkdir(parents=True)
+        (project / "Content").mkdir()
+        descriptor = project / "Voyage.uproject"
+        descriptor.write_text("{}")
+        plugin = {"source": "EditorSupport/Test.uplugin"}
+        (project / "EditorSupport.json").write_text(json.dumps({"schema": 1, "plugins": [plugin]}))
+        (project / plugin["source"]).write_text("{}")
+        plan = DeclarationPlan(descriptor, "123", {HEADER: None}, {HEADER: b'#include "VoyagePrimaryAsset.h"\n'})
+        target = self.owner / "restored/Project"
+        with patch("tools.voyage_tools.project.editor_source", return_value="// profile"):
+            copy_project(self.mod, target, game=SimpleNamespace(steam_build_id="123"), declarations=plan)
+        self.assertTrue((target / "Intermediate/VoyagePrimaryAssets/VoyagePrimaryProfile.inl").is_file())
+        self.assertFalse((project / HEADER).exists())
+
     def test_missing_path_examples_are_usable_and_specific_to_the_build(self):
         config = self.repo / CONFIG
         for engine in (False, True):

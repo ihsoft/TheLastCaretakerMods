@@ -41,8 +41,11 @@ In particular, Voyage `VoyageLevelInstanceComponent.OwnedActors` is a weak
 Actor array. Declaring it as a strong object array changes the element layout
 and is not a compatible Blueprint exposure workaround.
 
-For UE 5.8, an editor-only adapter can expose the exact weak property and
-generate `EX_ArrayGetByRef`. Its property copy to the script VM resolves a weak
+For UE 5.8, the [declaration generator](../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+can expose a selected weak array on a class as read-only. Access still
+requires a compatible node. A saved standard array-get node can lose the
+by-reference result and compile with a strong temporary. An editor-only
+adapter can generate `EX_ArrayGetByRef`. Its property copy to the script VM resolves a weak
 pointer to an object. An impure helper can materialize that result into a
 transient strong snapshot for ordinary Blueprint iteration or membership
 checks. Do not apply ordinary `Array_Get` or strong-object `Array_Contains`

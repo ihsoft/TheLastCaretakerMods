@@ -56,7 +56,8 @@ entry. A changed declaration format stops generation for review.
    the ordered declarations, types, slots, attributes and enum aliases.
    Check the reopened definitions against the stock headers by package,
    name and kind. Validate the [primary asset profile](#primary-asset-profile)
-   and recheck the build before writing the candidate manifest.
+   and [native constructor defaults](#native-constructor-defaults), then
+   recheck the build before writing the candidate manifest.
 
 Review `coverage` and `attributeLimitations` in the manifest under
 `Tmp/mappings/`. The check does not run constructors to test zero initialization.
@@ -132,6 +133,27 @@ This mode requires an existing reviewed mapping. Review the returned
 command below. Keep the raw `primary-assets.json` and fingerprint in
 `Tmp/`.
 
+## Native constructor defaults
+
+A full offline capture supplies `nativeDefaults` for selected fields used by
+[editor declarations](release-build.md#editor-declarations-for-blueprint-graphs)
+and [imported items](release-build.md#generated-voyageitem-declarations).
+Unreal can omit a saved value equal to its editor default. An incorrect
+default can therefore change the value the game loads. Review the effective
+native, Blueprint template and instance values when checking a cooked override.
+
+To refresh these values alone for an existing reviewed USMAP, run
+
+```sh
+python -B tools/new_voyage_mappings.py --native-defaults-only
+```
+
+Review the returned candidate and register it as described below. The
+offline reader handles selected constant assignments in the Win64 game.
+It cannot infer arbitrary runtime initialization. If an assignment, owner
+or inherited value is ambiguous, inspect the new registration and constructor
+before updating the reader. Keep the current entry until the result is verified.
+
 ## Read the installed game's display version
 
 `python -B tools/get_voyage_game_version.py` prints JSON with `gameVersion`,
@@ -158,9 +180,10 @@ publishing. Do not fill missing defaults from another build.
 python -B tools/register_voyage_mappings.py --candidate-directory "<directory>"
 ```
 
-For `--primary-assets-only`, registration updates only `primaryAssets` in the
-matching manifest. It leaves an identical profile untouched and preserves the
-USMAP and its version metadata. Omit both game version arguments.
+A profile-only registration updates `primaryAssets` for `--primary-assets-only`
+or `nativeDefaults` for `--native-defaults-only` in the matching manifest.
+It preserves the USMAP, version metadata and other profile. Omit both game
+version arguments.
 
 Follow the [Update label convention](../docs/game-update-versions-knowledge.md) when publishing.
 For a new mapping, the tool reads the installed executable at the recorded

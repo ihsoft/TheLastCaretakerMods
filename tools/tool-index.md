@@ -9,7 +9,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Explore relationships across shared tool source files | [Graphify for shared tools](graphify.md) |
 | Queue shared Unreal builds, commandlets or editor sessions | [Unreal coordination](unreal-coordination.md) |
 | Build or attach ready native support to an Unreal project | [Unreal editor support](unreal-editor-support.md) |
-| Add native Voyage members to a Blueprint project or clean up unused editor stubs | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
+| Generate or check local Voyage editor declarations and clean up unused stubs | [Editor declarations for Blueprint graphs](release-build.md#editor-declarations-for-blueprint-graphs) |
 | Inspect/export project images or audio, or explicitly import their replacements | [Project resources](unreal-resources.md) |
 | Import a complete rigid GLB model with hierarchy and movable parts into a project | [GLB model import](unreal-glb-import.md) |
 | Select a part of an external mesh by a local plane before import | [GLB selection](glb-tools.md#select-whole-triangles) |
@@ -31,7 +31,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Export, cook, or inspect a model or material | [Model and material tools](model-and-material-tools.md) |
 | Regenerate a project mesh on game updates or validate a packed Nanite mesh | [StaticMeshes in Python builds](release-build.md#derived-staticmeshes) |
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](release-build.md#voyage-primary-assets) |
-| Supply missing primary asset defaults for a reviewed game build | [Primary asset profile](mappings.md#primary-asset-profile) |
+| Refresh class defaults for a reviewed game build | [Native constructor defaults](mappings.md#native-constructor-defaults) or [primary asset profile](mappings.md#primary-asset-profile) |
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Diagnose a native tool under time and memory limits | [Native diagnostics](toolchain-validation.md#bounded-native-diagnostic) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |

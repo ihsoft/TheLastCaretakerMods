@@ -13,6 +13,7 @@ TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent))
 from tools.get_voyage_game_version import installed_version
 from tools.voyage_tools.primary_profile import normalize
+from tools.voyage_tools.native_defaults import validate as validate_defaults
 from tools.voyage_tools.reflection import Mappings
 from tools.voyage_tools.assets import mappings, validate_mapping
 
@@ -71,10 +72,12 @@ def register(candidate_dir, version=None, basis=None, *, replace_existing=False)
     build = str(candidate["steamBuildId"])
     if str(fingerprint["steam"]["buildId"]) != build or not build.isdecimal():
         raise ValueError("Candidate and captured Steam build differ")
-    capture = json.loads((candidate_dir / "primary-assets.json").read_text(encoding="utf-8-sig"))
-    if capture["steamBuildId"] != build or capture["engineVersion"] != candidate["engineVersion"]:
-        raise ValueError("Primary asset capture and mapping candidate versions differ")
-    if candidate["kind"] == "Voyage primary asset profile":
+    native_only = candidate["kind"] == "Voyage native defaults profile"
+    if not native_only:
+        capture = json.loads((candidate_dir / "primary-assets.json").read_text(encoding="utf-8-sig"))
+        if capture["steamBuildId"] != build or capture["engineVersion"] != candidate["engineVersion"]:
+            raise ValueError("Primary asset capture and mapping candidate versions differ")
+    if native_only or candidate["kind"] == "Voyage primary asset profile":
         if replace_existing:
             raise ValueError("Replacement requires a full mapping candidate")
         if version is not None or basis is not None:
@@ -84,9 +87,11 @@ def register(candidate_dir, version=None, basis=None, *, replace_existing=False)
         manifest = json.loads(path.read_text(encoding="utf-8-sig"))
         if candidate["engineVersion"] != manifest["engineVersion"]:
             raise ValueError("Profile and USMAP engine versions differ")
-        profile = normalize(capture, Mappings.read(mapping))
-        if manifest.get("primaryAssets") != profile:
-            manifest["primaryAssets"] = profile
+        key = "nativeDefaults" if native_only else "primaryAssets"
+        schema = Mappings.read(mapping)
+        profile = validate_defaults(candidate[key], schema) if native_only else normalize(capture, schema)
+        if manifest.get(key) != profile:
+            manifest[key] = profile
             with TemporaryDirectory(dir=REGISTRY.parent) as scratch:
                 staged = Path(scratch) / MANIFEST
                 staged.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n", encoding="utf-8-sig")
@@ -111,7 +116,9 @@ def register(candidate_dir, version=None, basis=None, *, replace_existing=False)
         mapping = stage / manifest["mappingFile"]
         shutil.copyfile(candidate_dir / candidate["mappingFile"], mapping)
         validate_mapping(mapping, manifest, build)
-        manifest["primaryAssets"] = normalize(capture, Mappings.read(mapping))
+        schema = Mappings.read(mapping)
+        manifest["primaryAssets"] = normalize(capture, schema)
+        manifest["nativeDefaults"] = validate_defaults(candidate["nativeDefaults"], schema)
         (stage / MANIFEST).write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + "\n",
                                       encoding="utf-8-sig")
         if replace_existing:

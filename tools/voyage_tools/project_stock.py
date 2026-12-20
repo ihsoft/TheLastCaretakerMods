@@ -92,13 +92,13 @@ class ProjectStock:
                 raise ValueError(f"Refusing to replace handwritten declarations: {path}")
             current = current and data.startswith(stamp.encode())
         if not current:
-            functions = ()
-            if profile.get("methods"):
-                from tools.asset_nav.native import EXECUTABLE
-                from tools.asset_nav.registration import registrations
-                _, functions, _, _ = registrations(self.game.root / EXECUTABLE, self.game.reflection)
+            members = [*profile.get("methods", ()), *profile.get("blueprintFields", ())]
+            functions, targets = (), ()
+            if members:
+                from .editor_reflection import declarations
+                functions, targets, *_ = declarations(self.game, members)
             with self.game.open_assets() as reader:
-                stubs = generate(self.game.reflection, reader, packages, profile, functions=functions)
+                stubs = generate(self.game.reflection, reader, packages, profile, functions=functions, targets=targets)
             for path, body in zip(pair, (stubs.header, stubs.source)):
                 self.updates[path] = (stamp + body).encode()
 

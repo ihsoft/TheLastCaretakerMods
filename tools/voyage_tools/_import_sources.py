@@ -9,6 +9,7 @@ import unreal
 sys.dont_write_bytecode = True
 sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 from tools.voyage_tools.mesh_import import nanite_settings
+from tools.voyage_tools.item_stubs import sync_templates
 
 
 root = Path(unreal.Paths.convert_relative_path_to_full(unreal.Paths.project_dir()))
@@ -137,6 +138,7 @@ def import_data_asset(package, source):
         raise RuntimeError(f"Cannot save {package}")
 
 
+sync_templates(plan["itemTemplates"], author=True)
 for path, kind in plan["stubs"].items():
     create_stub(path, kind)
 for target, request in plan["assets"].items():

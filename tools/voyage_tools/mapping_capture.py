@@ -1,4 +1,4 @@
-"""Generate stock Voyage mappings and primary asset defaults entirely offline."""
+"""Generate stock Voyage mappings and class defaults entirely offline."""
 
 from collections import Counter
 from datetime import UTC, datetime
@@ -9,6 +9,7 @@ from .assets import mappings, validate_mapping
 from .game import Game
 from .mapping_attributes import LIMITS
 from .native import read, write
+from .native_defaults import validate as validate_defaults
 from .primary_profile import normalize
 from .reflection import Mappings
 
@@ -47,9 +48,9 @@ def _check_types(result):
     return dict(missing)
 
 
-def _generate(game, folder, reviewed):
+def _generate(game, folder, reviewed, *, native_only=False):
     from .mapping_exe import Image, extract, open_executable
-    from .mapping_defaults import read_defaults
+    from .mapping_defaults import read_defaults, read_native_defaults
     from .mapping_settings import read_settings
     from .mapping_cooked import collect
     from .usmap_writer import serialize
@@ -58,6 +59,10 @@ def _generate(game, folder, reviewed):
     with pe:
         image = Image(pe, decoder)
         native, attrs, classes = extract(image)
+        if native_only or not reviewed:
+            defaults = read_native_defaults(image, native, classes)
+            if native_only:
+                return {}, validate_defaults(defaults, Mappings.read(reviewed))
         profile = dict(steamBuildId=game.steam_build_id, engineVersion=ENGINE,
                        source="Stock Game.ini and static native FName initializers",
                        settings=read_settings(game, image), defaults=read_defaults(image, native, classes))
@@ -66,7 +71,7 @@ def _generate(game, folder, reviewed):
     write(folder / "primary-assets.json", profile)
     if reviewed:
         normalize(profile, Mappings.read(reviewed))
-        return None
+        return {}, None
     with TemporaryDirectory(dir=folder) as scratch:
         seed = Path(scratch) / "native.usmap"
         seed.write_bytes(serialize(native))
@@ -86,23 +91,26 @@ def _generate(game, folder, reviewed):
             raise ValueError(f"Schema round trip failed for {b.package}.{b.name}")
     summary["headers"] = headers.verify(parsed)
     normalize(profile, parsed)
-    return summary
+    return summary, validate_defaults(defaults, parsed)
 
 
-def capture(game, output, *, primary_only=False):
+def capture(game, output, *, primary_only=False, native_only=False):
     """Build a candidate from a single installation. Write the manifest last."""
     build = game.steam_build_id
-    reviewed = mappings(build) if primary_only else None
+    if primary_only and native_only:
+        raise ValueError("Choose one profile update or generate full mappings")
+    reviewed = mappings(build) if primary_only or native_only else None
     timestamp = datetime.now(UTC).strftime("%Y%m%dT%H%M%S%fZ")
     folder = output.resolve() / f"steam-{build}-offline-{timestamp}"
     folder.mkdir(parents=True)
     write(folder / "game-fingerprint.json", fingerprint(game))
     try:
-        summary = _generate(game, folder, reviewed)
+        generated = _generate(game, folder, reviewed, native_only=native_only)
     except Exception as error:
         raise RuntimeError(f"Offline extraction failed in {folder}: {error}") from error
     if Game.open(game_root=game.root).steam_build_id != build:
         raise ValueError(f"Steam build changed during extraction in {folder}")
+    summary, defaults = generated
     manifest = folder / "mapping-manifest.json"
     meta = dict(steamBuildId=build, engineVersion=ENGINE, generatedAtUtc=datetime.now(UTC).isoformat(),
                 dumper="Voyage Python offline UE 5.8 (EXE, CUE4Parse IoStore and Game.ini)")
@@ -110,6 +118,10 @@ def capture(game, output, *, primary_only=False):
                     steamBuildId=build)
     if primary_only:
         write(manifest, dict(meta, kind="Voyage primary asset profile"))
+        return response
+    meta["nativeDefaults"] = defaults
+    if native_only:
+        write(manifest, dict(meta, kind="Voyage native defaults profile"))
         return response
 
     path = folder / "Mappings.usmap"
