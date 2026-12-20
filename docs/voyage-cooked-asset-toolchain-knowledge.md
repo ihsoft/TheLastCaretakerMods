@@ -285,6 +285,12 @@ uses CUE4Parse. Its output describes the package for inspection.
   identities; the public cook interface owns required command-line options.
 - A `.NET` dialog with `0xE0434352` means an unhandled managed exception.
   Inspect the actual application error before blaming the runtime.
+- UnrealPak 5.8 can exit successfully after omitting a package absent from
+  the Cook manifest. Reading every remaining chunk cannot detect that loss.
+  Compare the listing against the selected input files and manifest IDs.
+  Conversely, a damaged UCAS can still list correctly and produce only a
+  `Read hash mismatch` warning during validation. Require both checks in
+  the [container workflow](../tools/release-build.md#release-container-verification).
 - Repeated builds can place identical IoStore chunks in different orders.
   Report whole-file equality separately from payload equality. For differing
   `.utoc` or `.ucas` files, verify both containers, compare the mount point,

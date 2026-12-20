@@ -33,7 +33,7 @@ class ProjectStockTests(unittest.TestCase):
         workspace.mkdir(parents=True)
         for suffix in (".uasset", ".uexp"):
             target.with_suffix(suffix).write_bytes(game.steam_build_id.encode())
-        return [{"Name": "Original"}], [], False
+        return [{"Name": "Original"}], []
 
     def prepare(self):
         self.runs += 1

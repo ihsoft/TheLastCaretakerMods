@@ -51,7 +51,7 @@ class PackageTests(unittest.TestCase):
         asset = StockAsset(old, header, export, [dict(Package=old, Name="BP_Old_C")], self.root / "map")
         edit = PackageCopy(old, new)
         target = self.root / "new"
-        expected, _, _ = edit.write(asset, target, self.root, game=None)
+        expected, _ = edit.write(asset, target, self.root, game=None)
         self.assertEqual(expected, [dict(Package=new, Name="BP_Old_C")])
         self.assertEqual(asset.objects[0]["Package"], old)
         self.assertEqual(target.with_suffix(".uexp").read_bytes(), export.read_bytes())

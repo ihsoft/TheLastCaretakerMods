@@ -34,15 +34,6 @@ def extract_path(log: Path, containers: list[Path], path: str, output: Path, *,
     return header
 
 
-def extract_script_objects(log: Path, container: Path, output: Path) -> Path:
-    output.mkdir(parents=True)
-    _run(log, "to-legacy", "--version", "UE5_8", "--no-assets", "--no-shaders", container, output)
-    files = [path for path in output.rglob("*") if path.is_file()]
-    if len(files) != 1 or files[0].name != "scriptobjects.bin" or not files[0].stat().st_size:
-        raise ValueError(f"Invalid script object extraction: {output}")
-    return files[0]
-
-
 def encode(log: Path, stage: Path, container: Path, *, binary=None) -> None:
     _run(log, "to-zen", "--version", "UE5_8", stage, container, binary=binary)
     for ext in (".pak", ".ucas", ".utoc"):

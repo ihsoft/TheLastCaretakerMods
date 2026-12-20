@@ -2,10 +2,10 @@
 
 from collections.abc import Iterable
 from pathlib import Path
-import shutil
 
 from tools.AssetPackaging import pak_files
 from tools.UnrealEditorSupport.host import current_host
+from tools.unreal_coordination import engine_slot
 
 from .assets import inventory, virtual_path
 from .archive import Layout
@@ -13,7 +13,7 @@ from .build import BuildRun, _check_tree, _unlinked
 from .game import Game
 from .native import run_tool, write
 from .paths import ToolPaths
-from . import retoc
+from . import iostore, retoc
 
 
 def create_pak(files: Iterable[tuple[Path, str]], output: Path, *, engine: Path | None = None):
@@ -79,7 +79,8 @@ def _verify(container, expected, game, work):
                 packages=entries, container=str(container))
 
 
-def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_objects=False):
+def pack(run: BuildRun, game: Game, packages: list[str], *, engine: Path, layout=None,
+         metadata: Path | None = None, additions=()):
     work = run.scratch / "pack"
     paths = {virtual_path(package) for package in packages}
     if not paths or len({p.casefold() for p in paths}) != len(packages):
@@ -92,13 +93,15 @@ def pack(run: BuildRun, game: Game, packages: list[str], *, layout=None, script_
     actual = {p.relative_to(run.stage).as_posix() for p in run.stage.rglob("*") if p.is_file()}
     if not required <= actual <= allowed:
         raise ValueError(f"Invalid stage: missing {required - actual}, unexpected {actual - allowed}")
-    if script_objects:
-        metadata = retoc.extract_script_objects(work / "extract", game.root / "Voyage/Content/Paks/global.utoc",
-                                                work / "metadata")
-        shutil.copyfile(metadata, run.stage / metadata.name)
+    files = actual - {p + ".uexp" for p in bases}
+    if any(not (run.stage / p).stat().st_size for p in actual):
+        raise ValueError(f"Empty staged input in {run.stage}")
     run.output.mkdir()
     container = run.output / ((layout or Layout(run.mod.name)).stem + ".utoc")
-    retoc.encode(work / "encode", run.stage, container)
+    with engine_slot(f"Pack {run.mod.name} IoStore"):
+        native = iostore.encode(engine, game, run.stage, container, work, packages,
+                                set(additions), metadata, files)
     report = _verify(container, paths, game, work)
+    report["unrealPak"] = native
     write(run.output / "container-validation.json", report)
     return report, container

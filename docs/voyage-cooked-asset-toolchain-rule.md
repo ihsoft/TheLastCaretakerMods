@@ -54,7 +54,8 @@ Voyage Tools API owns game identity, reviewed mappings, extraction, cook,
 container verification and candidate creation. Patch and DML candidates use
 manifest schema 4. A content plugin selects schema 5. Use the
 [Python setup](../tools/release-build.md#prepare-a-checkout) for dependencies.
-Voyage Tools reads cooked exports in process and runs retoc through its CLI.
+Voyage Tools reads cooked exports in process, packs IoStore with UnrealPak
+and uses the retoc CLI for extraction and independent checks.
 Use the [Python installer](../tools/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.
@@ -131,7 +132,9 @@ Passing a lower level never implies a higher one:
    only under an established normalization contract; see
    [roundtrip boundaries](voyage-cooked-asset-toolchain-knowledge.md#known-boundaries);
 5. independent CUE4Parse inspection agrees with the intended structure;
-6. retoc converts, verifies, and reports the exact semantic inventory;
+6. UnrealPak writes the container, reports the expected chunk inventory
+   and validates all reads. retoc independently verifies the container and
+   reports the expected package inventory;
 7. an independent rebuild has equivalent reviewed package structure and
    Blueprint behavior, when byte equality is not expected;
 8. a separately named unchanged or deliberately changed canary loads in the

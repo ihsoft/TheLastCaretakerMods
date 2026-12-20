@@ -192,12 +192,13 @@ def _verify_import(mod, game, project, engine, work, edits, assets):
     """Check generated sources before replacing authored files. Never run on a warm build."""
     from .build import BuildRun
     from .container import pack
+    from .project import cook_metadata
     from .project_mod import cook_assets
 
     run = BuildRun(mod.mod, "import", work / "check")
     run.stage.mkdir(parents=True)
     cook_assets(run, project, engine, list(edits))
-    _, container = pack(run, game, list(edits), script_objects=True)
+    _, container = pack(run, game, list(edits), engine=engine, metadata=cook_metadata(project))
     with game.open_assets(container) as reader:
         _compare_import(reader, edits, assets, work)
 

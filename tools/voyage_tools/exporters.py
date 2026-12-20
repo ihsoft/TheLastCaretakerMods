@@ -15,7 +15,7 @@ from .game import Game
 from .mapping_capture import ENGINE, fingerprint, resolve
 from .native import write
 from .paths import REPO, ToolPaths
-from .project import copy_project
+from .project import cook_metadata, copy_project
 from .project_mod import cook_selection
 
 MODES = ("PbrApproximation", "BakeReconstructed")
@@ -81,7 +81,8 @@ def _project_container(project, packages, engine, game, evidence):
     with engine_slot('Prepare project model for GLB export'), BuildRun.create(mod) as run:
         copy = copy_project(mod, run.scratch / 'Project', game=game)
         cook_selection(run, copy, engine, packages, workspace)
-        report, container = pack(run, game, packages, layout=Layout('VoyageModelPreview'))
+        report, container = pack(run, game, packages, layout=Layout('VoyageModelPreview'), engine=engine,
+                                 metadata=cook_metadata(copy))
         shutil.copyfile(run.scratch / 'cook.log', evidence / 'cook.log')
         write(evidence / 'project-container.json', report)
         return container

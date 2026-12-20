@@ -27,9 +27,9 @@ class StockBuild:
     _game: Game
     _options: BuildOptions
     assets: dict[str, StockAsset]
+    engine: Path
     _changes: list[dict] = field(default_factory=list, init=False)
     _expected: dict[str, list[dict]] = field(default_factory=dict, init=False)
-    _script_objects: bool = field(default=False, init=False)
 
     @classmethod
     @contextmanager
@@ -39,20 +39,20 @@ class StockBuild:
         if not mod_name or Path(mod_name).name != mod_name or mod_name == "..":
             raise ValueError(f"Expected a mod name: {mod_name}")
         require_build_tools()
-        paths = options.load_paths(needs_engine=False)
+        paths = options.load_paths(needs_engine=True)
+        engine = paths.require("engine_root", override=options.engine_root)
         mod = paths.repo / "mods" / mod_name
         game = Game.open(paths, game_root=options.game_root)
         check = game.check_version(mod, ignore_pinned_game_version=options.ignore_pinned_game_version)
         with BuildRun.create(mod, repo=paths.repo, output_root=options.output_root) as run:
-            yield cls(run, check, game, options, extract_stock(game, run, list(packages)))
+            yield cls(run, check, game, options, extract_stock(game, run, list(packages)), engine)
 
     def apply(self, override: AssetOverride | PackageCopy | _Transform) -> None:
         asset = self.assets[override.package]
         target = self._run.stage / "Voyage/Content" / override.destination.removeprefix("/Game/")
         workspace = self._run.scratch / f"edit-{len(self._expected)}"
-        expected, changes, needs_metadata = override.write(asset, target, workspace, game=self._game)
+        expected, changes = override.write(asset, target, workspace, game=self._game)
         self._expected[override.destination] = expected
-        self._script_objects |= needs_metadata
         self._changes.extend(dict(c, package=asset.package, mappingsPath=str(asset.mappings)) for c in changes)
 
     def _verify_stage(self) -> list[str]:
@@ -67,8 +67,7 @@ class StockBuild:
 
     def verify_container(self) -> dict:
         packages = self._verify_stage()
-        return pack_stage(self._run, self._game, packages, expected=self._expected,
-                          script_objects=self._script_objects)
+        return pack_stage(self._run, self._game, packages, expected=self._expected, engine=self.engine)
 
     def build_candidate(self, *, layout=None, ini=None, ini_schema=None) -> Candidate:
         validation = self.verify_container()
@@ -114,13 +113,13 @@ class _Transform:
         expected = self.recipe(asset, target.with_suffix(".uasset"), workspace)
         if not isinstance(expected, list) or not expected:
             raise ValueError(f"Missing expected exports for {self.destination}")
-        return expected, [dict(transform=self.destination)], True
+        return expected, [dict(transform=self.destination)]
 
 
 class StockMod(StockEdits):
     """Projectless stock patch with a fresh, disposable staging context."""
 
-    needs_engine = False
+    needs_engine = True
 
     def __init__(self, name: str, *, ini=None, ini_schema=None):
         self.name = name

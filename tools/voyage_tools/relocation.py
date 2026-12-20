@@ -31,4 +31,4 @@ class PackageCopy:
                 return value.replace(self.package, self.destination)
             return value
 
-        return relocated(asset.objects), [dict(copyPackage=self.destination)], True
+        return relocated(asset.objects), [dict(copyPackage=self.destination)]

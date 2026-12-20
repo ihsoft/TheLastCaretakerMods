@@ -21,6 +21,10 @@ from .paths import REPO, ToolPaths
 COOK_TARGET = "Windows"
 
 
+def cook_metadata(project: Path) -> Path:
+    return project.parent / "Saved/Cooked" / COOK_TARGET / "Voyage/Metadata"
+
+
 def enable_cooked_content(project: Path):
     """Allow an editor copy to resolve read-only, unversioned game packages."""
     config = project.parent / "Config/DefaultEngine.ini"

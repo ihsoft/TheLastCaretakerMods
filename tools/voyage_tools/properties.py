@@ -239,7 +239,7 @@ class AssetOverride(AssetEdits):
 
         _, expected, fields = self._resolved(asset, load_parent)
         target.parent.mkdir(parents=True, exist_ok=True)
-        return expected, self._write_vectors(asset, target, fields), False
+        return expected, self._write_vectors(asset, target, fields)
 
     def _write_vectors(self, asset, target, fields):
         source = asset.read_export()

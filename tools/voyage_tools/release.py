@@ -26,8 +26,8 @@ class Candidate:
 
 
 def pack_stage(run: BuildRun, game: Game, packages: list[str], *,
-               expected: dict[str, list[dict]], script_objects: bool) -> dict:
-    validation, container = pack(run, game, packages, script_objects=script_objects)
+               expected: dict[str, list[dict]], engine: Path) -> dict:
+    validation, container = pack(run, game, packages, engine=engine, additions=packages)
     return dict(validation, **verify_stock(game, container, expected))
 
 

@@ -24,7 +24,6 @@ class ProjectStock:
         self.changes = []
         self.refreshed = []
         self.pending = []
-        self.script_objects = False
         self.marker = project.parent / "StockAssets.json"
         _check_path(run.mod, self.marker)
         self.original = self.marker.read_bytes() if self.marker.exists() else None
@@ -47,8 +46,8 @@ class ProjectStock:
             if result is None:
                 work = run.scratch / f"stock-input-{index}"
                 asset = extract_packages(game, work, [edit.package])[edit.package]
-                expected, changes, metadata = edit.write(asset, target.with_suffix(""), work / "edit", game=game)
-                result = dict(exports=expected, changes=changes, scriptObjects=metadata)
+                expected, changes = edit.write(asset, target.with_suffix(""), work / "edit", game=game)
+                result = dict(exports=expected, changes=changes)
                 candidate = work / "prepared.zip"
                 with ZipFile(candidate, "x") as z:
                     z.writestr("source.json", json.dumps(key))
@@ -59,7 +58,6 @@ class ProjectStock:
                 self.pending.append((candidate, cache))
             self.expected[edit.destination] = result["exports"]
             self.changes.extend(dict(c, package=edit.package) for c in result["changes"])
-            self.script_objects |= result["scriptObjects"]
         if self.parents:
             self._native_sources(previous)
 
@@ -122,7 +120,6 @@ class ProjectStock:
             for path in files:
                 self.updates[path] = target.with_suffix(path.suffix).read_bytes()
         self.parents[edit.destination] = edit
-        self.script_objects = True
         self.changes.append(edit.source_recipe())
 
     def stage_parents(self, project):
@@ -153,7 +150,7 @@ class ProjectStock:
                 if json.loads(z.read("source.json")) != key:
                     return None
                 result = json.loads(z.read("verification.json"))
-                if not isinstance(result, dict) or type(result.get("scriptObjects")) is not bool:
+                if not isinstance(result, dict):
                     return None
                 if not all(isinstance(result.get(field), list) and
                            all(isinstance(item, dict) for item in result[field])

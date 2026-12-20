@@ -64,7 +64,7 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 
 | Producer | Source | Required local paths |
 | --- | --- | --- |
-| [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root` |
+| [ScopeFix](../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root`, `engine_root` |
 | [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
 | [BuildableLazarusRack](../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
 | [StableGyro](../mods/StableGyro/BUILD.md) | Project patch with a [stock DataAsset](#importing-editable-stock-dataassets), derived mesh and INI | `game_root`, `engine_root` |
@@ -101,8 +101,11 @@ engine_root = 'D:/UnrealEngine/UE_5.8'
 
 Use the Steam game directory containing `Voyage/Content/Paks`. Keep Steam's
 `appmanifest_1783560.acf` in the corresponding `steamapps` directory.
-For project builds, point `engine_root` at the directory containing
-`Engine/Binaries` and install the UE 5.8 C++ toolchain for the editor host.
+For every producer, point `engine_root` at the UE 5.8 directory containing
+`Engine/Binaries`. Packaging uses UnrealPak and the EpicGames.Core and
+EpicGames.Serialization assemblies in `Engine/Binaries/DotNET/UnrealBuildTool`.
+Project builds also require the C++ toolchain for the editor host.
+ScopeFix runs without an editor project, compilation or Cook.
 If settings are missing, the producer prints the file path and required keys.
 
 ### Build a candidate
@@ -111,7 +114,7 @@ Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or either [optional UAsset fork](uasset.md).
-Git and the retoc CLI run as external tools.
+Git, UnrealPak and the retoc CLI run as external tools.
 Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
@@ -153,7 +156,8 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 [reader.inspect(path)](asset-inspection.md#strict-python-inspection).
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
-Voyage Tools uses the retoc CLI for extraction, packing and verification.
+Voyage Tools uses UnrealPak for packing and readback, and the retoc CLI
+for extraction and independent verification.
 Each CLI call has a timeout and records `result.json`, `stdout.log` and
 `stderr.log` in its working directory.
 
@@ -788,8 +792,19 @@ game's mappings.
 
 ## Release container verification
 
-Every producer checks its staged package set with retoc and reopens the
-result with CUE4Parse. For an independent diagnostic of a mod container run
+The [IoStore writer](voyage_tools/iostore.py) passes the loose Cook manifest
+to UnrealPak. For additional stock packages, the [package store adapter](voyage_tools/package_store.py)
+uses Epic's Compact Binary API to append rows, starting with an empty list
+for stock-only builds. These builds use ScriptObjects from the installed game.
+Only the mod container ships. The generated global container stays in scratch.
+
+Every producer compares UnrealPak's `-ListContainer` paths and chunk IDs
+with the selected manifest entries and staged files, including BulkData.
+UnrealPak then reads all chunks with `IoStore -ProfileReadSpeed -ReadType=Read -Validate`.
+Warnings, incomplete reads and mismatched byte counts fail the build even on
+exit code zero. See `unrealPak` in `container-validation.json` for the counts.
+The producer also runs retoc verify and list and reopens packages with CUE4Parse.
+For a standalone diagnostic of a mod container run
 
 ```sh
 python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc

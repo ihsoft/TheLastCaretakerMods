@@ -44,7 +44,7 @@ class ReleaseTests(unittest.TestCase):
                 reader = opened.return_value.__enter__.return_value
                 reader.load.return_value.objects = [dict(Properties=dict(Length=20, Keep=3))]
                 with self.assertRaisesRegex(ValueError, "Packed properties differ"):
-                    pack_stage(run, game, list(expected), expected=expected, script_objects=False)
+                    pack_stage(run, game, list(expected), expected=expected, engine=Path(folder))
 
     def test_new_steam_build_cannot_relabel_an_older_stage_even_with_pin_override(self):
         parent = REPO / "Tmp" / "VoyageTools"

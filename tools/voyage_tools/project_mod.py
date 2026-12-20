@@ -25,7 +25,7 @@ from .project_import import ProjectDeclarations, ProjectUpdate, generate
 from .native import read, write
 from .paths import REPO
 from .plugin import ContentPlugin
-from .project import COOK_TARGET, CookedProject, copy_project, run_editor_tests
+from .project import COOK_TARGET, CookedProject, cook_metadata, copy_project, run_editor_tests
 from .toolchain import require_build_tools
 from .release import Candidate, package_release
 from .settings import IniSettings, ini_source, stage_ini
@@ -368,8 +368,9 @@ class ProjectMod:
             cook = CookedProject(run, project, engine, tuple(packages), game)
             if self.prepare_cooked is not None:
                 self.prepare_cooked(cook)
-            validation, container = pack(run, game, packages, layout=self.layout,
-                                         script_objects=bool(cooked_packages) or bool(stock and stock.script_objects))
+            validation, container = pack(run, game, packages, layout=self.layout, engine=engine,
+                                         metadata=cook_metadata(project) if cooked_packages else None,
+                                         additions=stock_packages)
             validation.update(packages=packages, taggedPackages=[p for p in cooked_packages
                                                                 if p not in cook.replacements])
             if cook.replacements:
