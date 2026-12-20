@@ -41,6 +41,18 @@ the container. Save local customizations before installing.
 
 ## Validation boundary
 
+After changes to inlet reserve handling, run the
+[editor tests](Project/Tests/test_inlet_reserve.py) on a disposable copy.
+
+```sh
+python -B -m tools.voyage_tools.editor_tests mods/ElectrifiedBuildings/Project/Voyage.uproject
+```
+
+The tests supply the configured capacity directly. They check capacity and
+expiry settings across repeated discovery and cleanup, including a later
+capacity change by another owner. Actual energy flow and persistence require
+the game.
+
 BPT Apply establishes compilation and fresh-process equivalence; the producer
 validates cook and package scope. Gameplay changes require checks of supported
 controls, input/output power, inlet mode changes, reserve charging and discharge
