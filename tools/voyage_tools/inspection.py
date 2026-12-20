@@ -3,7 +3,8 @@
 from contextlib import contextmanager
 from dataclasses import dataclass
 import json
-from pathlib import Path
+from pathlib import Path, PurePosixPath
+import re
 from threading import RLock
 
 from tools.python_packages import use_local_packages
@@ -12,6 +13,7 @@ from .assets import cue_bundle, mappings, stock_containers, stock_path, virtual_
 from .blueprint_import import _class_path, plan_blueprints
 from .native_stubs import NativeStubs
 from .native import read
+from .paths import REPO
 
 
 # CUE4Parse's serialization policy is process-wide, even across providers.
@@ -147,6 +149,65 @@ class InspectedAsset:
         """Only the serialized CDO overrides, without inherited values."""
         cdo, = (o for o in self.objects if "RF_ClassDefaultObject" in o.get("Flags", ""))
         return cdo.get("Properties", {})
+
+
+def _stock_font_key(mapping):
+    """Use only the local key for the installed build's validated mapping."""
+    if mapping is None:
+        raise ValueError("No stock key for a mod font")
+    version = read(mapping.with_name("mapping-manifest.json")).get("gameVersion")
+    if not isinstance(version, str) or not re.fullmatch(r"[0-9]+(?:\.[0-9]+){3}", version):
+        raise ValueError("No game version for stock font lookup")
+    path = REPO / "tools/keys" / ("v" + version) / "key.aes"
+    if not path.is_file():
+        raise ValueError(f"No local PAK key for game {version}")
+    from CUE4Parse.Encryption.Aes import FAesKey
+
+    try:
+        return FAesKey(path.read_text(encoding="utf-8-sig").strip())
+    except Exception:
+        raise ValueError(f"Invalid local PAK key for game {version}") from None
+
+
+def _font_sidecar(file, face_name, versions, game_root, mapping):
+    """UE cooks the face's object name beside its owning package, even for nested faces."""
+    if not face_name or any(c in face_name for c in "/\\:"):
+        raise ValueError(f"Invalid FontFace name in {file.Path}")
+    path = PurePosixPath(file.Path).with_name(face_name + ".ufont")
+    if path.is_absolute() or ".." in path.parts or any(c in str(path) for c in "\\:"):
+        raise ValueError(f"Invalid font path: {path}")
+
+    if file.Vfs.Files.ContainsKey(str(path)):
+        entry = file.Vfs.Files[str(path)]
+        if entry.IsEncrypted:
+            raise ValueError(f"Encrypted font entry: {path}")
+        return bytes(entry.Read())
+    if game_root and path.parts[:2] == ("Voyage", "Content"):
+        loose = (game_root / path).resolve()
+        if loose.is_relative_to(game_root / "Voyage/Content") and loose.is_file():
+            return loose.read_bytes()
+
+    pak = Path(file.Vfs.Path).with_suffix(".pak")
+    if pak.is_file():
+        from CUE4Parse.UE4.Pak import PakFileReader
+        from System import Exception as ClrError, StringComparer
+
+        source = PakFileReader(str(pak), versions)
+        try:
+            if source.IsEncrypted:
+                source.AesKey = _stock_font_key(mapping)
+            source.Mount(StringComparer.OrdinalIgnoreCase)
+            if source.Files.ContainsKey(str(path)):
+                entry = source.Files[str(path)]
+                if entry.IsEncrypted and not source.IsEncrypted:
+                    source.AesKey = _stock_font_key(mapping)
+                return bytes(entry.Read())
+        except ClrError:
+            # CUE4Parse can include the key in the exception text.
+            raise ValueError(f"Cannot read {path} from {pak.name}. Check the archive and local key.") from None
+        finally:
+            source.Dispose()
+    raise ValueError(f"Missing cooked font: {path}")
 
 
 class AssetReader:
@@ -301,6 +362,38 @@ class AssetReader:
 
         with _strict_read():
             return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
+
+    def font_bytes(self, package: str, *, export: int) -> bytes:
+        """Read one FontFace as a standalone TTF/OTF without resolving a composite font."""
+        file = self._export_file(self.resolve(package))
+        from CUE4Parse.UE4.Assets.Exports.Engine.Font import UFontFace
+        from System import Exception as ClrError
+
+        with _strict_read():
+            try:
+                source = self._provider.LoadPackage(file)
+                if type(export) is not int or not 0 <= export < source.ExportMapLength:
+                    raise ValueError(f"Invalid export {export} in {package}")
+                face, = source.GetExports(export, 1)
+                if not isinstance(face, UFontFace):
+                    raise ValueError(f"Expected FontFace at {package} export {export}")
+                if face.FontFaceData is not None:
+                    data = bytes(face.FontFaceData.Data)
+                else:
+                    root = self._game.root if self.mod_container is None else None
+                    raw = _font_sidecar(file, face.Name, self._provider.Versions, root,
+                                        self.mapping if self.mod_container is None else None)
+                    # FFontFaceData starts with TArray<uint8>. Geometry can follow it.
+                    size = int.from_bytes(raw[:4], "little", signed=True)
+                    if not 0 < size <= len(raw) - 4:
+                        raise ValueError(f"Invalid .ufont data length for {package} export {export}")
+                    data = raw[4:4 + size]
+            except (ClrError, OSError) as error:
+                detail = _issue(file.Path, export, error).detail
+                raise ValueError(f"Cannot read {package} export {export}: {detail}") from error
+        if len(data) < 12 or data[:4] not in (b"\x00\x01\x00\x00", b"OTTO"):
+            raise ValueError(f"Expected TTF or OTF data for {package} export {export}")
+        return data
 
     def material(self, package: str):
         """Resolve a named material inside the active asset session."""

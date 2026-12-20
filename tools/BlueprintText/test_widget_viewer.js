@@ -13,12 +13,12 @@ const html=fs.readFileSync(__dirname+'/widget_viewer.html','utf8');
 function element(){const classes=new Set();return {dataset:{},style:{},children:[],attributes:{},classList:{
  toggle(name,on){if(on)classes.add(name);else classes.delete(name)},contains(name){return classes.has(name)}},
  setAttribute(k,v){this.attributes[k]=v},append(...v){this.children.push(...v)},replaceChildren(){this.children=[]},addEventListener(){}}}
-function createViewer(data){
+function createViewer(data,canvas){
 const source=html.replace('__DATA__',JSON.stringify(data)).match(/<script>([\s\S]*?)<\/script>/)[1];
 const ids=Object.fromEntries(['reset-visibility','stage','asset','viewport','guides','textures','tree','selection','summary','details','metrics','clear','warnings',
  'review-editor','edit-text','edit-color','edit-opacity','opacity-value','move-info','reset-widget','review-output','review-count','copy-review','reset-review','review-status'].map(k=>[k,element()]));
 ids.viewport.value='1920,1080';ids.guides.checked=true;ids.textures.checked=true;
-const document={getElementById:k=>ids[k],createElement:element,createElementNS:(ns,tag)=>Object.assign(element(),{tag}),addEventListener(){}};
+const document={getElementById:k=>ids[k],createElement:tag=>tag==='canvas'&&canvas?canvas:element(),createElementNS:(ns,tag)=>Object.assign(element(),{tag}),addEventListener(){}};
 // SVG displayed at half size, with a viewport offset. Pointer movement must use inverse CTM.
 ids.stage.getScreenCTM=()=>({inverse:()=>({scale:2,left:50,top:25})});
 ids.stage.createSVGPoint=()=>({x:0,y:0,matrixTransform(m){return {x:(this.x-m.left)*m.scale,y:(this.y-m.top)*m.scale}}});
@@ -172,6 +172,31 @@ for(const kind of ['HorizontalBox','VerticalBox']){
   'An empty box inside ScaleBox has finite bounds');
 }
 (async()=>{
+ const digits={id:'digits',kind:'TextBlock',name:'Digits',fontIndex:0,parent:'root',children:[],raw:{},
+  props:{Text:'123',Font:{Size:24,TypefaceFontName:'Bold'},Justification:'Center'},
+  slot:{bAutoSize:true,LayoutData:{Anchors:{Minimum:{X:.5,Y:.5},Maximum:{X:.5,Y:.5}},Alignment:{X:.5,Y:.5}}}};
+ const metrics={measureText:s=>({width:s.length*26,fontBoundingBoxAscent:30,fontBoundingBoxDescent:2})};
+ const hud=createViewer({asset:'HUD',root:'root',warnings:[],textures:{},widgets:[
+  {id:'root',kind:'CanvasPanel',name:'Root',props:{},raw:{},slot:{},children:['digits']},digits]},
+  {getContext:()=>metrics});
+ hud.evaluate("data.fonts=[{face:'Test.Face',resolved:'Default',origin:'local .ttf'}];loadedFonts.set(0,'BPTFace0');render()");
+ hud.ctx.select('digits');
+ assert.match(hud.ids.summary.textContent,/Face \(Default, local \.ttf\)/);
+ hud.evaluate("Object.assign(data.fonts[0],{origin:'game',steamBuildId:'42'});render()");
+ assert.match(hud.ids.summary.textContent,/Face \(Default, game build 42\)/);
+ for(const value of ['123','888','---','1','1234']){
+  hud.ids['edit-text'].oninput({target:{value}});
+  const box=hud.evaluate("boxes.get('digits')");
+  assert.equal(box.w,value.length*26);
+  assert.equal(box.x+box.w/2,960);
+  assert.equal(box.y+box.h/2,540);
+  const text=all(hud.ids.stage).find(n=>n.tag==='text');
+  assert.equal(text.attributes['font-family'],'BPTFace0');
+  assert.equal(text.attributes['font-weight'],400,'No synthetic bold on an embedded face');
+  assert.equal(metrics.font,'400 32px BPTFace0');
+  assert.equal(text.attributes.y,box.y+30);
+ }
+ assert.equal(digits.props.Text,'123');
  await ids['copy-review'].onclick();assert.equal(fallbackSelected,true,'File-page clipboard fallback selects notes');
  let copied;ctx.navigator={clipboard:{writeText:async value=>{copied=value}}};
  await ids['copy-review'].onclick();assert.equal(JSON.parse(copied).changes.length,1);

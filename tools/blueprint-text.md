@@ -1379,7 +1379,8 @@ python -B tools/BlueprintText/render_widget.py `
 
 The default resource manifest is `HUD.resources/manifest.json` next to `HUD.json`.
 Use `--resources <manifest.json>` to override it. The result reports the HTML path, widget/texture counts
-and warnings. The HTML embeds its data and images; it needs no server or network.
+and embedded font count with warnings. The HTML embeds its data, images and
+[optional fonts](#local-hud-fonts). It needs no server or network.
 After editor changes, regenerate the export and resource bundle, rebuild the HTML,
 and reload it. The viewer does not watch assets or merge concurrent changes.
 
@@ -1426,6 +1427,58 @@ materials, transforms, non-default clipping, DPI rules, Blueprint bindings and
 animations are not executed. This is a layout review aid, not a runtime HUD render
 or proof of arbitrary widget support.
 
+### Local HUD fonts
+
+Workspace Export and Preview and single-asset Export with `--preview-resources`
+automatically look up referenced TextBlock fonts in the installed game. The
+editor can contain just a stub at the stock path. New resource manifests
+record the selected faces, Steam build and available font bytes or a reason
+for each missing face in the optional `fonts` array. An existing Before
+snapshot keeps its original resources.
+
+For each runtime Font, BPT selects the named entry in
+`CompositeFont.DefaultTypeface.Fonts`, falling back to the primary entry.
+It follows `LocalFontFaceAsset` by package and zero-based export index.
+The [Voyage Tools reader](asset-inspection.md#read-a-cooked-font-face) reads
+inline data or an accessible cooked `.ufont`. For a protected stock PAK,
+the reader looks for the local key matching the installed game version.
+BPT receives only the font bytes. Only single TTF or OTF faces with subface
+index zero are supported.
+
+By default, standalone rendering uses the saved bundle offline. Older PNG
+bundles still work. To try the currently installed game for a previous export
+without changing its files, run
+
+```text
+python -B tools/BlueprintText/render_widget.py Tmp/BlueprintText/HUD.json --game-fonts --output Tmp/BlueprintText/HUD.html
+```
+
+For an explicit local override, set `BPT_FONT_ROOT` when producing new
+resources or use `--font-root <directory>` instead of `--game-fonts` when
+rendering. These options still use the installed game to identify faces.
+They take font bytes only from the supplied directory, which mirrors
+the cooked inventory path of the FontFace package, with the export name as
+the filename. For example, a face named `Digits` in `/Game/UI/Faces` uses
+`Voyage/Content/UI/Digits.ufont`. A loose UE 5.8 `.ufont` contains a length-prefixed
+font followed by optional geometry. A local `.ttf` or `.otf` with the same stem
+can supply a substitute. The resolver ignores developer import paths and
+downloads nothing. The Steam build identifies the lookup. It cannot establish
+that local bytes match the shipped font.
+
+Missing or rejected faces use a system font with a warning. After a game
+update, a missing key affects only faces that need it. Voyage Tools never
+tries keys from earlier versions. Without reviewed mappings for the new
+Steam build, BPT cannot resolve stock fonts for a new snapshot. Existing
+bundles and HTML pages retain their embedded fonts in either case.
+Select a TextBlock to see the face and source or fallback. Preview text changes
+recalculate the auto-sized box and alignment. Browser measurement uses Slate's
+96/72 point conversion and a stable baseline across digits and punctuation.
+Glyph fallback, hinting, letter spacing, wrapping, outlines and game DPI scaling
+can still differ from Slate.
+
+**Keep generated manifests and HTML under Tmp.** They contain recoverable font
+bytes. Do not commit them or put them in public artifacts.
+
 ## Checks
 
 Source reading and scoped detail checks: `python -B tools/BlueprintText/test_graph_inspection.py`.
@@ -1450,6 +1503,7 @@ Details comparison checks: `python -B tools/BlueprintText/test_review_details.py
 Codec checks: `python -B tools/BlueprintText/test_asset_text_codec.py`.
 Label checks: `python -B tools/BlueprintText/test_function_labels.py`.
 HUD input/resource checks: `python -B tools/BlueprintText/test_render_widget.py`.
+HUD font resolution and offline snapshots: `python -B tools/BlueprintText/test_widget_fonts.py`.
 HUD interaction checks: `node tools/BlueprintText/test_widget_viewer.js`
 (synthetic DOM checks for visibility, tint/opacity/text, dragging, review copying
 and source isolation; no Unreal or browser is launched).

@@ -461,6 +461,9 @@ names are not used to guess whether something is a test.
 
 Supported Blueprint sources in that scope have graph/widget cards. References appear at their actual graph node, pin or
 named Blueprint property, with stub or missing-local-asset labels when known.
+For TextBlocks, Export and Preview automatically embed [available game
+fonts](blueprint-text.md#local-hud-fonts) in new resource bundles and widget
+pages. Keep these previews local. The viewer identifies system font fallbacks.
 Other assets, including DataAssets and unselected editor stubs, appear only in
 a compact reference list at the bottom. Their presence is not a claim of BPT
 editing support. In particular, a stub's empty graphs are not the original game

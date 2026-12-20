@@ -119,6 +119,26 @@ Missing or ambiguous inventory paths and closed sessions raise exceptions.
 Keep diagnostics with results. A missing property or reference may reflect
 incomplete parsing even when serialization succeeded.
 
+### Read a cooked font face
+
+Once you have the exact `FontFace` package and zero-based export index,
+call `reader.font_bytes(package, export=ordinal)` inside the same asset
+session. It returns detached TTF or OTF bytes. The caller selects the face
+from a composite font and checks its subface index.
+
+The reader uses inline data or the face's cooked `.ufont` beside the package.
+It checks the owning container, loose stock files under `Voyage/Content`
+for game sessions, and the matching PAK. It ignores import paths such as
+`SourceFilename`. A missing or inaccessible source, a wrong export or an
+unsupported font format raises `ValueError`.
+
+For a stock PAK that requires a key, the reader uses the user-supplied
+local file `tools/keys/v<gameVersion>/key.aes`. The version comes from the
+mapping manifest for the installed Steam build. The file contains one
+hexadecimal key, optionally prefixed with `0x`. Only the matching version
+is used. Mod sessions never receive the stock key. Keep keys in the ignored
+directory and out of commands, reports and generated artifacts.
+
 ## Read a loose cooked package
 
 Use `read_cooked()` to check a UE 5.8 Blueprint or DataAsset before packaging.

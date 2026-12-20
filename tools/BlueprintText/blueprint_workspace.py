@@ -12,11 +12,13 @@ import uuid
 import time
 
 if __package__:
+    from .render_widget import bundle_fonts
     from . import asset_text_codec as codec
     from ..unreal_coordination import engine_slot, running_editors
     from ..UnrealEditorSupport.host import current_host
     from ..UnrealEditorSupport.project_support import prepare_project, prepare_provider
 else:
+    from render_widget import bundle_fonts
     import asset_text_codec as codec
     sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
     from unreal_coordination import engine_slot, running_editors
@@ -280,6 +282,7 @@ class Workspace:
         if resources and 'widget' in document:
             self.engine_run('Export', name + '-resources', Asset=asset, Output=native_path,
                             PreviewResources=output.with_suffix('.resources'))
+            bundle_fonts(document, output.with_suffix('.resources') / 'manifest.json')
         return document
 
     def load(self):
@@ -773,6 +776,7 @@ class Workspace:
                 resources = inside(self.run / 'catalog', native_path).with_suffix('.resources') / 'manifest.json'
                 if not resources.is_file():
                     raise ValueError('Preview catalog omitted current widget resources: ' + asset)
+                bundle_fonts(document, resources)
                 record['resources'] = str(resources)
             before = inside(self.internal, old['before']) if old and old.get('before') else None
             if before and (codec.compare(read(before), document) or review_marks(read(before), document)):
@@ -787,10 +791,12 @@ class Workspace:
             if row.get('native'):
                 native = inside(self.run / 'catalog', row['native'])
                 source = native.with_suffix('.compact.json')
-                write(source, codec.compact(read(native)))
+                document = codec.compact(read(native))
+                write(source, document)
                 record['source'] = str(source)
                 resources = native.with_suffix('.resources') / 'manifest.json'
                 if resources.is_file():
+                    bundle_fonts(document, resources)
                     record['resources'] = str(resources)
             records.append(record)
         preview_manifest = self.run / 'preview.json'

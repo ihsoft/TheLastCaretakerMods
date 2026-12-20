@@ -11,6 +11,7 @@ if not __package__:
 from tools.BlueprintText.blueprint_workspace import (LEGACY_OWNER, OWNER, Workspace, codec,
                                                       project_operation, read, write)
 from tools.UnrealEditorSupport.prepare import selected_engine
+from tools.BlueprintText.render_widget import bundle_fonts
 
 
 def owned(path):
@@ -67,7 +68,10 @@ def run(action, project, output, *, source=None, asset=None, preview_resources=F
             native = evidence / 'export.native.json'
             options = dict(PreviewResources=output.with_suffix('.resources')) if preview_resources else {}
             work.engine_run('Export', 'export', Asset=asset, Output=native, **options)
-            write(output, codec.compact(read(native)))
+            document = codec.compact(read(native))
+            write(output, document)
+            if preview_resources:
+                bundle_fonts(document, output.with_suffix('.resources') / 'manifest.json')
         elif action in ('Import', 'ImportBatch') and source:
             asset = rebuild(work, Path(source).resolve(), output, action == 'ImportBatch')
         else:

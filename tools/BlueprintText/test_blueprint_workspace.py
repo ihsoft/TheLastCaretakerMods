@@ -867,6 +867,10 @@ except ValueError:
 
     def test_widget_preview_uses_current_resources_without_replacing_proposal_or_before(self):
         self.select_widget()
+        label = self.document['widget']['objects'][1]
+        label['class'] = '/Script/UMG.TextBlock'
+        label['properties'] = {'Font': "(FontObject=/Script/Engine.Font'/Game/UI/Display.Display',Size=25)"}
+        bw.write(self.source, self.document)
         desired = self.changed()
         original = self.ws.manifest.read_bytes(), self.ws.baseline(), self.file.read_bytes()
         # Adjacent export resources may be stale after Apply; Preview must not use them.
@@ -885,9 +889,13 @@ except ValueError:
             bw.write(resources, bundle)
             bw.write(fields['Output'], dict(schema=1, assets=[dict(asset=self.document['asset'],
                      role='unclassified', **{'class': 'WidgetBlueprint'}, dependencies=[], native=str(native))]))
-        with patch.object(self.ws, 'prepare'), patch.object(self.ws, 'engine_run', side_effect=engine) as engine_mock:
+        fonts = [dict(font='/Game/UI/Display.Display', requested='None', error='Unavailable face')]
+        with patch.object(self.ws, 'prepare'), patch.object(self.ws, 'engine_run', side_effect=engine) as engine_mock, \
+                patch.dict('os.environ', BPT_FONT_ROOT=''), patch('render_widget.stock_fonts', return_value=fonts):
             result = self.ws.preview()
         self.assertEqual(1, engine_mock.call_count)
+        self.assertEqual(fonts, bw.read(resources)['fonts'])
+        self.assertIn('Unavailable face', (self.ws.run / 'preview/blueprint-000/source.widget.html').read_text(encoding='utf-8'))
         self.assertEqual('previewed', result['status'])
         record = bw.read(self.ws.run / 'preview.json')['assets'][0]
         self.assertEqual(str(resources), record['resources'])
