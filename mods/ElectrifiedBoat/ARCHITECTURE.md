@@ -23,8 +23,10 @@ Keep the custom node. A saved standard array-get node can compile with a
 strong object temporary for a weak element. Check for `EX_ArrayGetByRef`
 in the cooked helper after compiler changes.
 
-After changing this contract, exercise the compiled helper with a null entry
-between two live actors.
+After changing this contract, run the [weak reference test](Project/Tests/test_owned_actors.py).
+It checks that the compiled helper returns the correct actor at each index
+and preserves the null entry between them. Boat registration and save
+restoration still require a game check.
 
 ```sh
 python -B -m tools.voyage_tools.editor_tests mods/ElectrifiedBoat/Project/Voyage.uproject
