@@ -33,14 +33,11 @@ python -B -m tools.voyage_tools.editor_tests mods/ContainerLidLabel/Project/Voya
 checks on a disposable project copy and returns `reportPath` with
 `status: passed`. Use `--engine-root` to override the editor. An explicit `--output-root` must be fresh below
 `Tmp/ContainerLidLabel`. Use this runner rather than launching ValidateEditor.py directly.
-The suite checks discovery/filtering, capacity snapshots, presentation events,
-attachment and cleanup on synthetic actors. It does not validate stock event
-ordering, save serialization, visual appearance or performance in the game.
-Run it when changing those behaviors. Small fixtures cover the supported types
-and independent instances; increasing their population is useful only for an
-explicit scale-dependent claim. Authored placement and typography belong to
-visual acceptance, while attachment, live updates and cleanup are behavioral
-contracts covered by the suite.
+The suite checks exact container class matching and capacity selection.
+For gameplay acceptance, check a fresh and a restored container. Rename
+each and change both icons. On Small, verify that the right icon updates
+independently. Open and close the lid, check the capacity and meter, then
+remove the container and check for leftover displays.
 
 ## Authoring copy
 
@@ -73,5 +70,5 @@ its containers, through the [shared installer](../../tools/release-installation.
 ## Changing settings
 
 The normal build validates the packaged INI against the declared schema.
-Runtime loader changes also need their
-editor and game checks under the [settings contract](ARCHITECTURE.md#settings-ownership).
+Check runtime loading and the resulting capacities in game under the
+[settings contract](ARCHITECTURE.md#settings-ownership).

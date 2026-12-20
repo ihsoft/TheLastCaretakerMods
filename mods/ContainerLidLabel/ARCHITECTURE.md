@@ -101,41 +101,27 @@ This loader does not poll or add a container-processing queue.
 
 ## Editor dependencies and provenance
 
-Native mirrors derive from reviewed mappings, stock Blueprint bytecode and
-native registration; the Blueprint stand-ins are authored through BPT.
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+for the inventory, icon palette and persistent subsystem. The Voyage module
+registers the reflected identities for editor compilation. The game supplies
+the implementations. BPT owns the Blueprint stand-ins.
 
 | Editor input | Reconstruction and limitation |
 | --- | --- |
 | The three container classes listed above | Compilation/test stand-ins from stock summaries and component contracts. Stock Large and Small inherit PlayerBox; the editor Small preserves that relation, while Base/Large use Actor and omit the full game hierarchy. |
-| `/Game/UI/Game/Inventory/BP_PlayerBox_Text` | Authored UserWidget stand-in providing SetText/SetFont/SetSize and fields used by editor tests; runtime resolves the game's widget. |
+| `/Game/UI/Game/Inventory/BP_PlayerBox_Text` | UserWidget stand-in supplying the text, font and size methods used by the display. Voyage supplies the live widget. |
 | `/Game/UI/VoyageRoboto` | Authored font placeholder for the stock identity, excluded from release. |
 
 Revalidate affected stand-ins when game updates or observations change class
 hierarchy, component names, native signatures, icon palettes or lifecycle
-contracts. The simplified editor hierarchy and event emitters do not establish
-stock event ordering or rendering; see the [validation boundary](BUILD.md#editor-checks).
-
-The only mod-owned native module is the editor support module named `Voyage`,
-which supplies matching `/Script/Voyage` identities for compilation and tests.
-Native code is limited to editor contracts and the explicit test helpers below;
-it is not shipped. [InventoryContracts.h](Project/EditorSupport/Source/Voyage/InventoryContracts.h)
-and [PersistentContracts.h](Project/EditorSupport/Source/Voyage/PersistentContracts.h)
-hold the minimal native API stand-ins; Voyage.cpp only registers the module.
-
-Beyond reflected declarations, their implementations simulate file reading,
-capacity writes and editor inventory state. Nine Test-prefixed methods drive
-or inspect synthetic test behavior: rename/icons/bindings, Spawned/Restored,
-BeginPlay/EndPlay/bindings, and latent icon-load completion. They are used only
-by the Python editor suite, never by runtime Blueprints. There is no native
-mod behavior, Blueprint generator, custom Blueprint node, or settings generator
-in the mod. Shared BPT's own editor implementation is a tool dependency.
+contracts. Check the typed icon palette before reading the secondary icon.
+Verify inventory notifications, actor spawn and restoration, and rendering
+in the game. See the [validation boundary](BUILD.md#editor-checks).
 
 ## Source and execution data
 
-Project contains maintained assets, native stand-in sources
-and test source. Content and any authored Config files are repository data.
-Only Intermediate is ignored inside Project. Engine execution uses a disposable
-copy under Tmp/ContainerLidLabel: preparation, tests and cook never write into
-the maintained project. Test sources stay in Git; runtime fixtures, temporary
-INI files and engine output stay with the run. See [build and validation](BUILD.md)
-for working-copy creation, cleanup and explicit acceptance of authoring changes.
+Keep the authored assets, generated declarations and test sources with the
+project. Unreal runs on a disposable copy under `Tmp/ContainerLidLabel`.
+Review generated header updates alongside the authored changes.
+See [build and validation](BUILD.md) for working-copy creation and acceptance.

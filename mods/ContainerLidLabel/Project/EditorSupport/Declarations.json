@@ -1,0 +1,18 @@
+{
+  "schema": 1,
+  "members": [
+    "VoyageBaseInventoryComponent.IconPaletteData",
+    "VoyageBaseInventoryComponent.Name",
+    "VoyageBaseInventoryComponent.OnInventoryIconChanged",
+    "VoyageBaseInventoryComponent.OnInventoryNameUpdated",
+    "VoyageBaseInventoryComponent.PrimaryIconIndex",
+    "VoyageBaseInventoryComponent.SecondaryIconIndex",
+    "VoyageEditorBlueprintFunctionLibrary.LoadFileToArray",
+    "VoyageIconPaletteData.IconPalette",
+    "VoyageInventoryWeightLimitedComponent.GetPercentWeightUsed",
+    "VoyageInventoryWeightLimitedComponent.MaxWeightLimit",
+    "VoyageInventoryWeightLimitedComponent.SetMaxWeightLimit",
+    "VoyagePersistentSubsystem.OnActorRestored",
+    "VoyagePersistentSubsystem.OnActorSpawned"
+  ]
+}
