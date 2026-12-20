@@ -134,5 +134,4 @@ controls the seed clock.
 The player verified construction, dismantling, reversible docking, supply
 transitions, the visible seed and the two temperature states in Voyage.
 Repeat the [in-game checks](BUILD.md#in-game-check) after changing those
-contracts. Editor tests can inject process results but cannot establish
-native resource delivery or saved attachment behavior.
+contracts. Check native resource delivery and restored attachments in game.

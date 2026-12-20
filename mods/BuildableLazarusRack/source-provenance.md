@@ -34,16 +34,17 @@ See [mesh authoring](BUILD.md#compact-chamber-mesh) for refresh behavior.
 
 ## Editor declarations
 
-The Voyage editor declarations describe selected reflected properties and
-calls used by the station. The stock rack's generated class overrides its
+The [local selection](Project/EditorSupport/Declarations.json) supplies the
+[generated editor declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+for the station. The stock rack's generated class overrides its
 native ModuleComponent with VoyageCustomModuleComponent. The rack event
 graph supplies physical socket and persistent attachment usage. The stock
 pod supplies the seed refrigeration calls. These declarations are authoring
 dependencies. Shipping Blueprints referencing this partial mirror require
 tagged serialization and the game's native Voyage module.
 
-When updating [RackContracts.h](Project/EditorSupport/Source/Voyage/RackContracts.h),
-check the native multicast signatures against Voyage reflection metadata.
+When editing the selection, check the native multicast signatures against
+Voyage reflection metadata.
 `VoyageModuleComponent.OnModulePowerStateChanged` passes the source module
 and a power flag. `VoyagePersistentSubsystem.OnActorAttached` and
 `OnActorDetached` both pass the child actor and parent scene component.
@@ -54,8 +55,7 @@ child check](ARCHITECTURE.md#update-schedule) regardless of load order.
 
 The [skill and item](ARCHITECTURE.md#research-and-construction) are saved
 Unreal DataAssets reconstructed from the Steam 27024100 game properties
-and the accepted rack overrides in UE 5.8. The editor mirrors in
-[RackItemReference.h](Project/EditorSupport/Source/Voyage/RackItemReference.h)
+and the accepted rack overrides in UE 5.8. Their generated declarations
 use the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
 The item keeps the stock explicit false for `bIsRecyclable`. Its editor
 default is true so the cook writes the false value.
