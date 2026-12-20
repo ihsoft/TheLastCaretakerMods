@@ -1,0 +1,25 @@
+{
+  "schemaVersion": 2,
+  "settings": [
+    { "id": "UnlockSaltWaterTank", "type": "boolean", "default": false }
+  ],
+  "sections": [
+    {
+      "settings": [
+        { "id": "EnablePortAtPercent", "type": "number", "minimum": 0, "maximum": 100 },
+        { "id": "DisablePortAtPercent", "type": "number", "minimum": 0, "maximum": 100 },
+        { "id": "GlowMaterialSlot", "type": "number", "storage": "int32", "minimum": -1, "maximum": 31 }
+      ],
+      "rules": [
+        {
+          "pattern": "[A-Za-z0-9_]+\\.[A-Za-z0-9_]+_C:Input",
+          "lessThan": ["EnablePortAtPercent", "DisablePortAtPercent"]
+        },
+        {
+          "pattern": "[A-Za-z0-9_]+\\.[A-Za-z0-9_]+_C:Output",
+          "lessThan": ["DisablePortAtPercent", "EnablePortAtPercent"]
+        }
+      ]
+    }
+  ]
+}

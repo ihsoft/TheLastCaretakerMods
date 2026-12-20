@@ -10,7 +10,8 @@ PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
 
 
 def main():
-    mod = DmlMod(PROJECT, ini="Assets/SmartOutlet.ini")
+    mod = DmlMod(PROJECT, ini="Assets/SmartOutlet.ini",
+                 ini_schema="SmartOutlet.settings.json")
     # The project owns port control, interaction and sectioned INI parsing.
     cli.print_result(mod.build().summary())
 

@@ -25,7 +25,10 @@ resource-specific conversion.
 Modes that fail the INI's required-value, range or threshold-order checks are
 omitted independently. Output opens at or above Enable and closes at or below Disable;
 input opens at or below Enable and closes at or above Disable. Between them,
-the previous enabled state is retained.
+the previous enabled state is retained. `BP_OutletController.Refresh` reads the
+live amounts and requires positive capacity. It passes the fill fraction and
+previous state to `BP_OutletRule.ShouldEnable`, then calls `ApplyState` even
+when the decision preserves the previous state.
 
 The selected mode is stored in the owner's tags as
 `SmartOutlet.Mode.v1.<socket>.<input|output|normal>`. Explicit normal is saved.
