@@ -15,6 +15,7 @@
 #include "GameFramework/Pawn.h"
 #include "GameplayTagContainer.h"
 #include "InputAction.h"
+#include "InputMappingContext.h"
 #include "VoyageInherited.generated.h"
 
 USTRUCT()
@@ -407,7 +408,7 @@ public:
     UPROPERTY() float HorizontalADSSensitivityGamepad{};
     UPROPERTY() int32 AccelerationGamepad{};
     UPROPERTY() float ResolutionScale{};
-    UPROPERTY(BlueprintReadWrite, Category="Voyage") EVoyageLanguageType LanguageType{};
+    UPROPERTY(BlueprintReadOnly, Category="Voyage") EVoyageLanguageType LanguageType{};
     UPROPERTY() bool bVideoShowFps{};
     UPROPERTY() bool bVideoShowFrameTime{};
     UPROPERTY() bool bEnableHDR{};
@@ -692,7 +693,7 @@ public:
     UPROPERTY() bool bResetOnLoss{};
     UPROPERTY() float ResetValue{};
     UPROPERTY() bool bClampToRange{};
-    UPROPERTY() uint32 SocketId{};
+    UPROPERTY() uint32 SocketID{};
     UPROPERTY() uint64 SourceModuleAddress{};
     UPROPERTY() FName Name{};
     UPROPERTY() bool bAnyKey{};
@@ -718,7 +719,7 @@ struct FVoyageSignalOutputRecord
 {
     GENERATED_BODY()
 public:
-    UPROPERTY() uint32 SocketId{};
+    UPROPERTY() uint32 SocketID{};
     UPROPERTY() FName Key{};
     UPROPERTY() FVoyageSignalValue Value{};
     UPROPERTY() uint64 Sequence{};
@@ -881,7 +882,7 @@ struct FVoyageModuleProcess
 {
     GENERATED_BODY()
 public:
-    UPROPERTY() FName ID{};
+    UPROPERTY() FName Id{};
     UPROPERTY() TArray<FVoyageModuleRecipe> Recipes{};
     UPROPERTY() EVoyageProcessCombine Combine{};
     UPROPERTY() float Speed{};
@@ -938,7 +939,7 @@ public:
     UPROPERTY() double BoostedCycles{};
     UPROPERTY() double CapCycles{};
     UPROPERTY() int32 ActiveRecipe{};
-    UPROPERTY() EVoyageConversionBlock bLock{};
+    UPROPERTY() EVoyageConversionBlock Block{};
     UPROPERTY() EModuleResourceType BlockResource{};
     UPROPERTY() bool bBlockIsItem{};
     UPROPERTY() TObjectPtr<UObject> BlockItem{};
@@ -1108,7 +1109,7 @@ class VOYAGE_API UVoyageDynamicCollisionComponent : public UActorComponent
     GENERATED_BODY()
 public:
     UPROPERTY() bool bAutoWeld{};
-    UPROPERTY() bool bAutoweldIgnoreNormal{};
+    UPROPERTY() bool bAutoWeldIgnoreNormal{};
 };
 
 UCLASS(Blueprintable)
@@ -1178,7 +1179,7 @@ class VOYAGE_API UVoyageGameUserSettings : public UGameUserSettings
 {
     GENERATED_BODY()
 public:
-    UPROPERTY(BlueprintReadWrite, Category="Voyage") FVoyageCustomGameUserSettings CustomSettings{};
+    UPROPERTY(BlueprintReadOnly, Category="Voyage") FVoyageCustomGameUserSettings CustomSettings{};
     UPROPERTY() int32 ModWarningAcceptedBuild{};
     UPROPERTY() int32 SetupRevision{};
     UPROPERTY() int32 ModTermsAcceptedVersion{};
@@ -1198,7 +1199,7 @@ class VOYAGE_API UVoyageInputAction : public UInputAction
 {
     GENERATED_BODY()
 public:
-    UPROPERTY(BlueprintReadWrite, Category="Voyage") FText Description{};
+    UPROPERTY(BlueprintReadOnly, Category="Voyage") FText Description{};
 };
 
 UENUM(BlueprintType)
@@ -1215,7 +1216,7 @@ class VOYAGE_API UVoyageInputContextAsset : public UDataAsset
 {
     GENERATED_BODY()
 public:
-    UPROPERTY(BlueprintReadWrite, Category="Voyage") TMap<EInputDeviceType, TObjectPtr<UObject>> InputMappingContext{};
+    UPROPERTY(BlueprintReadWrite, Category="Voyage") TMap<EInputDeviceType, TObjectPtr<UInputMappingContext>> InputMappingContext{};
     UPROPERTY() TObjectPtr<UObject> SwitchGamepadMappingContext{};
     UPROPERTY() EInputControlContextType ContextType{};
     UPROPERTY() EInputControlBindType BindType{};
@@ -1299,7 +1300,7 @@ class VOYAGE_API UModuleSocketComponent : public UBoxComponent
 public:
     UPROPERTY() TSoftObjectPtr<UObject> MountedCableSelector{};
     UPROPERTY() float ItemTransferTimer{};
-    UPROPERTY() uint32 SocketId{};
+    UPROPERTY() uint32 SocketID{};
     UPROPERTY() float LeakMultiplier{};
     UPROPERTY() bool bAddModuleRequirement{};
     UPROPERTY() FModuleCustomRequirement CustomRequirement{};
@@ -1342,7 +1343,7 @@ class VOYAGE_API UVoyageModuleSocketViewComponent : public UModuleSocketComponen
     GENERATED_BODY()
 public:
     UPROPERTY() TObjectPtr<UObject> Socket{};
-    UPROPERTY() TObjectPtr<UObject> mesh{};
+    UPROPERTY() TObjectPtr<UObject> Mesh{};
     UPROPERTY() TSoftObjectPtr<UObject> DataAsset{};
     UPROPERTY() bool bMultiplyScale{};
 };
@@ -1400,8 +1401,9 @@ class VOYAGE_API AVoyageVehiclePawn : public APawn
     GENERATED_BODY()
 public:
     AVoyageVehiclePawn();
-    UFUNCTION(BlueprintNativeEvent, Category="Input")
+    UFUNCTION(BlueprintNativeEvent, Category="Voyage")
     TArray<FPlayerInputInterfaceAction> GetProvidedActionsBP();
+    virtual TArray<FPlayerInputInterfaceAction> GetProvidedActionsBP_Implementation() { return {}; }
     UPROPERTY() TObjectPtr<UObject> InputControls{};
     UPROPERTY() TObjectPtr<UObject> MeshComponent{};
     UPROPERTY() FRotator VehicleForwardOffset{};
@@ -1449,10 +1451,10 @@ class VOYAGE_API AVoyageVehicleForkliftPawn : public AVoyageVehiclePawn
 {
     GENERATED_BODY()
 public:
-    UFUNCTION(BlueprintCallable, Category="Input")
-    void SetSteeringInput(float InSteering) {}
-    UFUNCTION(BlueprintCallable, Category="Input")
-    void SetThrottleInput(float Throttle) {}
+    UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Voyage")
+    void SetThrottleInput(float Throttle) { }
+    UFUNCTION(BlueprintCallable, BlueprintPure=false, Category="Voyage")
+    void SetSteeringInput(float InSteering) { }
     UPROPERTY() float ThrottleForce{};
     UPROPERTY() float MaxSpeed{};
     UPROPERTY() float MaxSpeedReverse{};

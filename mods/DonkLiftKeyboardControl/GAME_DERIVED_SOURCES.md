@@ -58,7 +58,10 @@ fields. It names the editor classes used by the lever and light stubs, avoids
 name collisions with the Water plugin and exposes fields to the graphs.
 The `methods` list names the provided-action event and the two vehicle
 setters. The generator resolves their signatures from the game's native
-registrations. The input context uses the reflected `EInputDeviceType` map.
+registrations. Keep the input context's reflected `EInputDeviceType` keys
+and `UInputMappingContext` values. The provided-action event exposes the
+value fields before the native callbacks. Keep `bEnabled` explicit and
+handle the reset actions through their input bindings.
 
 The five dependencies under `Project/Content/Blueprints` are marked editor
 stubs for `BP_BuoyancyComponent`, `BP_DurabilityIndicatorComponent`,

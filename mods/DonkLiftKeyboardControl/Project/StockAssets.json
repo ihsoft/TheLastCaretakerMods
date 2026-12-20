@@ -13,11 +13,6 @@
       "/Game/Blueprints/Vehicles/BP_Forklift_Possesable"
     ],
     "profile": {
-      "classes": [
-        "VoyageGameUserSettings",
-        "VoyageInputAction",
-        "VoyageInputContextAsset"
-      ],
       "aliases": {
         "BuoyancyComponent": "ForkBuoyancyComponent",
         "BuoyancyData": "ForkBuoyancyData",
@@ -27,22 +22,13 @@
         "BP_Module_Generic_Switch": "ForkSwitch",
         "BP_ForkLiftLight": "ForkLight"
       },
-      "blueprintTypes": [
-        "EVoyageLanguageType",
-        "VoyageCustomGameUserSettings",
-        "EPlayerInputInterfaceActionType",
-        "PlayerInputInterfaceAction",
-        "EInputDeviceType"
-      ],
       "blueprintFields": [
+        "PlayerInputInterfaceAction.InputAction",
         "VoyageGameUserSettings.CustomSettings",
         "VoyageCustomGameUserSettings.LanguageType",
         "VoyageInputAction.Description",
         "VoyageInputContextAsset.InputMappingContext"
       ],
-      "objects": {
-        "PlayerInputInterfaceAction.InputAction": "InputAction"
-      },
       "methods": [
         "VoyageVehiclePawn.GetProvidedActionsBP",
         "VoyageVehicleForkliftPawn.SetThrottleInput",

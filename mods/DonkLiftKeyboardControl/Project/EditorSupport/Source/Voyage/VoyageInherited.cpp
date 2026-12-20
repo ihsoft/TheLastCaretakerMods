@@ -28,8 +28,3 @@ AVoyageVehiclePawn::AVoyageVehiclePawn()
     CastChecked<USceneComponent>(CameraAttachmentComponent)->SetupAttachment(CastChecked<USceneComponent>(SpringArmComponent));
     CastChecked<USceneComponent>(CameraComponent)->SetupAttachment(CastChecked<USceneComponent>(CameraAttachmentComponent));
 }
-
-TArray<FPlayerInputInterfaceAction> AVoyageVehiclePawn::GetProvidedActionsBP_Implementation()
-{
-    return {};
-}
