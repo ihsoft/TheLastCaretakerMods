@@ -18,7 +18,7 @@ Repository rules in `../../AGENTS.md` also apply.
 - `BatteryTB` is likewise only the stock electricity field. Its replacement
   must use `EModuleResourceType::Electricity`, convert the base amount to one
   decimal kWh, and must not alter local socket scan text.
-- When accepting a new game build, compare the [editor enum](Project/EditorSupport/Source/Voyage/ModuleResourceType.h)
+- When accepting a new game build, compare the [generated enum](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
   with the reviewed mappings for `EModuleResourceType`. The widgets rely on
   Electricity at `0` and Diesel at `16`. Petrol is `1`. Verify the displayed
   totals in game.

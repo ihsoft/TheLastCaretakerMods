@@ -1,20 +1,2 @@
-// HAND-WRITTEN EDITOR SCAFFOLD: never shipped.
-
-#include "Voyage.h"
-#include "VoyageModuleComponent.h"
-#include "VoyageModuleSubsystem.h"
 #include "Modules/ModuleManager.h"
-
-IMPLEMENT_MODULE(FDefaultModuleImpl, Voyage);
-
-double UVoyageModuleComponent::GetResourceAmount(EModuleResourceType Type) const
-{
-    return 0.0;
-}
-
-void UVoyageModuleSubsystem::GetModulesInSameGrid(
-    UVoyageModuleComponent* Module,
-    TArray<UVoyageModuleComponent*>& OutModules)
-{
-    OutModules.Reset();
-}
+IMPLEMENT_MODULE(FDefaultModuleImpl, Voyage)

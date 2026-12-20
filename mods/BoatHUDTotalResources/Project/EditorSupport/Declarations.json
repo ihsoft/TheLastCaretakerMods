@@ -1,0 +1,26 @@
+{
+  "schema": 1,
+  "members": [
+    "VoyageBaseUserWidget",
+    "VoyageGameUserSettings",
+    "VoyageInGameBoatWidget",
+    "VoyageInGameBoatWidget.BatteryTB",
+    "VoyageInGameBoatWidget.PetrolTB",
+    "VoyageInGameVehicleWidget",
+    "VoyageInGameWidget",
+    "VoyageInGameWidget.PostInterfaceSettingsChanged",
+    "VoyageInputAction",
+    "VoyageInputContextAsset",
+    "VoyageModuleComponent.GetResourceAmount",
+    "VoyageModuleSubsystem.GetModulesInSameGrid"
+  ],
+  "serialized": [
+    "VoyageBaseUserWidget",
+    "VoyageGameUserSettings",
+    "VoyageInGameBoatWidget",
+    "VoyageInGameVehicleWidget",
+    "VoyageInGameWidget",
+    "VoyageInputAction",
+    "VoyageInputContextAsset"
+  ]
+}
