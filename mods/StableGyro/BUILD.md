@@ -57,8 +57,12 @@ already current project without accepting any changes.
   stock Gyro class. Only `DroppedActor` changes to the mod child. A changed
   original target or a mismatch in any cooked export blocks acceptance.
   The importer [generates the item declarations](../../tools/release-build.md#generated-voyageitem-declarations)
-  automatically. Keep `VoyageItemMirrors.h` with the refreshed item. If
-  comparison fails, inspect the stock fields, defaults and referenced stubs.
+  automatically. If either generated header is missing, run the producer
+  before editing the graph selection. Keep both headers with the project.
+  For placement changes, compare the native defaults, the marked
+  `BP_CraftingLocationGenerator_Default` template and the item's own
+  instance. `bSupportsPlacementWithoutAim` is true on the template and
+  false on the item. The instance must preserve that difference.
 - The [plate recipe](mooring_plate.py) takes the positive-Y half and the material
   from the stock Gyro component. Review the [plate geometry contract](ARCHITECTURE.md#port-and-base-layout)
   if the stock layout changes. The [mesh importer](../../tools/release-build.md#derived-staticmeshes)

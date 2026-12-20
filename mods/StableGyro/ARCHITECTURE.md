@@ -20,10 +20,12 @@ the player's camera.
 
 The maintained project and supported commands are described in [BUILD.md](BUILD.md).
 The gameplay Blueprints, settings parser and compass widgets are authored source.
-Native declarations under `Project/EditorSupport/Source/Voyage/` include the
-[generated item header](Project/EditorSupport/Source/Voyage/VoyageItemMirrors.h),
-preserving `/Script/Voyage` identities and Runtime classification for game
-references. The project has no C++ modules or targets; native plugins do not ship.
+The [graph selection](Project/EditorSupport/Declarations.json) and the
+[stock item import](BUILD.md#source-updates) share the local Voyage module.
+`VoyageItemMirrors.h` owns the imported item hierarchy. The
+[graph generator](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+reuses that hierarchy in `RuntimeContracts.h`. Both keep `/Script/Voyage`
+identities for compilation. Native plugins stay out of the release.
 
 Stock-parent, HUD, crafting-generator, material, input and item dependency stubs
 provide editor identities and required structure, not the game's implementations
@@ -122,9 +124,8 @@ The reflected parent chains are
 `VoyageIngameGenericVehicleWidget -> VoyageInGameVehicleWidget ->
 VoyageInGameWidget -> VoyageBaseUserWidget -> UserWidget` and
 `VoyageCompassWidget -> VoyageBaseUserWidget`.
-`StableGyroHudContracts.h` mirrors only the parent identities and consumed widget
-references, not the complete shipping CDO layout. Recheck these dependencies when
-changed game data or serialization diagnostics give reason to doubt them.
+The generated HUD declarations cover the parent identities and consumed
+widget references. Recheck them when the game changes those contracts.
 
 The Gyro child's construction assigns `HUDOverrideWidgetClass` to
 `WBP_StableGyroCompassHUD` through `KismetSystemLibrary.SetClassPropertyByName`.
@@ -194,9 +195,13 @@ The third action opens `DA_StableGyroMap` through
 `WBP_StableGyroMapScreen` inherits the complete stock
 `BP_VoyageMapOverlayWidget`, including its `ScreenWidget`, action hints,
 cardinal directions, cursor coordinates/distance and marker controls.
-Initialization supplies the owning pawn as Source, sets center once and starts
-at zoom .6. It does not continuously recenter, allowing native pan/zoom and
-marker interaction. Full-screen opacity is independent of the minimap setting.
+Initialization supplies the owning pawn as Source, sets center once and
+uses `SetDefaultZoom` and `SetZoom` for the reset and current zoom of 0.6.
+Keep the editor write exceptions for clearing `TypeExcludeFilters` and
+making the two line colors transparent on the live map. This preserves the
+player marker while hiding the route and course. Line thickness belongs
+to the passive display's saved settings. Leave pan, zoom and marker controls
+to the native overlay. Full-screen opacity is independent of the minimap setting.
 The stock overlay handles Escape and restores gameplay input/HUD on close.
 V-close is not added: the vehicle input context is inactive during Overlay mode.
 No stock map package is overridden and no additional gamepad mapping is claimed.
@@ -258,8 +263,8 @@ no Tick lookup. The native function declaration is the reviewed SmartOutlet
 `VoyagePlayerController.GetPlayerFocusWidget` contract (Steam 25982825), returning
 `VoyageBaseUserWidget`; the user confirmed the gyro-specific dispatch in game.
 
-`StableGyroHintContracts.h` supplies the native identities and SetActions
-signature reviewed for SmartOutlet (Steam 25982825). Editor-only
+The local Voyage selection supplies the native identities and
+`SetActions` signature from the current registration. Editor-only
 assets for the card, containers and gyro context are excluded from the
 release inventory; the game supplies their implementations. Recheck their
 native parents, signature and named class property if game data changes.
@@ -315,10 +320,10 @@ Gyro, never raw keys or their own input components.
 
 ### Pitch integration and reset
 
-W/S use native `TiltForwardInput`; A/D use `TiltInput`. The native properties are
-protected and Blueprint-readable; writable editor mirrors only permit the
-established assignments and do not claim different game access flags. Stock
-tilt limits `-15..15` and interpolation speed `5` remain owned by the stock parent.
+W/S use native `TiltForwardInput` and A/D use `TiltInput`. Only
+`TiltForwardInput` needs an explicit editor write exception for pitch
+correction. Keep the native access flags for lateral input. Stock tilt limits
+`-15..15` and interpolation speed `5` remain owned by the stock parent.
 
 When pitch correction is enabled, accept only exact native digital markers
 `-1`, `0`, `1`: W increases integrated pitch, S decreases it, and neutral holds
@@ -438,10 +443,9 @@ four-port option. There is no per-tick settings read or fuel write.
 The function updates only the owned custom module's Petrol capacity entry and
 the Gyro's base consumption property. It neither refills the tank nor removes
 stored fuel when capacity is lowered; other resource entries remain intact. Do not modify throttle
-or workload consumption from this path. `VoyageModuleComponent.h` and
-`VoyageCustomModuleComponent.h` provide editor-only identities for lookup, cast
-and the external `MaxResources` getter; they are not ordinal-complete schemas
-for authoring native component instances or defaults.
+or workload consumption from this path. The generated module declarations
+cover lookup, casts and the external `MaxResources` getter. Avoid using this
+partial view to author native component defaults.
 The native defaults, field identities and rate conversion are documented in
 [altitude control](ALTITUDE-CONTROL.md#fuel-request-versus-observed-consumption).
 
