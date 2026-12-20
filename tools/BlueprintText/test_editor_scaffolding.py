@@ -4,10 +4,10 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
-from xml.etree import ElementTree
 
 from editor_scaffolding import editor_nodes, scaffolding
-from render_graph import render
+from graph_test_support import render, rendered
+
 from render_preview_index import generate
 
 
@@ -63,8 +63,7 @@ class EditorScaffoldingTests(unittest.TestCase):
                 self.assertIn('DISABLED', svg)
                 self.assertIn('data-node-id="self"', svg)
                 self.assertNotIn('data-node-id="tick"', svg)
-                complete = render(doc, 'EventGraph', view, direction, include_editor=True)[0]
-                data = json.loads(ElementTree.fromstring(complete).attrib['data-layout'])
+                _, data = rendered(doc, 'EventGraph', view, direction, include_editor=True)
                 self.assertEqual(data['editorNodes'], ['parent', 'start', 'tick'])
                 self.assertEqual(len(data['edges']), 2)
         marked = render(doc, 'EventGraph', review={'added': ['parent']})[0]
@@ -102,7 +101,7 @@ class EditorScaffoldingTests(unittest.TestCase):
             for i in range(2):
                 self.assertIn(f'blueprint-000/graph-{i:03}.html', disclosure)
             folder = root / 'out/blueprint-000'
-            self.assertIn('DISABLED', (folder / 'graph-000.svg').read_text(encoding='utf-8'))
+            self.assertIn('DISABLED', (folder / 'graph-000.html').read_text(encoding='utf-8'))
             self.assertEqual(doc, json.loads((folder / 'source.json').read_text(encoding='utf-8')))
 
     def test_changed_graph_stays_in_main_review_even_when_only_starters_remain(self):

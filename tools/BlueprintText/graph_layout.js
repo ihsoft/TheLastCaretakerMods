@@ -1,4 +1,36 @@
-// Geometry only: changing row capacity never rebuilds node content or source data.
+const TRACK_GAP=12;
+const CARD_CLEARANCE=14;
+function approachOffset(slot){return 36 + 24*slot}
+
+// Output links fan out. Incoming links may merge near the destination pin.
+// Reserve enough space for both the pin separation and the longest approach.
+function sizeCards(nodes, edges, direction, expanded) {
+    const cards = new Map(nodes.map(n => [n.id, {...n, inputClearance:0}]));
+    for (const endpoint of [0,2]) {
+        const ports = new Map(nodes.map(n => [n.id, new Map()]));
+        for (const edge of edges) {
+            const pins = ports.get(edge[endpoint]), pin = edge[endpoint+1];
+            pins.set(pin, (pins.get(pin)||0) + Number(edge[4]));
+        }
+        for (const [id,pins] of ports) {
+            const counts = [...pins.values()].filter(Boolean);
+            if (!counts.length) continue;
+            const n = cards.get(id), maxLinks = Math.max(...counts);
+            if (endpoint === 2) n.inputClearance = CARD_CLEARANCE + approachOffset(maxLinks-1);
+            const lanes = endpoint === 0 ? maxLinks : 1;
+            if (counts.length === 1 && lanes === 1) continue;
+            const span = TRACK_GAP * lanes * (pins.size+1);
+            if (direction === 'TB') n.w = Math.max(n.w, span);
+            else {
+                n.h = Math.max(n.h, span);
+                n.compactH = Math.max(n.compactH, span);
+            }
+        }
+    }
+    if (!expanded) for (const n of cards.values()) n.h = n.compactH;
+    return [...cards.values()];
+}
+
 function normalizeColumns(value){
     const number=Number(value);
     return Number.isFinite(number)&&String(value).trim()!==''?Math.max(1,Math.min(12,Math.round(number))):8;
@@ -21,7 +53,6 @@ function segmentsCross(a,b,c,d){
     const turn=(p,q,r)=>(q[0]-p[0])*(r[1]-p[1])-(q[1]-p[1])*(r[0]-p[0]);
     return turn(a,b,c)*turn(a,b,d)<-1e-7&&turn(c,d,a)*turn(c,d,b)<-1e-7;
 }
-// Keep this geometry contract in sync with graph_layout.py (standalone SVG).
 function fragmentBoxes(data,columns){
     const {nodes,edges}=data,horizontal=data.direction==='LR',by=new Map(nodes.map(n=>[n.id,n]));
     const incoming=new Map(nodes.map(n=>[n.id,[]])),outgoing=new Map(nodes.map(n=>[n.id,[]])),adjacent=new Map(nodes.map(n=>[n.id,[]]));
@@ -134,19 +165,11 @@ function fragmentBoxes(data,columns){
     }
     return boxes;
 }
-// Execution-only card-aware routing, mirrored in graph_routing.py.
+// Only execution links need to avoid cards.
 function segmentClear(a,b,rects){
     return !rects.some(([l,t,r,d])=>a[0]===b[0]
         ?l<a[0]&&a[0]<r&&Math.max(Math.min(a[1],b[1]),t)<Math.min(Math.max(a[1],b[1]),d)
         :t<a[1]&&a[1]<d&&Math.max(Math.min(a[0],b[0]),l)<Math.min(Math.max(a[0],b[0]),r));
-}
-function curveHits(points,rect){
-    const [l,t,r,b]=rect,xs=points.map(p=>p[0]),ys=points.map(p=>p[1]);
-    if(Math.max(...xs)<=l||Math.min(...xs)>=r||Math.max(...ys)<=t||Math.min(...ys)>=b)return false;
-    if(Math.max(Math.max(...xs)-Math.min(...xs),Math.max(...ys)-Math.min(...ys))<.5)return true;
-    const [a,d,c,e]=points,mid=(p,q)=>[(p[0]+q[0])/2,(p[1]+q[1])/2];
-    const ad=mid(a,d),dc=mid(d,c),ce=mid(c,e),adc=mid(ad,dc),dce=mid(dc,ce),center=mid(adc,dce);
-    return curveHits([a,ad,adc,center],rect)||curveHits([center,dce,ce,e],rect);
 }
 function simplifyRoute(points){
     const result=[];
@@ -162,7 +185,7 @@ function tracksClear(a,b,tracks,destination=null,merge=null){
     if(a[0]!==b[0]&&a[1]!==b[1])return true; // Immediate fan-out, no shared run.
     const axis=a[0]===b[0]?0:1,along=1-axis;
     for(const [c,d,other] of tracks){
-        if(c[axis]!==d[axis]||Math.abs(a[axis]-c[axis])>=12-1e-7)continue;
+        if(c[axis]!==d[axis]||Math.abs(a[axis]-c[axis])>=TRACK_GAP-1e-7)continue;
         const lo=Math.max(Math.min(a[along],b[along]),Math.min(c[along],d[along]));
         const hi=Math.min(Math.max(a[along],b[along]),Math.max(c[along],d[along]));
         if(hi-lo<=1e-7)continue;
@@ -175,9 +198,9 @@ function tracksClear(a,b,tracks,destination=null,merge=null){
 }
 function orthogonalRoute(start,end,rects,tracks=[],destination=null,merge=null){
     const xs=[...new Set([start[0],end[0],...rects.flatMap(r=>[r[0],r[2]]),
-        ...tracks.filter(([a,b])=>a[0]===b[0]).flatMap(([a])=>[a[0]-12,a[0]+12])])].sort((a,b)=>a-b);
+        ...tracks.filter(([a,b])=>a[0]===b[0]).flatMap(([a])=>[a[0]-TRACK_GAP,a[0]+TRACK_GAP])])].sort((a,b)=>a-b);
     const ys=[...new Set([start[1],end[1],...rects.flatMap(r=>[r[1],r[3]]),
-        ...tracks.filter(([a,b])=>a[1]===b[1]).flatMap(([a])=>[a[1]-12,a[1]+12])])].sort((a,b)=>a-b);
+        ...tracks.filter(([a,b])=>a[1]===b[1]).flatMap(([a])=>[a[1]-TRACK_GAP,a[1]+TRACK_GAP])])].sort((a,b)=>a-b);
     const clear=(a,b)=>segmentClear(a,b,rects)&&tracksClear(a,b,tracks,destination,merge);
     const length=(a,b)=>Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1]);
     const candidates=[[start,[start[0],end[1]],end],[start,[end[0],start[1]],end],
@@ -217,47 +240,19 @@ function roundedPath(points){
     }
     return path+` L${points.at(-1)[0]},${points.at(-1)[1]}`;
 }
-function feedbackLanes(nodes,edges,exits=[]){
-    const adjacent=new Map(nodes.map(n=>[n,[]])),incoming=new Map(nodes.map(n=>[n,0]));
-    edges.forEach(([source,,target,,execution],i)=>{if(execution&&!exits.includes(i)){adjacent.get(source).push([i,target]);incoming.set(target,incoming.get(target)+1)}});
-    const state=new Map(),returns=new Set();
-    const roots=[...nodes].sort((a,b)=>Number(incoming.get(a)!==0)-Number(incoming.get(b)!==0)||(a<b?-1:a>b?1:0));
-    for(const root of roots){
-        if(state.has(root))continue;
-        state.set(root,1);const stack=[[root,0]];
-        while(stack.length){
-            const frame=stack.at(-1),links=adjacent.get(frame[0]);
-            if(frame[1]===links.length){state.set(frame[0],2);stack.pop();continue}
-            const [i,target]=links[frame[1]++];
-            if(state.get(target)===1)returns.add(i);
-            else if(!state.has(target)){state.set(target,1);stack.push([target,0])}
-        }
-    }
-    return new Map([...returns].sort((a,b)=>a-b).map((i,lane)=>[i,lane]));
-}
 function feedbackLabel(start,end,boxes,horizontal,lane){
     const outside=Math.max(...[...boxes.values()].map(b=>horizontal?b.y+b.h:b.x+b.w))+48+24*lane;
     return horizontal?{x:(start[0]+end[0])/2,y:outside-8}:{x:outside+10,y:(start[1]+end[1])/2};
 }
-function edgePath(start,end,boxes,source,target,horizontal,execution,feedbackLane=null,returnOffset=0){
+function dataPath(start,end,boxes,source,target,horizontal){
     const [sx,sy]=start,[ex,ey]=end,bend=Math.max(35,(horizontal?ex-sx:ey-sy)/2);
     const controls=horizontal?[start,[sx+bend,sy],[ex-bend,ey],end]:[start,[sx,sy+bend],[ex,ey-bend],end];
-    if(!execution){
-        if(source===target){const b=boxes.get(source);controls[1]=horizontal?[sx+40,b.y+b.h+55]:[b.x+b.w+55,sy+40];controls[2]=horizontal?[ex-40,b.y+b.h+55]:[b.x+b.w+55,ey-40]}
-        return `M${sx},${sy} C${controls[1][0]},${controls[1][1]} ${controls[2][0]},${controls[2][1]} ${ex},${ey}`;
+    if(source===target){
+        const b=boxes.get(source);
+        controls[1]=horizontal?[sx+40,b.y+b.h+55]:[b.x+b.w+55,sy+40];
+        controls[2]=horizontal?[ex-40,b.y+b.h+55]:[b.x+b.w+55,ey-40];
     }
-    const raw=new Map([...boxes].map(([n,b])=>[n,[b.x,b.y,b.x+b.w,b.y+b.h]]));
-    const rects=new Map([...raw].map(([n,[l,t,r,b]])=>[n,[l-14,t-14,r+14,b+14]]));
-    if(feedbackLane!==null){
-        const leave=horizontal?[sx+36,sy]:[sx,sy+36],enter=horizontal?[ex-36-returnOffset,ey]:[ex,ey-36-returnOffset];
-        const label=feedbackLabel(start,end,boxes,horizontal,feedbackLane);
-        const a=horizontal?[leave[0],label.y+8]:[label.x-10,leave[1]],b=horizontal?[enter[0],label.y+8]:[label.x-10,enter[1]];
-        return roundedPath(simplifyRoute([start,...orthogonalRoute(leave,a,[...rects.values()]),...orthogonalRoute(b,enter,[...rects.values()]),end]));
-    }
-    if(source!==target&&![...rects].some(([n,r])=>curveHits(controls,n===source||n===target?raw.get(n):r)))
-        return `M${sx},${sy} C${controls[1][0]},${controls[1][1]} ${controls[2][0]},${controls[2][1]} ${ex},${ey}`;
-    const leave=horizontal?[sx+24,sy]:[sx,sy+24],enter=horizontal?[ex-24,ey]:[ex,ey-24];
-    return roundedPath([start,...orthogonalRoute(leave,enter,[...rects.values()]),end]);
+    return `M${sx},${sy} C${controls[1][0]},${controls[1][1]} ${controls[2][0]},${controls[2][1]} ${ex},${ey}`;
 }
 function routePaths(boxes,edges,outputs,inputs,horizontal,returns,exits){
     const ports=new Map(),groups=new Map(),sources=new Map(),offsets=new Map();
@@ -274,11 +269,11 @@ function routePaths(boxes,edges,outputs,inputs,horizontal,returns,exits){
         }
     });
     const departures=new Map();
-    for(const members of sources.values())members.forEach((i,slot)=>departures.set(i,12*(slot-(members.length-1)/2)));
+    for(const members of sources.values())members.forEach((i,slot)=>departures.set(i,TRACK_GAP*(slot-(members.length-1)/2)));
     for(const members of groups.values()){
         const allReturns=members.every(i=>returns.has(i)),flow=i=>ports.get(i)[0][horizontal?0:1]*(allReturns?1:-1);
         [...members].sort((a,b)=>Number(returns.has(a))-Number(returns.has(b))||flow(a)-flow(b)||a-b)
-            .forEach((i,slot)=>offsets.set(i,36+24*slot));
+            .forEach((i,slot)=>offsets.set(i,approachOffset(slot)));
     }
     const merges=new Map(),joins=new Map();
     for(const [key,members] of groups){
@@ -286,13 +281,13 @@ function routePaths(boxes,edges,outputs,inputs,horizontal,returns,exits){
         const merge=horizontal?[end[0]-distance,end[1]]:[end[0],end[1]-distance];
         merges.set(key,members.length>1?[merge,end]:null);
     }
-    const rects=[...boxes.values()].map(b=>[b.x-14,b.y-14,b.x+b.w+14,b.y+b.h+14]),tracks=[],paths=new Map(),approaches=new Map();
+    const rects=[...boxes.values()].map(b=>[b.x-CARD_CLEARANCE,b.y-CARD_CLEARANCE,b.x+b.w+CARD_CLEARANCE,b.y+b.h+CARD_CLEARANCE]),tracks=[],paths=new Map(),approaches=new Map();
     const portTracks=[];
     for(const [i,offset] of offsets){
         const [start,end]=ports.get(i),leave=horizontal?[start[0]+36,start[1]+departures.get(i)]:[start[0]+departures.get(i),start[1]+36];
         // Reserve the parallel lane, not the diagonal from the shared pin.
         const laneStart=horizontal?[start[0],leave[1]]:[leave[0],start[1]];
-        const enter=horizontal?[end[0]-offset-12,end[1]]:[end[0],end[1]-offset-12],key=destination(edges[i]);
+        const enter=horizontal?[end[0]-offset-TRACK_GAP,end[1]]:[end[0],end[1]-offset-TRACK_GAP],key=destination(edges[i]);
         portTracks.push([i,laneStart,leave,key],[i,enter,end,key]);
     }
     const length=i=>{const [a,b]=ports.get(i);return Math.abs(a[0]-b[0])+Math.abs(a[1]-b[1])};
@@ -324,14 +319,14 @@ function routePaths(boxes,edges,outputs,inputs,horizontal,returns,exits){
             if(incoming.length>1||p[horizontal?0:1]>first)joins.set(incoming[0],{x:p[0],y:p[1]});
         }
     }
-    edges.forEach((e,i)=>{if(!e[4])paths.set(i,edgePath(...ports.get(i),boxes,e[0],e[2],horizontal,false))});
+    edges.forEach((e,i)=>{if(!e[4])paths.set(i,dataPath(...ports.get(i),boxes,e[0],e[2],horizontal))});
     return {paths,joins};
 }
 function layoutRows(data, columns) {
     columns=normalizeColumns(columns);
     const horizontal=data.direction==='LR';
     const boxes=fragmentBoxes(data,columns),[outputFractions,inputFractions]=portFractions(data.nodes,data.edges);
-    const exits=data.breakEdges||[],loops=feedbackLanes([...boxes.keys()],data.edges,exits),returns=new Map(loops);
+    const exits=data.breakEdges||[],loops=new Map((data.loopEdges||[]).map((i,lane)=>[i,lane])),returns=new Map(loops);
     exits.forEach((i,lane)=>returns.set(i,loops.size+lane));
     const first=new Map();
     for(const i of exits){const target=data.edges[i][2];if(!first.has(target))first.set(target,i)}
@@ -351,52 +346,4 @@ function layoutRows(data, columns) {
     });
     return {columns,boxes,edges,width:Math.max(950,data.minWidth||0,...[...boxes.values()].map(b=>b.x+b.w+80))+(returns.size&&!horizontal?160+24*returns.size:0),
             height:Math.max(240,...[...boxes.values()].map(b=>b.y+b.h))+90+(horizontal?24*returns.size:0)};
-}
-
-function applyRowLayout(svg, columns, showUnconnected=true, showEditor=true) {
-    if(!svg.dataset.layout)return;
-    const data=JSON.parse(svg.dataset.layout);
-    const nodes=new Map([...svg.querySelectorAll('.graph-node')].map(n=>[n.dataset.nodeId,n]));
-    let edges=[...svg.querySelectorAll('.graph-edge')];
-    if(data.editorNodes){
-        const hidden=new Set(showEditor?[]:data.editorNodes);
-        for(const id of data.editorNodes)nodes.get(id).style.display=showEditor?'':'none';
-        data.nodes=data.nodes.filter(n=>!hidden.has(n.id));
-        // Only disconnected islands qualify. Keep DOM and layout edge indices
-        // in lockstep, including the indices used for loop exits.
-        const indices=new Map();
-        data.edges=data.edges.filter(([source],i)=>{
-            const keep=!hidden.has(source);
-            edges[i].style.display=keep?'':'none';
-            if(keep)indices.set(i,indices.size);
-            return keep;
-        });
-        edges=edges.filter((_,i)=>indices.has(i));
-        data.breakEdges=data.breakEdges.filter(i=>indices.has(i)).map(i=>indices.get(i));
-        svg.querySelector('.visible-counts').textContent=
-            `${data.nodes.length} / ${data.nodeTotal} nodes · ${data.edges.length} / ${data.edgeTotal} links`;
-    }
-    if(!showUnconnected)for(const n of data.nodes)n.h=n.compactH??n.h;
-    const result=layoutRows(data,columns);
-    for(const n of data.nodes){
-        const b=result.boxes.get(n.id);
-        nodes.get(n.id).setAttribute('transform',`translate(${b.x-n.x},${b.y-n.y})`);
-        nodes.get(n.id).querySelector('rect').setAttribute('height',b.h);
-        const frame=nodes.get(n.id).querySelector('.nested-graph-frame');
-        if(frame)frame.setAttribute('height',b.h-8);
-    }
-    edges.forEach((edge,i)=>{
-        const geometry=result.edges[i];
-        edge.querySelector('.edge-line').setAttribute('d',geometry.path);
-        edge.querySelector('.edge-hit').setAttribute('d',geometry.path);
-        const label=edge.querySelector('.label');
-        if(label&&geometry.label){label.setAttribute('x',geometry.label.x);label.setAttribute('y',geometry.label.y)}
-        const feedback=edge.querySelector('.feedback-label');
-        if(feedback&&geometry.feedback){feedback.setAttribute('x',geometry.feedback.x);feedback.setAttribute('y',geometry.feedback.y)}
-        const join=edge.querySelector('.route-join');
-        if(join&&geometry.join){join.setAttribute('cx',geometry.join.x);join.setAttribute('cy',geometry.join.y)}
-        const target=edge.querySelector('.return-target');
-        if(target&&geometry.targetLabel){target.setAttribute('x',geometry.targetLabel.x);target.setAttribute('y',geometry.targetLabel.y)}
-    });
-    svg.setAttribute('viewBox',`0 0 ${result.width} ${result.height}`);
 }

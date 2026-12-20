@@ -1,12 +1,10 @@
 // node test_graph_layout.js <generated HTML>; geometry and SVG update checks.
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const context=vm.createContext({});
-vm.runInContext(fs.readFileSync(__dirname+'/graph_layout.js','utf8'),context);
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {context,payload}=require('./test_graph_model.js');
 const page=fs.readFileSync(process.argv[2],'utf8');
-const decode=s=>s.replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-const layouts=[...page.matchAll(/<svg data-layout="([^"]+)"/g)].map(m=>JSON.parse(decode(m[1])));
+const {models,cards}=payload(page);
 const defaultColumns=Number(page.match(/id="nodes-per-row"[^>]*value="(\d+)"/)[1]);
-assert.equal(layouts.length,8,'All four option combinations and both directions contain geometry');
+assert.ok(models.full && models.simplified && models.expressions && models.combined);
 assert.equal(context.layoutRows({nodes:[],edges:[],direction:'TB',minWidth:1800},3).width,1800,
     'A long hierarchy title remains inside the viewport after browser reflow');
 // Overall height must shrink when the resized card sets the vertical extent.
@@ -16,7 +14,6 @@ for(const direction of ['TB','LR']){
     const short=structuredClone(tall);short.nodes[0].h=100;
     assert.ok(context.layoutRows(short,3).height<context.layoutRows(tall,3).height,'Reducing the extent-setting card reduces graph height');
 }
-function element(){return {style:{},attributes:{},setAttribute(k,v){this.attributes[k]=String(v)}}}
 for(const direction of ['TB','LR'])for(const columns of [1,3,6]){
     const data={direction,nodes:['source','a','b'].map((id,i)=>({id,rank:i?1:0,w:330,h:90})),
         edges:[['source','value','a','x',false],['source','value','b','x',false],
@@ -62,31 +59,47 @@ for(const direction of ['TB','LR'])for(const columns of [1,3,8,12]){
         else{assert.ok(Math.abs(a.y+a.h/2-b.y-b.h/2)<1e-7);assert.equal(b.x-a.x-a.w,170)}
     }
 }
-for(const data of layouts){
-    const original=JSON.stringify(data),normal=context.layoutRows(data,defaultColumns);
-    // Default browser layout agrees with the standalone Python SVG layout.
-    for(const n of data.nodes){const b=normal.boxes.get(n.id);assert.equal(b.x,n.x);assert.equal(b.y,n.y)}
-    const nodes=data.nodes.map(n=>{const rect=element(),frame=element();return Object.assign(element(),{dataset:{nodeId:n.id},rect,frame,querySelector:s=>s==='.nested-graph-frame'?frame:rect})});
-    const edges=data.edges.map(()=>{
-        const parts=Object.fromEntries(['.edge-line','.edge-hit','.label','.feedback-label','.route-join','.return-target'].map(k=>[k,element()]));
-        return {style:{},parts,querySelector:s=>parts[s]};
-    });
-    const counts=element();
-    const svg=Object.assign(element(),{dataset:{layout:original},querySelector:s=>s==='.visible-counts'?counts:null,
-        querySelectorAll:s=>s==='.graph-node'?nodes:edges});
-    if(data.editorNodes){
-        const hidden=new Set(data.editorNodes);
-        context.applyRowLayout(svg,defaultColumns,true,false);
-        for(const n of nodes)assert.equal(n.style.display==='none',hidden.has(n.dataset.nodeId));
-        edges.forEach((e,i)=>assert.equal(e.style.display==='none',hidden.has(data.edges[i][0])));
-        const visibleEdges=data.edges.filter(e=>!hidden.has(e[0]));
-        assert.equal(counts.textContent,`${nodes.length-hidden.size} / ${data.nodeTotal} nodes · ${visibleEdges.length} / ${data.edgeTotal} links`);
-        context.applyRowLayout(svg,defaultColumns,true,true);
-        assert.ok([...nodes,...edges].every(e=>e.style.display!=='none'));
+// Entry arguments must stay on the data side of the execution chain,
+// including a value shared between the condition and the return node.
+for(const direction of ['TB','LR'])for(const shared of [true,false]){
+    const axis=direction==='TB'?'x':'y',size=direction==='TB'?'w':'h';
+    const nodes=[['entry',0],['first',1],['second',2],['branch',3],['result',4],['a',1],['b',2]]
+        .map(([id,rank])=>({id,rank,w:330,h:100}));
+    const edges=[['entry','then','first','exec',true],['first','then','second','exec',true],
+        ['second','then','branch','exec',true],['branch','then','result','exec',true],
+        ['entry','Start','a','left',false],['entry','End','a','right',false],
+        ['a','value','b','value',false],['b','value','branch','condition',false]];
+    if(shared)edges.push(['a','value','result','distance',false]);
+    const boxes=context.fragmentBoxes({nodes,edges,direction},8);
+    assert.equal(boxes.size,nodes.length);
+    for(const [source,step] of [['a','first'],['b','second']])
+        assert.ok(boxes.get(source)[axis]+boxes.get(source)[size]<=boxes.get(step)[axis]);
+    if(!shared)assert.equal(boxes.get('a')[axis],boxes.get('b')[axis]);
+}
+// Unequal cards and a parallel data link shift the primary execution ports.
+for(const direction of ['TB','LR']){
+    const nodes=[['event',0,330,160],['action',1,460,90],['result',2,330,110]]
+        .map(([id,rank,w,h])=>({id,rank,w,h}));
+    const edges=[['event','value','action','value',false],['event','then','action','exec',true],
+        ['action','then','result','exec',true]];
+    const layout=context.layoutRows({nodes,edges,direction},8);
+    for(const edge of layout.edges.slice(1)){
+        const coords=edge.path.match(/-?\d+(?:\.\d+)?/g).map(Number);
+        const axis=direction==='TB'?0:1;
+        assert.ok(Math.abs(coords[axis]-coords.at(axis-2))<1e-6,'Primary pins stay aligned');
     }
-    for(const columns of [1,6,12,defaultColumns]){
-        context.applyRowLayout(svg,columns);
-        const result=context.layoutRows(data,columns),rows=new Map();
+}
+for(const model of Object.values(models))for(const direction of ['TB','LR']){
+    const original=JSON.stringify(model);
+    for(const expanded of [true,false])for(const showEditor of model.editorNodes?[true,false]:[true]){
+      const data=context.graphInput(model,direction,expanded,showEditor);
+      if(!showEditor){
+          assert.ok(data.nodes.every(n=>!model.editorNodes.includes(n.id)));
+          assert.ok(data.edges.every(e=>!model.editorNodes.includes(e[0])));
+      }
+      for(const columns of [1,6,12,defaultColumns]){
+        const result=context.layoutRows(data,columns);
+        const markup=context.graphMarkup(model,cards,data,columns,expanded);
         const incoming=new Map(),outgoing=new Map();
         result.edges.forEach((edge,i)=>{
             const points=edge.path.match(/-?\d+(?:\.\d+)?/g).map(Number),e=data.edges[i];
@@ -98,9 +111,10 @@ for(const data of layouts){
             if(values.length&&actions.length)assert.ok(Math.max(...values)<Math.min(...actions),'all data ports precede execution ports');
         }
         for(const n of data.nodes){
-            const b=result.boxes.get(n.id);rows.set(b.y,(rows.get(b.y)||0)+1);
+            const b=result.boxes.get(n.id);
             assert.ok(b.x>=0&&b.x+b.w<=result.width&&b.y+b.h<=result.height);
-            assert.equal(nodes.find(v=>v.dataset.nodeId===n.id).attributes.transform,`translate(${b.x-n.x},${b.y-n.y})`);
+            assert.ok(markup.includes(`transform="translate(${b.x},${b.y})"`));
+            assert.equal(b.h,expanded?n.h:n.compactH);
         }
         const boxes=[...result.boxes.values()];
         for(let i=0;i<boxes.length;i++)for(let j=i+1;j<boxes.length;j++){
@@ -108,54 +122,8 @@ for(const data of layouts){
             assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,
                 'Cards of different widths never overlap after reflow');
         }
-        // Width is a packing target; a connected fragment must never be split
-        // merely to meet a hard per-row node cap.
-        edges.forEach((e,i)=>{
-            assert.equal(e.parts['.edge-line'].attributes.d,result.edges[i].path);
-            assert.equal(e.parts['.edge-hit'].attributes.d,result.edges[i].path);
-            const label=result.edges[i].label;
-            if(label)assert.equal(e.parts['.label'].attributes.x,String(label.x));
-            for(const [name,position,x,y] of [['.feedback-label','feedback','x','y'],
-                    ['.route-join','join','cx','cy'],['.return-target','targetLabel','x','y']]){
-                const point=result.edges[i][position];
-                if(point){
-                    assert.equal(e.parts[name].attributes[x],String(point.x));
-                    assert.equal(e.parts[name].attributes[y],String(point.y));
-                }
-            }
-        });
-        // The sequence ends back at the original layout, with no accumulated translation.
-        if(columns===defaultColumns)assert.ok(nodes.every(n=>n.attributes.transform==='translate(0,0)'));
+      }
     }
-    context.applyRowLayout(svg,defaultColumns,false);
-    const compactData=JSON.parse(original);
-    for(const n of compactData.nodes)n.h=n.compactH??n.h;
-    const compact=context.layoutRows(compactData,defaultColumns);
-    for(const n of nodes){
-        assert.equal(n.rect.attributes.height,String(compact.boxes.get(n.dataset.nodeId).h));
-        assert.equal(n.frame.attributes.height,String(compact.boxes.get(n.dataset.nodeId).h-8),'Inner frame follows compact card height');
-    }
-    // Pin alignment can move a whole chain when one card shrinks. The total
-    // height need not decrease, but the resulting cards must remain disjoint.
-    const compactBoxes=[...compact.boxes.values()];
-    for(let i=0;i<compactBoxes.length;i++)for(let j=i+1;j<compactBoxes.length;j++){
-        const a=compactBoxes[i],b=compactBoxes[j];
-        assert.ok(a.x+a.w<=b.x||b.x+b.w<=a.x||a.y+a.h<=b.y||b.y+b.h<=a.y,
-            'Shrinking cards preserves non-overlapping execution chains');
-    }
-    for(const n of data.nodes)if(n.compactH<n.h){
-        assert.equal(normal.boxes.get(n.id).h-compact.boxes.get(n.id).h,n.h-n.compactH,'Every hidden row reduces its own card height');
-    }
-    edges.forEach((e,i)=>assert.equal(e.parts['.edge-line'].attributes.d,compact.edges[i].path));
-    // Changing row capacity while hidden must keep reduced card heights.
-    context.applyRowLayout(svg,6,false);
-    for(const n of nodes)assert.equal(n.rect.attributes.height,String(compact.boxes.get(n.dataset.nodeId).h));
-    context.applyRowLayout(svg,defaultColumns,true);
-    for(const n of nodes){
-        assert.equal(n.rect.attributes.height,String(normal.boxes.get(n.dataset.nodeId).h));
-        assert.equal(n.frame.attributes.height,String(normal.boxes.get(n.dataset.nodeId).h-8),'Inner frame restores its expanded height');
-    }
-    assert.ok(nodes.every(n=>n.attributes.transform==='translate(0,0)'));
-    assert.equal(JSON.stringify(data),original);
+    assert.equal(JSON.stringify(model),original);
 }
-console.log('Passed: intact fragments, execution alignment, browser/SVG agreement, adjustable width, edge hit paths and reversible SVG updates.');
+console.log('Passed: fragment packing, alignment, adjustable width and compact cards.');

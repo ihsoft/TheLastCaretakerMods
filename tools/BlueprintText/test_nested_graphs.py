@@ -9,7 +9,8 @@ import xml.etree.ElementTree as ET
 from asset_text_codec import compact, native, compare
 from graph_hierarchy import select_graph, validate_hierarchy, inspect_graphs
 from render_preview_index import generate, graph_navigation
-from render_graph import render, review_document
+from graph_test_support import render, page_views
+from render_graph import review_document
 
 
 def fixture():
@@ -159,6 +160,7 @@ class NestedGraphsTests(unittest.TestCase):
             before = (viewer/'graph-002-before.html').read_text(encoding='utf-8')
             self.assertIn('graph-001.html#node-Operation', current)
             self.assertIn('graph-001-before.html#node-Operation', before)
+            current = page_views(current)['simplified-TB']
             self.assertIn('class="graph-title"', current)
             self.assertNotIn('class="graph-breadcrumbs"', current)
 
@@ -237,7 +239,7 @@ class NestedGraphsTests(unittest.TestCase):
             self.assertEqual(index.count('class="badge added graph-status"'), 3)
             page = (root/'preview/blueprint-000/graph-001.html').read_text(encoding='utf-8')
             self.assertIn('graph-002.html', page)
-            self.assertIn('data-review-status="added"', page)
+            self.assertIn('data-review-status="added"', page_views(page)['full-TB'])
             self.assertNotIn('id="show-changes"', page)
             self.assertNotIn('id="final-', page)
 

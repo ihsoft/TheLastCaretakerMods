@@ -1,6 +1,6 @@
-"""Render compact Blueprint JSON to offline SVG + HTML; Python standard library only.
+"""Render compact Blueprint JSON to offline HTML; Python standard library only.
 
-Usage: python render_graph.py blueprint.json --output diagram.svg [--view full] [--direction LR]
+Usage: python render_graph.py blueprint.json --output diagram.html [--view full] [--direction LR]
 Accepts the shared Blueprint text envelope or the earlier standalone nodes/links JSON.
 This is a structural view, not an Unreal compiler or a behavior simulator.
 """
@@ -11,7 +11,7 @@ import html
 import json
 import re
 import textwrap
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 from function_labels import lookup as lookup_function_label
 from review_details import render_details
@@ -21,8 +21,7 @@ from graph_hierarchy import select_graph, graph_key
 from editor_scaffolding import editor_nodes
 from asset_text_codec import split_fields
 from graph_expressions import fold_expressions, format_expression
-from graph_layout import layout_boxes, port_fractions
-from graph_routing import feedback_lanes, feedback_label, break_edges, route_paths, TRACK_GAP
+from graph_routing import feedback_lanes, break_edges
 
 # Legacy names remain accepted by Python/CLI callers; the viewer exposes options.
 VIEW_MODES = ('simplified', 'full', 'expressions', 'combined')
@@ -803,17 +802,11 @@ def variable_label(variable):
     return name + ": " + kind
 
 
-def render(document, selection=None, view="simplified", direction="TB", review=None, before=None, asset_context=None, graph_context=None, marker_namespace="", columns=8, group_chains=None, expressions=None, include_editor=False):
+def graph_model(document, selection, view, cards, *, asset_context=None, graph_context=None):
+    """Build one semantic view. Card templates are shared across views and snapshots."""
     asset_context = asset_context or {}
     graph_context = graph_context or {}
-    if review is not None:
-        document = review_document(document, before, review, selection)
-    if view not in VIEW_MODES or direction not in ("TB", "LR"):
-        raise ValueError("Expected a supported presentation preset and direction TB/LR.")
-    legacy_group, legacy_expressions = VIEW_OPTIONS[view]
-    group_chains = legacy_group if group_chains is None else group_chains
-    expressions = legacy_expressions if expressions is None else expressions
-    view = next(key for key, options in VIEW_OPTIONS.items() if options == (group_chains, expressions))
+    group_chains, expressions = VIEW_OPTIONS[view]
     all_nodes, all_edges, owner, graph = load_graph(document, selection)
     body = select_graph(document, selection)['body'] if 'graphs' in document else document
     automatic = editor_nodes(document, body)
@@ -821,9 +814,6 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     # it deliberately should show the actual nodes instead of a blank canvas.
     mixed = 0 < len(automatic) < len(all_nodes)
     node_total, edge_total = len(all_nodes), len(all_edges)
-    if mixed and not include_editor:
-        all_nodes = [n for n in all_nodes if n['id'] not in automatic]
-        all_edges = [e for e in all_edges if e[0] not in automatic]
     all_nodes = [with_type_reference_details(n, document.get('pinTemplates', {})) for n in all_nodes]
     all_nodes = [with_input_references(n, document.get('pinTemplates', {}), owner, asset_context) for n in all_nodes]
     terminal = terminal_exit_ids(all_nodes, all_edges, document.get('pinTemplates', {}))
@@ -915,84 +905,38 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     card_widths = {n['id']: max(330, max((int(len(line) * 7.3 + 29)
                    for line in lines_by_id[n['id']] if getattr(line, 'code', False)), default=330))
                    for n in nodes}
-    port_minimum = defaultdict(int)
-    for endpoint, pin in ((0, 1), (2, 3)):
-        ports, execution_ports = defaultdict(set), defaultdict(Counter)
-        for edge in edges:
-            ports[edge[endpoint]].add(edge[pin])
-            if edge[4]:
-                execution_ports[edge[endpoint]][edge[pin]] += 1
-        for node, choices in execution_ports.items():
-            # Outputs diverge into separate tracks, while inputs can merge.
-            lanes = max(choices.values()) if endpoint == 0 else 1
-            if len(choices) > 1 or lanes > 1:
-                port_minimum[node] = max(port_minimum[node], TRACK_GAP*lanes*(len(ports[node])+1))
-    if direction == 'TB':
-        card_widths = {n: max(w, port_minimum[n]) for n, w in card_widths.items()}
     section_gaps = {nid: card_section_gaps(lines) for nid, lines in lines_by_id.items()}
     card_heights = {nid: 28 + 19 * len(lines) + sum(section_gaps[nid])
                     for nid, lines in lines_by_id.items()}
-    if direction == 'LR':
-        card_heights = {n: max(h, port_minimum[n]) for n, h in card_heights.items()}
     compact_lines = {nid: [line for line in lines if not getattr(line, 'unconnected_output', False)]
                      for nid, lines in lines_by_id.items()}
     compact_gaps = {nid: card_section_gaps(lines) for nid, lines in compact_lines.items()}
     exits = sorted(break_edges(nodes, edges), key=lambda i: (rank[edges[i][0]], edges[i]))
-    loop_lanes = feedback_lanes(rank, edges, exits)
-    return_lanes = dict(loop_lanes)
-    return_lanes.update({i: len(loop_lanes) + lane for lane, i in enumerate(exits)})
-    entry_gaps = {}
-    exit_first = {}
-    incoming_counts = defaultdict(int)
-    for _, _, target, pin, execution in edges:
-        if execution:
-            incoming_counts[target, pin] += 1
-    for (target, _), count in incoming_counts.items():
-        entry_gaps[target] = max(entry_gaps.get(target, 0), 50 + 24*(count-1))
-    for i in exits:
-        exit_first.setdefault(edges[i][2], i)
-    geometry_nodes = [dict(id=n['id'], rank=rank[n['id']], w=card_widths[n['id']],
-                           h=card_heights[n['id']], inputClearance=entry_gaps.get(n['id'], 0)) for n in nodes]
-    boxes = layout_boxes(geometry_nodes, edges, direction, columns)
-    output_fractions, input_fractions = port_fractions(geometry_nodes, edges)
-    paths, route_joins = route_paths(boxes, edges, output_fractions, input_fractions,
-                                    direction == 'LR', return_lanes, exits)
-    right = max((x + w for x, y, w, h in boxes.values()), default=720)
-    width = max(950, right + 80)
-    bottom = max((y + h for x, y, w, h in boxes.values()), default=240)
-    height = bottom + 90
-    if return_lanes:
-        if direction == 'LR':
-            height += 24 * len(return_lanes)
     breadcrumbs = graph_context.get('breadcrumbs', [])
     title_parts = [dict(name=owner.rsplit('/', 1)[-1],
                         **({'href': breadcrumbs[0]['href']} if breadcrumbs else {})),
                    *breadcrumbs[1:], dict(name=graph)]
     title = ' / '.join(part['name'] for part in title_parts)
     header_width = max(950, 80 + len(title) * 13)
-    width = max(width, header_width)
-    if return_lanes and direction == 'TB':
-        width += 160 + 24 * len(return_lanes)
-    marker_prefix = marker_namespace + view + direction
-    pieces = [f'<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 {width} {height}" width="{width}" height="{height}" role="img" aria-label="{escape(title)}">',
-              '<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#20334b} .label{font-size:11px;paint-order:stroke;stroke:#f8fafc;stroke-width:5px;stroke-linejoin:round}.graph-edge:hover>.edge-line{stroke-width:3.5}.graph-edge:hover{opacity:1}</style>',
+
+    pieces = ['<style>text{font-family:Segoe UI,Arial,sans-serif;fill:#20334b} .label{font-size:11px;paint-order:stroke;stroke:#f8fafc;stroke-width:5px;stroke-linejoin:round}.graph-edge:hover>.edge-line{stroke-width:3.5}.graph-edge:hover{opacity:1}</style>',
               '<style>.open-child-graph{cursor:pointer}.open-child-graph:focus{outline:none}.open-child-graph:hover>rect,.open-child-graph:focus-visible>rect{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2}.graph-reference{text-decoration:underline;cursor:pointer}.graph-reference:hover text{fill:#1d4ed8}.graph-node.selected>.nested-graph-frame,.graph-node.neighbor>.nested-graph-frame,.graph-node:focus-visible>.nested-graph-frame{stroke-width:1}</style>',
               '<rect width="100%" height="100%" fill="#f8fafc"/>']
     for name, color in (("exec", "#b36b13"), ("data", "#317b9b"), ("removed", "#b42318")):
-        pieces.append(f'<defs><marker id="{marker_prefix}{name}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{color}"/></marker></defs>')
+        pieces.append(f'<defs><marker id="{name}" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0 0 L10 5 L0 10 z" fill="{color}"/></marker></defs>')
     title_markup = ' / '.join(
         '<a href="' + escape(part['href']) + '" tabindex="0"><tspan style="text-decoration:underline">' +
         escape(part['name']) + '</tspan></a>' if 'href' in part else '<tspan>' + escape(part['name']) + '</tspan>'
         for part in title_parts)
     pieces.append(f'<text class="graph-title" x="40" y="34" font-size="22" font-weight="600" aria-label="Graph hierarchy">{title_markup}</text>')
-    counts = f'{len(nodes)} / {node_total} nodes · {len(edges)} / {edge_total} links'
     suffix = 'Editor scaffolding · automatic starter nodes' if automatic and not mixed else 'source unchanged'
-    pieces.append(f'<text x="40" y="59" font-size="12">Group chains: {"on" if group_chains else "off"} · Expressions: {"on" if expressions else "off"} · {direction} · <tspan class="visible-counts">{counts}</tspan> · {suffix}</text>')
+    heading = ''.join(pieces)
+    pieces = []
     pieces.append('<g class="graph-legend" role="group" aria-label="Node and link legend">')
     for x, label, color in ((40, 'Entry / event', '#dce9fc'), (197, 'Execution step', '#f7e9d7'), (354, 'Data / other', '#e8edf4')):
         pieces.append(f'<rect x="{x}" y="73" width="145" height="36" rx="8" fill="{color}" stroke="#8b9bae" stroke-width="1.5"/><text x="{x+72.5}" y="96" text-anchor="middle" font-size="13" font-weight="600">{label}</text>')
     for x, label, style, color, dash in ((525, 'Execution', 'exec', '#b36b13', ''), (727, 'Data', 'data', '#317b9b', ' stroke-dasharray="6 4"')):
-        pieces.append(f'<path d="M{x},91 H{x+52}" fill="none" stroke="{color}" stroke-width="2.5"{dash} marker-end="url(#{marker_prefix}{style})"/><text x="{x+65}" y="96" font-size="13" font-weight="600">{label}</text>')
+        pieces.append(f'<path d="M{x},91 H{x+52}" fill="none" stroke="{color}" stroke-width="2.5"{dash} marker-end="url(#{style})"/><text x="{x+65}" y="96" font-size="13" font-weight="600">{label}</text>')
     pieces.append('</g>')
     pieces.append('<text x="40" y="133" font-size="12">Structural view only. Timers / indirect calls are not inferred. Details button: node data. Hover arrows: pin details.</text>')
     pieces.append('<text x="40" y="154" font-size="12">Unconnected pin defaults are marked as defaults, not runtime results. Details retains raw fields.</text>')
@@ -1000,46 +944,18 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
     declarations = document.get("variables", [])
     if declarations:
         declaration_text = "Variables: " + ", ".join(variable_label(v) for v in declarations)
-        visible_text = textwrap.shorten(declaration_text, width=max(30, int((width - 80) / 7)), placeholder=" …")
+        visible_text = textwrap.shorten(declaration_text, width=max(30, int((header_width - 80) / 7)), placeholder=" …")
         pieces.append(f'<text x="40" y="196" font-size="12"><title>{escape(declaration_text)}</title>{escape(visible_text)}</text>')
     if document.get('_review'):
         pieces.append('<text x="40" y="217" font-size="12">REVIEW · + green: added · ~ purple: changed · − red dashed: removed · Details: Before / After · explicit marks only</text>')
     nodes_by_id = {node['id']: node for node in nodes}
-    for i, (source, output, target, input_pin, execution) in enumerate(edges):
-        x, y, w, h = boxes[source]
-        tx, ty, tw, th = boxes[target]
-        transform = ''
-        source_fraction = output_fractions[source][output]
-        target_fraction = input_fractions[target][input_pin]
-        if direction == "TB":
-            sx, sy = x + w * source_fraction, y + h
-            ex, ey = tx + tw * target_fraction, ty
-            lx, ly = (sx + ex) / 2, (sy + ey) / 2 - 7
-        else:
-            sx, sy = x + w, y + h * source_fraction
-            ex, ey = tx, ty + th * target_fraction
-            lx, ly = (sx + ex) / 2, (sy + ey) / 2 - 7
-        lane = return_lanes.get(i)
-        path = paths[i]
-        label_text, anchor = output + ' → ' + ('' if execution else 'Input: ') + input_pin, 'middle'
-        branch_choice = execution
-        if branch_choice:
-            # Branch choice belongs at the originating pin, not on a distant routing lane.
-            label_text, transform = output, ''
-            if i in exits:
-                label_text += ' → Break'
-            if direction == 'TB':
-                lx, ly = sx, sy + 13
-            else:
-                lx, ly, anchor = sx + 10, sy - 7, 'start'
-        style, color = ("exec", "#b36b13") if execution else ("data", "#317b9b")
-        dash = '' if execution else ' stroke-dasharray="6 4"'
+
+    legend = ''.join(pieces)
+    edge_details = []
+    templates = document.get('pinTemplates', {})
+    for source, output, target, input_pin, execution in edges:
         removed_link = ((source, output, target, input_pin, execution) in document.get('_reviewRemovedLinks', [])
                         or any(nodes_by_id[n].get('_reviewStatus') == 'removed' for n in (source, target)))
-        if removed_link:
-            color, dash = '#b42318', ' stroke-dasharray="4 5" opacity="0.55"'
-            style = 'removed'
-        templates = document.get('pinTemplates', {})
         source_id, output_name, output_type = edge_pin_details(nodes_by_id[source], output, 'out', templates)
         target_id, input_name, input_type = edge_pin_details(nodes_by_id[target], input_pin, 'in', templates)
         typed_output = output_name + (f' ({output_type})' if output_type else '')
@@ -1055,25 +971,15 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
             tooltip = f'{source_id} -> {target}\nFrom: {typed_output}\nTo:\n' + '\n'.join(targets)
         if removed_link:
             tooltip = 'Removed connection (Before)\n' + tooltip
-        pieces.append(f'<g class="graph-edge" data-source="{escape(source)}" data-target="{escape(target)}"><title>{escape(tooltip)}</title><path class="edge-line" d="{path}" fill="none" stroke="{color}" stroke-width="2"{dash} marker-end="url(#{marker_prefix}{style})"/>')
-        # A solid transparent hit area covers gaps in dashed lines and stays usable at any zoom.
-        pieces.append(f'<path class="edge-hit" d="{path}" fill="none" stroke="transparent" stroke-width="14" vector-effect="non-scaling-stroke" pointer-events="stroke"/>')
-        if branch_choice:
-            pieces.append(f'<text class="label" x="{lx}" y="{ly}" text-anchor="{anchor}"{transform}>{escape(label_text)}</text>')
-        if i in loop_lanes:
-            fx, fy = feedback_label((sx, sy), (ex, ey), boxes, direction == 'LR', lane)
-            pieces.append(f'<text class="feedback-label label" x="{fx}" y="{fy}" text-anchor="{"middle" if direction == "LR" else "start"}" font-weight="600">Loop back</text>')
-        if i in route_joins:
-            jx, jy = route_joins[i]
-            pieces.append(f'<circle class="route-join" cx="{jx}" cy="{jy}" r="3.5" fill="{color}"/>')
-        if i in exits:
-            if exit_first[target] == i:
-                bx, by = (ex-10, ey-8) if direction == 'LR' else (ex+8, ey-8)
-                pieces.append(f'<text class="return-target label" x="{bx}" y="{by}" text-anchor="{"end" if direction == "LR" else "start"}">Break</text>')
-        pieces.append('</g>')
+
+        edge_details.append((tooltip, removed_link))
+
+    geometry = []
     execution_nodes = {endpoint for source, _, target, _, execution in all_edges if execution for endpoint in (source, target)}
     for node in nodes:
-        x, y, w, h = boxes[node["id"]]
+        nid = node['id']
+        x, y, w = 0, 0, card_widths[nid]
+        pieces = []
         child = graph_context.get('children', {}).get(node['id'])
         # A folded display chain has no graph of its own. Only its individual
         # step links navigate; never promote one step's target to the whole card.
@@ -1093,10 +999,10 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
         if status == 'changed':
             review_html = ' data-review-details="' + escape(render_details(details['Before'], details['After'])) + '"'
         ids = [n['id'] for n in node.get('_foldedNodes', [node])]
-        anchor = f' id="node-{escape(node["id"])}"' if view == "simplified" and direction == "TB" else ""
-        pieces.append(f'<g class="graph-node" data-node-id="{escape(node["id"])}" data-node-ids="{escape(json.dumps(ids))}"{anchor} data-review-status="{status}"{review_html}{opacity}><title>{escape(json.dumps(details, ensure_ascii=False, indent=2))}</title><rect x="{x}" y="{y}" width="{w}" height="{h}" rx="12" fill="{color}" stroke="{stroke}" stroke-width="{3 if status or nested_changed else 1.5}"{dash}/>')
-        if destination:
-            pieces.append(f'<rect class="nested-graph-frame" x="{x+4}" y="{y+4}" width="{w-8}" height="{h-8}" rx="8" fill="none" stroke="{stroke}" stroke-width="1" pointer-events="none"{dash}/>')
+        attributes = (f'data-node-id="{escape(nid)}" data-node-ids="{escape(json.dumps(ids))}" '
+                      f'data-review-status="{status}"{review_html}{opacity}')
+        details_text = escape(json.dumps(details, ensure_ascii=False, indent=2))
+        border = f'stroke="{stroke}" stroke-width="{3 if status or nested_changed else 1.5}"{dash}'
         hidden_offset, section_offset = 0, 0
         visible_gaps = iter(compact_gaps[node['id']])
         for row, line in enumerate(lines_by_id[node["id"]]):
@@ -1151,21 +1057,18 @@ def render(document, selection=None, view="simplified", direction="TB", review=N
             tag = 'a' if len(callers) == 1 else 'g'
             action = f'href="{escape(callers[0]["href"])}"' if tag == 'a' else 'role="button" aria-haspopup="true" aria-expanded="false" aria-controls="caller-menu"'
             pieces.append(f'<{tag} class="open-caller-graph" {action} tabindex="0" aria-label="{label}" transform="translate({x+w-79},{y+5})"><title>{label}</title><rect width="22" height="22" rx="4" fill="#fff" stroke="#64748b"/><path transform="translate(22 0) scale(-1 1)" d="M12 4h6v14h-6 M3 11h11 M10 7l4 4-4 4" fill="none" stroke="#334155" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round"/></{tag}>')
-        pieces.append('</g>')
-    pieces.append('</svg>')
-    if direction in ('TB', 'LR'):
-        layout = {'direction': direction, 'minWidth': header_width, 'nodes': [dict(id=n['id'], rank=rank[n['id']], kind=n.get('kind'),
-                                x=boxes[n['id']][0], y=boxes[n['id']][1],
-                                w=boxes[n['id']][2], h=boxes[n['id']][3],
-                                inputClearance=entry_gaps.get(n['id'], 0),
-                                compactH=max(28 + 19 * len(compact_lines[n['id']])
-                                    + sum(compact_gaps[n['id']]), port_minimum[n['id']] if direction == 'LR' else 0)) for n in nodes],
-                  'edges': edges, 'breakEdges': exits}
-        if mixed and include_editor:
-            layout.update(editorNodes=sorted(automatic), nodeTotal=node_total, edgeTotal=edge_total)
-            pieces[0] = pieces[0].replace('<svg ', f'<svg data-editor-count="{len(automatic)}" ', 1)
-        pieces[0] = pieces[0].replace('<svg ', '<svg data-layout="' + escape(json.dumps(layout, separators=(',', ':'))) + '" ', 1)
-    return '\n'.join(pieces), title, len(nodes), len(edges)
+
+        template = (attributes, details_text, color, border, bool(destination), ''.join(pieces))
+        geometry.append(dict(id=nid, rank=rank[nid], w=w, h=card_heights[nid],
+                             card=cards.setdefault(template, len(cards)),
+                             compactH=28 + 19 * len(compact_lines[nid]) + sum(compact_gaps[nid])))
+    model = dict(grouped=group_chains, expressions=expressions, title=title,
+                 heading=heading, legend=legend, suffix=suffix, minWidth=header_width,
+                 nodes=geometry, edges=edges, edgeDetails=edge_details, breakEdges=exits,
+                 loopEdges=list(feedback_lanes(rank, edges, exits)), nodeTotal=node_total, edgeTotal=edge_total)
+    if mixed:
+        model['editorNodes'] = sorted(automatic)
+    return model
 
 
 def caller_navigation(callers):
@@ -1182,7 +1085,7 @@ def caller_navigation(callers):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
-    parser.add_argument("--output", type=Path, required=True, help="Output .svg; adjacent .html is also written")
+    parser.add_argument("--output", type=Path, required=True, help="Self-contained .html viewer")
     parser.add_argument("--graph", help="Stable GraphGuid or unambiguous graph name")
     parser.add_argument('--review', type=Path, help='Explicit added/changed/removed node ID lists')
     parser.add_argument('--before', type=Path, help='Original compact source for review Before details and removed nodes')
@@ -1200,12 +1103,10 @@ def main():
     expressions = expressions if args.expressions is None else args.expressions
     args.view = next(key for key, options in VIEW_OPTIONS.items() if options == (group, expressions))
     try:
-        if args.output.suffix.lower() != ".svg":
-            raise ValueError("--output must end in .svg")
-        html_path = args.output.with_suffix(".html")
-        full_path = args.output.with_name(args.output.stem + ".full.svg")
-        if any(p and p.resolve() in (args.output.resolve(), html_path.resolve(), full_path.resolve())
-               for p in (args.input, args.review, args.before)):
+        if args.output.suffix.lower() != ".html":
+            raise ValueError("--output must end in .html")
+        if any(p and p.resolve() == args.output.resolve()
+               for p in (args.input, args.review, args.before, args.asset_context, args.graph_context)):
             raise ValueError("Output must not overwrite the input.")
         document = json.loads(args.input.read_text(encoding="utf-8-sig"))
         asset_context = json.loads(args.asset_context.read_text(encoding='utf-8')) if args.asset_context else {}
@@ -1221,22 +1122,24 @@ def main():
             if any(review.values()):
                 has_review = True
                 document = reviewed
-        variants = {(view, direction): render(document, args.graph, view, direction, asset_context=asset_context, graph_context=graph_context, columns=args.columns, include_editor=True)
-                    for view in VIEW_MODES for direction in ("TB", "LR")}
-        svg, title, nodes, links = variants[args.view, args.direction]
-        sections = ''.join(f'<section id="{view}-{direction}"' +
-                           ('' if (view, direction) == (args.view, args.direction) else ' hidden') +
-                           '>' + result[0] + '</section>' for (view, direction), result in variants.items())
+        cards = {}
+        models = {view: graph_model(document, args.graph, view, cards, asset_context=asset_context,
+                                    graph_context=graph_context) for view in VIEW_MODES}
         # A whole new/deleted graph has one snapshot, not a comparison to toggle.
         has_review = has_review and graph_context.get('comparisonAvailable', args.before is not None)
         if has_review:
             final_context = copy.deepcopy(graph_context)
             for child in final_context.get('children', {}).values():
                 child.pop('changed', None)
-            sections += ''.join(f'<section id="final-{view}-{direction}" hidden>' +
-                render(final_document, args.graph, view, direction,
-                       asset_context=asset_context, graph_context=final_context, marker_namespace='final-', columns=args.columns, include_editor=True)[0] + '</section>'
-                for view in VIEW_MODES for direction in ('TB', 'LR'))
+            for view in VIEW_MODES:
+                models['final-' + view] = graph_model(final_document, args.graph, view, cards,
+                                                      asset_context=asset_context, graph_context=final_context)
+        initial = models[args.view]
+        title = initial['title']
+        # The HTML parser recognises closing script tags even inside JSON strings.
+        payload = json.dumps(dict(models=models, cards=list(cards)), ensure_ascii=False,
+                             separators=(',', ':')).replace('<', r'\u003c')
+        sections = '<noscript>Enable JavaScript to view this graph.</noscript><section></section><script type="application/json" id="graph-data">' + payload + '</script>'
         page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>''' + escape(title) + '''</title>
 <style>body{margin:0;background:#f8fafc;font:14px 'Segoe UI',sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}nav{padding:10px 18px;background:#fff;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,select{padding:6px 10px}main{overflow:auto;min-height:0;position:relative}svg{display:block}</style>
 <style>.graph-node{cursor:pointer}.graph-node:focus-visible{outline:none}.graph-node:focus-visible>rect{stroke:#1d4ed8;stroke-width:3}svg.has-selection .graph-node:not(.selected):not(.neighbor),svg.has-selection .graph-edge:not(.related):not(.inspected):not(:hover){opacity:.16}.graph-node.selected,.graph-node.neighbor{opacity:1}.graph-node.selected>rect{stroke:#1d4ed8;stroke-width:4}.graph-node.neighbor>rect{stroke-width:2.5}.graph-edge.related>.edge-line,.graph-edge.inspected>.edge-line{stroke-width:3.5}.graph-edge.inspected{opacity:1}.hint{color:#52657a;font-size:12px}.copy-node-id{cursor:copy}.node-info{cursor:pointer}.copy-node-id:hover>rect,.copy-node-id:focus>rect,.node-info:hover>rect,.node-info:focus>rect{fill:#dbeafe;stroke:#1d4ed8}.copy-node-id:focus,.node-info:focus{outline:none}#edge-tooltip{position:fixed;z-index:30;max-width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:10px 12px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.5 Consolas,monospace}#copy-status{font-size:12px;color:#17614b}#node-details{position:absolute;z-index:20;width:min(520px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 6px 28px #20334b44;user-select:text}#node-details[hidden]{display:none}.detail-toolbar{position:sticky;top:0;display:flex;gap:6px;background:#f1f5f9;padding:8px;border-bottom:1px solid #cbd5e1}#close-details{margin-left:auto}#detail-ids{padding:10px 12px 0;overflow-wrap:anywhere;font-weight:600}#detail-text{margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,monospace;cursor:text}</style>
@@ -1251,7 +1154,7 @@ def main():
 <style>svg.hide-unconnected [data-unconnected-output="true"]{display:none}svg.hide-unconnected [data-card-row]{transform:translateY(var(--compact-dy,0px))}</style>
 <span id="copy-status" role="status" aria-live="polite"></span></nav><main>''' + sections + '''
 <aside id="node-details" hidden aria-label="Node details"><div class="detail-toolbar"><select id="detail-version" aria-label="Details version" hidden><option>After</option><option>Before</option></select><button id="copy-detail-ids">Copy IDs</button><button id="copy-details">Copy contents</button><button id="close-details" aria-label="Close details">×</button></div><div id="detail-ids"></div><pre id="detail-text" tabindex="0"></pre></aside></main><div id="edge-tooltip" role="tooltip" hidden></div>
-<script>''' + (Path(__file__).with_name('graph_layout.js').read_text(encoding='utf-8')) + '\n' + (Path(__file__).with_name('graph_viewer.js').read_text(encoding='utf-8')) + '''
+<script>''' + '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8') for name in ('graph_layout.js', 'graph_markup.js', 'graph_viewer.js')) + '''
 ''' + f'groupChains.checked={str(group).lower()};showExpressions.checked={str(expressions).lower()};direction.value="{args.direction}";' + '''restoreViewerState();</script></html>'''
         page = page.replace('step="1" value="8"', f'step="1" value="{args.columns}"', 1)
         if has_review:
@@ -1259,16 +1162,9 @@ def main():
         page = page.replace('<aside id="node-details"', caller_navigation(graph_context.get('callers', [])) + '<aside id="node-details"', 1)
         page = page.replace('<nav>', '<style>.open-caller-graph{cursor:pointer}.open-caller-graph:focus{outline:none}.open-caller-graph:hover>rect,.open-caller-graph:focus-visible>rect{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2}#caller-menu{position:absolute;z-index:40;min-width:280px;width:max-content;max-width:min(650px,85vw);max-height:60vh;overflow:auto;padding:5px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33}#caller-menu[hidden]{display:none}#caller-menu ul{list-style:none;margin:0;padding:0}#caller-menu a{display:block;padding:8px;color:#175ba4;overflow-wrap:anywhere;text-decoration:none}#caller-menu a:hover,#caller-menu a:focus-visible{background:#dbeafe}#caller-menu small{display:block;color:#52657a}</style><nav>', 1)
         args.output.parent.mkdir(parents=True, exist_ok=True)
-        body = select_graph(document, args.graph)['body'] if 'graphs' in document else document
-        if 0 < len(editor_nodes(document, body)) < len(body['nodes']):
-            svg, title, nodes, links = render(document, args.graph, args.view, args.direction,
-                asset_context=asset_context, graph_context=graph_context, columns=args.columns)
-        args.output.write_text(svg, encoding="utf-8")
-        full_path.write_text(variants["full", args.direction][0], encoding="utf-8")
-        html_path.write_text(page, encoding="utf-8")
-        print(json.dumps({"svg": str(args.output.resolve()), "fullSvg": str(full_path.resolve()),
-                          "html": str(html_path.resolve()), "view": args.view, "direction": args.direction,
-                          "nodes": nodes, "links": links}))
+        args.output.write_text(page, encoding="utf-8")
+        print(json.dumps(dict(html=str(args.output.resolve()), view=args.view, direction=args.direction,
+                              nodes=len(initial['nodes']), links=len(initial['edges']))))
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as error:
         parser.exit(2, f"Cannot render graph: {error}\n")
 

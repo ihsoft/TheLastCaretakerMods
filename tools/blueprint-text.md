@@ -1042,11 +1042,11 @@ from editor placeholders and runtime-created widgets are not reconstructed.
 ### View one graph
 
 ```powershell
-python -B tools/BlueprintText/render_graph.py './tools/BlueprintText/Examples/division.json' --output './Tmp/BlueprintText/division.svg'
+python -B tools/BlueprintText/render_graph.py './tools/BlueprintText/Examples/division.json' --output './Tmp/BlueprintText/division.html'
 ```
 
 Requires Python 3.9+.
-Writes SVG, adjacent `.full.svg`, and a self-contained HTML viewer with zoom,
+Use an `.html` output path. The self-contained viewer provides zoom,
 independent **Group chains**, **Show expressions**, **Show unconnected** options
 and top-to-bottom/left-to-right directions. Defaults are grouping on, expressions
 and unconnected outputs off, direction TB. Use `--[no-]group-chains` and
@@ -1060,8 +1060,7 @@ in both directions. Changing it rearranges the current graph locally and fits
 its width; the value is retained across option changes. Connected fragments
 are laid out separately and packed into rows without splitting them. A fragment
 can exceed the target width. The lower-level `render_graph.py` and
-`render_preview_index.py` accept `--columns 8` to set the initial HTML and
-standalone SVG width; this changes presentation only.
+`render_preview_index.py` accept `--columns 8` to set the initial row width.
 
 Primary execution chains align their execution ports, including when card sizes
 or data ports differ. Secondary branches keep execution pin order. Linear pure
@@ -1101,8 +1100,7 @@ is not assigned exit semantics merely because a pin is named `Break`.
 Data links retain
 ordinary curves and do not participate in obstacle avoidance; they can cross
 cards. The browser recalculates routing after changing direction, row width or
-visible output rows; standalone SVGs use the
-same routing rules. Incoming and outgoing ports place
+visible output rows. Incoming and outgoing ports place
 data left of execution in vertical views (above execution in horizontal views),
 with stable pin order.
 Links from the same pin share one endpoint; distinct pins keep separate points,
@@ -1151,7 +1149,7 @@ In schema 2, **Show editor nodes** reveals isolated automatic Unreal events
 and their automatic parent calls in mixed graphs. The viewer checks Unreal's
 ghost state (`Disabled` with no user-set enabled state) and connectivity.
 It keeps nodes involved in edits or linked to authored work visible. Search
-links reveal hidden targets. The full SVG and exported source retain every node.
+links reveal hidden targets. The viewer data and exported source retain every node.
 The batch index groups unchanged starter-only or empty event graphs and
 standard construction scripts with no local work under **Editor scaffolding**.
 Opening a starter-only graph shows its nodes. A parent constructor call can
@@ -1284,9 +1282,11 @@ explicit graph links, not inferred timer callbacks or runtime behaviour.
 
 The viewer accepts both compact schemas, including the earlier standalone
 `nodes`/`links` shape; it does not render `.t3d`. There is no fixed node-count cap.
-Traversal is iterative and selection uses a cached connection index. Large graphs
-still require browser memory and rendering work; HTML contains all four
-view/direction variants.
+Traversal is iterative and selection uses a cached connection index. Python
+prepares the four grouping and expression combinations once per snapshot,
+sharing identical card templates. The browser lays out and routes only the
+selected view and renders one inline SVG. Enable JavaScript to view the graph
+offline. Generating and opening a preview requires no Node.js installation.
 
 ### Review mode
 
@@ -1304,7 +1304,7 @@ for the selected graph:
 ```
 
 ```powershell
-python -B tools/BlueprintText/render_graph.py ./Tmp/BlueprintText/review/after.json --before ./Tmp/BlueprintText/review/before.json --review ./Tmp/BlueprintText/review/review.json --graph EventGraph --output ./Tmp/BlueprintText/review/EventGraph.svg
+python -B tools/BlueprintText/render_graph.py ./Tmp/BlueprintText/review/after.json --before ./Tmp/BlueprintText/review/before.json --review ./Tmp/BlueprintText/review/review.json --graph EventGraph --output ./Tmp/BlueprintText/review/EventGraph.html
 ```
 
 For this single-graph interface, the author supplies the lists; it does not
@@ -1437,10 +1437,9 @@ five component/math calls through strict Apply and fresh-process inspection,
 explicit false overrides, pure pins, a connected const-reference input, rejected
 missing-reference/latent cases, asset preservation after rejection and no-op Apply.
 These are editor checks, not gameplay acceptance.
-Offline renderer checks: `python -B tools/BlueprintText/test_render_graph.py`.
-Fragment packing and execution alignment checks:
-`python -B tools/BlueprintText/test_fragment_layout.py`.
-Wire routing checks: `python -B tools/BlueprintText/test_graph_routing.py`.
+Offline renderer tests use Node.js on PATH to inspect the viewer's SVG.
+Run `python -B tools/BlueprintText/test_render_graph.py` for presentation and
+`python -B tools/BlueprintText/test_graph_routing.py` for execution order and loop classification.
 Expression presentation and operation-boundary checks:
 `python -B -m unittest discover -s tools/BlueprintText -p 'test*expression*.py'`.
 Batch index checks: `python -B tools/BlueprintText/test_preview_index.py`.
@@ -1458,12 +1457,12 @@ With Node.js available, run `node tools/BlueprintText/test_graph_interactions.js
 on HTML rendered from the division example to check selection, details, copying and viewer controls
 with a DOM stand-in (not a browser UI test).
 Run `node tools/BlueprintText/test_graph_layout.js <generated.html>`
-to check Python/browser geometry agreement, intact fragments, adjustable width,
-port ordering and reversible hide/show layout updates in both directions on any
+to check fragment packing, execution alignment, adjustable width,
+port ordering and compact cards in both directions on any
 generated preview.
 Run `node tools/BlueprintText/test_graph_routing.js <generated.html>` to check
 execution-wire/card clearance through independent path sampling, ordinary data
-curves, Python/browser route agreement, both directions, compact/expanded cards
+curves, hit paths, both directions, compact/expanded cards
 and adjustable width.
 The schema-1 engine acceptance runner is
 `python -B tools/BlueprintText/acceptance.py BlueprintText --output <new directory below Tmp/BlueprintText>`

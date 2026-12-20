@@ -36,6 +36,8 @@ task-specific conclusions, not a ranking or a closed list of possible solutions.
 | Alternative | Assessment scope | Current conclusion | Reason to revisit |
 | --- | --- | --- | --- |
 | Mermaid 12.4.1 (Dagre and ELK) | Blueprint graph layout and readability with matching cards and links, both directions, individual nodes and BPT-prepared grouping/formulas. VS Code integration, editing and change review are outside this assessment. | Keep BPT for the current review workflow: the comparison did not establish sufficient benefit to justify migration or a maintained export. | A concrete exchange consumer, a new review need, or relevant evidence of a readability or maintenance benefit. |
+| elkjs 0.12.2, Layered | Direct layout of BPT cards with fixed ports in both directions. | Keep the BPT layout. ELK reduced crossings on one branch-heavy graph but merged unrelated tracks and roughly doubled the area of a larger graph. | A configuration preserving separate choices and compact execution chains. |
+| libavoid-js 0.5.0 | Execution routing on BPT positions, including explicit output separation and loop checkpoints. | Keep the BPT router. The hybrid reduced some crossings but failed the track spacing and join checks in 32 of 192 review variants. | A router that enforces minimum separation outside the shared destination stem. |
 
 ## Choose validation by the change
 

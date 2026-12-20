@@ -9,7 +9,8 @@ import tempfile
 import unittest
 import xml.etree.ElementTree as ET
 
-from render_graph import render, node_lines, pin_type_label, fold_data_chains, fold_chains, unconnected_outputs, edge_output_type, edge_pin_details, layers
+from graph_test_support import render, rendered, position, page_views
+from render_graph import node_lines, pin_type_label, fold_data_chains, fold_chains, unconnected_outputs, edge_output_type, edge_pin_details, layers
 
 ROOT = Path(__file__).resolve().parent
 
@@ -23,34 +24,28 @@ def visible_text(element):
 
 class GraphRenderingTests(unittest.TestCase):
     def test_adjacent_branch_outputs_have_room_for_both_snapshots(self):
-        from graph_routing import TRACK_GAP
+        gap = 12
         document = {'schema': 2, 'pinTemplates': {'exec': {'PinType.PinCategory': '"exec"'}},
                     'nodes': [{'id': 'branch', 'kind': 'branch',
                                'pins': {f'out:{p}': {'type': 'exec'} for p in ('then', 'else')}}] +
                              [{'id': f'call{i}', 'kind': 'call', 'pins': {'in:exec': {'type': 'exec'}}} for i in range(4)],
                     'links': [{'from': f'branch.out:{p}', 'to': f'call{i}.in:exec'}
                               for i, p in enumerate(('then', 'then', 'else', 'else'))]}
-        svg = ET.fromstring(render(document, view='full', direction='LR')[0])
-        geometry = json.loads(svg.attrib['data-layout'])
+        geometry = rendered(document, view='full', direction='LR')[0]['data']
         branch = next(n for n in geometry['nodes'] if n['id'] == 'branch')
         for height in (branch['h'], branch['compactH']):
             # Pin centres at 1/3 and 2/3. Each pair spreads half a gap either way.
-            self.assertGreaterEqual(height / 3 - TRACK_GAP, TRACK_GAP)
+            self.assertGreaterEqual(height / 3 - gap, gap)
 
     def test_compact_sequence_keeps_separate_execution_port_corridors(self):
-        from graph_layout import port_fractions
-        from graph_routing import route_paths
         document = {'schema': 2, 'pinTemplates': {'exec': {'PinType.PinCategory': '"exec"'}},
                     'nodes': [{'id': 'sequence', 'kind': 'sequence',
                                'pins': {f'out:then{i}': {'type': 'exec'} for i in range(5)}}] +
                              [{'id': f'call{i}', 'kind': 'call', 'pins': {'in:exec': {'type': 'exec'}}} for i in range(4)],
                     'links': [{'from': f'sequence.out:then{i}', 'to': f'call{i}.in:exec'} for i in range(4)]}
-        svg = ET.fromstring(render(document, view='full', direction='LR')[0])
-        geometry = json.loads(svg.attrib['data-layout'])
-        boxes = {n['id']: (n['x'], n['y'], n['w'], n['compactH']) for n in geometry['nodes']}
-        outputs, inputs = port_fractions(geometry['nodes'], geometry['edges'])
-        paths, _ = route_paths(boxes, geometry['edges'], outputs, inputs, True, {}, [])
-        self.assertEqual(len(paths), 4, 'Hiding unused outputs must not crowd connected execution ports')
+        geometry = rendered(document, view='full', direction='LR')[0]['data']
+        sequence = next(n for n in geometry['nodes'] if n['id'] == 'sequence')
+        self.assertGreaterEqual(sequence['compactH'], 5 * 12)
 
     def test_event_titles_identify_custom_callbacks_and_input_actions(self):
         cases = [
@@ -186,8 +181,9 @@ class GraphRenderingTests(unittest.TestCase):
                     node['defaults']['in:'+node['variable']] = 'true'
             source = copy.deepcopy(doc)
             for direction in ('TB','LR'):
-                svg = ET.fromstring(render(doc, direction=direction,
-                    review={status:['0','1','2']} if status else None, before=before)[0])
+                result, _ = rendered(doc, direction=direction,
+                    review={status:['0','1','2']} if status else None, before=before)
+                svg = ET.fromstring(result['svg'])
                 card = svg.find('.//{*}g[@data-node-id="2"]')
                 rows = card.findall('{*}text')
                 self.assertIn('Action chain', visible_text(rows[0]))
@@ -202,7 +198,7 @@ class GraphRenderingTests(unittest.TestCase):
                     for previous, current in zip(shown, shown[1:]):
                         gap = 8 if visible_text(current).startswith(('2. ', '3. ')) else 0
                         self.assertEqual(position(current)-position(previous), 19+gap)
-                    box = next(n for n in json.loads(svg.get('data-layout'))['nodes'] if n['id']=='2')
+                    box = next(n for n in result['data']['nodes'] if n['id']=='2')
                     self.assertEqual(box['compactH' if compact else 'h'], 28+19*len(shown)+16)
                 self.assertEqual(doc, source)
 
@@ -223,7 +219,7 @@ class GraphRenderingTests(unittest.TestCase):
         output_row = next(r for r in visible if visible_text(r).startswith('Output:'))
         self.assertEqual(compact_y(output_row) - compact_y(input_row), 27)
         self.assertEqual(compact_y(visible[-1]) - compact_y(output_row), 19)
-        layout = json.loads(svg.get('data-layout'))
+        layout = rendered(doc, view='full')[0]['data']
         box = next(n for n in layout['nodes'] if n['id'] == 'call')
         self.assertEqual(box['compactH'], 28 + 19 * len(visible) + 8)
 
@@ -655,7 +651,7 @@ class GraphRenderingTests(unittest.TestCase):
                     'links': [{'from': a, 'to': b} for a, b in pairs]}
         for direction, axis in [('TB', 'x'), ('LR', 'y')]:
             svg = ET.fromstring(render(document, view='full', direction=direction)[0])
-            positions = {n.attrib['data-node-id']: float(n.find('{*}rect').attrib[axis])
+            positions = {n.attrib['data-node-id']: position(n)['xy'.index(axis)]
                          for n in svg.findall('.//{*}g[@class="graph-node"]')}
             self.assertLess(positions['zLeft'], positions['aRight'])
             self.assertLess(positions['aChild'], positions['zChild'])
@@ -908,7 +904,8 @@ class GraphRenderingTests(unittest.TestCase):
         for direction in ('TB', 'LR'):
             svg = ET.fromstring(render(document, direction=direction)[0])
             rect = svg.find('.//{*}g[@data-node-id="branch"]/{*}rect')
-            x, y, w, h = (float(rect.attrib[k]) for k in ('x', 'y', 'width', 'height'))
+            x, y = position(svg.find('.//{*}g[@data-node-id="branch"]'))
+            w, h = (float(rect.attrib[k]) for k in ('width', 'height'))
             labels = svg.findall('.//{*}g[@data-source="branch"]/{*}text')
             self.assertEqual({visible_text(n) for n in labels}, {'then', 'else'})
             for label in labels:
@@ -1075,7 +1072,8 @@ class GraphRenderingTests(unittest.TestCase):
         owner.mkdir(parents=True, exist_ok=True)
         with tempfile.TemporaryDirectory(prefix='case-', dir=owner) as directory:
             self.assertEqual(Path(directory).resolve().parent, owner.resolve())
-            source, output = Path(directory) / 'input.json', Path(directory) / 'graph.svg'
+            source, output = Path(directory) / 'input.json', Path(directory) / 'graph.html'
+            self.example['graphs'][0]['body']['nodes'][0]['comment'] = '</script><script>alert(1)</script>'
             source.write_text(json.dumps(self.example))
             before = source.read_bytes()
             result = subprocess.run([sys.executable, '-B', str(ROOT / 'render_graph.py'),
@@ -1086,17 +1084,17 @@ class GraphRenderingTests(unittest.TestCase):
             page = output.with_suffix('.html').read_text(encoding='utf-8')
             self.assertIn('<html lang="en">', page)
             self.assertNotRegex(page, r'[\u0400-\u04ff]')
-            for view in ('simplified', 'full', 'expressions', 'combined'):
-                for direction in ('TB', 'LR'):
-                    self.assertIn(f'id="{view}-{direction}"', page)
+            self.assertEqual(len(page_views(page)), 8)
             self.assertNotIn('<script src=', page)
-            ET.parse(output)
-            ET.parse(output.with_name('graph.full.svg'))
+            self.assertNotIn('</script><script>alert(1)', page)
+            self.assertIn('&lt;/script&gt;', page_views(page)['full-TB'])
+            self.assertFalse(list(output.parent.glob('*.svg')))
+            self.assertEqual(Path(report['html']), output.resolve())
             self.assertEqual(source.read_bytes(), before)
             collision_source = Path(directory) / 'collision.html'
             collision_source.write_bytes(before)
             rejected = subprocess.run([sys.executable, '-B', str(ROOT / 'render_graph.py'),
-                                       str(collision_source), '--output', str(collision_source.with_suffix('.svg'))],
+                                       str(collision_source), '--output', str(collision_source)],
                                       capture_output=True, text=True)
             self.assertEqual(rejected.returncode, 2)
             self.assertIn('must not overwrite', rejected.stderr)

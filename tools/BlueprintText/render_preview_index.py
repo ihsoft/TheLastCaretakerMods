@@ -139,7 +139,7 @@ def graph_preview(document, name, directory, stem, marks=None, before=None, asse
     source = directory / f'{stem}.json'
     write(source, document)
     command = [sys.executable, '-B', str(Path(__file__).with_name('render_graph.py')),
-               str(source), '--graph', name, '--output', str(directory / f'{stem}.svg'), '--columns', str(columns)]
+               str(source), '--graph', name, '--output', str(directory / f'{stem}.html'), '--columns', str(columns)]
     if asset_context:
         command += ['--asset-context', str(asset_context)]
     if navigation:

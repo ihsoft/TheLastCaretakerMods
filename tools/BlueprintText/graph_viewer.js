@@ -1,4 +1,7 @@
 // Embedded in generated HTML; no external scripts or network dependencies.
+const {models, cards} = JSON.parse(document.getElementById('graph-data').textContent);
+const stage = document.querySelector('section');
+function snapshotPrefix(){return showChanges && !showChanges.checked ? 'final-' : ''}
 const box=document.querySelector('main'),direction=document.getElementById('direction');
 const groupChains=document.getElementById('group-chains'),showExpressions=document.getElementById('expressions');
 function presentationKey(){return showExpressions.checked?(groupChains.checked?'combined':'expressions'):(groupChains.checked?'simplified':'full')}
@@ -62,22 +65,30 @@ function restoreViewerState(){
     restoringState=false;
 }
 function focusLinkedNode(){
+    if(!svg)return;
     const fragment=new URL(location.href).hash;
     if(!fragment.startsWith('#node-'))return;
     let id;
     try{id=decodeURIComponent(fragment.slice(6))}catch(error){return}
     // A call may be a member of a folded action chain in the selected view.
     const find=target=>[...graphIndex(target).nodes.values()].find(e=>JSON.parse(e.node.dataset.nodeIds).includes(id));
-    let entry=find(svg);
-    if(!entry&&presentationKey()!=='full'){
-        const full=document.getElementById((showChanges&&!showChanges.checked?'final-':'')+'full-'+direction.value).querySelector('svg');
-        if(find(full)){groupChains.checked=false;showExpressions.checked=false;choose();entry=find(svg)}
-    }
-    if(!entry)return;
-    if(showEditor&&entry.node.style.display==='none'){
-        showEditor.checked=true;
+    const prefix = snapshotPrefix();
+    const current = models[prefix + presentationKey()];
+    if (current.editorNodes?.includes(id) && !showEditor.checked) {
+        showEditor.checked = true;
         choose();
     }
+    let entry = find(svg);
+    if (!entry && presentationKey() !== 'full') {
+        const full = models[prefix + 'full'];
+        if (full.nodes.some(n => n.id === id)) {
+            groupChains.checked = showExpressions.checked = false;
+            if (full.editorNodes?.includes(id)) showEditor.checked = true;
+            choose();
+            entry = find(svg);
+        }
+    }
+    if (!entry) return;
     highlight(entry.node.dataset.nodeId);
     const node=entry.node.getBoundingClientRect(),viewport=box.getBoundingClientRect();
     box.scrollLeft=Math.max(0,box.scrollLeft+(node.left+node.right)/2-viewport.left-box.clientWidth/2);
@@ -87,7 +98,8 @@ window.addEventListener('hashchange',()=>{
     if(!history.state?.bptGraph){focusLinkedNode();saveViewerState()}
 });
 window.addEventListener('pagehide',saveViewerState);
-window.addEventListener('pageshow',restoreViewerState);
+// Initial load already restores the selected view at the end of the page.
+window.addEventListener('pageshow',event=>{if(event.persisted)restoreViewerState()});
 window.addEventListener('popstate',restoreViewerState);
 document.addEventListener('click',event=>{
     if(callersMenu&&!event.target.closest('.open-caller-graph')&&(!callersMenu.contains(event.target)||event.target.closest('a')))closeCallers();
@@ -107,9 +119,8 @@ function changeReview(){
     box.scrollLeft=x;box.scrollTop=y;saveViewerState();
 }
 function changeUnconnected(){
-    const selected=graphIndex(svg).selected;
-    closeDetails();svg.classList.toggle('hide-unconnected',!showUnconnected.checked);
-    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked,showEditor?.checked);
+    redraw(selectedId);
+    const selected = graphIndex(svg).selected;
     if(selected){
         show(); // Keep the user's zoom while centering the node in the new layout.
         const node=selected.getBoundingClientRect(),viewport=box.getBoundingClientRect();
@@ -180,9 +191,9 @@ async function copyNodeIds(node){
     const ids=JSON.parse(node.dataset.nodeIds);
     await copyText(ids.join('\n'),ids.length===1?'Node ID copied':ids.length+' node IDs copied');
 }
-function show(){const v=svg.viewBox.baseVal;svg.style.width=v.width*scale+'px';svg.style.height=v.height*scale+'px'}
+function show(){if(!svg)return;const v=svg.viewBox.baseVal;svg.style.width=v.width*scale+'px';svg.style.height=v.height*scale+'px'}
 function zoom(f){closeDetails();scale=Math.max(.05,Math.min(4,scale*f));show();saveViewerState()}
-function fit(all=false){closeDetails();const v=svg.viewBox.baseVal;scale=Math.min(1,Math.max(1,box.clientWidth-20)/v.width,all?box.clientHeight/v.height:1);show();saveViewerState()}
+function fit(all=false){if(!svg)return;closeDetails();const v=svg.viewBox.baseVal;scale=Math.min(1,Math.max(1,box.clientWidth-20)/v.width,all?box.clientHeight/v.height:1);show();saveViewerState()}
 const graphIndexes=new WeakMap();
 function graphIndex(graph){
     if(graphIndexes.has(graph))return graphIndexes.get(graph);
@@ -197,6 +208,7 @@ function graphIndex(graph){
     graphIndexes.set(graph,index);return index;
 }
 function highlight(id){
+    if(!svg)return;
     const state=graphIndex(svg);
     if(state.selected){state.selected.classList.toggle('selected',false);state.selected.setAttribute('aria-pressed','false')}
     for(const edge of state.edges)edge.classList.toggle('related',false);
@@ -247,24 +259,44 @@ document.addEventListener('keydown',event=>{
         else toggleNode(node);
     }
 });
-document.querySelectorAll('.graph-node').forEach(node=>{
+function initNode(node){
     const title=node.querySelector('title');details.set(node,title.textContent);title.remove();
     node.setAttribute('tabindex','0');node.setAttribute('role','button');
     node.setAttribute('aria-pressed','false');
     node.setAttribute('aria-label','Highlight connections for '+JSON.parse(node.dataset.nodeIds).join(', '));
-});
+}
+
+function redraw(selection) {
+    const key = snapshotPrefix() + presentationKey();
+    const model = models[key];
+    const expanded = showUnconnected.checked;
+    const data = graphInput(model, direction.value, expanded, showEditor.checked);
+    closeDetails();
+    let markup;
+    try {
+        markup = graphMarkup(model, cards, data, rowCapacity.value, expanded);
+    } catch (error) {
+        stage.textContent = `Cannot draw ${model.title} (${key}, ${data.direction}): ${error.message}`;
+        svg = null;
+        restoringState = false;
+        throw error;
+    }
+    if (svg) highlight(null);
+    stage.id = key + '-' + direction.value;
+    stage.innerHTML = markup;
+    svg = stage.querySelector('svg');
+    svg.querySelectorAll('.graph-node').forEach(initNode);
+    showEditor.parentElement.hidden = !model.editorNodes;
+    highlight(selection);
+}
 function choose(){
-    if(svg)highlight(null);
-    closeDetails();const id=(showChanges&&!showChanges.checked?'final-':'')+presentationKey()+'-'+direction.value;
-    document.querySelectorAll('section').forEach(s=>s.hidden=s.id!==id);
-    svg=document.getElementById(id).querySelector('svg');
-    if(showEditor)showEditor.parentElement.hidden=!svg.dataset.editorCount;
-    changeUnconnected();
-    highlight(null);box.scrollTop=0;box.scrollLeft=0;fit();
+    redraw(null);
+    box.scrollTop = box.scrollLeft = 0;
+    fit();
 }
 function changeColumns(){
-    rowCapacity.value=String(normalizeColumns(rowCapacity.value));
-    closeDetails();
-    applyRowLayout(svg,rowCapacity.value,showUnconnected.checked,showEditor?.checked);
-    box.scrollTop=0;box.scrollLeft=0;fit();
+    rowCapacity.value = String(normalizeColumns(rowCapacity.value));
+    redraw(selectedId);
+    box.scrollTop = box.scrollLeft = 0;
+    fit();
 }

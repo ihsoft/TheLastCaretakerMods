@@ -7,7 +7,7 @@ import unittest
 from unittest.mock import patch
 
 from asset_text_codec import add_call, batch_sources, compact, compare, native, parse_nodes, register_widget, split_fields
-from render_graph import render
+from graph_test_support import render
 
 
 def pin(guid, name, output=False, target=None):

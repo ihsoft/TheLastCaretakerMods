@@ -18,7 +18,9 @@ function element(dataset = {}) {
         setAttribute(name, value) {mutations++;attributes[name] = value}};
 }
 function decode(text){return text.replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&')}
-const allSections = [...page.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)].map(([, id, html]) => {
+const {payload,variants}=require('./test_graph_model.js');
+const source=payload(page);
+const allSections = Object.entries(variants(source,8)).map(([id,{svg:html}]) => {
     const nodes = [...html.matchAll(/class="graph-node" data-node-id="([^"]+)" data-node-ids="([^"]+)"[^>]*><title>([\s\S]*?)<\/title>/g)].map(([, nodeId,nodeIds,text]) => {
         const node=element({nodeId:decode(nodeId),nodeIds:decode(nodeIds)});
         const title={textContent:decode(text),remove(){this.removed=true}};
@@ -68,14 +70,21 @@ const box = {clientWidth: 900, clientHeight: 700,
              getBoundingClientRect(){return {left:10,top:60}},
              addEventListener: (event, fn) => {handlers[event] = fn}};
 let clipboard='',clipboardFails=false,fallbackFails=false,textarea;
+const stageElement={
+    set innerHTML(markup){
+        for(const item of allSections)item.hidden=item.id!==this.id;
+        this.querySelector('svg').classList.toggle('hide-unconnected',markup.includes('class="hide-unconnected"'));
+    },
+    querySelector(){return allSections.find(s=>s.id===this.id).svg}
+};
 const document = {
     activeElement:null,
     body:{appendChild(area){textarea=area}},
     createElement(){return Object.assign(element(),{select(){},remove(){}})},
     execCommand(){if(fallbackFails)return false;clipboard=textarea.value;return true},
-    querySelector: () => box,
+    querySelector: name => name==='section'?stageElement:box,
     querySelectorAll: selector => selector === 'section' ? allSections : allSections.flatMap(s => s.nodes),
-    getElementById: id => id === 'direction' ? direction : ui[id] || allSections.find(s => s.id === id),
+    getElementById: id => id==='graph-data'?{textContent:JSON.stringify(source)}:id === 'direction' ? direction : ui[id] || allSections.find(s => s.id === id),
     addEventListener: (event, fn, capture) => {handlers[(capture?'capture-':'')+event] = fn},
 };
 const windowHandlers={},history={state:{unrelated:'keep'},replaceState(state){this.state=structuredClone(state)}};
@@ -125,14 +134,17 @@ if(ui['caller-menu']){
     // Simulate an ID only available in the fully expanded source topology.
     target.dataset.nodeIds=JSON.stringify([...JSON.parse(originalIds),'hidden search target']);
     target.style.display='none';
-    full.svg.dataset.editorCount='1';
+    const fullModel=vm.runInContext('models.full',context);
+    fullModel.nodes.push({...fullModel.nodes.at(-1),id:'hidden search target'});
+    fullModel.editorNodes=['hidden search target'];
     view.value='simplified';direction.value='TB';context.choose();history.state=null;
     location.href='file:///preview/graph.html#node-hidden%20search%20target';context.focusLinkedNode();
     assert.equal(view.value,'full');assert.equal(target.classList.contains('selected'),true);
     assert.equal(ui['editor-nodes'].checked,true,'A search link reveals an automatic event');
     assert.equal(ui['editor-nodes'].parentElement.hidden,false);
     ui['editor-nodes'].checked=false;
-    delete full.svg.dataset.editorCount;
+    fullModel.nodes.pop();
+    delete fullModel.editorNodes;
     target.style.display='';
     target.dataset.nodeIds=originalIds;
     view.value='simplified';context.choose();
@@ -161,7 +173,6 @@ for (const section of sections) {
     handlers.click({target:navigationLink});
     handlers.keydown({target:navigationLink,key:'Enter',preventDefault(){assert.fail('Graph navigation must retain native keyboard activation')}});
     cleared(section);
-    forbidGraphScan=true;
     ui['unconnected'].checked=false;context.changeUnconnected();
     assert.equal(section.svg.classList.contains('hide-unconnected'),true);
     context.choose();assert.equal(section.svg.classList.contains('hide-unconnected'),true);
@@ -315,7 +326,7 @@ for(const [value,expected] of [['6','6'],['0','1'],['30','12'],['','8']]){
     const saved=structuredClone(history.state),savedWidth=sections.find(s=>s.id===mode+'-LR').svg.style.width;
     assert.equal(saved.unrelated,'keep');
     history.state=null;view.value='simplified';direction.value='TB';ui.unconnected.checked=true;context.choose();
-    history.state=saved;windowHandlers.pageshow();
+    history.state=saved;windowHandlers.pageshow({persisted:true});
     assert.equal(view.value,mode);assert.equal(direction.value,'LR');assert.equal(ui.unconnected.checked,false);
     assert.equal(ui['nodes-per-row'].value,'5');assert.equal(box.scrollLeft,123);assert.equal(box.scrollTop,456);
     assert.equal(sections.find(s=>s.id===mode+'-LR').svg.style.width,savedWidth);
@@ -326,7 +337,7 @@ for(const [value,expected] of [['6','6'],['0','1'],['30','12'],['','8']]){
         assert.equal(allSections.find(s=>s.id==='final-'+mode+'-LR').hidden,false);
         assert.equal(allSections.find(s=>s.id===mode+'-LR').hidden,true);
         windowHandlers.pagehide();const cleanState=structuredClone(history.state);
-        ui['show-changes'].checked=true;context.changeReview();history.state=cleanState;windowHandlers.pageshow();
+        ui['show-changes'].checked=true;context.changeReview();history.state=cleanState;windowHandlers.pageshow({persisted:true});
         assert.equal(ui['show-changes'].checked,false);assert.equal(box.scrollTop,456);
         const link={href:{baseVal:'file:///preview/child.html'},closest(){return this},
             getAttribute(){return this.href.baseVal},setAttribute(k,v){this.href.baseVal=v}};

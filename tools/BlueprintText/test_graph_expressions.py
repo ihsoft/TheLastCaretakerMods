@@ -9,7 +9,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from graph_expressions import fold_expressions, format_expression, flat_expression
-from render_graph import load_graph, render, edge_pin_details
+from graph_test_support import render, page_views
+from render_graph import load_graph, edge_pin_details
 
 
 TYPES = {'double': {'PinType.PinCategory': '"real"', 'PinType.PinSubCategory': '"double"'},
@@ -421,15 +422,16 @@ class ExpressionTests(unittest.TestCase):
             doc['nodes'][2]['defaults']['in:B']='0.75';source.write_text(json.dumps(doc),encoding='utf-8')
             review.write_text(json.dumps({'changed':['sub']}),encoding='utf-8')
             subprocess.run([sys.executable,'-B',str(Path(__file__).with_name('render_graph.py')),str(source),
-                            '--output',str(root/'graph.svg'),'--before',str(old),'--review',str(review)],check=True,capture_output=True)
+                            '--output',str(root/'graph.html'),'--before',str(old),'--review',str(review)],check=True,capture_output=True)
             page=(root/'graph.html').read_text(encoding='utf-8')
             self.assertTrue('id="expressions" type="checkbox"' in page)
             self.assertTrue('id="group-chains" type="checkbox"' in page)
             self.assertFalse('id="view"' in page)
+            views = page_views(page)
             for prefix in ('','final-'):
                 for direction in ('TB','LR'):
                     for key in ('full','simplified','expressions','combined'):
-                        self.assertTrue('id="'+prefix+key+'-'+direction+'"' in page)
+                        self.assertIn(prefix+key+'-'+direction, views)
 
 
 if __name__ == '__main__':

@@ -1,11 +1,6 @@
-// Independent path sampling and Python/browser routing parity on generated HTML.
-const fs=require('node:fs'),vm=require('node:vm'),assert=require('node:assert/strict');
-const context=vm.createContext({});vm.runInContext(fs.readFileSync(__dirname+'/graph_layout.js','utf8'),context);
-const decode=s=>s.replace(/&quot;/g,'"').replace(/&#x27;/g,"'").replace(/&lt;/g,'<').replace(/&gt;/g,'>').replace(/&amp;/g,'&');
-const cycleEdges=[['CanContinue','then','WhileItemsRemain','exec',true],['Entry','then','WhileItemsRemain','exec',true],
-    ['WhileItemsRemain','then','MoveStack','exec',true],['MoveStack','then','CanContinue','exec',true],['MoveStack','value','Entry','input',false]];
-assert.equal(JSON.stringify([...context.feedbackLanes(['CanContinue','Entry','MoveStack','WhileItemsRemain'],cycleEdges)]),'[[0,0]]');
-assert.equal(context.feedbackLanes(['CanContinue','Entry','MoveStack','WhileItemsRemain'],cycleEdges.slice(1)).size,0);
+// Sample real viewer paths independently of the layout algorithm.
+const fs=require('node:fs'),assert=require('node:assert/strict');
+const {context,variants,payload}=require('./test_graph_model.js');
 const pockets=[[-20,-20,-10,20],[-10,-20,40,-10],[-10,10,40,20],
     [110,-20,120,20],[60,-20,110,-10],[60,10,110,20],[45,-30,55,30]];
 const pocketRoute=context.orthogonalRoute([0,0],[100,0],pockets);
@@ -67,12 +62,46 @@ for(const horizontal of [true,false]){
     assert.deepEqual(sharedRuns(paths.get(0),paths.get(1)),[]);
     for(const path of paths.values())assert.deepEqual(hits(path,boxes),[]);
 }
+// The same detour may join only when both paths enter one actual pin.
+for(const horizontal of [true,false])for(const merge of [false,true]){
+    const boxes=new Map([['a',0,0,100,60],['b',0,100,100,60],['barrier',220,-100,100,500],
+        ['c',440,0,100,60],['d',440,100,100,60]].map(([id,x,y,w,h])=>
+        [id,horizontal?{x,y,w,h}:{x:y,y:x,w:h,h:w}]));
+    const edges=[['a','then','c','exec',true],['b','then',merge?'c':'d','exec',true]];
+    const [outputs,inputs]=context.portFractions([...boxes.keys()].map(id=>({id})),edges);
+    const {paths,joins}=context.routePaths(boxes,edges,outputs,inputs,horizontal,new Map(),[]);
+    assert.equal(joins.size,Number(merge));
+    assert.equal(sharedRuns(paths.get(0),paths.get(1)).length>0,merge);
+    for(const path of paths.values()){
+        assert.deepEqual(hits(path,boxes),[]);
+        for(const p of joins.values())assert.ok(samples(path).some(q=>Math.hypot(q[0]-p.x,q[1]-p.y)<4));
+    }
+}
+// Filtering a disconnected editor island changes every subsequent edge index.
+{
+    const model={nodes:['editor','a','b'].map(id=>({id,w:330,h:100,compactH:60})),
+        edges:[['editor','then','editor','exec',true],['a','then','a','exec',true],['b','else','a','Break',true]],
+        loopEdges:[0,1],breakEdges:[2],edgeDetails:['hidden','return','exit'],editorNodes:['editor']};
+    const visible=context.graphInput(model,'TB',false,false);
+    assert.deepEqual([...visible.loopEdges],[0]);
+    assert.deepEqual([...visible.breakEdges],[1]);
+    assert.deepEqual([...visible.edgeDetails],['return','exit']);
+}
+for(const direction of ['TB','LR']){
+    const node={id:'loop',rank:0,w:330,h:100};
+    const layout=context.layoutRows({direction,nodes:[node],edges:[['loop','then','loop','exec',true]],loopEdges:[0]},8);
+    const edge=layout.edges[0];
+    assert.ok(edge.feedback);
+    assert.deepEqual(hits(edge.path,layout.boxes),[]);
+    const axis=direction==='TB'?0:1,box=layout.boxes.get('loop');
+    const limit=axis?box.y+box.h:box.x+box.w;
+    assert.ok(samples(edge.path).some(p=>p[axis]>limit+30),'Self-loop uses an exterior lane');
+}
 function auditPage(file,widths=[1,8,12]){
     const page=fs.readFileSync(file,'utf8'),initial=Number(page.match(/id="nodes-per-row"[^>]*value="(\d+)"/)[1]);
-    const sections=[...page.matchAll(/<section id="([^"]+)"[^>]*>([\s\S]*?)<\/section>/g)],results=[];
-    for(const [,id,section] of sections){
-        const data=JSON.parse(decode(section.match(/data-layout="([^"]+)"/)[1]));
-        const original=JSON.stringify(data),staticPaths=[...section.matchAll(/class="edge-line" d="([^"]+)"/g)].map(m=>m[1]);
+    const results=[];
+    for(const [id,{data,svg:section}] of Object.entries(variants(payload(page),initial))){
+        const original=JSON.stringify(data);
         const normal=context.layoutRows(data,initial);
         const exits=data.breakEdges||[];
         assert.equal((section.match(/class="route-join"/g)||[]).length,normal.edges.filter(e=>e.join).length);
@@ -83,11 +112,8 @@ function auditPage(file,widths=[1,8,12]){
         }
         assert.equal((section.match(/class="feedback-label label"/g)||[]).length,
             normal.edges.filter(e=>e.feedback).length,'Only cycle returns have visible labels');
-        normal.edges.forEach((edge,i)=>{
-            assert.equal(edge.path.replace(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,'#'),staticPaths[i].replace(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi,'#'),id+' routing commands');
-            const numbers=p=>p.match(/-?\d+(?:\.\d+)?(?:e[+-]?\d+)?/gi).map(Number),a=numbers(edge.path),b=numbers(staticPaths[i]);
-            a.forEach((v,j)=>assert.ok(Math.abs(v-b[j])<1e-6,`${file} ${id} edge ${i} Python/JS route parity: ${edge.path} != ${staticPaths[i]}`));
-        });
+        assert.deepEqual([...section.matchAll(/class="edge-hit" d="([^"]+)"/g)].map(m=>m[1]),
+                         [...section.matchAll(/class="edge-line" d="([^"]+)"/g)].map(m=>m[1]));
         for(const compact of [false,true])for(const width of widths){
             const input=structuredClone(data);if(compact)input.nodes.forEach(n=>n.h=n.compactH??n.h);
             const layout=context.layoutRows(input,width);let routed=0;
@@ -149,5 +175,5 @@ function auditPage(file,widths=[1,8,12]){
     }
     return results;
 }
-if(require.main===module){console.log(JSON.stringify(auditPage(process.argv[2])));console.log('Passed: execution/card clearance, unchanged data curves, both directions, compact/expanded cards, adjustable width and Python/browser routing parity.');}
+if(require.main===module){console.log(JSON.stringify(auditPage(process.argv[2])));console.log('Passed: execution/card clearance, unchanged data curves, both directions, compact/expanded cards, adjustable width and hit paths.');}
 module.exports={auditPage,hits,samples,sharedRuns,context};

@@ -7,7 +7,8 @@ import unittest
 import xml.etree.ElementTree as ET
 
 from preview_graph_links import build_catalog, build_callers, resolve_calls
-from render_graph import render, caller_navigation
+from graph_test_support import render, page_views
+from render_graph import caller_navigation
 from render_preview_index import generate
 
 
@@ -116,8 +117,8 @@ class GraphLinkTests(unittest.TestCase):
             generate(root/'manifest.json', root/'out')
             before = (root/'out/blueprint-001/graph-001-before.html').read_text(encoding='utf-8')
             current = (root/'out/blueprint-001/graph-001.html').read_text(encoding='utf-8')
-            self.assertIn('class="open-caller-graph" href="../blueprint-000/graph-000-before.html#node-oldCall"', before)
-            self.assertNotIn('class="open-caller-graph"', current)
+            self.assertIn('class="open-caller-graph" href="../blueprint-000/graph-000-before.html#node-oldCall"', page_views(before)['full-TB'])
+            self.assertNotIn('class="open-caller-graph"', page_views(current)['full-TB'])
             self.assertNotIn('open-caller-graph', before.split('<nav>', 1)[1].split('</nav>', 1)[0])
 
     def test_resolve_owner_and_guid_without_cross_asset_name_guesses(self):
@@ -244,15 +245,17 @@ class GraphLinkTests(unittest.TestCase):
             base = root/'out/blueprint-000'
             current = (base/'graph-000.html').read_text(encoding='utf-8')
             before = (base/'graph-000-before.html').read_text(encoding='utf-8')
+            final = page_views(current)['final-simplified-TB']
+            current = page_views(current)['simplified-TB']
+            before = page_views(before)['simplified-TB']
             self.assertIn('href="../blueprint-001/graph-001.html"', current)
             self.assertIn('href="../blueprint-000/graph-001-before.html"', current)
             self.assertIn('href="../blueprint-000/graph-001-before.html"', before)
             self.assertNotIn('href="../blueprint-001/graph-001.html"', before)
-            final = current.split('<section id="final-simplified-TB"', 1)[1].split('</section>', 1)[0]
             self.assertIn('href="../blueprint-001/graph-001.html"', final)
             self.assertNotIn('graph-001-before.html', final)
-            for page in (base/'graph-000.svg', base/'graph-000-before.svg'):
-                tree = ET.fromstring(page.read_text(encoding='utf-8'))
+            for page in (current, before):
+                tree = ET.fromstring(page)
                 for link in tree.findall('.//{*}a[@class="open-child-graph"]'):
                     self.assertTrue((base/link.get('href')).is_file())
 

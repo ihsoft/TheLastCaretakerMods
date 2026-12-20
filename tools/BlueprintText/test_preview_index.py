@@ -5,6 +5,7 @@ from pathlib import Path
 import re
 import tempfile
 import unittest
+from graph_test_support import page_views
 
 from render_preview_index import generate, plan
 from test_render_widget import fixture as widget_fixture
@@ -30,7 +31,7 @@ class PreviewIndexTests(unittest.TestCase):
         graph = self.root / 'pins/blueprint-000/graph-000.html'
         page = graph.read_text(encoding='utf-8')
         self.assertIn('id="show-changes"', page)
-        self.assertIn('data-review-status="changed"', page)
+        self.assertIn('data-review-status="changed"', page_views(page)['full-TB'])
         self.assertTrue(graph.with_name('graph-000-before.html').is_file())
         marks = json.loads(graph.with_suffix('.review.json').read_text())
         self.assertEqual(marks, dict(added=[], changed=['Sequence'], removed=[]))
@@ -58,9 +59,9 @@ class PreviewIndexTests(unittest.TestCase):
                 for index in (0, 1):
                     page = (self.root / suffix / f'blueprint-000/graph-{index:03d}.html').read_text(encoding='utf-8')
                     self.assertIn('id="show-changes"', page)
-                    self.assertIn('data-review-status="changed"', page)
+                    self.assertIn('data-review-status="changed"', page_views(page)['full-TB'])
                 removed_page = (self.root / suffix / 'blueprint-000/graph-001.html').read_text(encoding='utf-8')
-                self.assertIn('data-review-status="removed"', removed_page)
+                self.assertIn('data-review-status="removed"', page_views(removed_page)['full-TB'])
                 marks = json.loads((self.root / suffix / 'blueprint-000/graph-001.review.json').read_text())
                 self.assertEqual(marks, dict(added=[], changed=['attach', 'entry'], removed=['setMesh']))
 
@@ -109,11 +110,9 @@ class PreviewIndexTests(unittest.TestCase):
             status='changed', reviews={'Main': {'changed': ['n']}})]))
         generate(manifest, self.root / 'markers')
         page = (self.root / 'markers/blueprint-000/graph-000.html').read_text(encoding='utf-8')
-        sections = re.findall(r'<section id="([^"]+)"[^>]*>(.*?)</section>', page, re.S)
+        sections = page_views(page)
         self.assertEqual(len(sections), 16)
-        all_markers = re.findall(r'<marker id="([^"]+)"', page)
-        self.assertEqual(len(all_markers), len(set(all_markers)), 'SVG IDs must be unique across hidden variants')
-        for name, section in sections:
+        for name, section in sections.items():
             markers = set(re.findall(r'<marker id="([^"]+)"', section))
             references = re.findall(r'marker-end="url\(#([^)]+)\)"', section)
             self.assertTrue(references)
@@ -121,7 +120,7 @@ class PreviewIndexTests(unittest.TestCase):
             if 'full' in name:
                 edges = re.findall(r'<path class="edge-line"[^>]*marker-end="url\(#([^)]+)\)"', section)
                 self.assertEqual(len(edges), 2)
-                self.assertEqual({ref.removeprefix('final-').removeprefix('fullTB').removeprefix('fullLR')
+                self.assertEqual({ref
                                   for ref in edges}, {'exec', 'data'})
 
     def test_review_has_independent_final_only_graph(self):
@@ -137,7 +136,7 @@ class PreviewIndexTests(unittest.TestCase):
         self.assertIn('id="show-changes"', page)
         self.assertRegex(page, r'>Show unconnected</label>\s*<label[^>]*><input id="show-changes"')
         self.assertNotIn('Click node: highlight.', page)
-        sections = dict(re.findall(r'<section id="([^"]+)"[^>]*>(.*?)</section>', page, re.S))
+        sections = page_views(page)
         self.assertEqual(len(sections), 16)
         for view in ('simplified', 'full', 'expressions', 'combined'):
             for direction in ('TB', 'LR'):
@@ -214,7 +213,7 @@ class PreviewIndexTests(unittest.TestCase):
         self.assertIn('Stub_C [STUB]', page)
         self.assertFalse((self.root / 'out/blueprint-001').exists())
         self.assertGreater(page.index('Other assets (2)'), page.index('graph-000.html'))
-        svg = (self.root / 'out/blueprint-000/graph-000.svg').read_text(encoding='utf-8')
+        svg = page_views((self.root / 'out/blueprint-000/graph-000.html').read_text(encoding='utf-8'))['simplified-TB']
         self.assertIn('in:Asset', svg)
         self.assertIn('[STUB]', svg)
         self.assertIn('href="../index.html#asset-001"', svg)
@@ -249,11 +248,11 @@ class PreviewIndexTests(unittest.TestCase):
         self.assertIn('font-style:italic;color:#a3332b', page)
         for href in re.findall(r'href="([^"]+)"', page):
             self.assertTrue((output / href).is_file(), href)
-        changed = (output / 'blueprint-000/graph-000.svg').read_text(encoding='utf-8')
+        changed = page_views((output / 'blueprint-000/graph-000.html').read_text(encoding='utf-8'))['simplified-TB']
         self.assertIn('Previously: Input: Limit = &quot;200&quot;', changed)
         self.assertIn('data-review-status="changed"', changed)
         for number, status in ((1, 'added'), (2, 'removed')):
-            svg = (output / f'blueprint-{number:03d}/graph-000.svg').read_text(encoding='utf-8')
+            svg = page_views((output / f'blueprint-{number:03d}/graph-000.html').read_text(encoding='utf-8'))['simplified-TB']
             self.assertIn(f'data-review-status="{status}"', svg)
             viewer = (output / f'blueprint-{number:03d}/graph-000.html').read_text(encoding='utf-8')
             self.assertNotIn('id="show-changes"', viewer)

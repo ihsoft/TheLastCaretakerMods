@@ -4,7 +4,7 @@ import json
 import unittest
 import xml.etree.ElementTree as ET
 
-from render_graph import render
+from graph_test_support import render
 
 
 def visible_text(element):
