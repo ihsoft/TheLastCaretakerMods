@@ -18,6 +18,17 @@ A changed label requests a manual redraw. The text widget has no Tick or animati
 
 ## Editor-input provenance
 
-The three shipped Blueprints (`ModActor`, `PanelComponent` and `Readout`) are mod-owned. The editor-only [Voyage declarations](Project/EditorSupport/Source/Voyage/RuntimeContracts.h) mirror the native classes, properties, delegate signatures and functions used by those graphs. The [small heater stand-in](Project/Content/Blueprints/Modules/Utility/Heating/BP_Module_Heater_Small.uasset) supplies the stock class identity used by the initial snapshot and attachment filter. At runtime Voyage supplies that heater class and the native implementations.
+The three shipped Blueprints (`ModActor`, `PanelComponent` and `Readout`) are mod-owned.
+The [local selection](Project/EditorSupport/Declarations.json) supplies
+[generated Voyage declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+The [small heater stand-in](Project/Content/Blueprints/Modules/Utility/Heating/BP_Module_Heater_Small.uasset)
+supplies the stock class identity for discovery. Voyage supplies the real heater.
 
-The weather declarations mirror Voyage's UE 5.8 types from Steam build 27024100. The reviewed mappings provide the class hierarchy and field types. The stock `WeatherVolumeActor` Blueprint reads `VoyageWeatherVolumeActor.Volume.WeatherPreset`, and the persistent level of `VoyageWorld2` assigns the northern preset. Recheck those fields and the preset's asset path if a game update changes how the map defines its weather zones.
+`PaintBatteryTemperature` reads the stock threshold and sets the visibility of
+`TemperatureRoot` directly. For a warm reading shown in the north, `ApplyWarmColor`
+updates the optional `TemperatureBorder` with the warm color. Leave cold colors
+to the game's own handler. Keep `TemperatureBaseValue` read-only and avoid
+calling the private temperature handler.
+
+Recheck `VoyageWeatherVolumeActor.Volume.WeatherPreset` and the northern
+preset path if a game update changes how `VoyageWorld2` defines weather zones.

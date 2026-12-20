@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "members": [
+    "VoyageBaseCharacter.OnCharacterTemperatureChanged",
+    "VoyageCharacterBatteryWidget.TemperatureBaseValue",
+    "VoyageCharacterBatteryWidget.TemperatureBorder",
+    "VoyageCharacterBatteryWidget.TemperatureMaxColor",
+    "VoyageCharacterBatteryWidget.TemperatureRoot",
+    "VoyageCharacterBatteryWidget.TemperatureTB",
+    "VoyageLocatorProperties.Group",
+    "VoyageLocatorProperties.Name",
+    "VoyageLocatorSubsystem.FindNearByLocator",
+    "VoyageLocatorSubsystem.GetLocatorProperties",
+    "VoyageLocatorSubsystem.IsInsideLocator",
+    "VoyageLocatorSubsystem.OnLocatorArrive",
+    "VoyageLocatorSubsystem.OnLocatorDeparture",
+    "VoyageMiscBlueprintFunctionLibrary.GetCharacterOrDriver",
+    "VoyageModuleHeaterActor.GetHeaterComponent",
+    "VoyageModuleHeaterActor.RootMesh",
+    "VoyageModuleHeaterComponent.GetHeatFraction",
+    "VoyagePersistentSubsystem.OnActorRestored",
+    "VoyagePlayerController.GetSurvivalComponent",
+    "VoyageSurvivalComponent.GetAttributeValue",
+    "VoyageTemperatureSubsystem.GetFeltTemperatureAt",
+    "VoyageWeatherVolume.Radius",
+    "VoyageWeatherVolume.WeatherPreset",
+    "VoyageWeatherVolumeActor.Volume"
+  ]
+}
