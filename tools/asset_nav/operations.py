@@ -68,7 +68,7 @@ def _operations():
             if action not in ("projects", "project-users"):
                 cmd.option("mod", repeat=True, group="source", help="select a mod snapshot (repeatable)")
                 cmd.option("all_mods", type=bool, group="source", help="use every indexed mod for this build")
-            if action not in ("mods", "mod-users"):
+            if action not in ("mods", "mod-users", "paks"):
                 cmd.option("project", repeat=True, group="source", help="select a saved project (repeatable)")
         if bounded:
             cmd.option("limit", type=positive, help="maximum rows to return (default 20)")
@@ -81,6 +81,10 @@ def _operations():
     inventory.option("project", positional=True, required=True, repeat=True)
     inventory.option("cooked", positional=True)
     command("mods", "List indexed mods, stock overrides, conflicts and direct cross-mod references", bounded=False)
+    paks = command("paks", "Find mounted PAK files and their providers in stock and selected mods")
+    paks.option("fragment", positional=True, help="case-insensitive part of the mounted file path")
+    paks.option("conflicts", type=bool, group="match", help="paths shared by different mods (default all mods)")
+    paks.option("overrides", type=bool, group="match", help="mod paths also supplied by stock (default all mods)")
     consumers = command("mod-users", "Find possible mod consumers across all indexed providers", "asset", bounded=False)
     consumers.option("depth", type=positive, default=1, help="maximum reference hops (default 1)")
 

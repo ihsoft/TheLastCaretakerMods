@@ -2,6 +2,58 @@
 
 [AssetNav query index](../AGENTS.md)
 
+## PAK files
+
+Use `paks` to find a file by its mounted path, identify its providers or
+check for collisions before deploying mods. For Unreal package references
+use [combined queries](#query-a-selection). For file contents use
+[Voyage Tools](../../asset-inspection.md#read-pak-files) with the exact
+archive and path from the result.
+
+```powershell
+python -m tools.asset_nav paks DefaultGame.ini
+python -m tools.asset_nav paks AssetRegistry.bin --all-mods
+python -m tools.asset_nav paks .locres --mod Railgun
+python -m tools.asset_nav paks --conflicts
+python -m tools.asset_nav paks --overrides
+```
+
+In MCP call `paks` with `{"fragment":"AssetRegistry.bin","all_mods":true}`
+or `{"conflicts":true}`. Stock is always included. The two collision filters
+include all registered mods by default. Repeat `--mod ID` to restrict the
+comparison to specific builds. Without a filter or mod selection the query
+lists stock alone.
+
+Each result groups one full mounted path, ignoring case and slash direction.
+For example, two plugins can ship `AssetRegistry.bin` in different directories
+without a conflict. `providers` retains the exact spelling, byte count, archive
+and mod ID (`null` for stock). `conflict` requires different mods and distinct
+archives. `override` means stock and a mod supply the same path. Neither flag
+predicts load order. `total` counts matching paths before `--limit`, including
+`selectedTotal` with mod providers. Each returned path keeps all providers.
+
+AssetNav checks stock PAK chunks and companions beside the .utoc files
+registered by [index-mod](#index-a-build). For standalone or additional
+PAKs, register the full list per ID for this Steam build.
+
+```powershell
+python -m tools.asset_nav index-pak ExtraFiles "$Paks\ExtraFiles.pak"
+python -m tools.asset_nav paks --mod ExtraFiles
+python -m tools.asset_nav index-pak ExtraFiles --clear
+```
+
+Registration is CLI-only. Repeating it replaces the explicit list after
+successful reads. Clearing it leaves automatic companions in scope. A
+PAK-only ID participates in `paks`. The `mods` query covers IoStore packages.
+No command here installs files or discovers arbitrary installed mods.
+
+Check `archives` for mount points and counts, including empty archives.
+`missingSidecars` lists optional companions absent at query time.
+`gaps` identifies unreadable archives and missing explicit paths. Their
+previous entries are excluded. Zero results with gaps cannot rule out a
+collision. The file index does not parse file contents or establish whether
+the game registered a plugin or loaded a resource.
+
 ## Index a build
 
 Use the exact cooked IoStore containers from a build or installation. Pass
@@ -50,7 +102,8 @@ python -m tools.asset_nav mod-users WBP_CompassHUD --depth 2
 python -m tools.asset_nav mods --mod StableGyro --mod BoatHUDTotalResources
 ```
 
-- `mods` lists the snapshots indexed for this build. Review `stale` and
+- `mods` lists the IoStore snapshots indexed for this build. Check
+  [PAK files](#pak-files) separately for mounted file collisions. Review `stale` and
   `coverage` first. Stale snapshots are excluded from its relationship lists.
   `--all-mods` skips stale inputs and reports `excludedStale`. An explicitly
   selected provider must refresh successfully before a combined query can use it.

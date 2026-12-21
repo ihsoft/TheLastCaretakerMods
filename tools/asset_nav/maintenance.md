@@ -33,6 +33,7 @@ before deciding which readers or queries need attention.
 | On-demand refresh, writer coordination and input rechecks | [refresh.py](refresh.py) |
 | Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
+| Mounted file inventories, explicit PAK registration and path collisions | [paks.py](paks.py) using the [Voyage Tools PAK reader](../asset-inspection.md#read-pak-files) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
 | Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
 | Temporary combined queries, ID remapping and package ownership | [overlay.py](overlay.py) |
@@ -153,8 +154,8 @@ database errors propagate to the caller. The caller owns error presentation.
 Installed queries use the same [automatic refresh](catalog.md#automatic-refresh)
 as the CLI. Pass `execute(request, progress=callback)` to receive progress
 strings during refresh. The default is silent. Only the CLI sends progress
-to stderr. The API requires an explicit `op` and excludes `build`, `index-mod` and
-`index-project`. The `view` operation writes the usual temporary HTML file.
+to stderr. The API requires an explicit `op` and excludes `build`, `index-mod`,
+`index-pak` and `index-project`. The `view` operation writes the usual temporary HTML file.
 
 ## Shared Python client
 

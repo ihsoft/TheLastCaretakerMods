@@ -27,7 +27,7 @@ python -m tools.asset_nav server stop
   warning if it cannot connect before dispatch, for example when a sandbox
   blocks named pipes. If the connection is lost after dispatch, check the
   reported failure before retrying. The CLI never replays an uncertain request.
-- `build`, `index-project` and `index-mod` always run in the invoking process.
+- `build`, `index-project`, `index-mod` and `index-pak` always run in the invoking process.
   They use the same writer locks as automatic refresh.
 
 ## Automatic refresh
@@ -51,7 +51,15 @@ and recheck the inputs. A failed refresh never authorizes a stale answer.
 - [Update comparisons](examples/updates.md#compare-steam-builds) with an
   implicit target refresh the installed side only. Two explicit build IDs
   select retained data. A layout-only `schema-diff` uses no catalog.
-  Named `--run` catalogs always require manual maintenance.
+  Named `--run` package catalogs require manual maintenance.
+- [PAK file queries](examples/mods.md#pak-files) use a separate `paks.sqlite`
+  alongside the package catalog. The first lookup indexes the selected
+  archives. Later queries check paths, sizes, modification times and reader
+  revision, refreshing changed archives under a separate writer lock.
+  Changes preserving all file metadata can go undetected. Explicit
+  `index-pak` registration forces a read of the listed mod archives.
+  Use `--run` for an isolated index and registrations. PAK paths are
+  always live, including in named runs. No package scan or USMAP is required.
 - A finished `partial` pass is usable with known gaps. Only explicit
   `build --retry` schedules retries for those packages.
 

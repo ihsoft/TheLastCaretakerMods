@@ -20,7 +20,9 @@ _PAGE_SIZE = 5
 # Keep MCP names out of the CLI and Python operation descriptions.
 _HINTS = {
     "projects": "Use `project_diff` to check which paths appear in a cooked snapshot.",
-    "mods": "Use `mod_users` for possible consumers across cooked builds.",
+    "mods": "Use `paks` for file conflicts and `mod_users` for possible consumers across cooked builds.",
+    "paks": "Use all_mods for registered mods. Check gaps. Shared paths do not establish load order. Use `find` for Unreal packages.",
+    "find": "Use `paks` for mounted files such as INIs, localization and AssetRegistry.bin.",
     "compare": "Check `schema_diff` for layout changes even when package data matches.",
     "schema_diff": "Use `compare` for cooked read errors and mod overrides.",
     "users": "Check `project_users` for saved sources and `mod_users` for cooked mods.",

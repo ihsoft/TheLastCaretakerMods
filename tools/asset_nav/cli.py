@@ -8,6 +8,7 @@ import sys
 from . import shared
 from .catalog import build, index_mod, index_project, stderr
 from .operations import OPERATIONS, positive, request_from_args
+from .paks import index_pak
 from .queries import query
 
 
@@ -57,6 +58,10 @@ def arguments(argv):
     add = maintenance("index-mod", "Index or replace one cooked mod snapshot")
     add.add_argument("name", metavar="ID")
     add.add_argument("containers", nargs="+", metavar="FILE.utoc")
+    pak = maintenance("index-pak", "Register extra or standalone mod PAKs for file queries")
+    pak.add_argument("name", metavar="ID")
+    pak.add_argument("containers", nargs="*", metavar="FILE.pak")
+    pak.add_argument("--clear", action="store_true", help="forget only this ID's explicit PAK paths")
     project = maintenance("index-project", "Index saved editor assets without building a mod")
     scope = project.add_mutually_exclusive_group(required=True)
     scope.add_argument("name", nargs="?", metavar="ID")
@@ -96,6 +101,8 @@ def main():
             result = build(args.run, args.limit, args.retry, args.rebuild)
         elif args.action == "index-mod":
             result = index_mod(args)
+        elif args.action == "index-pak":
+            result = index_pak(args)
         elif args.action == "index-project":
             result = index_project(args)
         else:

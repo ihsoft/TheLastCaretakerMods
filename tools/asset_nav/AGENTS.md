@@ -17,7 +17,8 @@ path if a short name is ambiguous. Open a linked example only as needed.
 Run the query directly. [Automatic refresh](catalog.md#automatic-refresh) prepares
 the installed catalog and requested snapshots. The first request can take several
 minutes. Concurrent requests wait for the same work. Register cooked containers
-once per Steam build. Named `--run` catalogs and explicit historical inputs stay manual.
+once per Steam build. Named `--run` package catalogs and explicit historical inputs stay manual.
+The [PAK file index](examples/mods.md#pak-files) checks live archives independently.
 
 The CLI starts a [shared local server](catalog.md#shared-query-server) on demand.
 Use `server status` to check active requests. In a restricted shell, use
@@ -50,6 +51,9 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | Question | Query | Example |
 | --- | --- | --- |
 | Which mod builds are indexed, stale or in conflict? | `mods` lists containers, stock overrides, duplicate providers and direct cross-mod references | [Review](examples/mods.md#review-providers) |
+| Which archive ships a registry, INI, font or localization file? | `paks FRAGMENT` searches stock mounted paths. Add `--mod ID` or `--all-mods` for cooked PAKs | [File owners](examples/mods.md#pak-files) |
+| Do mods ship the same file or replace a stock file? | `paks --conflicts` and `paks --overrides` check registered mods. Check `gaps` and `missingSidecars` | [Path collisions](examples/mods.md#pak-files) |
+| How do I include a PAK-only mod? | `index-pak ID FILE.pak` registers standalone or extra archives. Same-stem PAKs follow `index-mod` automatically | [Registration](examples/mods.md#pak-files) |
 | Which mods might use a package? | `mod-users PACKAGE --depth 2` searches across indexed providers, including conflicting ones | [Consumers](examples/mods.md#review-providers) |
 | How do I register a mod or change its paths? | `index-mod ID FILE.utoc` with all its cooked containers in one invocation | [Index a build](examples/mods.md#index-a-build) |
 | How do I trace from mod to game? | Append `--mod ID` (repeatable) or `--all-mods` to an asset, Blueprint, reflection or view query | [Combined queries](examples/mods.md#query-a-selection) |
