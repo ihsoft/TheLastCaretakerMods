@@ -10,3 +10,4 @@
   2.5 kW and needs 100 L/h of fresh water for cooling. It cannot grow humans.
 - Check the pod screen for refrigeration status. If either supply fails,
   the seed's countdown resumes. Cooling returns automatically with supply.
+- The skill and item descriptions and the pod screen are available in Russian.

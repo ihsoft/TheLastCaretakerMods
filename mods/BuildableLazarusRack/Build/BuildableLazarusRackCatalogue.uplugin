@@ -1,0 +1,14 @@
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1",
+  "FriendlyName": "BuildableLazarusRackCatalogue",
+  "Category": "Content",
+  "CanContainContent": true,
+  "EnabledByDefault": true,
+  "ExplicitlyLoaded": false,
+  "Modules": [],
+  "LocalizationTargets": [
+    { "Name": "BuildableLazarusRackText", "LoadingPolicy": "Game" }
+  ]
+}

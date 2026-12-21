@@ -135,8 +135,16 @@ ContainerLidLabel, copied for compilation and excluded from the release
 inventory. Runtime resolves the game's actual font. Recheck the component
 identity, widget lifecycle and font path after relevant game updates.
 
+## Localization
+
 The skill and rack item's descriptions are mod-authored FText with namespace
 `BuildableLazarusRack` and key `SeedStorageDescription`. In Steam 27024100 the
 skill uses `ST_Modules_Utility.Module_LazarusRack_Desc`, while the item has no
 serialized description. Both saved assets own the description. The skill
 name still uses `ST_Modules_Utility.Module_LazarusRack_Name` from the game.
+
+The [Russian archive](Project/Content/Localization/BuildableLazarusRackText/ru/BuildableLazarusRackText.archive)
+belongs to the `BuildableLazarusRackText` target. Keep the initial widget
+text (`Status`) and the runtime update (`CriticalText`) in sync when editing
+the critical temperature message. [Check the gathered text](../../tools/voyage_tools/docs/localization.md#check-the-gathered-text)
+for both keys. Russian localization was verified in Voyage.

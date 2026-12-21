@@ -1,0 +1,88 @@
+{
+	"FormatVersion": 2,
+	"Namespace": "",
+	"Subnamespaces": [
+		{
+			"Namespace": "BuildableLazarusRack",
+			"Children": [
+				{
+					"Source": {
+						"Text": "GROWTH CONTROL UNAVAILABLE"
+					},
+					"Translation": {
+						"Text": "УПРАВЛЕНИЕ РОСТОМ НЕДОСТУПНО"
+					},
+					"Key": "ProtocolNote"
+				},
+				{
+					"Source": {
+						"Text": "HUMAN POD"
+					},
+					"Translation": {
+						"Text": "КАПСУЛА ЛАЗАРЯ"
+					},
+					"Key": "Header"
+				},
+				{
+					"Source": {
+						"Text": "RACK LINK ERROR"
+					},
+					"Translation": {
+						"Text": "НЕТ СВЯЗИ СО СТОЙКОЙ"
+					},
+					"Key": "LinkError"
+				},
+				{
+					"Source": {
+						"Text": "Reproducing the Lazarus Rack's growth systems proved unsuccessful. Refrigeration was more cooperative.\n\nPreserves the Human Seed inside a docked Lazarus Pod while supplied with electricity and water. Cannot grow humans."
+					},
+					"Translation": {
+						"Text": "Воссоздать систему выращивания людей в стойке Лазаря не удалось. Зато получился холодильник.\n\nПока есть вода и электричество, стойка сохраняет человеческое семя в подключённой капсуле Лазаря. Вырастить человека в ней нельзя."
+					},
+					"Key": "SeedStorageDescription"
+				},
+				{
+					"Source": {
+						"Text": "TEMPERATURE CRITICAL"
+					},
+					"Translation": {
+						"Text": "ТЕМПЕРАТУРА КРИТИЧЕСКАЯ"
+					},
+					"Key": "CriticalText"
+				},
+				{
+					"Source": {
+						"Text": "TEMPERATURE CRITICAL"
+					},
+					"Translation": {
+						"Text": "ТЕМПЕРАТУРА КРИТИЧЕСКАЯ"
+					},
+					"Key": "Status"
+				},
+				{
+					"Source": {
+						"Text": "TEMPERATURE NOMINAL"
+					},
+					"Translation": {
+						"Text": "ТЕМПЕРАТУРА В НОРМЕ"
+					},
+					"Key": "NominalText"
+				}
+			]
+		},
+		{
+			"Namespace": "GoogleSheet_DataExport",
+			"Children": [
+				{
+					"Source": {
+						"Text": "Lazarus Rack"
+					},
+					"Translation": {
+						"Text": "Стойка Лазаря"
+					},
+					"Key": "F91ED067451B5BD22C0182B30B3D325C"
+				}
+			]
+		}
+	]
+}
