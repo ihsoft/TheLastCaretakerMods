@@ -33,7 +33,8 @@ python -B -m tools.voyage_tools.editor_tests mods/SmartOutlet/Project/Voyage.upr
 ## Installation and settings
 
 Pass the producer's `releaseManifestPath` to the [shared installer](../../tools/release-installation.md#python-candidates).
-DML is required. Installation replaces the complete `SmartOutlet.ini` in
+A LogicMods loader is required at runtime. Installation replaces the complete
+`SmartOutlet.ini` in
 `Voyage/Content/Paks/LogicMods`. Save local customizations before installing.
 Use `--validate-only` for a read-only check.
 
@@ -71,6 +72,7 @@ load. Check actual flow as well as the indicator. Return to Normal and
 check that the port policy and original bandwidth are restored. Reconnect
 and verify that resource transfer resumes where the stock policy allows it.
 Recheck affected identities and notification behavior when the native contract
-changes. Technical identity changes require a fresh DML discovery/load check.
+changes. After an identity change, verify fresh discovery and loading with
+the target loader.
 Candidate acceptance belongs to release evidence under the
 [shared release workflow](../../docs/release-and-installation-rule.md).

@@ -7,7 +7,7 @@ Use the [repository index](../../AGENTS.md) for shared rules and knowledge.
 - [Build and authoring](BUILD.md): project copies, candidate creation, validation
   and installation commands, including complete INI replacement and recovery.
 - [Public producer](build_smart_outlet.py) cooks maintained project assets
-  and creates the additive DML candidate and release manifest.
+  and creates the additive LogicMod candidate and release manifest.
 - [Installer](../../tools/release-installation.md#python-candidates) deploys a candidate and its complete
   packaged INI. [Commented INI](Assets/SmartOutlet.ini) owns rule keys and defaults.
 - [Editor and game checks](BUILD.md#validation-boundary) separate controller logic from live flow and persistence.

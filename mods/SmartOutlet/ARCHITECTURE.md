@@ -135,7 +135,7 @@ stock input and widget identities. Preserve the generated layout checks for
 port type or limits leave all other live port data intact.
 
 The [public producer](build_smart_outlet.py) discovers seven authored packages
-under `/Game/Mods/SmartOutlet/`. The DML entry is
+under `/Game/Mods/SmartOutlet/`. The LogicMod entry is
 `/Game/Mods/SmartOutlet/ModActor.ModActor_C`.
 
 The container triplet installs directly into `Voyage/Content/Paks/LogicMods`.

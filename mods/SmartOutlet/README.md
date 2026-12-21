@@ -2,7 +2,7 @@
 
 Select smart input, smart output or normal on each supported storage socket
 with V (Interact 3). Smart modes use fill thresholds, saved state and a pulsing
-green/red indicator. Requires DML.
+green/red indicator. Requires a LogicMods loader such as DML.
 
 Settings: [SmartOutlet.ini](Assets/SmartOutlet.ini), with comments describing
 available modes and thresholds. Installed at
