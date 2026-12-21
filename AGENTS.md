@@ -133,6 +133,9 @@ without building the catalog.
   and editor declaration boundaries.
 - [Cooked-asset toolchain knowledge](docs/voyage-cooked-asset-toolchain-knowledge.md):
   serialization, registries, DML discovery, and known format boundaries.
+- [Built-in Voyage mod support](docs/voyage-mod-api-knowledge.md):
+  disabled by default, launch requirements, manifest tiers, registry scope,
+  Blueprint entry points and quest persistence.
 - [Input integration](docs/voyage-input-integration-knowledge.md): stock action
   identity, mappings, device settings, and hint ownership.
 - [Macro editor and execution](docs/voyage-macros-knowledge.md): catalogue

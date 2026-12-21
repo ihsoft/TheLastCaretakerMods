@@ -60,6 +60,10 @@ they must not require shipping a replacement Voyage module.
 
 ## DML actor identity and physical installation
 
+The [built-in Voyage loader](voyage-mod-api-knowledge.md) is disabled by
+default. Its manifest, registry and Blueprint entry points are separate
+from both DML and the Unreal content plugins described below.
+
 DML v0.6 discovers new mods in `Voyage/Content/Paks/LogicMods`. Its
 `WBP_DML.FindLogicMods` helper accepts both `<ModName>.pak` and
 `<ModName>_P.pak`. The installation requirement is in
