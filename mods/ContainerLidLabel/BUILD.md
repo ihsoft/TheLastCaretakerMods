@@ -14,7 +14,7 @@ python -B -m mods.ContainerLidLabel.build_container_lid_label
 ```
 
 [The builder](build_container_lid_label.py) prepares and cooks a copy
-of [Project](Project/Voyage.uproject). It declares the DML project, the source
+of [Project](Project/Voyage.uproject). It declares the LogicMod project, the source
 `Assets/ContainerLidLabel.ini` and the settings schema. The API selects release assets from the project, verifies the cooked
 ModActor and validates the distributed INI against the schema.
 It returns `status: built`, `archivePath`, `releaseManifestPath` and
@@ -44,9 +44,9 @@ remove the container and check for leftover displays.
 
 ```python
 from pathlib import Path
-from tools.voyage_tools import DmlMod
+from tools.voyage_tools import LogicMod
 
-mod = DmlMod(Path("mods/ContainerLidLabel/Project/Voyage.uproject"))
+mod = LogicMod(Path("mods/ContainerLidLabel/Project/Voyage.uproject"))
 project = mod.copy_project(Path("Tmp/ContainerLidLabel/edit-label/Project"))
 ```
 
@@ -56,8 +56,8 @@ The copy helper is also used automatically by the build and test entry points.
 
 ## Install and upgrade
 
-DML must already be installed. Replace the example path with the
-`releaseManifestPath` returned by the build.
+A compatible LogicMods loader is required at runtime. Replace the example
+path with the `releaseManifestPath` returned by the build.
 
 ```text
 python -B -m tools.voyage_tools.install --release-manifest Tmp/ContainerLidLabel/example/output/release-manifest.json --allow-dirty-source

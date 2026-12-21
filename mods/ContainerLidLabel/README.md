@@ -1,6 +1,6 @@
 # ContainerLidLabel
 
-DML mod adding names and icons to the lids of large, medium and small containers,
+LogicMod adding names and icons to the lids of large, medium and small containers,
 with independently configurable capacities.
 
 Settings are in `Voyage/Content/Paks/LogicMods/ContainerLidLabel.ini`.

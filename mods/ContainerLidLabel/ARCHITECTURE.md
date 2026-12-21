@@ -2,9 +2,9 @@
 
 ## Supported containers and package ownership
 
-ContainerLidLabel is an additive DML mod. Its entry class is
-`/Game/Mods/ContainerLidLabel/ModActor.ModActor_C`. DML creates the manager;
-no stock container Blueprint is replaced, reparented, or serialized by the mod.
+ContainerLidLabel is an additive LogicMod. Its entry class is
+`/Game/Mods/ContainerLidLabel/ModActor.ModActor_C`. The loader creates the manager.
+The mod leaves the stock container Blueprints unchanged.
 
 `BFL_ContainerTypes` compares `GetClass(Actor)` with exactly these stock classes
 under `/Game/Blueprints/Interactives/Containers/`:

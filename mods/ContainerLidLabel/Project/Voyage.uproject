@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
   "EngineAssociation": "5.8",
-  "Description": "ContainerLidLabel maintained DML Blueprint project",
+  "Description": "ContainerLidLabel maintained LogicMod project",
   "Plugins": [
     {
       "Name": "PythonScriptPlugin",

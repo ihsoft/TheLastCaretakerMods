@@ -2,7 +2,7 @@
 
 Start with the [repository index](../../AGENTS.md) and its shared rules.
 
-- [Architecture](ARCHITECTURE.md): DML lifecycle, exact supported classes,
+- [Architecture](ARCHITECTURE.md): ModActor lifecycle, exact supported classes,
   display ownership, and editor-only C++ boundaries.
 - [Maintained project](Project/Voyage.uproject): source assets; temporary BPT
   exports and previews support graph review.
