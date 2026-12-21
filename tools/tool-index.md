@@ -17,6 +17,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Import a stock DataAsset, redirect a soft reference or an enum-keyed map entry, or refresh VoyageItem declarations | [DataAsset imports](release-build.md#importing-editable-stock-dataassets) |
 | Read native project DataAssets and their owned objects through Unreal | [Native DataAsset readback](data-asset-readback.md) |
 | Pack a plugin registry or other explicitly mapped extra files into a PAK | [Additional-file PAK](pak-files.md) |
+| Find, read or extract an individual file from stock PAKs or one mod PAK | [PAK reader](asset-inspection.md#read-pak-files) |
 | Create a mod skeleton, unify its execution scripts or prepare its INI | [Mod setup](mod-setup.md) |
 | Find, summarize, or extract a game asset | [Asset inspection](asset-inspection.md) |
 | Check a loose cooked package before packing | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |

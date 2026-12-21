@@ -10,6 +10,58 @@ inherited values, candidate overrides and comparisons. Its saved projects and
 mod snapshots are explicit selections. For a fresh check, an unindexed mod,
 or a missing catalog, open the package directly as shown here.
 
+## Read PAK files
+
+Use `paks` for individual files such as INIs, localization resources and
+asset registries. This reads PAK indexes through CUE4Parse without USMAP
+or an IoStore mount. For cooked Unreal packages use [asset queries](#find-an-asset-or-query-mappings).
+The separate [pak command](pak-files.md) creates an archive.
+
+```text
+python -B -m tools.voyage_tools paks find Game.locres --limit 5 --save
+python -B -m tools.voyage_tools paks read Voyage/Config/DefaultGame.ini
+python -B -m tools.voyage_tools paks extract Voyage/Content/Localization/Game/ru/Game.locres --output Tmp/inspection/ru-Game.locres
+python -B -m tools.voyage_tools paks find AssetRegistry.bin --container Tmp/example/Example.pak
+```
+
+By default the reader selects installed stock chunks, including optional
+chunks. Pass `--container` to select exactly one PAK, including a mod.
+`find` searches a case-insensitive path fragment, or lists everything
+when omitted. The default display limit is 25. `--save` writes the complete
+selection under `Tmp/inspection` and returns `inventoryPath`.
+
+```python
+from tools.voyage_tools import Game
+
+with Game.open().open_paks() as pak:
+    for entry in pak.find("Game.locres"):
+        print(entry.container, entry.path, entry.size)
+    config = pak.read_text("Voyage/Config/DefaultGame.ini")
+    resource = pak.read_bytes("Voyage/Content/Localization/Game/ru/Game.locres")
+```
+
+- `inventory()` and `find(text="")` return sorted lists of immutable
+  `PakEntry` records with the archive path, full mounted path and uncompressed
+  byte size. An empty archive or search result is valid.
+- Pass the exact case-sensitive path from the index to `stat(path)`,
+  `read_bytes(path)`, `read_text(path)` or `extract(path, destination)`.
+  `stat` returns one entry. A missing file raises `FileNotFoundError`.
+  If several archives contain the same path, the reader raises `ValueError`
+  listing the candidates. Reopen with `open_paks(container=entry.container)`
+  to choose one. The reader assigns no load priority.
+- Text decoding honors UTF-8, UTF-16 and UTF-32 BOMs and otherwise requires
+  strict UTF-8. Use `read_bytes` or `extract` for binary formats. Extraction
+  creates a new file at the supplied destination and refuses to overwrite.
+- Each selected archive is mounted once per session. Entries and returned
+  data remain usable after exit. Further reader operations raise `RuntimeError`.
+
+For protected stock files the reader uses the local `Latest` folder by
+default. Choose one folder by name with `key_folder="Beta"` or
+`--key-folder Beta`. The reader distinguishes missing, malformed and
+rejected keys from other archive failures. It never tries another folder
+or supplies a stock key to a mod. Let the tool access the directory directly.
+Never pass key material in commands or include it in reports or artifacts.
+
 ## Find an asset or query mappings
 
 ```text
@@ -132,17 +184,11 @@ for game sessions, and the matching PAK. It ignores import paths such as
 `SourceFilename`. A missing or inaccessible source, a wrong export or an
 unsupported font format raises `ValueError`.
 
-For a protected stock PAK, the reader defaults to the user-maintained
-`Latest` folder. Pass `key_folder="Beta"` to `font_bytes` to choose one
-other folder for this call. This selects only the local key folder. The
-installed game and its Steam build still determine the containers and
-mappings. Leave the directory opaque and let the reader open the file.
-Never pass key material in commands or include it in reports or artifacts.
-
-The reader distinguishes missing files, invalid key format and explicit
-key rejection from other archive failures. It raises `ValueError` without
-the key or the underlying library message and never retries another folder.
-Mod sessions never receive the stock key.
+The [PAK reader](#read-pak-files) opens only the PAK beside the owning
+container. Calls in one asset session reuse that mount for the same archive
+and key folder. Pass `key_folder="Beta"` to `font_bytes` to select another
+folder for this call. The installed Steam build still determines containers
+and mappings. The returned bytes exclude the cooked length and any geometry.
 
 ## Read a loose cooked package
 

@@ -102,6 +102,11 @@ class Game:
         from .inspection import open_assets
         return open_assets(self, container, catalog_only=catalog_only)
 
+    def open_paks(self, container: Path | None = None, *, key_folder: str = "Latest"):
+        """Read stock PAKs or one selected archive without loading game packages."""
+        from .paks import open_paks
+        return open_paks(self, container, key_folder=key_folder)
+
     def check_version(self, mod: Path, *, ignore_pinned_game_version: bool = False) -> BuildCheck:
         manifest = mod / "game-build.json"
         try:

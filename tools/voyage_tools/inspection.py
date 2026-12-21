@@ -1,10 +1,9 @@
 """In-process CUE4Parse sessions for stock assets and isolated mod readback."""
 
-from contextlib import contextmanager
+from contextlib import contextmanager, ExitStack
 from dataclasses import dataclass
 import json
 from pathlib import Path, PurePosixPath
-import re
 from threading import RLock
 
 from tools.python_packages import use_local_packages
@@ -13,7 +12,7 @@ from .assets import cue_bundle, mappings, stock_containers, stock_path, virtual_
 from .blueprint_import import _class_path, plan_blueprints
 from .native_stubs import NativeStubs
 from .native import read
-from .paths import REPO
+from .paks import _check_folder, _open_selected
 
 
 # CUE4Parse's serialization policy is process-wide, even across providers.
@@ -151,73 +150,6 @@ class InspectedAsset:
         return cdo.get("Properties", {})
 
 
-def _stock_font_key(folder):
-    """Read one explicitly selected local key. Never search other folders."""
-    if folder is None:
-        raise ValueError("No stock key for a mod font")
-    if (not isinstance(folder, str) or not re.fullmatch(r"[\w-][\w. -]*", folder)
-            or folder.endswith((".", " ")) or re.fullmatch(r"(?:0[xX])?[a-fA-F0-9]{64}", folder)):
-        raise ValueError("Expected one PAK key folder name, not a path or key")
-    root = (REPO / "tools/keys").resolve()
-    path = root / folder / "key.aes"
-    if path.resolve() != path:
-        raise ValueError("PAK key folder and file must not redirect to another path")
-    if not path.is_file():
-        raise ValueError(f"No local PAK key in folder '{folder}'")
-    from CUE4Parse.Encryption.Aes import FAesKey
-
-    try:
-        return FAesKey(path.read_text(encoding="utf-8-sig").strip())
-    except OSError:
-        raise ValueError(f"Cannot open PAK key file in folder '{folder}'") from None
-    except Exception:
-        raise ValueError(f"Invalid PAK key format in folder '{folder}'") from None
-
-
-def _font_sidecar(file, face_name, versions, game_root, key_folder):
-    """UE cooks the face's object name beside its owning package, even for nested faces."""
-    if not face_name or any(c in face_name for c in "/\\:"):
-        raise ValueError(f"Invalid FontFace name in {file.Path}")
-    path = PurePosixPath(file.Path).with_name(face_name + ".ufont")
-    if path.is_absolute() or ".." in path.parts or any(c in str(path) for c in "\\:"):
-        raise ValueError(f"Invalid font path: {path}")
-
-    if file.Vfs.Files.ContainsKey(str(path)):
-        entry = file.Vfs.Files[str(path)]
-        if entry.IsEncrypted:
-            raise ValueError(f"Encrypted font entry: {path}")
-        return bytes(entry.Read())
-    if game_root and path.parts[:2] == ("Voyage", "Content"):
-        loose = (game_root / path).resolve()
-        if loose.is_relative_to(game_root / "Voyage/Content") and loose.is_file():
-            return loose.read_bytes()
-
-    pak = Path(file.Vfs.Path).with_suffix(".pak")
-    if pak.is_file():
-        from CUE4Parse.UE4.Pak import PakFileReader
-        from CUE4Parse.UE4.Exceptions import InvalidAesKeyException
-        from System import Exception as ClrError, StringComparer
-
-        source = PakFileReader(str(pak), versions)
-        try:
-            if source.IsEncrypted:
-                source.AesKey = _stock_font_key(key_folder)
-            source.Mount(StringComparer.OrdinalIgnoreCase)
-            if source.Files.ContainsKey(str(path)):
-                entry = source.Files[str(path)]
-                if entry.IsEncrypted and not source.IsEncrypted:
-                    source.AesKey = _stock_font_key(key_folder)
-                return bytes(entry.Read())
-        except InvalidAesKeyException:
-            raise ValueError(f"PAK key in folder '{key_folder}' rejected by {pak.name}") from None
-        except ClrError:
-            # CUE4Parse can include the key in the exception text.
-            raise ValueError(f"Cannot read {path} from {pak.name}. Check the archive and local key.") from None
-        finally:
-            source.Dispose()
-    raise ValueError(f"Missing cooked font: {path}")
-
-
 class AssetReader:
     def __init__(self, game, provider, sources, mapping, containers, *, cue_commit=None, acl=False, mod_container=None):
         self._game = game
@@ -229,6 +161,8 @@ class AssetReader:
         self.mod_container = mod_container
         self.cue_commit = cue_commit
         self.acl = acl
+        self._pak_sessions = ExitStack()
+        self._font_paks = {}
 
     def inventory(self) -> set[str]:
         """Enumerate just the requested containers, excluding dependency mounts."""
@@ -371,6 +305,41 @@ class AssetReader:
         with _strict_read():
             return _inspect(self._provider, file, JsonConvert.SerializeObject, (ValueError, ClrError))
 
+    def _font_sidecar(self, file, face_name, key_folder):
+        """UE cooks the face's object name beside its owning package, even for nested faces."""
+        if not face_name or any(c in face_name for c in "/\\:"):
+            raise ValueError(f"Invalid FontFace name in {file.Path}")
+        path = PurePosixPath(file.Path).with_name(face_name + ".ufont")
+        if path.is_absolute() or ".." in path.parts or any(c in str(path) for c in "\\:"):
+            raise ValueError(f"Invalid font path: {path}")
+
+        if file.Vfs.Files.ContainsKey(str(path)):
+            entry = file.Vfs.Files[str(path)]
+            if entry.IsEncrypted:
+                raise ValueError(f"Encrypted font entry: {path}")
+            return bytes(entry.Read())
+        game_root = self._game.root if self.mod_container is None else None
+        if game_root and path.parts[:2] == ("Voyage", "Content"):
+            loose = (game_root / path).resolve()
+            if loose.is_relative_to(game_root / "Voyage/Content") and loose.is_file():
+                return loose.read_bytes()
+
+        pak = Path(file.Vfs.Path).with_suffix(".pak")
+        if not pak.is_file():
+            raise ValueError(f"Missing cooked font: {path}")
+        if self.mod_container is None:
+            _check_folder(key_folder)
+        else:
+            key_folder = None
+        identity = (pak, key_folder)
+        if identity not in self._font_paks:
+            session = _open_selected([pak], self._provider.Versions, key_folder)
+            self._font_paks[identity] = self._pak_sessions.enter_context(session)
+        try:
+            return self._font_paks[identity].read_bytes(str(path))
+        except FileNotFoundError:
+            raise ValueError(f"Missing cooked font: {path}") from None
+
     def font_bytes(self, package: str, *, export: int, key_folder: str = "Latest") -> bytes:
         """Read one FontFace as a standalone TTF/OTF without resolving a composite font."""
         file = self._export_file(self.resolve(package))
@@ -388,9 +357,7 @@ class AssetReader:
                 if face.FontFaceData is not None:
                     data = bytes(face.FontFaceData.Data)
                 else:
-                    root = self._game.root if self.mod_container is None else None
-                    raw = _font_sidecar(file, face.Name, self._provider.Versions, root,
-                                        key_folder if self.mod_container is None else None)
+                    raw = self._font_sidecar(file, face.Name, key_folder)
                     # FFontFaceData starts with TArray<uint8>. Geometry can follow it.
                     size = int.from_bytes(raw[:4], "little", signed=True)
                     if not 0 < size <= len(raw) - 4:
@@ -575,4 +542,8 @@ def open_assets(game, container: Path | None = None, *, catalog_only=False, bund
     finally:
         reader._provider = None
         reader._sources.clear()
-        provider.Dispose()
+        reader._font_paks.clear()
+        try:
+            reader._pak_sessions.close()
+        finally:
+            provider.Dispose()

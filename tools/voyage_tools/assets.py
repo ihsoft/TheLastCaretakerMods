@@ -127,10 +127,16 @@ def inventory(game: Game, container: Path | None = None) -> set[str]:
         return reader.inventory()
 
 
+def stock_chunks(game: Game, suffix: str) -> list[Path]:
+    paks = game.root / "Voyage/Content/Paks"
+    pattern = re.compile(r"pakchunk[0-9]+(?:optional)?-Windows" + re.escape(suffix), re.I)
+    return sorted((p for p in paks.iterdir() if pattern.fullmatch(p.name)),
+                  key=lambda p: p.name.lower(), reverse=True)
+
+
 def stock_containers(game: Game) -> list[Path]:
     paks = game.root / "Voyage/Content/Paks"
-    chunks = sorted((p for p in paks.iterdir() if re.fullmatch(
-        r"pakchunk[0-9]+(?:optional)?-Windows\.utoc", p.name, re.I)), key=lambda p: p.name.lower(), reverse=True)
+    chunks = stock_chunks(game, ".utoc")
     if not chunks or not (paks / "global.utoc").is_file():
         raise ValueError(f"Missing stock containers: {paks}")
     return [paks / "global.utoc", *chunks]

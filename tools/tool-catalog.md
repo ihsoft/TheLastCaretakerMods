@@ -49,6 +49,7 @@ failure handling.
 | Get the installed Steam build ID | `new_voyage_mappings.py --fingerprint` | [Mappings](mappings.md) |
 | Read the installed game's main-menu version from its executable | `get_voyage_game_version.py` | [Mappings](mappings.md#read-the-installed-games-display-version) |
 | Find or inspect cooked assets | `python -m tools.voyage_tools find` or `inspect` | [Asset inspection](asset-inspection.md) |
+| Search PAK indexes, read text or extract one file | `python -B -m tools.voyage_tools paks find`, `paks read`, `paks extract` or `Game.open().open_paks()` | [PAK reader](asset-inspection.md#read-pak-files) |
 | Find persistent IDs in a Voyage world save (`.sav`) by item, class or cell | `voyage_save.py find` | [Find actors](voyage-save.md#find-actors) |
 | Inspect or compare an actor and its replacement links across saves | `voyage_save.py actor` | [Inspect an actor](voyage-save.md#inspect-an-actor) |
 | Unpack a compressed Voyage world slot to GVAS | `voyage_save.py unpack` | [Unpack](voyage-save.md#unpack) |
