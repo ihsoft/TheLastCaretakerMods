@@ -1,5 +1,6 @@
 """Regression cases for the offline UE5.8 producer, independent of a game installation."""
 
+from contextlib import nullcontext
 from pathlib import Path
 import struct
 from tempfile import TemporaryDirectory
@@ -15,11 +16,22 @@ from ..mapping_coverage import HeaderCoverage
 from ..mapping_defaults import _constant
 from ..mapping_engine import COMPARISON, comparison_method, supplement
 from ..mapping_exe import enum_entries
-from ..mapping_settings import parse_settings
+from ..mapping_settings import parse_settings, read_settings
 from ..native import write
 from ..paths import REPO
 from ..reflection import EnumDefinition, Mappings, Properties, Property, PropertyType, Schema, _Reader
 from ..usmap_writer import mapping, serialize
+
+
+def _game_with_ini(files):
+    def read_text(path):
+        if path not in files:
+            raise FileNotFoundError(path)
+        if isinstance(files[path], Exception):
+            raise files[path]
+        return files[path]
+
+    return SimpleNamespace(open_paks=Mock(return_value=nullcontext(SimpleNamespace(read_text=read_text))))
 
 
 class OfflineMappingTests(TestCase):
@@ -260,14 +272,31 @@ class OfflineMappingTests(TestCase):
         rule = ('PrimaryAssetTypesToScan=(PrimaryAssetType="Item",AssetBaseClass="/Script/Voyage.Item",'
                 'bHasBlueprintClasses=False,bIsEditorOnly=False,Directories=((Path="/Game/A"),'
                 '(Path="/Game/B")),SpecificAssets=("/Game/C.C"),Rules=(Priority=-1))')
-        settings = parse_settings([section + "+" + rule, section + "-" + rule + "\n+" +
-                                   rule.replace('"Item"', '"New"')])
+        game = _game_with_ini({
+            "Engine/Config/BaseGame.ini": section + "+" + rule,
+            "Voyage/Config/DefaultGame.ini": section + "-" + rule,
+            "Voyage/Config/Windows/Custom/Steam/WindowsGame.ini":
+                section + "+" + rule.replace('"Item"', '"New"'),
+        })
+        settings = read_settings(game, key_folder="Beta")
+        game.open_paks.assert_called_once_with(key_folder="Beta")
         scan, = settings["PrimaryAssetTypesToScan"]
         self.assertEqual(scan["PrimaryAssetType"], "New")
         self.assertEqual(scan["SpecificAssets"][0]["AssetPath"]["PackageName"], "/Game/C")
         self.assertEqual(len(scan["Directories"]), 2)
         with self.assertRaisesRegex(ValueError, "Review"):
             parse_settings([section + "+PrimaryAssetTypeRedirects=unknown"])
+
+    def test_game_ini_requires_both_defaults_and_rejects_ambiguous_overrides(self):
+        defaults = {"Engine/Config/BaseGame.ini": "", "Voyage/Config/DefaultGame.ini": ""}
+        for missing in defaults:
+            game = _game_with_ini({k: v for k, v in defaults.items() if k != missing})
+            with self.subTest(missing=missing), self.assertRaisesRegex(ValueError, missing):
+                read_settings(game)
+        game = _game_with_ini({**defaults, "Voyage/Config/Windows/WindowsGame.ini":
+                               ValueError("Ambiguous PAK entry")})
+        with self.assertRaisesRegex(ValueError, "Ambiguous"):
+            read_settings(game)
 
     def test_full_capture_never_resolves_an_existing_mapping_or_accepts_a_changed_build(self):
         parent = REPO / "Tmp/VoyageTools"

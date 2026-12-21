@@ -29,7 +29,7 @@ def run(args):
     if args.resolve:
         return resolve(game)
     return capture(game, args.output_root, primary_only=args.primary_assets_only,
-                   native_only=args.native_defaults_only)
+                   native_only=args.native_defaults_only, key_folder=args.key_folder)
 
 
 def main():
@@ -42,6 +42,8 @@ def main():
     mode.add_argument("--native-defaults-only", action="store_true",
                       help="Refresh constructor defaults for an existing reviewed USMAP")
     parser.add_argument("--game-root", type=Path)
+    parser.add_argument("--key-folder", metavar="NAME",
+                        help="Local PAK key folder for stock Game.ini (default: Latest)")
     parser.add_argument("--output-path", type=Path, help="Write the fingerprint to this file")
     parser.add_argument("--manifest", type=Path)
     parser.add_argument("--expected-build")
@@ -52,6 +54,10 @@ def main():
         parser.error("Mapping validation options require --validate")
     if args.output_path and not args.fingerprint:
         parser.error("--output-path requires --fingerprint")
+    if args.key_folder is None:
+        args.key_folder = "Latest"
+    elif args.validate or args.resolve or args.fingerprint or args.native_defaults_only:
+        parser.error("--key-folder applies only to full capture or --primary-assets-only")
     try:
         print(json.dumps(run(args)))
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as error:

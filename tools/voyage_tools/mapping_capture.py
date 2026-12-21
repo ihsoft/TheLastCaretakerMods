@@ -48,13 +48,14 @@ def _check_types(result):
     return dict(missing)
 
 
-def _generate(game, folder, reviewed, *, native_only=False):
+def _generate(game, folder, reviewed, *, native_only, key_folder):
     from .mapping_exe import Image, extract, open_executable
     from .mapping_defaults import read_defaults, read_native_defaults
     from .mapping_settings import read_settings
     from .mapping_cooked import collect
     from .usmap_writer import serialize
 
+    settings = None if native_only else read_settings(game, key_folder=key_folder)
     pe, decoder = open_executable(game)
     with pe:
         image = Image(pe, decoder)
@@ -65,7 +66,7 @@ def _generate(game, folder, reviewed, *, native_only=False):
                 return {}, validate_defaults(defaults, Mappings.read(reviewed))
         profile = dict(steamBuildId=game.steam_build_id, engineVersion=ENGINE,
                        source="Stock Game.ini and static native FName initializers",
-                       settings=read_settings(game, image), defaults=read_defaults(image, native, classes))
+                       settings=settings, defaults=read_defaults(image, native, classes))
     del image, classes
     normalize(profile, native)
     write(folder / "primary-assets.json", profile)
@@ -94,7 +95,7 @@ def _generate(game, folder, reviewed, *, native_only=False):
     return summary, validate_defaults(defaults, parsed)
 
 
-def capture(game, output, *, primary_only=False, native_only=False):
+def capture(game, output, *, primary_only=False, native_only=False, key_folder="Latest"):
     """Build a candidate from a single installation. Write the manifest last."""
     build = game.steam_build_id
     if primary_only and native_only:
@@ -105,7 +106,7 @@ def capture(game, output, *, primary_only=False, native_only=False):
     folder.mkdir(parents=True)
     write(folder / "game-fingerprint.json", fingerprint(game))
     try:
-        generated = _generate(game, folder, reviewed, native_only=native_only)
+        generated = _generate(game, folder, reviewed, native_only=native_only, key_folder=key_folder)
     except Exception as error:
         raise RuntimeError(f"Offline extraction failed in {folder}: {error}") from error
     if Game.open(game_root=game.root).steam_build_id != build:

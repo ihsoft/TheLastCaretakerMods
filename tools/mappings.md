@@ -30,7 +30,8 @@ This command uses the installed Steam build on disk. It requires neither a
 running game nor an older USMAP. Installed mod folders can stay in place.
 Select the installation through `voyage.local.toml` or `--game-root`. Use
 `--output-root` for another candidate parent. Python callers use
-`mapping_capture.capture(game, output)` directly.
+`mapping_capture.capture(game, output)` directly. Full capture and
+`--primary-assets-only` need access to the [packaged Game.ini layers](#primary-asset-profile).
 
 Prerequisites are the existing Win64 `pefile` and `capstone` packages (also
 supported from `.tools/energy-inspection-python/`), Python.NET, .NET 10 and
@@ -117,12 +118,20 @@ scan rules, exclusions, redirects and native class default values for
 `Type` and `PrimaryAssetNameOverride`. A scan label can differ from the
 class default. Redirects describe existing references and do not assign new IDs.
 
-The offline reader merges the packaged Game.ini scan rules and resolves
-`Type` and `PrimaryAssetNameOverride` stores from the native class initializers,
-including inherited values. It checks the stock PAK index against the footer
-in memory before reading configuration. It does not emit keys or extracted
-configuration files. Changes to unrecognized rules or initializer layouts
-require review. To refresh just the profile for an existing reviewed mapping, run
+The generator reads Game.ini through one stock [PAK reader](asset-inspection.md#read-pak-files)
+session. Protected files require a local key in the selected folder. The
+default is `Latest`. To select another folder, pass `--key-folder Beta` or
+`mapping_capture.capture(game, output, key_folder="Beta")`. The reader
+never tries a second folder. Mapping resolution, validation, fingerprinting
+and `--native-defaults-only` do not need PAK access.
+
+The generator merges the layers in Unreal order, including Windows and
+Steam overrides. It requires `Engine/Config/BaseGame.ini` and
+`Voyage/Config/DefaultGame.ini`. Missing optional layers are skipped.
+An ambiguous path or unreadable layer stops capture. Native class initializers
+in the shipping EXE supply `Type` and `PrimaryAssetNameOverride`, including
+inherited values. Unrecognized rules or initializer layouts require review.
+To refresh just the profile for an existing reviewed mapping, run
 
 ```text
 python -B tools/new_voyage_mappings.py --primary-assets-only
