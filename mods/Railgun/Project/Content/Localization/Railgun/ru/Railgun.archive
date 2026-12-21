@@ -1,0 +1,94 @@
+{
+  "FormatVersion": 2,
+  "Namespace": "",
+  "Children": [
+    {
+      "Key": "Railgun_Name",
+      "Source": {
+        "Text": "Railgun"
+      },
+      "Translation": {
+        "Text": "Рельсотрон"
+      }
+    },
+    {
+      "Key": "Railgun_Description",
+      "Source": {
+        "Text": "A long-range electromagnetic cannon. Payload selection is your responsibility."
+      },
+      "Translation": {
+        "Text": "Электромагнитная пушка дальнего действия. За выбор снаряда отвечаете вы."
+      }
+    },
+    {
+      "Key": "D425D9094787A72746ACEDAADBFD9697",
+      "Source": {
+        "Text": "Railgun Kinetic Round"
+      },
+      "Translation": {
+        "Text": "Кинетический снаряд для рельсотрона"
+      }
+    },
+    {
+      "Key": "17D4D5F5454EFBEDD9794C9B71A0A487",
+      "Source": {
+        "Text": "An armor-piercing kinetic round. No explosives, just mass and velocity."
+      },
+      "Translation": {
+        "Text": "Бронебойный кинетический снаряд. Никакой взрывчатки — только масса и скорость."
+      }
+    },
+    {
+      "Key": "1844C6A44ACC3EBFDFE3CBA9F0A46CC7",
+      "Source": {
+        "Text": "Railgun"
+      },
+      "Translation": {
+        "Text": "Рельсотрон"
+      }
+    },
+    {
+      "Key": "EF07BD4D4DBAA088FB2B90B4091E118C",
+      "Source": {
+        "Text": "Unlocks the Railgun and its long-range kinetic ammunition."
+      },
+      "Translation": {
+        "Text": "Открывает доступ к рельсотрону и дальнобойным кинетическим снарядам для него."
+      }
+    }
+  ],
+  "Subnamespaces": [
+    {
+      "Namespace": "Railgun",
+      "Children": [
+        {
+          "Key": "OpenMagazine",
+          "Source": {
+            "Text": "Open Magazine"
+          },
+          "Translation": {
+            "Text": "Открыть магазин"
+          }
+        },
+        {
+          "Key": "RailgunEnter",
+          "Source": {
+            "Text": "Enter Railgun"
+          },
+          "Translation": {
+            "Text": "Сесть за рельсотрон"
+          }
+        },
+        {
+          "Key": "QuickReload",
+          "Source": {
+            "Text": "Quick Reload"
+          },
+          "Translation": {
+            "Text": "Быстро перезарядить"
+          }
+        }
+      ]
+    }
+  ]
+}

@@ -170,6 +170,7 @@
     "VoyageItemSerialize.AssetType",
     "VoyageItemSerialize.Data",
     "VoyageItemSerialize.Item",
+    "VoyageLocalizationLibrary.GetModuleResourceDisplayUnitFormatted",
     "VoyageMiscBlueprintFunctionLibrary.CalculateCameraMovementValue",
     "VoyageMiscBlueprintFunctionLibrary.DuplicateObjectVoyage",
     "VoyageMiscBlueprintFunctionLibrary.GetActorWorld",

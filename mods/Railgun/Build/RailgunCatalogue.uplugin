@@ -8,5 +8,8 @@
   "CanContainContent": true,
   "EnabledByDefault": true,
   "ExplicitlyLoaded": false,
+  "LocalizationTargets": [
+    { "Name": "Railgun", "LoadingPolicy": "Game" }
+  ],
   "Modules": []
 }

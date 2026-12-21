@@ -197,7 +197,10 @@ not a second serialization test on every produced package.
 
 ### Energy and supply
 
-- Railgun settings and HUD use the game's displayed `KWh` scale. One shot
+- Railgun settings use the game's displayed `kWh` scale. The HUD passes the
+  raw charge to `VoyageLocalizationLibrary.GetModuleResourceDisplayUnitFormatted`
+  with `InType=Electricity` and `bIsConsumption=false`. The game selects the unit and
+  localizes the reading. One shot
   requires `RailgunFullChargeEnergyKWh * 1000` native units. Module demand is in W;
   the [shared unit
   contract](../../docs/gameplay-observations-knowledge.md#electricity-units)
@@ -388,7 +391,7 @@ fully replenish the configured loss.
 ## Authored ammunition contract
 
 `/Game/Data/Assets/Ammo/DA_Ammo_Railgun_FullRod` is the stable identity of the
-owned Railgun Kinetic Rounds item. Its complete state lives in the maintained
+owned Railgun Kinetic Round item. Its complete state lives in the maintained
 [`VoyageItemAmmo` DataAsset](Project/Content/Data/Assets/Ammo/DA_Ammo_Railgun_FullRod.uasset). Presentation,
 recipe and balance values are edited in that asset.
 

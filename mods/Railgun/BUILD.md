@@ -10,12 +10,12 @@ owns installation, game acceptance and candidate selection.
 
 | Path | Responsibility |
 | --- | --- |
-| `Project/Content/` | Authored assets and required editor reference stubs. |
-| `Project/Config/` | Required renderer, collision, packaging and project settings. |
+| `Project/Content/` | Authored assets, editor reference stubs and [Russian translations](Project/Content/Localization/Railgun/ru/Railgun.archive). |
+| `Project/Config/` | Renderer, collision, packaging, project settings and the [Railgun Localization Dashboard target](Project/Config/DefaultEditor.ini). |
 | `Project/EditorSupport/` | Local declaration selection and generated Voyage module. |
 | `Assets/` | Model review/editing copy and distributed INI template. |
 | `Settings/` | Runtime settings schema and bindings. |
-| `Build/` | Content plugin descriptor. |
+| `Build/` | [Catalogue descriptor](Build/RailgunCatalogue.uplugin) declaring the [Railgun localization target](../../tools/release-build.md#content-plugin-localization). |
 | `Nexus/` | [Page texts, publication settings and Slideshow images](../../docs/nexus-publication-knowledge.md#mod-owned-page-files). |
 
 [EditorSupport.json](Project/EditorSupport.json) declares the native
@@ -23,6 +23,13 @@ owns installation, game acceptance and candidate selection.
 Public BPT preparation supplies this support and `BlueprintTextWorkspace`
 through the shared [native support provider](../../tools/unreal-editor-support.md).
 Keep editor binaries out of the game payload.
+
+Edit English labels in the assets. The [gather script](Project/Config/Localization/Railgun_Gather.ini)
+includes `Content/Mods/Railgun` and `Content/Data/Assets`. Use culture-invariant
+text for symbols such as the central reticle. If the build reports missing
+or stale translations, use the [translation workflow](../../tools/release-build.md#content-plugin-localization)
+and the generated `output/localization/Railgun/ru/Railgun.archive` to update
+the [project archive](Project/Content/Localization/Railgun/ru/Railgun.archive).
 
 Use the [working copy example](#interactive-and-bpt-authoring) for editing.
 The producer creates its own copy. Inspect the reported work directory if an operation fails.
@@ -94,8 +101,10 @@ remain authored project content. On a game update, use the candidate workflow
 below to revalidate these dependencies; a failed reference or serialization
 check requires correcting the affected input before release.
 
-The HUD uses empty UE 5.8 `FontFactory` assets marked as stubs for
-`ShareTechMono-Regular_Font`, `DSEG7Classic-Bold_Font` and `NotoSans-Regular_Font`.
+The charge readout uses Unreal's default Roboto Regular with a fallback for
+the multiplication dot in Russian energy units. The HUD uses empty UE 5.8
+`FontFactory` assets marked as stubs for `ShareTechMono-Regular_Font` and
+`DSEG7Classic-Bold_Font`.
 Their package paths and `Font` class match the stock assets checked with AssetNav
 on Steam build 27464364. Recheck these identities and the default typefaces
 after game updates. For [local HUD previews](../../tools/blueprint-text.md#local-hud-fonts),

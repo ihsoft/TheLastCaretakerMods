@@ -2,6 +2,8 @@
 
 ## Next
 
+- Added Russian translations for the railgun, its ammunition, research and interaction prompts.
+- The charge display now switches between Wh and kWh and uses the game's localized units.
 - Internal improvements and optimizations.
 
 ## V8
