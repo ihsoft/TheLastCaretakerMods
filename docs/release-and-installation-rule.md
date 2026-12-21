@@ -7,11 +7,22 @@ release is still ahead, even if the mod already has an unnumbered Nexus file.
 Display positive numbers as `V<N>`. Ordinary builds, installs and game tests
 leave the release number alone.
 
+Building or installing a candidate for development, debugging or a game test
+does not prepare a release. Keep `version.txt` unchanged and record the net
+player-visible changes in `## Next`. A request to finish and commit an
+implementation also leaves the release number and numbered changelog sections
+alone unless the user separately requests release preparation. The producer
+may name several such ZIPs `<Mod>-V<N>.zip` using the same prospective number;
+their distinct `Tmp/<Mod>/build-<identity>/` paths and original manifests
+identify them. Do not advance the release counter to distinguish test builds.
+
 ## Finalize a release locally
 
-A request for a release candidate or a release includes the complete local
-handoff. Prepare it as soon as package validation succeeds. No gameplay
-test, separate finalization request or publication is required.
+Prepare the complete local handoff when the user requests a release or its
+local preparation. A request for a build, test candidate, installation or
+implementation finalization does not imply this step. Once release preparation
+is requested, package validation is sufficient; a gameplay test or publication
+is not required unless separately requested.
 
 1. Select the next release number after `version.txt` (V1 for the first
    numbered release). Reuse the selected ZIP and its original manifest if
@@ -74,8 +85,9 @@ Enter the target integer as the Nexus file version, without a `.0` suffix.
 
 ## Archive identity
 
-Name the ZIP `<Mod>-V<N>.zip` using the mod directory name and target number.
-Distinguish temporary runs by their directories under `Tmp/<Mod>/`. Preserve
+Name the ZIP `<Mod>-V<N>.zip` using the mod directory name and prospective or
+selected target number. Distinguish temporary runs by their directories under
+`Tmp/<Mod>/` and their original manifests. Preserve
 the exact ZIP through local finalization and publication. Resolve any attempt
 to associate a different ZIP with the same release number explicitly.
 Do not rename or rebuild an already retained historical package merely to make
@@ -90,8 +102,8 @@ solely to change a filename.
 
 ## Release archive
 
-Every selected release candidate has one ZIP intended for Vortex. Its entries
-must deliver every game-consumed payload file to the mod's required destination.
+Each candidate ZIP intended for Vortex must deliver every game-consumed payload
+file to the mod's required destination.
 Do not wrap the payload in a release/version folder. Use the shared archive
 producer for a standard IoStore triplet, including INI, content-plugin, and
 LogicMods cases. It selects the standard layout and verifies the entry list,
@@ -112,11 +124,15 @@ users through a new release.
 Write `mods/<Mod>/CHANGELOG.md` for players deciding what an update gives them.
 Keep each entry short and focused on one feature or fix. Include a detail
 when players need it to use the feature or understand the changed behavior.
-Leave implementation details and internal maintenance out. Keep the changelog
-outside the release ZIP.
+Leave implementation details out. If the only changes since the last release
+are internal, one short maintenance entry may explain why the binaries changed
+without claiming a player-visible benefit. Do not claim better performance or
+stability without evidence. Remove that entry if the section gains a
+player-visible change. Keep the changelog outside the release ZIP.
 
-`## Next` describes what would change for a player if the current mod were
-released today. During ordinary development, read the baseline release number
+`## Next` describes the player-visible difference if the current mod were
+released today, or the sole maintenance entry allowed above. During ordinary
+development, read the baseline release number
 with `git show HEAD:mods/<Mod>/version.txt`. A local edit to the number alone
 does not change that baseline. For a first release, describe what players get.
 
@@ -129,8 +145,8 @@ from `Next`. If it changed several times, describe only the net change there.
 When preparing a release, update `version.txt` and move the changes included
 in the selected ZIP from `## Next` into the new `## V<N>` section together.
 From that point, even while the release is uncommitted, `Next` describes only
-player-visible changes in the working tree beyond that ZIP. If none remain,
-keep the `## Next` heading empty.
+changes in the working tree beyond that ZIP under the same entry criteria. If
+none remain, keep the `## Next` heading empty.
 
 ## Game update and candidate builds
 
@@ -138,8 +154,8 @@ For a new final candidate that completes Blueprint graph changes, follow the
 [graph finalization pass](blueprint-graph-design-rule.md#optimize-when-finalizing)
 before building and validating that candidate.
 
-Run the public builder. For a requested release candidate, complete the
-[local handoff](#finalize-a-release-locally) in the same task. Install
+Run the public builder. Complete the [local handoff](#finalize-a-release-locally)
+only for a requested release preparation. Install
 through the owning documented entry point. Use the
 documented producer and installer commands; do not add
 a separate game-version or installation-status preflight. The producer and
@@ -161,7 +177,8 @@ regenerate its manifest solely to change compatibility metadata.
 
 ## Output lifetime
 
-Builds and installations used for experiments or feature development belong
+Builds and installations used for experiments, feature development or game
+tests belong
 under ignored `Tmp/<Mod>/`, with names such as `build-<identity>` or
 `research-<subject>`. Keep the location of the next usable build in the active
 task context or a large task's ignored backlog. A sequence of temporary

@@ -14,15 +14,19 @@ when the installed Steam build differs from the accepted pin and proceed with
 the installed build. The producer still checks current inputs and records
 the actual build. Resolve a
 reported mapping gap through the [mapping guide](../../mappings/docs/mappings.md), then retry.
-For a requested release candidate, complete the
-[local handoff](../../../docs/release-and-installation-rule.md#finalize-a-release-locally)
-after a successful build. Use the owning installation entry point for deployment.
+Complete the [local handoff](../../../docs/release-and-installation-rule.md#finalize-a-release-locally)
+after a successful build only when release preparation was requested. A test
+candidate stays in `Tmp/`; building, installing or accepting it in game does
+not change `version.txt` or move `Next` into a numbered changelog section.
+Use the owning installation entry point for deployment.
 Mods with a coupled INI must install its complete archived copy
 through the [shared settings installation](release-installation.md#install-a-candidate-with-settings);
 a container-only installation is insufficient for them.
-Each producer derives the next numbered version from its mod's `version.txt`
-and writes exactly `<Mod>-V<N>.zip`. Use the `Tmp/<Mod>/` output directory to
-label an experiment or attempt; do not pass a descriptive release version.
+Each producer derives a prospective next number from its mod's `version.txt`
+and writes exactly `<Mod>-V<N>.zip`. Several test builds can share that ZIP
+name in separate `Tmp/<Mod>/build-<identity>/` directories. Use the run path
+and original manifest to identify the tested package; do not change
+`version.txt` merely to label an attempt or pass a descriptive release version.
 Publication-time changes to the target number follow the release rule.
 
 The table lists the active mods tracked in this repository. See the

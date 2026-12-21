@@ -3,8 +3,8 @@
 For selecting retained automated tests and avoiding duplicate coverage, use
 the [test scope rule](testing-rule.md). The scenarios below establish game
 acceptance; they do not automatically become permanent regression suites.
-The [release candidate handoff](release-and-installation-rule.md#finalize-a-release-locally)
-is independent of experiments and requires no gameplay test.
+The [local release handoff](release-and-installation-rule.md#finalize-a-release-locally)
+is a separate requested operation and requires no gameplay test by default.
 
 - Before starting or closing the game, obtain the user's explicit permission
   for those actions in the specific check. The user may authorize both together.
@@ -32,10 +32,9 @@ is independent of experiments and requires no gameplay test.
   to research-only work or waive the manifest, backup and readback gates.
 - Before a risky test, preserve an exact known-good package, change one
   architectural variable, state the expected outcomes, and record the actual
-  game result immediately. Published packages in `artifacts/installations/`
-  already have known-good status under the
-  [release workflow](release-and-installation-rule.md#output-lifetime);
-  do not search for separate gameplay-validation evidence for them.
+  game result immediately. A retained package in `artifacts/installations/`
+  is available for rollback, but retention or publication alone does not
+  establish that it passed a game test.
 - A successful compile, cook, container verification, clean log, or load is
   not gameplay/UI validation. To claim an observed gameplay or UI result,
   test the relevant behavior in game. Save/load and removal compatibility

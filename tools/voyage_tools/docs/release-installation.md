@@ -2,7 +2,7 @@
 
 Use the owning mod's public producer for a new candidate. This guide covers an
 already-built IoStore triplet. The [shared release rule](../../../docs/release-and-installation-rule.md)
-owns version identity, candidate retention, installation, and rollback.
+owns version identity, local release retention, installation, and rollback.
 Use the mod's [public producer](release-build.md#python-builds) to create
 the Vortex ZIP and its original release manifest together. Voyage Tools selects
 the layout from the mod declaration, checks the archive against the staged

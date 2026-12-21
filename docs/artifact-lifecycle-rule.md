@@ -71,9 +71,10 @@ without a separate artifact-registry read. This applies only to that public
 installer path: manual changes and cleanup still require consulting the owner.
 Do not delete content whose value or dependencies are unknown.
 
-Requested release candidates must remain usable without `Tmp/`. Keep their
+Locally finalized releases must remain usable without `Tmp/`. Keep their
 ZIP and original manifest under `artifacts/installations/<Mod>-V<N>/`.
-Working builds and transient installation recovery state remain in `Tmp/`.
+Working and test candidates, including ones installed for a game check, and
+transient installation recovery state remain in `Tmp/`.
 Keep temporary recovery state only through the active
 install operation and any coupled settings change. The
 [release workflow](release-and-installation-rule.md) governs
