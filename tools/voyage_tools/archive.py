@@ -84,7 +84,7 @@ class Layout:
         if self.actor_name is not None and (
                 not self.logic or self.plugin or self.settings or not isinstance(self.actor_name, str)
                 or not re.fullmatch(re.escape(self.name) + r"[A-Za-z0-9_]+", self.actor_name)):
-            raise ValueError("An alternate DML actor must be a named variant of the owning mod")
+            raise ValueError("An alternate LogicMod entry must be a named variant of the owning mod")
         if self.plugin_patch and (not self.plugin or self.logic):
             raise ValueError("A plugin patch requires a standalone content plugin")
         if any(not re.fullmatch(r"[A-Za-z0-9_]+", value) for value in

@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import DmlMod, PatchMod, toolchain
+from .. import LogicMod, PatchMod, toolchain
 from ..native import executable_name, write
 from ..paths import REPO, ToolPaths
 
@@ -45,7 +45,7 @@ class ToolchainTests(unittest.TestCase):
     def test_unprepared_build_reports_one_command_before_paths_or_unreal(self):
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "find_spec", return_value=None),
               patch.object(ToolPaths, "load", side_effect=AssertionError("configuration read too soon"))):
-            for mod in (PatchMod.from_stock("Example"), PatchMod("Example"), DmlMod("Example")):
+            for mod in (PatchMod.from_stock("Example"), PatchMod("Example"), LogicMod("Example")):
                 with self.subTest(mod=type(mod).__name__), self.assertRaises(RuntimeError) as failure:
                     mod.build()
                 message = str(failure.exception)

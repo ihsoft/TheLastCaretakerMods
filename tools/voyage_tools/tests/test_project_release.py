@@ -9,7 +9,7 @@ from zipfile import ZipFile
 
 from tools.UnrealEditorSupport.host import EditorHost
 
-from .. import (BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod,
+from .. import (BuildRun, ContentPlugin, CookedProject, LogicMod, PatchMod, UPluginMod,
                 container, localization, plugin)
 from ..archive import Layout, publish_candidate
 from ..paths import REPO
@@ -152,7 +152,7 @@ class ProjectReleaseTests(unittest.TestCase):
                 Layout("Example", plugin_patch=True)
 
     def test_layouts_with_and_without_flat_or_sectioned_ini(self):
-        for cls in (PatchMod, DmlMod, UPluginMod):
+        for cls in (PatchMod, LogicMod, UPluginMod):
             for mode in ("none", "flat", "sectioned"):
                 with self.subTest(cls=cls.__name__, mode=mode), tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
                     root = Path(tmp)
@@ -189,10 +189,10 @@ class ProjectReleaseTests(unittest.TestCase):
                         if cls == UPluginMod:
                             self.assertIn("Voyage/Mods/ExampleCatalogue/ExampleCatalogue.uplugin", names)
                             self.assertIn("Voyage/Content/Paks/Example.utoc", names)
-                        elif cls == DmlMod and mode == "none":
+                        elif cls == LogicMod and mode == "none":
                             self.assertIn("LogicMods/", names)
                             self.assertIn("LogicMods/Example.utoc", names)
-                        elif cls == DmlMod:
+                        elif cls == LogicMod:
                             self.assertIn("Voyage/Content/Paks/LogicMods/Example.ini", names)
                         else:
                             self.assertIn("Example_P.utoc", names)
@@ -204,8 +204,8 @@ class ProjectReleaseTests(unittest.TestCase):
                     if layout.settings:
                         self.assertEqual(files["Example.ini"], raw)
 
-    def test_catalogue_can_be_combined_with_a_dml_actor(self):
-        layout = DmlMod("Example", plugin=ContentPlugin("Extra")).layout
+    def test_catalogue_can_be_combined_with_a_logic_mod(self):
+        layout = LogicMod("Example", plugin=ContentPlugin("Extra")).layout
         self.assertEqual(layout.entry("Example.utoc"), "Voyage/Content/Paks/LogicMods/Example.utoc")
         self.assertEqual(layout.destination("Extra.uplugin"), "Voyage/Mods/Extra/Extra.uplugin")
         self.assertEqual(layout.kind, "root")

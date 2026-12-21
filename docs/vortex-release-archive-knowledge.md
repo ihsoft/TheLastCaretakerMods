@@ -11,7 +11,7 @@ checks these layouts for a standard three-file IoStore container.
 | Plain asset patch | `.pak`, `.ucas`, `.utoc` at root | `Voyage/Content/Paks/~mods/` | None |
 | PAK plus adjacent INI or another Paks file | Same flat entries plus `vortex_override_instructions.json` | `Voyage/Content/Paks/` | `thelastcaretaker-pakalt` |
 | Game-root bundle, including new content with `.uplugin` | Only payload entries below `Voyage/...` | Paths represented by the ZIP entries | None |
-| Plain DML actor | Explicit `LogicMods/` directory entry and `LogicMods/<container triplet>` | `Voyage/Content/Paks/LogicMods/` | None |
+| Plain LogicMod | Explicit `LogicMods/` directory entry and `LogicMods/<container triplet>` | `Voyage/Content/Paks/LogicMods/` | None |
 
 Vortex extension 1.1.0 and newer recognizes an archive whose payload paths
 start with `Voyage/` and deploys those files unchanged below the game root. A
@@ -43,9 +43,10 @@ An INI placed beside a PAK is distinct from the game's user configuration under
 mod's runtime contract. If a plain patch needs Paks root instead of `~mods`, use
 the flat `pakalt` override even without an extra file.
 
-The `LogicMods/` directory entry matters for the plain DML layout: the extension
-detects that entry, not merely file paths beneath it. Vortex places DML actors;
-it does not itself provide DML. A release containing both a content plugin and a
+For a plain LogicMod, the extension detects the explicit `LogicMods/`
+directory entry. File paths alone are insufficient. Vortex deploys the
+files. A compatible loader must create the actor at runtime.
+A release containing both a content plugin and a
 PAK uses the game-root `Voyage/...` layout so the descriptor is deployed with
 the container.
 

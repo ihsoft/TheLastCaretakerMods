@@ -166,8 +166,8 @@ The mod still owns its package inventory, runtime entry identity, settings
 policy, native mirrors, behavioral assertions and any required serialization
 adapter. Keep those as data or focused code consumed by the shared mechanism.
 Use `EditorSupport.json` for supported native dependency declarations rather
-than inventing another loader. Do not force every mod to use DML, a flat settings
-schema, a native commandlet or a particular cook profile. A real consumer
+than inventing another loader. Do not force every mod to use a LogicMod loader,
+a flat settings schema, a native commandlet or a particular cook profile. A real consumer
 contract justifies such differences; copied orchestration does not.
 
 ## Project layout and temporary data

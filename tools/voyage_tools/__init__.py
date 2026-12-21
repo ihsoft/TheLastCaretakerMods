@@ -5,7 +5,7 @@ from .container import create_pak, verify_container
 from .assets import StockAsset, extract_stock
 from .build import BuildOptions, BuildRun
 from .declarations import declare
-from .dml import DmlMod
+from .logic_mod import LogicMod
 from .project_mod import CookSettings, PatchMod, UPluginMod
 from .plugin import ContentPlugin
 from .project import CookedProject
@@ -32,7 +32,7 @@ from . import cli
 __all__ = ["export_model", "export_materials", "preview_model", "Setting", "read_settings", "validate_settings",
            "declare", "diagnose_tool", "create_pak", "verify_container", "retain_release", "recover_installation",
            "create_mod", "installation_status",
-           "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
+           "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "LogicMod", "Game",
            "Mappings", "NativeStubs", "PakEntry", "PakReader", "open_pak",
            "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
            "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",

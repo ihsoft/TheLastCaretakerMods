@@ -14,10 +14,10 @@ is independent of experiments and requires no gameplay test.
   closure. This also applies to an optional
   [live mapping comparison](game-derived-data-rule.md).
   Do not interrupt an existing game session without the user's permission.
-- Install all new DML mods' container files together directly in
-  `Voyage/Content/Paks/LogicMods` so DML can discover them. A virtual actor path
+- Install each LogicMod's container files together directly in
+  `Voyage/Content/Paks/LogicMods` for loader discovery. A virtual actor path
   or a previously registered mod working elsewhere is not proof of fresh
-  discovery. See the [DML installation contract](../docs/voyage-cooked-asset-toolchain-knowledge.md#dml-actor-identity-and-physical-installation).
+  discovery. See the [LogicMod installation contract](../docs/voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation).
 - Never replace installed mod or game files while the game is running. The
   user may play while repository-only work continues; do not interrupt or
   alter his current game session.

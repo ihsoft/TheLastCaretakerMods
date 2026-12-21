@@ -75,7 +75,7 @@ without building the catalog.
 - [Game-derived data](docs/game-derived-data-rule.md): mappings, exact source
   provenance, public tools, and build validation boundaries.
 - [Cooked-asset toolchain rules](docs/voyage-cooked-asset-toolchain-rule.md):
-  tool use, DML installation, and validation levels.
+  tool use, LogicMod installation, and validation levels.
 - [Game experiments](docs/game-experiment-rule.md): live-game safety and
   evidence needed before accepting behavior.
 - [Test scope](docs/testing-rule.md): decide which tests to retain or run,
@@ -119,7 +119,7 @@ without building the catalog.
   a repeatable settings recipe, session-once versus entry reload, and
   installation of user-edited files.
 - [Vortex release archives](docs/vortex-release-archive-knowledge.md): ZIP
-  layouts for plain patches, extra files, content plugins, and DML actors;
+  layouts for plain patches, extra files, content plugins, and LogicMods;
   read when defining or changing a package layout, or diagnosing unexpected
   packaging or Vortex deployment. A routine successful public producer supplies
   the structural ZIP result without a separate layout review.
@@ -132,7 +132,7 @@ without building the catalog.
   temporary text through the existing UI; message fields, readiness, throttling
   and editor declaration boundaries.
 - [Cooked-asset toolchain knowledge](docs/voyage-cooked-asset-toolchain-knowledge.md):
-  serialization, registries, DML discovery, and known format boundaries.
+  serialization, registries, LogicMod discovery, and known format boundaries.
 - [Built-in Voyage mod support](docs/voyage-mod-api-knowledge.md):
   disabled by default, launch requirements, manifest tiers, registry scope,
   Blueprint entry points and quest persistence.

@@ -68,7 +68,7 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 | [MooringCable60m](../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
 | [BuildableLazarusRack](../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
 | [StableGyro](../mods/StableGyro/BUILD.md) | Project patch with a [stock DataAsset](#importing-editable-stock-dataassets), derived mesh and INI | `game_root`, `engine_root` |
-| [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained DML project with an INI and schema | `game_root`, `engine_root` |
+| [ContainerLidLabel](../mods/ContainerLidLabel/BUILD.md) | Maintained LogicMod project with an INI and schema | `game_root`, `engine_root` |
 | [MoreMacros](../mods/MoreMacros/BUILD.md) | Macro input patch and content catalogue | `game_root`, `engine_root` |
 | [HelloMacro](../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
 | [Railgun](../mods/Railgun/BUILD.md) | Content plugin with embedded material shaders and an INI | `game_root`, `engine_root` |
@@ -221,8 +221,8 @@ writes a pair of loose files without adding them to the release.
 Declare `PROJECT` after the imports in every builder that uses a maintained
 Unreal project, even for a single use. Resolve the path relative to the
 builder file. Builders using `PatchMod.from_stock()` omit this constant.
-Choose `PatchMod` for a patch, `DmlMod` for a DML entry actor, or `UPluginMod`
-for a standalone content plugin. Both `PatchMod` and `DmlMod` accept a
+Choose `PatchMod` for a patch, `LogicMod` for a `ModActor` entry point, or `UPluginMod`
+for a standalone content plugin. Both `PatchMod` and `LogicMod` accept a
 `ContentPlugin` for a catalogue. A patch with a catalogue keeps the
 `_P` container suffix in `Content/Paks` for stock overrides. A standalone
 `UPluginMod` keeps its unsuffixed container name.
@@ -230,9 +230,9 @@ for a standalone content plugin. Both `PatchMod` and `DmlMod` accept a
 ```python
 PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
 
-mod = DmlMod(PROJECT,
-             ini="Assets/ContainerLidLabel.ini",
-             ini_schema="ContainerLidLabel.settings.json")
+mod = LogicMod(PROJECT,
+               ini="Assets/ContainerLidLabel.ini",
+               ini_schema="ContainerLidLabel.settings.json")
 candidate = mod.build()
 ```
 
@@ -243,16 +243,22 @@ contain a World. An asset and a map cannot share a package name. Mark editor
 stand-ins with `BlueprintText.Role=stub` so they stay out of the package.
 For a parent Blueprint supplied at runtime by another mod, keep a marked
 editor stand-in at the same virtual path.
-For DML, the API reopens `/Game/Mods/<Mod>/ModActor` and checks that its cooked
-class is a concrete Actor descendant. Keep gameplay in the project and leave
-only mod-specific build decisions in the producer.
 
-For a separate diagnostic DML project belonging to the same mod, pass
-`actor_name="ExampleProbe"` to `DmlMod` in the `Example` mod directory.
-The name must start with the owning mod name and add a suffix. The DML
+`LogicMod` reopens `/Game/Mods/<Mod>/ModActor` and verifies a concrete
+`ModActor_C` with its own class default object. The parent chain must lead
+to `Actor` directly or through Blueprints in the container. The installer
+places the container in `Voyage/Content/Paks/LogicMods`. A
+[compatible loader](../docs/voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation)
+must create the actor in game. DML is one option. The pipeline neither
+requires nor installs it. Keep gameplay in the project and leave only
+mod-specific build decisions in the producer.
+
+For a separate diagnostic LogicMod project belonging to the same mod, pass
+`actor_name="ExampleProbe"` to `LogicMod` in the `Example` mod directory.
+The name must start with the owning mod name and add a suffix. The virtual
 folder, entry and container use the alternate name. The ZIP, version and
-changelog keep the owning mod's identity. This option is for plain DML
-actors without an INI or catalogue.
+changelog keep the owning mod's identity. This option is for LogicMods
+without an INI or catalogue.
 
 Voyage Tools cooks the selected project packages together using
 [unversioned headers and tagged properties](../docs/voyage-cooked-asset-toolchain-knowledge.md#package-serialization-is-a-separate-compatibility-contract).
@@ -266,7 +272,7 @@ For a content plugin, Unreal writes the project's [primary asset IDs](#voyage-pr
 and registry tags during cook. The API checks the registry's package set,
 packages the cooked registry in the PAK and installs the descriptor
 under `Voyage/Mods/<Plugin>/`. The default catalogue name for `UPluginMod`
-is `<Mod>Catalogue`. DML and catalogue registration are independent.
+is `<Mod>Catalogue`. Actor discovery and catalogue registration are independent.
 
 A project-backed `PatchMod` can combine these authored assets with cooked
 stock inputs prepared by `override()` or `copy_package()`. The API keys the
@@ -464,9 +470,9 @@ own mod type and a new destination under
 
 ```python
 from pathlib import Path
-from tools.voyage_tools import DmlMod
+from tools.voyage_tools import LogicMod
 
-mod = DmlMod(Path("mods/SmartOutlet/Project/Voyage.uproject"))
+mod = LogicMod(Path("mods/SmartOutlet/Project/Voyage.uproject"))
 print(mod.copy_project(Path("Tmp/SmartOutlet/authoring/Project")))
 ```
 

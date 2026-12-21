@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import DmlMod, Game, InstallOptions, UPluginMod, ValidatedRelease, installation, installation_status
+from .. import LogicMod, Game, InstallOptions, UPluginMod, ValidatedRelease, installation, installation_status
 from .. import archive, recover_installation, retain_release
 from ..archive import Layout, publish_candidate
 from ..build import BuildRun
@@ -34,7 +34,7 @@ class InstallationTests(unittest.TestCase):
             (run.output / name).write_bytes(name.encode())
         publish_candidate(run, self.layout, [REPO / "tools/voyage_tools"], "42", True)
         self.manifest = run.output / "release-manifest.json"
-        self.mod = DmlMod("Example", ini="Assets/Example.ini", ini_schema="Example.json")
+        self.mod = LogicMod("Example", ini="Assets/Example.ini", ini_schema="Example.json")
         self.options = InstallOptions(self.manifest, game_root=self.game, allow_dirty_source=True)
         self.closed = self.enterContext(patch.object(installation, "_require_closed"))
         self.enterContext(patch.object(installation, "REPO", root))

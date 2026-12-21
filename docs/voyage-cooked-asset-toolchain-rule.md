@@ -37,21 +37,21 @@ required-name, and Steam-build gates.
 For optional fork diagnostics, see the
 [JSON serialization boundaries](voyage-cooked-asset-toolchain-knowledge.md#json-opaque-exports-and-schemas).
 
-## DML installation
+## LogicMod installation
 
-Install each new DML mod's `.pak`, `.ucas`, and `.utoc` together directly in
+Install each LogicMod's `.pak`, `.ucas`, and `.utoc` together directly in
 `Voyage/Content/Paks/LogicMods`. Release instructions target that directory;
 extract a ZIP containing root-level container files into `LogicMods`, not the
 parent Paks directory. Validate first-time discovery without relying on an
-existing saved registration or the `DML add <ModName>` command. The
-[observed discovery contract](voyage-cooked-asset-toolchain-knowledge.md#dml-actor-identity-and-physical-installation)
+existing saved registration or a loader command such as `DML add <ModName>`. The
+[observed discovery contract](voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation)
 explains this layout.
 
 ## Operations
 
 For [Python producers](../tools/release-build.md#python-builds), the shared
 Voyage Tools API owns game identity, reviewed mappings, extraction, cook,
-container verification and candidate creation. Patch and DML candidates use
+container verification and candidate creation. Patch and LogicMod candidates use
 manifest schema 4. A content plugin selects schema 5. Use the
 [Python setup](../tools/release-build.md#prepare-a-checkout) for dependencies.
 Voyage Tools reads cooked exports in process, packs IoStore with UnrealPak

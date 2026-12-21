@@ -1,28 +1,28 @@
-"""DML-specific build contracts independent of Unreal and the installed game."""
+"""LogicMod build contracts independent of Unreal and the installed game."""
 
 from pathlib import Path
 import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import BuildRun, DmlMod
+from .. import BuildRun, LogicMod
 from ..project_mod import project_packages
 from ..paths import REPO
 from ..archive import ArchiveLayoutMismatch, Layout, publish_candidate
 from ..settings import IniSettings
 
 
-class DmlTests(unittest.TestCase):
+class LogicModTests(unittest.TestCase):
     def test_schema_finds_mod_owned_defaults(self):
-        mod = DmlMod("Example", ini="Assets/Example.ini", ini_schema="Capacity.settings.json")
+        mod = LogicMod("Example", ini="Assets/Example.ini", ini_schema="Capacity.settings.json")
         self.assertEqual(mod.settings.schema, REPO / "mods/Example/Settings/Capacity.settings.json")
         self.assertEqual(mod.settings.ini, REPO / "mods/Example/Assets/Example.ini")
         for source in (None, True, "../Other.ini", "C:/Other.ini", "Settings/Other.json"):
             with self.subTest(source=source), self.assertRaisesRegex(ValueError, "mod-relative"):
-                DmlMod("Example", ini=source, ini_schema="Capacity.settings.json")
+                LogicMod("Example", ini=source, ini_schema="Capacity.settings.json")
         for name in ("../Other.json", "C:/Other.json", "Settings/Other.json", "Bad.ini", ""):
             with self.subTest(name=name), self.assertRaises(ValueError):
-                DmlMod("Example", ini="Assets/Example.ini", ini_schema=name)
+                LogicMod("Example", ini="Assets/Example.ini", ini_schema=name)
 
     def test_settings_inputs_are_checked_without_running_the_authoring_validator(self):
         parent = REPO / "Tmp/VoyageTools"
@@ -59,10 +59,10 @@ class DmlTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "missing"):
                 project_packages(root, rows)
         with self.assertRaises(ValueError):
-            DmlMod("../Other")
+            LogicMod("../Other")
 
     def test_entry_must_be_a_concrete_actor_with_its_own_default_object(self):
-        mod = DmlMod("Example")
+        mod = LogicMod("Example")
         entry = mod.entry
         actor = dict(Name="ModActor_C", Type="BlueprintGeneratedClass", Package=entry,
                      bCooked=True, SuperStruct=dict(ObjectName="Class'Actor'", ObjectPath="/Script/Engine"),

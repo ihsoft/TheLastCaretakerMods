@@ -8,7 +8,7 @@ discovery in `VoyageModContentSubsystem`.
 
 For releases that must work with ordinary launch options, keep using the
 existing [Unreal content plugin](voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries)
-or [DML actor](voyage-cooked-asset-toolchain-knowledge.md#dml-actor-identity-and-physical-installation)
+or [LogicMod with a compatible loader](voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation)
 as appropriate. Neither mechanism depends on this flag.
 
 ## Local discovery and Tier 1

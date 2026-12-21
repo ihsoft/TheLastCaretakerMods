@@ -17,8 +17,8 @@ to publish the metadata alongside the cooked packages.
 
 An object can load by path while its primary ID is missing. With the
 provider's descriptor disabled, a direct load succeeded but the ID remained
-absent from `GetPrimaryAssetIdList(Macro)` and the picker. DML discovery of
-an entry actor alone does not register macro definitions.
+absent from `GetPrimaryAssetIdList(Macro)` and the picker. Loading a LogicMod
+entry actor alone does not register macro definitions.
 
 ## Which controls and help text appear
 

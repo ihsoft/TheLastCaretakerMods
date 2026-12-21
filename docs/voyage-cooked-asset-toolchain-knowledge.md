@@ -10,7 +10,7 @@ installed game; this knowledge does not select a mapping by a historical ID.
 
 ## Self-contained materials in additive mods
 
-On UE 5.8, an owned material can ship inside an additive DML container without
+On UE 5.8, an owned material can ship inside an additive LogicMod container without
 replacing the game's material or shader archives. Cook the material for the
 game's shader format; the Windows DX12 path uses `PCD3D_SM6` in
 `D3D12TargetedShaderFormats`. Native mesh usages, including Nanite when needed,
@@ -58,21 +58,32 @@ Neither compilation nor a plausible node graph proves correct dereferencing.
 The adapter and reflected-visibility changes belong only to the editor mirror;
 they must not require shipping a replacement Voyage module.
 
-## DML actor identity and physical installation
+## LogicMod entry and installation
 
 The [built-in Voyage loader](voyage-mod-api-knowledge.md) is disabled by
 default. Its manifest, registry and Blueprint entry points are separate
-from both DML and the Unreal content plugins described below.
+from the LogicMods convention and Unreal content plugins.
 
-DML v0.6 discovers new mods in `Voyage/Content/Paks/LogicMods`. Its
+A LogicMod needs a loader that discovers its container in
+`Voyage/Content/Paks/LogicMods` and creates
+`/Game/Mods/<ModName>/ModActor.ModActor_C` in the game world.
+The build API checks the cooked actor and installation layout.
+`LogicMod` does not require DML. Any loader that implements this convention
+can provide the entry point. Check separately whether a particular mod
+calls a loader-specific API.
+
+The project maintainer considers [DML (DmgModLoader)](https://www.nexusmods.com/thelastcaretaker/mods/77)
+the most popular choice for LogicMods in The Last Caretaker.
+[UE4SS for The Last Caretaker](https://www.nexusmods.com/thelastcaretaker/mods/4)
+also supports Blueprint mods. The discovery details below apply to DML.
+
+DML v0.6 is a verified implementation of this convention. Its
 `WBP_DML.FindLogicMods` helper accepts both `<ModName>.pak` and
 `<ModName>_P.pak`. The installation requirement is in
-[toolchain rules](voyage-cooked-asset-toolchain-rule.md#dml-installation).
+[toolchain rules](voyage-cooked-asset-toolchain-rule.md#logicmod-installation).
 
-The actor's virtual class identity remains
-`/Game/Mods/<ModName>/ModActor.ModActor_C`; the physical directory does not
-rewrite it. Discovery and loading a previously registered name are different
-contracts. Existing saved registration can mask a wrong installation layout.
+The installation folder does not change the actor's virtual path.
+Existing saved registration can mask a wrong installation layout.
 A successful load of an already known mod, or the existence of
 `DML add <ModName>`, therefore does not prove that a fresh mod is discoverable
 outside `LogicMods`.
@@ -81,9 +92,8 @@ The `_P` suffix is not a universal DML requirement. Apply the repository's
 stock-package override suffix rule when a container actually overrides stock
 packages; additive-only mods do not need it for that reason.
 
-This contract was observed with DML v0.6. Its `CM_DMG` implements the `DML add`
-command and virtual class construction;
-the widget's physical discovery helper is a separate path.
+DML v0.6 uses `CM_DMG` for the `DML add` command and virtual class
+construction. The widget handles physical discovery separately.
 
 ## Additive content-plugin registries
 

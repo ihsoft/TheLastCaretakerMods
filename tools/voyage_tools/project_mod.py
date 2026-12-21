@@ -454,7 +454,7 @@ class ProjectMod:
 
     def verify(self, options: BuildOptions = BuildOptions()) -> dict:
         with self._prepare(options) as (run, game, _, validation, _):
-            report = run.output / ("dml-verification.json" if self.logic else "project-verification.json")
+            report = run.output / "project-verification.json"
             result = dict(validation, steamBuildId=game.steam_build_id, runtime="pending")
             report.write_text(json.dumps(result, indent=2) + "\n", encoding="utf-8")
             return dict(result, verificationReportPath=str(report))

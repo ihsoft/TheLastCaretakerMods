@@ -6,7 +6,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import BuildRun, DmlMod, StockAsset
+from .. import BuildRun, LogicMod, StockAsset
 from ..archive import Layout, publish_candidate
 from ..assets import stock_path, virtual_path
 from ..blueprint_import import source_packages
@@ -63,7 +63,7 @@ class PackageTests(unittest.TestCase):
             PackageCopy(old, new + "_longer")
 
     def test_alternate_actor_keeps_release_owner(self):
-        mod = DmlMod("Example", actor_name="ExampleProbe")
+        mod = LogicMod("Example", actor_name="ExampleProbe")
         self.assertEqual(mod.entry, "/Game/Mods/ExampleProbe/ModActor")
         run = BuildRun(self.root / "Example", "V1", self.root)
         run.output.mkdir()
@@ -76,10 +76,10 @@ class PackageTests(unittest.TestCase):
         self.assertIn("LogicMods/ExampleProbe.utoc", layout.archive_entries)
         layout.validate(manifest, "42", True)
         with self.assertRaises(ValueError):
-            DmlMod("Example", actor_name="OtherMod")
+            LogicMod("Example", actor_name="OtherMod")
 
     def test_two_ini_variants_share_one_container_preparation(self):
-        mod = DmlMod("Example", ini="One.ini")
+        mod = LogicMod("Example", ini="One.ini")
         run = BuildRun(self.root / "Example", "V1", self.root)
         run.mod.mkdir()
         run.output.mkdir()
@@ -100,7 +100,7 @@ class PackageTests(unittest.TestCase):
             self.assertTrue(Path(validation["container"]).exists())
             return (variant.output / "Example.ini").read_text()
 
-        with patch.object(DmlMod, "_prepare", prepare), patch("tools.voyage_tools.project_mod.package_release", package):
+        with patch.object(LogicMod, "_prepare", prepare), patch("tools.voyage_tools.project_mod.package_release", package):
             self.assertEqual(mod.build_variants("A", {"B": "Two.ini"}), {"A": "One", "B": "Two"})
             for bad in ("a", "../B", "scratch", "output", "NUL"):
                 with self.assertRaises(ValueError):

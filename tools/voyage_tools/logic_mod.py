@@ -1,4 +1,4 @@
-"""DML-specific entry point and cooked Blueprint checks."""
+"""LogicMods entry point and cooked Blueprint checks."""
 
 from dataclasses import dataclass, replace
 import re
@@ -15,7 +15,9 @@ def _superclass(export):
 
 
 @dataclass(frozen=True)
-class DmlMod(ProjectMod):
+class LogicMod(ProjectMod):
+    """Package a ModActor for a compatible LogicMods loader."""
+
     logic = True
     actor_name: str | None = None
 
@@ -34,7 +36,7 @@ class DmlMod(ProjectMod):
 
     def _verify_entry(self, run, game, container, packages):
         if self.entry not in packages:
-            raise ValueError(f"Missing DML entry: {self.entry}")
+            raise ValueError(f"Missing LogicMod entry: {self.entry}")
 
         with game.open_assets(container) as reader:
             def read_package(package):
@@ -48,7 +50,7 @@ class DmlMod(ProjectMod):
         classes = [o for o in objects if o.get("Name") == "ModActor_C"]
         defaults = [(i, o) for i, o in enumerate(objects) if o.get("Name") == "Default__ModActor_C"]
         if len(classes) != 1 or len(defaults) != 1:
-            raise ValueError(f"Expected one DML entry class and default object in {entry}")
+            raise ValueError(f"Expected one ModActor class and default object in {entry}")
         actor = classes[0]
         index, cdo = defaults[0]
         if (actor.get("Type") != "BlueprintGeneratedClass" or actor.get("Package") != entry
@@ -57,7 +59,7 @@ class DmlMod(ProjectMod):
                 or cdo.get("Package") != entry or cdo.get("Type") != "ModActor_C"
                 or cdo.get("Class") != f"BlueprintGeneratedClass'{self.entry_class}'"
                 or "RF_ClassDefaultObject" not in cdo.get("Flags", "")):
-            raise ValueError(f"Invalid cooked DML actor: {self.entry_class}")
+            raise ValueError(f"Invalid cooked ModActor: {self.entry_class}")
         parent = _superclass(actor)
         visited = {entry}
         while parent != dict(ObjectName="Class'Actor'", ObjectPath="/Script/Engine"):

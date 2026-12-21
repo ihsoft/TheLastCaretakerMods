@@ -6,7 +6,7 @@
   before implementing one. This restriction does not apply to ordinary
   simulation ticks, line traces, or other gameplay updates that are not
   searching for ownership or lifecycle state.
-- A DML manager can start before or after the actors it handles. When it
+- A LogicMod manager can start before or after the actors it handles. When it
   needs both existing and later actors, subscribe to the relevant lifecycle
   event before taking one initial snapshot. Use the same idempotent handler
   for both paths.
