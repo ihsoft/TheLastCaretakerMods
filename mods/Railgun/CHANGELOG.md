@@ -2,9 +2,10 @@
 
 ## Next
 
+- Ammunition cards now show damage, damage type, impact radius and projectile speed. Displayed damage follows the INI setting.
+- Impacts now apply damage within a 0.1 m radius, like the stock Sniper Rod.
 - Added Russian translations for the railgun, its ammunition, research and interaction prompts.
 - The charge display now switches between Wh and kWh and uses the game's localized units.
-- Internal improvements and optimizations.
 
 ## V8
 

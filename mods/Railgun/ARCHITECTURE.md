@@ -395,6 +395,25 @@ owned Railgun Kinetic Round item. Its complete state lives in the maintained
 [`VoyageItemAmmo` DataAsset](Project/Content/Data/Assets/Ammo/DA_Ammo_Railgun_FullRod.uasset). Presentation,
 recipe and balance values are edited in that asset.
 
+The card reads the DataAsset's `WeaponData.Attack` through the culture-invariant
+`DescriptionFooter` template `\n\n{AttackAsText()}`. The game formats localized
+stat lines; the registry and translated description do not own those values.
+The descriptor mirrors the projectile's physical damage type, speed cap and
+impact radii described under [shot effects](#shot-visual-effects).
+
+`ReloadRailgunSettings` updates the descriptor immediately after reading
+`HitDamage`, using the same `RailgunHitDamage` value as the projectile. Existing
+BeginPlay and station-entry calls own this update. Until a turret initializes,
+the card shows the authored 350. The ammo reference node must be explicitly
+connected to the `WeaponData` setter's Target: an unconnected Target default
+does not produce the required receiver in the compiled assignment.
+
+The physical damage class is supplied by the game's
+`/Game/Blueprints/DamageTypes/BP_DamageTypePhysicalForce`. Its editor reference
+is an empty UE 5.8 `BlueprintFactory` stub with native `VoyageDamageType` parent,
+checked against Steam build 27464364. `BlueprintText.Role=stub` excludes it from
+the release. Recheck its identity and parent after a game update.
+
 Use the shared [unversioned header and tagged properties](../../docs/voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties).
 The loaded item's `DropVariations[0].RenderAsset` must retain
 `SM_Cassette_Case`. With native versions stored, that reference can become
@@ -524,8 +543,13 @@ zero a store that also includes service capacity.
 
 `BP_RailgunTestShot` initializes collision at runtime as `WorldDynamic` with
 every channel blocked; omitted editor defaults cannot be assumed to match native
-runtime construction. The projectile's blocking-hit path registers the direct
-attack. Visual effects do not own projectile motion or hit authority.
+runtime construction. On a blocking hit, the projectile registers an
+`AreaEffect` attack with inner and outer radii of 10 cm and the configured
+damage. Its flight collision sphere remains 1 cm; the impact radius does not
+widen the flight collision. Travel speed is capped at 200000 cm/s and reduced
+to the remaining target distance divided by delta time near the target. It is
+a moving projectile, not a hitscan weapon. Visual effects do not own projectile
+motion or hit authority.
 
 The stock `/Game/VFX/Environment/Interactive/NS_Explosion_SeaMine` system can be
 split per spawned Niagara component without copying or modifying the stock

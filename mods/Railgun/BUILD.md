@@ -136,6 +136,11 @@ the fallback for a missing key in game. Re-enter the station after editing
 the INI and check that the new setting affects its consumer. Schema validation
 alone cannot verify live reload.
 
+For ammunition-card edits, verify the cooked fields and compiled assignment
+receiver against the [ammunition contract](ARCHITECTURE.md#authored-ammunition-contract).
+Include cards in fabrication and local construction menus in the live-reload
+check above.
+
 ## Install an existing candidate
 
 Use the returned manifest with the [shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates)
