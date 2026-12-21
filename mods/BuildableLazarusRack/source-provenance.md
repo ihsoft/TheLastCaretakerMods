@@ -54,8 +54,10 @@ child check](ARCHITECTURE.md#update-schedule) regardless of load order.
 ## Skill and item
 
 The [skill and item](ARCHITECTURE.md#research-and-construction) are saved
-Unreal DataAssets reconstructed from the Steam 27024100 game properties
-and the accepted rack overrides in UE 5.8. Their generated declarations
+Unreal DataAssets derived from the Steam 27024100 game properties and
+the accepted chamber settings in UE 5.8. The editor duplicated the
+definitions under independent names, including the item's instanced
+placement generator. Their generated declarations
 use the [shared primary asset base](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets).
 The item keeps the stock explicit false for `bIsRecyclable`. Its editor
 default is true so the cook writes the false value.
@@ -67,16 +69,14 @@ owns a generator instance. Voyage supplies the real class at runtime.
 The module category and seven part references also use editor stubs.
 Keep these dependencies marked `BlueprintText.Role=stub`.
 
-Before release, review the two stock packages with
-[AssetNav](../../tools/asset_nav/AGENTS.md#assets-and-instances) and the
-[asset reader](../../tools/voyage_tools/docs/release-build.md#read-game-and-candidate-assets).
-Check the declarations against the current mapping and generator class.
-Update changed stock fields on a working copy, retaining the mod's skill
-unlock and item grant, icon, description, recipes, placement, spawn class,
-dismantling flag and durations. Recheck the category, part paths, stock
-names and primary IDs. Review the saved DataAssets and accept the source
-update before building. Compare the cooked item, owned generator and skill
-with those decisions. Stop on unrepresented changes or a failed refresh.
+After game updates, check the declarations against current mappings and
+review the generator, category, parts and display text dependencies.
+Use [AssetNav](../../tools/asset_nav/AGENTS.md#pak-files-and-registrations)
+to check for unique `Item:DA_Item_Module_LazarusSeedChamber` and
+`Skill:DA_Skill_Engineering_LazarusSeedChamber` registrations. Both facility
+packages must still come from the game. Verify the cooked skill grant,
+item spawn class, owned generator and module's reverse item reference
+against the saved project.
 
 ## Chamber effects
 

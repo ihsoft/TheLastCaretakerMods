@@ -2,21 +2,28 @@
 
 ## Research and construction
 
-The [engineering skill](Project/Content/Data/Assets/Skill/Modules/DA_Skill_Engineering_Lazarus_Rack.uasset)
-unlocks the [rack item](Project/Content/Data/Assets/Modules/DA_Item_Module_LazarusRack_Location_Only.uasset)
-at tier 21 for four points. Both DataAssets replace existing packages at
-their original game paths and share the compact rack icon and description.
+The [engineering skill](Project/Content/Data/Assets/Skill/Modules/DA_Skill_Engineering_LazarusSeedChamber.uasset)
+grants the [chamber item](Project/Content/Data/Assets/Modules/DA_Item_Module_LazarusSeedChamber.uasset)
+through `VoyageSkill.Items` at tier 21 for four points. The content plugin
+registers both DataAssets under [independent IDs](source-provenance.md#skill-and-item).
+They share the compact rack icon and description.
 The item owns the construction and repair recipes, ten-second build,
 five-second dismantle and a placement generator with a 20 m trace.
 Edit these values in the [project](BUILD.md#sources).
 
 The item spawns `BP_LazarusSeedChamber`, an independent `VoyageModuleActor`.
-Its native `ModuleComponent.ItemAsset` points back to the same patched item
+Its native `ModuleComponent.ItemAsset` points back to the chamber item
 so maintenance can resolve the rack. The mesh has simple collision, two
 rear resource ports and lower and upper pod mounts. Its placement bounds
 meet the collision feet at floor level. No switch, growth console or feed
 containers are needed. The mod leaves the facility Blueprint and its growth
 logic intact.
+
+The actor retains its original class path. The plugin supplies no migration
+for the old skill or item IDs. In a save from the experimental patch, existing
+chambers survived loading and a new chamber could be built. Dismantling an
+older chamber prompted an unknown-recipe warning. Test saved buildings and
+recipe ownership separately.
 
 The actor references the [compact mesh](source-provenance.md#compact-chamber-mesh)
 directly. Its Nanite geometry, collision and sockets ship in the mod.

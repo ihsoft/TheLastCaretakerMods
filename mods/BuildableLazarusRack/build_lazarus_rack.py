@@ -1,4 +1,4 @@
-"""Build the compact chamber and its two project-owned stock replacements."""
+"""Build the compact chamber and register its independent item and skill."""
 from pathlib import Path
 
 if __name__ == "__main__" and not __package__:
@@ -6,14 +6,14 @@ if __name__ == "__main__" and not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from mods.BuildableLazarusRack.chamber_mesh import make_chamber
-from tools.voyage_tools import PatchMod, cli
+from tools.voyage_tools import UPluginMod, cli
 
 PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
 MESH = "/Game/Mods/BuildableLazarusRack/SM_CompactLazarusRack"
 
 
 def chamber_mod():
-    mod = PatchMod(PROJECT)
+    mod = UPluginMod(PROJECT)
     mod.derive_static_mesh(MESH, recipe=make_chamber)
     mod.require_static_mesh(MESH, min_nanite_triangles=1)
     return mod

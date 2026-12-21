@@ -28,6 +28,22 @@ A working recipe requires more than a visible entry in the fabricator:
 - Inventory ammunition consumption and weapon ballistics are separate
   consumers. Fabrication/pickup tests do not establish firing compatibility.
 
+## Registering a new module and research skill
+
+1. Give the `VoyageItem` and `VoyageSkill` separate, unique package and
+   object names under their [configured scan roots](../tools/voyage_tools/docs/release-build.md#voyage-primary-assets).
+   Check `PrimaryAssetNameOverride` when duplicating a definition.
+2. Set the skill's `Unlock` method, requirement and cost. Put the new item
+   in `Items`. Check [ingredient grants](voyage-scanning-and-recipe-unlocks-knowledge.md#existing-technologies-can-be-enabled-at-runtime)
+   separately. Wire both [module references](#dismantling-a-fabricated-module).
+3. Ship an [additive catalogue](voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries).
+   In [AssetNav](../tools/asset_nav/examples/mods.md#asset-registrations),
+   check the cooked `Skill:` and `Item:` IDs, their package providers and
+   any stock overrides. In game, learn the skill, build and dismantle the module.
+
+When changing identities, test old saves separately. An existing building
+can load by its actor class while dismantling reports an unknown recipe.
+
 ## Dismantling a fabricated module
 
 Check both directions of the reference. The item's `DroppedActor` selects

@@ -9,14 +9,15 @@ same content directory. See [asset provenance](source-provenance.md) for
 stock paths and editor declarations. The native Voyage module belongs to
 the game. Editor stand-ins must stay out of the installed container.
 
-Use [PatchMod.copy_project](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
+Use [chamber_mod()](build_lazarus_rack.py) and its
+[copy_project](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets) method
 to prepare the working copy with the shared Voyage primary asset declarations.
 Open the [skill and item](ARCHITECTURE.md#research-and-construction) in a
 separate [DataAsset workspace](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset).
 The item's owned `BP_CraftingLocationGenerator_Default_C_0` holds `MaxRange`
 in centimeters. Review the saved properties and accept only the intended
-files before building. Use the [refresh procedure](source-provenance.md#skill-and-item)
-when updating the skill and item. Their review remains manual.
+files before building. Review [game dependencies](source-provenance.md#skill-and-item)
+after updates. Keep the chamber's definitions independent of the facility's.
 
 ## Compact chamber mesh
 
@@ -56,12 +57,17 @@ python -B -m tools.voyage_tools.install --release-manifest '<releaseManifestPath
 ```
 
 Use `--validate-only` to check the candidate without changing the game.
-The shared installer deploys `BuildableLazarusRack_P.pak`, `.utoc` and
-`.ucas` together under `Voyage/Content/Paks/`.
+The installer deploys `BuildableLazarusRack.pak`, `.utoc` and `.ucas` under
+`Voyage/Content/Paks/` and the plugin descriptor under
+`Voyage/Mods/BuildableLazarusRackCatalogue/`. The PAK contains the catalogue
+registry. When upgrading from the experimental patch, move all three
+`BuildableLazarusRack_P` files out of the game with Voyage closed.
+The installer targets different filenames and would leave that patch active.
 
 ## In-game check
 
-Use a separate save. Check the [operating states](ARCHITECTURE.md#power-and-water)
+Use a separate save. Check [older chambers](ARCHITECTURE.md#research-and-construction)
+on a copy of a patch-era save. Check the [operating states](ARCHITECTURE.md#power-and-water)
 on the installed candidate. Compare flow on a newly built, fully intact
 chamber. A saved chamber built with an older recipe can have low structural
 integrity and reduced water throughput even with a nominal pod display.
