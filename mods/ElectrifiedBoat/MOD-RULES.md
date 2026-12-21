@@ -4,12 +4,12 @@ Repository rules in [../../AGENTS.md](../../AGENTS.md) apply. Read
 [GAME_DERIVED_SOURCES.md](GAME_DERIVED_SOURCES.md) for the fingerprint and exact
 game identities.
 
-- DML loads `/Game/Mods/ElectrifiedBoat/ModActor.ModActor_C`. Ship only this
+- The loader creates `/Game/Mods/ElectrifiedBoat/ModActor.ModActor_C`. Ship only this
   additive package, not the project's stock Blueprint stubs or native mirrors.
   Install the three container files directly in `Voyage/Content/Paks/LogicMods`
-  for DML discovery. Release ZIPs contain these files under `LogicMods/` and
+  for discovery. Release ZIPs contain these files under `LogicMods/` and
   are extracted into Paks. This additive mod does not require an `_P` suffix; see the
-  [DML contract](../../docs/voyage-cooked-asset-toolchain-knowledge.md#dml-actor-identity-and-physical-installation).
+  [LogicMod contract](../../docs/voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation).
 - `OnActorAttached` handles construction **and save restoration**. Keep one
   synchronous handler, with no separate restore scan, Tick, or retry timer.
   A connected cable does not make a restored socket ineligible. The separate

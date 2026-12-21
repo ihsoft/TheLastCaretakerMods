@@ -1,6 +1,6 @@
 # Game-derived contract registry
 
-The [maintained project](Project/Voyage.uproject) owns the DML actor.
+The [maintained project](Project/Voyage.uproject) owns the entry actor.
 The [native selection](Project/EditorSupport/Declarations.json) supplies
 [generated editor declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
 Keep inspection output outside the project.
@@ -57,4 +57,4 @@ game. Recheck changed contracts before accepting a new pin.
 - [Actor attachment and save restoration](../../docs/vehicle-and-hud-modding-patterns-knowledge.md#actor-attachment-and-save-restoration)
 - [External socket registration](../../docs/boat-resource-socket-architecture-knowledge.md#external-socket-registration)
 - [Reflected weak-object arrays](../../docs/voyage-cooked-asset-toolchain-knowledge.md#reflected-weak-object-arrays)
-- [DML actor identity and physical installation](../../docs/voyage-cooked-asset-toolchain-knowledge.md#dml-actor-identity-and-physical-installation)
+- [LogicMod entry and installation](../../docs/voyage-cooked-asset-toolchain-knowledge.md#logicmod-entry-and-installation)

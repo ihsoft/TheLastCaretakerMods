@@ -1,6 +1,6 @@
 # ElectrifiedBoat architecture
 
-The additive DML actor watches wall-socket attachment events. For an Electric
+The mod's entry actor watches wall-socket attachment events. For an Electric
 Wall Socket attached to a Boat, it resolves a suitable stock electric port
 from the Boat's owned actors and registers an external socket with the Boat's
 module grid. On restoration, the same attachment path rebuilds the connection.
