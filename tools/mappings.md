@@ -89,9 +89,9 @@ separately. On a changed layout, investigate the
 reported stage before registration. Check missing cooked definitions against
 the package headers and the coverage report.
 
-[jmap](toolchain-maintenance.md#mapping-dumper-fallback) is an alternative
-for a specific unresolved runtime question, such as the value of a native
-class default after initialization. Follow the
+The [jmap fork](toolchain-maintenance.md#jmap-fork) is maintained separately.
+Use its CLI only for an explicitly requested live comparison when offline
+inspection leaves a specific mapping question unresolved. Follow the
 [live comparison rules](../docs/game-derived-data-rule.md). A class absent
 from a main-menu snapshot may load with a save. Compare the relevant
 declaration by package and name. Total counts alone cannot establish accuracy.

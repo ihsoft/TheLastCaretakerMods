@@ -8,7 +8,10 @@ To try the example, install More Macros V2 and HelloMacro,
 choose **Inventory → Hello World**, set **Bind** to **Macro input** and pick
 a free slot. Press its key during gameplay to see a **Hello World** HUD card.
 
-The [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki/Adding-a-macro-with-More-Macros) covers editing the example and packaging it with Unreal tools and retoc. For a configured repository checkout, use the [Python build guide](BUILD.md).
+The [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki/Adding-a-macro-with-More-Macros)
+shows how to edit the example and package it manually. In a configured
+repository checkout, follow the [Python build guide](BUILD.md). The producer
+packages the mod with UnrealPak.
 
 The [example Blueprint](ARCHITECTURE.md#the-helloworld-component) inherits
 `BP_MacroAction`. Its only graph overrides **ExecuteMacro** and calls

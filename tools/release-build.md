@@ -3,7 +3,7 @@
 ## Release producers
 
 Build/cook/package contracts remain with their owning mods. Start with the
-selected mod's index and public producer instead of assembling Unreal/retoc
+selected mod's index and public producer instead of assembling Unreal
 commands manually. A producer that launches Unreal build, generation or cook
 must start outside the restricted sandbox from the first invocation.
 Follow the selected producer's documented

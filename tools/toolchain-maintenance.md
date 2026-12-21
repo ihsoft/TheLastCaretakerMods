@@ -147,7 +147,6 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 | --- | --- |
 | Rust reader and header codec | `python -m tools.voyage_tools.prepare retoc` |
 | retoc executable for fork checks | `python -m tools.voyage_tools.prepare retoc-cli` |
-| `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `python -m tools.uasset prepare api` |
 | `CUE4Parse/` | `python -m tools.voyage_tools.prepare cue4parse` |
 | `UAssetGUI.exe` | `python -m tools.uasset prepare gui` |
@@ -191,29 +190,25 @@ The final stem determines the container ID stored in the TOC. Move the resulting
 `.utoc` and `.ucas` together to the final stem. Without this option, the output
 filename stem determines the ID.
 
-## Mapping dumper fallback
+## jmap fork
 
-The [offline producer](mappings.md) runs independently of jmap. A producer
-failure calls for diagnosing the failed stage. Use jmap only when an
-explicitly requested live comparison is necessary under the
-[stock-session rules](../docs/game-derived-data-rule.md). Python callers can
-use `tools.voyage_tools.mapping_verification.capture(game, dumper, output)`
-with the path to the published dumper. To rebuild the optional pair, run
+Maintain [ihsoft/jmap](https://github.com/ihsoft/jmap) in its own checkout
+with [trumank/jmap](https://github.com/trumank/jmap) as upstream. Check the
+UE 5.8 UEnum layout, ordered aliases, PPTH, EATR and nullable Blueprint
+metadata when reviewing upstream changes. The local reference is `e942e51`.
+
+From the fork root (usually `.tools/jmap`), build and check the CLI with Cargo.
 
 ```powershell
-python -B tools/build_jmap.py
+cargo build --release --locked -p jmap_dumper --bin jmap_dumper
+./target/release/jmap_dumper.exe --version
 ```
 
-Use the `ihsoft/jmap` fork with UE 5.8 UEnum layout, PPTH, EATR and ordered
-enum aliases (commit `e942e51`). The primary asset reader targets UE 5.8.
-Review the soft class reference layout, enum layout and reflected settings
-when changing engine versions.
-
-Both executables resolve `GUObjectArray` with jmap. Check the pinned
-patternsleuth revision and capture diagnostics if discovery fails. Build
-a private pair with `python -B tools/build_jmap.py --output-root Tmp/mappings/<new-name>`.
-Add `--allow-dirty` only for development builds. Publication requires clean
-tracked fork sources and installs the pair together.
+Keep binaries in the fork's target directory. Voyage Tools has no jmap
+publication or Python adapter. Use the [offline producer](mappings.md) for
+Voyage mappings and primary asset profiles. If a specific mapping question
+requires an explicitly requested live comparison, use the fork directly
+under the [stock-session rules](../docs/game-derived-data-rule.md).
 
 ## C++ generator conventions
 

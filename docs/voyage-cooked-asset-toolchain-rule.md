@@ -28,7 +28,8 @@ Normal callers do not compare tool commits, sizes, or
 hashes in advance; the shared [hash-usage rule](hash-usage-rule.md) applies.
 
 For mappings, follow the [offline workflow](../tools/mappings.md). The
-[live comparison rules](game-derived-data-rule.md) govern exceptional use of jmap.
+[live comparison rules](game-derived-data-rule.md) govern exceptional use of
+the [separately maintained jmap fork](../tools/toolchain-maintenance.md#jmap-fork).
 
 If a tool fails or produces unexpected output, inspect its diagnostics before
 changing the asset contract. The reviewed mapping still has its structural,
@@ -75,7 +76,7 @@ For standalone operations use the [tool catalog](../tools/tool-catalog.md).
   for live inventory, focused reads, USMAP declarations and exact package
   extraction. Request complete export JSON only when necessary. Check read
   errors and source ownership before interpreting missing fields.
-- publish retoc, jmap and CUE4Parse through their
+- publish retoc and CUE4Parse through their
   [dedicated publishers](../tools/toolchain-maintenance.md#repair-a-published-binary),
   then consume the published tools under `.tools/bin/`;
 - when a third-party tool requires source changes, maintain them as clear,

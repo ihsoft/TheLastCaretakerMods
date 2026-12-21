@@ -90,7 +90,7 @@ failure handling.
 | Refresh primary asset settings for a reviewed USMAP | `new_voyage_mappings.py --primary-assets-only` | [Primary asset profile](mappings.md#primary-asset-profile) |
 | Refresh selected native class defaults for a reviewed USMAP | `new_voyage_mappings.py --native-defaults-only` | [Native constructor defaults](mappings.md#native-constructor-defaults) |
 | Register a reviewed mapping, correct the same build or update its profile | `register_voyage_mappings.py` | [Registration](mappings.md#register_voyage_mappingspy) |
-| Rebuild optional live verification tools | `build_jmap.py` | [Mapping tools](toolchain-maintenance.md#mapping-dumper-fallback) |
+| Maintain the jmap fork | Cargo in the fork checkout | [jmap maintenance](toolchain-maintenance.md#jmap-fork) |
 | Validate a mapping candidate | `new_voyage_mappings.py --validate <usmap>` | [Mappings](mappings.md) |
 | Supply native primary IDs during project cook | `VoyagePrimaryAsset.h` in the project's Voyage module | [Voyage primary assets](release-build.md#voyage-primary-assets) |
 | Read a native project DataAsset and its owned objects for cooked-state comparison | `unreal_assets.py read-data-asset` | [Native readback](data-asset-readback.md) |

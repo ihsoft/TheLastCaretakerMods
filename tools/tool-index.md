@@ -43,6 +43,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Inspect the shipping executable | [Executable inspection](executable-inspection.md) |
 | Repair a missing or invalid published binary, or change a toolchain | [Toolchain maintenance](toolchain-maintenance.md) |
 | Maintain UAssetAPI or UAssetGUI, or investigate a gap in Voyage Tools | [Optional fork maintenance](uasset.md) |
+| Maintain the jmap fork | [Build jmap with Cargo](toolchain-maintenance.md#jmap-fork) |
 | Diagnose an unexpected native tool result or test a toolchain change | [Toolchain validation](toolchain-validation.md) |
 | Report game-asset and release tool use | [Tool use and reporting](tool-use-and-reporting.md) |
 | Measure explicitly requested agent work | [Agent work measurement](agent-work-measurement.md) |
