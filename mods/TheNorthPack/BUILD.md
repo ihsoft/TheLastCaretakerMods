@@ -12,4 +12,4 @@ heater stub is only a compile-time dependency. For edits, use a fresh
 
 ## Installation
 
-The [shared installer](../../tools/release-installation.md#python-candidates) places the three container files in `Voyage/Content/Paks/LogicMods`. DML loads the manager from this package. When replacing the standalone prototypes, disable both `NorthBastionTemperature` and `TH5Panel` so only one manager updates each display.
+The [shared installer](../../tools/release-installation.md#python-candidates) places the three container files in `Voyage/Content/Paks/LogicMods`. A compatible loader creates the manager from this package. When replacing the standalone prototypes, disable both `NorthBastionTemperature` and `TH5Panel` so only one manager updates each display.
