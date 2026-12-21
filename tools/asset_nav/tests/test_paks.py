@@ -100,6 +100,50 @@ class PakTests(unittest.TestCase):
             self.assertEqual([r["culture"] for r in translations["results"]], ["en", "ru"])
             self.assertEqual(execute(dict(op="pak-search", mod="Example", namespace="", key="label"))["total"], 0)
 
+    def test_registry_distinguishes_linked_classes_from_primary_id_collisions(self):
+        stock = "Voyage/AssetRegistry.bin"
+        plugin = "Voyage/Mods/Example/AssetRegistry.bin"
+        self.stock.write_text(stock)
+        self.sidecar.write_text(plugin)
+        obj = "/Game/A.A"
+        tags = dict(PrimaryAssetType="Item", PrimaryAssetName="Shared")
+        blueprint = dict(PackageName="/Game/A", ObjectPath=obj, AssetClass="Blueprint",
+                         TagsAndValues=dict(tags, GeneratedClass=f"BlueprintGeneratedClass'{obj}_C'"))
+        generated = dict(blueprint, ObjectPath=obj + "_C", AssetClass="BlueprintGeneratedClass", TagsAndValues=tags)
+        self.contents[self.stock, stock] = [blueprint, generated]
+        self.contents[self.sidecar, plugin] = [dict(blueprint, ObjectPath="/Game/B.B", PackageName="/Game/B",
+                                                   AssetClass="VoyageItem", TagsAndValues=tags)]
+        with patch("tools.asset_nav.registry._decode", side_effect=lambda path, data: data):
+            page = execute(dict(op="registry", primary="item:shared"))
+            self.assertEqual(page["total"], 2)
+            self.assertEqual(page["coverage"]["primaryConflicts"], 0)
+            self.assertEqual(page["results"][1]["generatedClassOf"], obj)
+            page = execute(dict(op="registry", conflicts=True, asset_class="VoyageItem", limit=1, full=True))
+            row, = page["results"]
+            self.assertEqual((row["path"], row["primaryId"], row["tags"]), (plugin, "Item:Shared", tags))
+            self.assertEqual(row["conflictingObjects"], [obj, "/Game/B.B"])
+            self.assertEqual(row["packageProviders"], [])
+            self.assertEqual(page["gaps"][0]["source"], "packages")
+            # The suffix alone cannot justify collapsing two registrations.
+            self.stock.write_text(stock + "\nVoyage/Other.txt")
+            self.contents[self.stock, stock] = [dict(blueprint, TagsAndValues=tags), generated]
+            self.assertEqual(execute(dict(op="registry"))["coverage"]["primaryConflicts"], 1)
+
+    def test_registry_refresh_excludes_failed_files_and_retries_without_stale_records(self):
+        path = "Voyage/AssetRegistry.bin"
+        self.stock.write_text(path)
+        self.contents[self.stock, path] = b"example"
+        row = dict(PackageName="/Game/One", ObjectPath="/Game/One.One", AssetClass="VoyageItem",
+                   TagsAndValues=dict(PrimaryAssetType="Item"))
+        with patch("tools.asset_nav.registry._decode", side_effect=[[row], ValueError("bad registry"), []]):
+            self.assertIsNone(execute(dict(op="registry"))["results"][0]["primaryId"])
+            self.stock.write_text(path + "\nVoyage/OldAssetRegistry.bin")
+            execute(dict(op="paks"))
+            failed = execute(dict(op="registry"))
+            self.assertEqual((failed["total"], failed["gaps"][0]["path"]), (0, path))
+            retry = execute(dict(op="registry"))
+            self.assertEqual((retry["gaps"], retry["registries"][0]["entries"]), ([], 0))
+
     def register(self, name, *paths):
         paks.index_pak(cli.arguments(["index-pak", name, *map(str, paths)]))
 

@@ -574,7 +574,8 @@ inputs are unchanged. Projects without the include do not require this profile.
 - A valid ID also requires the matching scan base and a package under a
   configured directory or a specifically listed object. Excluded directories
   take precedence. Overlapping directories alone cannot select a type.
-- If a definition is missing in game, inspect its cooked `PrimaryAssetType`
+- If a definition is missing in game, [inspect its registry entry](asset_nav/examples/mods.md#asset-registrations)
+  for the cooked `PrimaryAssetType`
   and `PrimaryAssetName`, then check the [plugin layout and game discovery](../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries).
   A package can be present in the registry without a primary ID.
 

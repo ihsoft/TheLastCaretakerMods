@@ -88,8 +88,50 @@ can identify unrelated text.
 
 Each row describes one occurrence. Check `coverage.documents`, `gaps` and
 `truncated`. Selected mod rows precede stock. Use `--full` for clipped
-strings and `--limit` for more rows. Other formats, including binary
-`AssetRegistry.bin`, remain searchable by [path](#pak-files) only.
+strings and `--limit` for more rows. Use [registry](#asset-registrations)
+for binary `AssetRegistry.bin` files.
+
+## Asset registrations
+
+When an item, macro or recipe is missing, check the cooked package and its
+registration separately. The CLI and MCP query `registry` reads stock
+`AssetRegistry.bin` entries and optionally the [selected mod PAKs](#pak-files).
+For example, use `{"mod":"MoreMacros","package":"DA_Macro_FillTasks","full":true}`
+in MCP, then follow the returned primary ID or package path.
+
+```powershell
+python -m tools.asset_nav registry --package DA_Macro_FillTasks --mod MoreMacros --full
+python -m tools.asset_nav registry --primary Item:DA_Ammo_Railgun_FullRod --mod Railgun
+python -m tools.asset_nav registry --package BP_VoyageIngameBoatHud --mod BoatHUDTotalResources
+python -m tools.asset_nav registry --conflicts
+```
+
+- Search an object path or primary ID by fragment. Use `--type` for a
+  primary type, `--asset-class` for the registered class, and `--primary`
+  for a complete ID. Filters ignore case. `--package` accepts an exact leaf
+  name or full virtual package path. Use the full path to disambiguate.
+- Each row identifies a registry by `mod` (`null` for stock), `container`
+  and mounted `path`. Its zero-based `ordinal` is a registry record index.
+  One package can contain multiple registered objects. `--full` includes
+  decoded tags. Only a pair of primary type and name tags supplies
+  `primaryId`. The package path alone cannot establish a primary type.
+- Compare `packageProviders` with the registry owner. A BoatHUD override
+  can supply the same package as stock while relying on stock registration.
+  With `--package`, top-level providers remain visible even when zero
+  registrations match. Follow the exact package with `users` or `objects`.
+  PAK-only registrations may have no indexed IoStore provider. Check
+  `gaps`, `missingSidecars`, provider status and the actual containers.
+- `--conflicts` compares all registered mods and stock by default. Restrict
+  the comparison with repeated `--mod`. Different objects claiming one ID
+  are flagged before filtering or limiting. A Blueprint and its generated
+  class count together only with an explicit same-package `GeneratedClass`
+  link under that ID in the same registry. Both records remain searchable.
+  Check `mods` separately for competing providers of the same package.
+
+Registry records are static evidence. Check [primary asset scan settings](../../release-build.md#voyage-primary-assets),
+the [plugin discovery contract](../../../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries)
+and actual behavior in game. A registry entry cannot prove that a plugin
+loaded or that the Asset Manager selected its object.
 
 ## Index a build
 

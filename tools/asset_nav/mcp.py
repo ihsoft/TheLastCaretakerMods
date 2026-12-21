@@ -68,8 +68,9 @@ class Session:
                     protocolVersion=self.version, serverInfo=dict(name="assetnav", version="1.0"),
                     capabilities=dict(tools={}),
                     instructions="Query Voyage assets, saved projects and registered cooked mods. "
-                                 "Queries refresh local indexes on demand. Check coverage and gaps. "
-                                 "Use focused inspection if evidence is missing."))
+                                 "Use find for packages, paks for files, pak_search for settings and translations, "
+                                 "registry for primary IDs. Queries refresh on demand. Check coverage and gaps. "
+                                 "For mod work use public tools and focused asset inspection."))
             elif not self.ready:
                 self._error(rid, -32002, "Initialize AssetNav first")
             elif method == "tools/list":

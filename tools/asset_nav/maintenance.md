@@ -35,6 +35,7 @@ before deciding which readers or queries need attention.
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
 | Mounted file inventories, explicit PAK registration and path collisions | [paks.py](paks.py) using the [Voyage Tools PAK reader](../asset-inspection.md#read-pak-files) |
 | INI entries, structured JSON fields and localized PAK strings | [pak_content.py](pak_content.py) and [content queries](examples/mods.md#search-pak-content) |
+| Cooked registry records, primary ID collisions and IoStore providers | [registry.py](registry.py) and [registration queries](examples/mods.md#asset-registrations) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
 | Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
 | Temporary combined queries, ID remapping and package ownership | [overlay.py](overlay.py) |
@@ -192,9 +193,11 @@ and the proposed one on the same inputs. Identify the missed evidence,
 false match or manual steps the new query removes. If the existing result
 already answers the question, improve the route to it first.
 
-Check discovery from the mod author's starting point. Put the decision in
-the [query index](AGENTS.md), link from the related MCP tool and verify
-the CLI fallback. Exercise the route on a saved project or cooked mod when
+Check discovery from the mod author's starting point. Verify that an agent
+can choose, run and interpret the query using only the [query index](AGENTS.md),
+public help and examples. Link from the related MCP tool. Check the CLI
+fallback when a chat exposes only some tools. For a new public entry point,
+update the [tool catalog](../tool-catalog.md). Exercise the route on a saved project or cooked mod when
 scope matters. A successful tool listing verifies availability. Actual use
 needs evidence from a mod task.
 

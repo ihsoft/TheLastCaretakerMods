@@ -20,10 +20,13 @@ _PAGE_SIZE = 5
 # Keep MCP names out of the CLI and Python operation descriptions.
 _HINTS = {
     "projects": "Use `project_diff` to check which paths appear in a cooked snapshot.",
-    "mods": "Use `paks` for file conflicts and `mod_users` for possible consumers across cooked builds.",
-    "paks": "Use all_mods for registered mods. Check gaps. Shared paths do not establish load order. Use `pak_search` for content and `find` for packages.",
+    "mods": "Use `paks` for file conflicts, `registry` for primary ID conflicts and `mod_users` for consumers.",
+    "paks": "Use all_mods for registered mods. Check gaps. Shared paths do not establish load order. Use `pak_search` for content and `registry` for asset IDs.",
     "pak_search": "Use namespace and key to follow translations across cultures. Check gaps and use `paks` for file collisions. Static entries do not establish runtime precedence.",
-    "find": "Use `paks` for mounted files such as INIs, localization and AssetRegistry.bin.",
+    "find": "Use `paks` for mounted files and `registry` to check registrations and primary asset IDs.",
+    "search": "Use `pak_search` for INI, JSON, plugin settings and translated text.",
+    "registry": "Select mod or all_mods. Compare the registry owner (mod) with packageProviders. Check gaps. "
+                "Use `users` for package consumers and `pak_search` for scan settings. Verify discovery in game.",
     "compare": "Check `schema_diff` for layout changes even when package data matches.",
     "schema_diff": "Use `compare` for cooked read errors and mod overrides.",
     "users": "Check `project_users` for saved sources and `mod_users` for cooked mods.",

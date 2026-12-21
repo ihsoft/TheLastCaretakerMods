@@ -5,7 +5,7 @@ import sqlite3
 
 from . import access as asset_access, catalog, compare as asset_compare, graph, interprocedural
 from . import event_usage, field_usage, function_usage, logic, mods, native, operands, overlay, projects
-from . import pak_content, paks, properties, refresh, schemas
+from . import pak_content, paks, properties, refresh, registry, schemas
 from .operations import parse_request
 from tools.voyage_tools import Game
 
@@ -68,6 +68,8 @@ def query(args, *, progress=None):
         return paks.query(game, args, progress)
     if args.action == "pak-search":
         return pak_content.query(game, args, progress)
+    if args.action == "registry":
+        return registry.query(game, args, progress)
     index = catalog.location(game.steam_build_id, args.run) / "catalog.sqlite"
     if args.run is None:
         refresh.stock(game, index.parent, progress)

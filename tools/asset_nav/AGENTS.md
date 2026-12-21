@@ -1,7 +1,10 @@
 # AssetNav query index
 
-In Codex, look for the `assetnav` MCP tools. If a query is missing, run it
-through the CLI below. MCP uses underscores in place of hyphens and named arguments.
+For mod work use the public `assetnav` MCP tools or CLI. Choose a query by
+question below. Use its MCP schema or CLI `--help` for arguments. Leave
+AssetNav source files and internal databases to tool maintainers.
+If a query is missing from this chat, run it through the CLI even if other
+AssetNav tools are visible. MCP uses underscores in place of hyphens and named arguments.
 For example, call `users` with `{"asset":"BP_VoyageTaskListWidget","depth":2}`
 or `projects` with `{"project":"CaretakerGPS"}`. Check the returned coverage.
 Use [connection diagnostics](maintenance.md#codex-mcp) if needed.
@@ -31,7 +34,7 @@ start with five rows per group. Increase `limit` or narrow the source package.
 
 Check coverage, `gaps` and `stops`. If the catalog is unavailable,
 stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
-and relevant code. No rebuild is required for research. Verify runtime behavior separately.
+and the relevant mod or game evidence. No rebuild is required for research. Verify runtime behavior separately.
 The historical mods named in the [repository rule](../../docs/repository-hygiene-rule.md#repository-work)
 are excluded from batch project indexing, default project and cooked-mod queries,
 and game-update reviews. Select one by ID only for an explicit investigation.
@@ -46,15 +49,43 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | Who references this package in source? | `project-users PACKAGE --depth 2` or repeat `--project ID` to trace selected projects together | [Source dependencies](examples/projects.md#follow-source-dependencies) |
 | Did a path ship in this build? | `project-diff ID [COOKED_ID]` compares virtual package names with a cooked snapshot | [Inventory comparison](examples/projects.md#compare-package-inventories) |
 
+## PAK files and registrations
+
+Each CLI example follows `python -m tools.asset_nav`. The MCP column gives
+the tool and its arguments.
+
+| Question | MCP | CLI |
+| --- | --- | --- |
+| Which Unreal package contains this asset? | `find` `{"fragment":"VoyageHUD"}` | `find VoyageHUD` |
+| Which archive ships this file? | `paks` `{"fragment":"AssetRegistry.bin","all_mods":true}` | `paks AssetRegistry.bin --all-mods` |
+| Do mods ship the same file? | `paks` `{"conflicts":true}` | `paks --conflicts` or `paks --overrides` for stock replacements |
+| Which INI declares a setting? | `pak_search` `{"key":"PrimaryAssetTypesToScan","format":"ini"}` | `pak-search --key PrimaryAssetTypesToScan --format ini` |
+| Where is a JSON field or plugin setting? | `pak_search` `{"key":"FriendlyName","format":"plugin"}` | `pak-search --key FriendlyName --format plugin` or use `--format json` |
+| Which key matches translated text? | `pak_search` `{"text":"Lazarus","culture":"en"}` | `pak-search Lazarus --culture en` |
+| Is this cooked package registered? | `registry` `{"package":"DA_Macro_FillTasks","mod":"MoreMacros"}` | `registry --package DA_Macro_FillTasks --mod MoreMacros` |
+| Who claims a primary ID? | `registry` `{"primary":"Item:DA_Ammo_Railgun_FullRod","mod":"Railgun"}` | `registry --primary Item:DA_Ammo_Railgun_FullRod --mod Railgun` |
+| Do different assets claim one ID? | `registry` `{"conflicts":true}` | `registry --conflicts` |
+
+- The three PAK queries search stock by default. Add `mod` or `all_mods`
+  (`--mod ID` or `--all-mods`) for registered builds. Collision filters
+  include all registered mods by default. For unbuilt content use
+  [saved projects](#saved-projects). Check `missingSidecars` and `gaps`.
+  A read error in `gaps` leaves that archive unchecked even when `total`
+  is zero. For missing reader dependencies, check the [prepared Python
+  environment](../release-build.md#python-builds) and retry with that interpreter.
+- For [translations](examples/mods.md#search-pak-content), keep the file,
+  namespace and key, then remove the culture filter to compare languages.
+- For [registrations](examples/mods.md#asset-registrations), compare the
+  registry owner (`mod`, null for stock) with `packageProviders`. A mod
+  can replace a stock package without its own registry. Use `--full`
+  for tags. Verify load order and discovery in game.
+
 ## Cooked mods
 
 | Question | Query | Example |
 | --- | --- | --- |
 | Which mod builds are indexed, stale or in conflict? | `mods` lists containers, stock overrides, duplicate providers and direct cross-mod references | [Review](examples/mods.md#review-providers) |
-| Which archive ships a registry, INI, font or localization file? | `paks FRAGMENT` searches stock mounted paths. Add `--mod ID` or `--all-mods` for cooked PAKs | [File owners](examples/mods.md#pak-files) |
-| Where is a setting, JSON field or plugin declared? | `pak-search TEXT` or `pak-search --key KEY`. Narrow with `--file FRAGMENT`, `--section SECTION` or `--format plugin` | [File contents](examples/mods.md#search-pak-content) |
-| Which key produced a translated label? | `pak-search TEXT --culture ru`, then search by `--namespace NS --key KEY` across languages. Keep the same mod and target file | [Translations](examples/mods.md#search-pak-content) |
-| Do mods ship the same file or replace a stock file? | `paks --conflicts` and `paks --overrides` check registered mods. Check `gaps` and `missingSidecars` | [Path collisions](examples/mods.md#pak-files) |
+| Does a cooked mod ship the right files and primary IDs? | Check file owners, translations and registry entries alongside stock | [PAK queries](#pak-files-and-registrations) |
 | How do I include a PAK-only mod? | `index-pak ID FILE.pak` registers standalone or extra archives. Same-stem PAKs follow `index-mod` automatically | [Registration](examples/mods.md#pak-files) |
 | Which mods might use a package? | `mod-users PACKAGE --depth 2` searches across indexed providers, including conflicting ones | [Consumers](examples/mods.md#review-providers) |
 | How do I register a mod or change its paths? | `index-mod ID FILE.utoc` with all its cooked containers in one invocation | [Index a build](examples/mods.md#index-a-build) |

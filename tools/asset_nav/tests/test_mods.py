@@ -67,6 +67,25 @@ class ModTests(unittest.TestCase):
     def query(self, line):
         return cli.query(cli.arguments(line.split()))
 
+    def test_registry_retains_stock_and_mod_package_providers_even_without_a_local_registry(self):
+        self.index("Example", {"Base": complete("Base", {}), "Extra": complete("Extra", {})})
+        stock = self.folder / "stock.pak"
+        stock.touch()
+        asset = dict(PackageName="/Game/Base", ObjectPath="/Game/Base.Base", AssetClass="WidgetBlueprint")
+        reader = SimpleNamespace(inventory=lambda: [SimpleNamespace(path="Voyage/AssetRegistry.bin", size=1)],
+                                 read_bytes=lambda name: b"x", mount_point="Voyage/")
+        with (patch.object(catalog.Game.open.return_value, "open_paks", return_value=nullcontext(reader), create=True),
+              patch("tools.asset_nav.paks.stock_chunks", return_value=[stock]),
+              patch("tools.asset_nav.paks._reader", return_value="reader"),
+              patch("tools.asset_nav.registry._decode", return_value=[asset])):
+            page = self.query("registry --package Base --mod Example")
+            row, = page["results"]
+            self.assertIsNone(row["mod"])
+            self.assertEqual([p["mod"] for p in row["packageProviders"]], [None, "Example"])
+            unlisted = self.query("registry --package /Game/Extra --mod Example")
+            self.assertEqual(unlisted["total"], 0)
+            self.assertEqual(unlisted["packageProviders"][0]["mod"], "Example")
+
     def test_selected_packages_can_displace_earlier_stock_hits_before_limiting(self):
         self.index("Example", {"Z": complete("Z", template("Base"), function(virtual("OldCall")),
                                              dict(AssetPathName="/Game/Base.Base"))})

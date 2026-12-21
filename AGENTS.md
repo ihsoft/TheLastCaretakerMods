@@ -21,8 +21,10 @@ do not load every document just because it is indexed here.
 When a mod decision depends on the installed game, use the
 [AssetNav query index](tools/asset_nav/AGENTS.md) to choose a focused check.
 Prefer the `assetnav` MCP tools when available. Query names use underscores
-in MCP, for example `native_sites`. If the tools are missing, use the CLI
-from the same index and continue the investigation.
+in MCP, for example `native_sites`. If a tool is missing, use the CLI
+from the same index and continue the investigation. For mod work use
+these public interfaces and their help. Reserve AssetNav source and
+database inspection for maintenance of AssetNav itself.
 
 - Before overriding a shared asset, check [consumers and instance overrides](tools/asset_nav/AGENTS.md#assets-and-instances)
   with `users` and `get`. For UI, identify the owning widget and instance.
@@ -32,6 +34,9 @@ from the same index and continue the investigation.
 - For [cooked mods](tools/asset_nav/AGENTS.md#cooked-mods), check `mods` for coverage and
   conflicts, then `mod-users` for possible consumers. Add `--mod ID` to trace
   a specific build alongside stock. Verify the actual containers and load order separately.
+- For [packaged files and asset registration](tools/asset_nav/AGENTS.md#pak-files-and-registrations),
+  use `paks` for file owners and collisions, `pak_search` for settings and
+  translations, and `registry` for missing or duplicate primary IDs.
 - To locate [Blueprint behavior](tools/asset_nav/AGENTS.md#blueprint-behavior),
   trace callers, field reads and writes. Before relying on a helper, check
   arguments, result `origins`, indirect `effects`, event entry and branches.
@@ -49,7 +54,7 @@ from the same index and continue the investigation.
 
 If the catalog is missing, stale or inconclusive, including zero matches,
 continue with [focused inspection](tools/asset-inspection.md) and relevant
-code. A missing link cannot rule out a dependency. Research can proceed
+mod or game evidence. A missing link cannot rule out a dependency. Research can proceed
 without building the catalog.
 
 ## Repository and process rules

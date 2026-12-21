@@ -68,7 +68,7 @@ def _operations():
             if action not in ("projects", "project-users"):
                 cmd.option("mod", repeat=True, group="source", help="select a mod snapshot (repeatable)")
                 cmd.option("all_mods", type=bool, group="source", help="use every indexed mod for this build")
-            if action not in ("mods", "mod-users", "paks", "pak-search"):
+            if action not in ("mods", "mod-users", "paks", "pak-search", "registry"):
                 cmd.option("project", repeat=True, group="source", help="select a saved project (repeatable)")
         if bounded:
             cmd.option("limit", type=positive, help="maximum rows to return (default 20)")
@@ -94,6 +94,14 @@ def _operations():
     content.option("namespace", help="exact localization namespace")
     content.option("culture", help="localization directory, for example ru or en")
     content.option("full", type=bool, help="include long strings in full")
+    registry = command("registry", "Find AssetRegistry.bin registrations, primary IDs and cooked package providers")
+    registry.option("fragment", positional=True, help="substring of the registered object path or primary ID")
+    registry.option("package", help="exact package path or leaf name, including packages with no registration")
+    registry.option("primary", help="exact primary asset ID in Type:Name form")
+    registry.option("type", help="exact PrimaryAssetType tag")
+    registry.option("asset_class", help="exact registry asset class")
+    registry.option("conflicts", type=bool, help="primary IDs assigned to different objects (default all mods)")
+    registry.option("full", type=bool, help="include all decoded registry tags")
     consumers = command("mod-users", "Find possible mod consumers across all indexed providers", "asset", bounded=False)
     consumers.option("depth", type=positive, default=1, help="maximum reference hops (default 1)")
 

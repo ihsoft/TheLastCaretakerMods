@@ -59,6 +59,10 @@ failure handling.
 | Index saved Unreal assets without a build or installation | `python -m tools.asset_nav index-project ID` or `index-project --all` | [Project catalogs](asset_nav/examples/projects.md#index-a-project) |
 | Find source dependencies, inspect stubs and compare project and build inventories | `python -m tools.asset_nav projects`, `project-users PACKAGE`, `project-diff ID` or append `--project ID` to an asset query | [AssetNav saved projects](asset_nav/AGENTS.md#saved-projects) |
 | Index a cooked mod or refresh its snapshot | `python -m tools.asset_nav index-mod ID FILE.utoc [FILE.utoc ...]` | [Mod catalogs](asset_nav/examples/mods.md#index-a-build) |
+| Register standalone or additional mod PAKs | `python -m tools.asset_nav index-pak ID FILE.pak [FILE.pak ...]` | [PAK registration](asset_nav/examples/mods.md#pak-files) |
+| Find mounted files and competing providers | `python -m tools.asset_nav paks [FRAGMENT]` or `paks --conflicts` | [PAK files](asset_nav/examples/mods.md#pak-files) |
+| Search settings, JSON, plugin descriptors and translations | `python -m tools.asset_nav pak-search [TEXT]` | [PAK contents](asset_nav/examples/mods.md#search-pak-content) |
+| Trace primary IDs to registered objects and package providers | `python -m tools.asset_nav registry --package PACKAGE` or `registry --primary TYPE:NAME` | [Asset registrations](asset_nav/examples/mods.md#asset-registrations) |
 | Review conflicts and consumers across mods or query selected providers | `python -m tools.asset_nav mods`, `mod-users PACKAGE` or append `--mod ID` to an asset query | [AssetNav cooked mods](asset_nav/AGENTS.md#cooked-mods) |
 | Search stock dependencies and consumers, trace a path or inspect a link | `python -m tools.asset_nav find/refs/users/path/evidence/unresolved` | [AssetNav graph](asset_nav/examples/assets.md#stock-asset-graph) |
 | Inspect stock exports, resolve properties or search for overrides | `python -m tools.asset_nav objects/props/get/search` | [AssetNav properties](asset_nav/examples/assets.md#stock-asset-properties) |

@@ -66,6 +66,11 @@ and recheck the inputs. A failed refresh never authorizes a stale answer.
   detects the change first. Unreadable documents are reported in `gaps`
   and retried on the next matching search. Other package queries remain
   independent of this work.
+- [Registration queries](examples/mods.md#asset-registrations) cache decoded
+  `AssetRegistry.bin` records with the PAK inventory. Provider links are
+  resolved at query time against existing package catalogs. Refresh of the
+  installed package snapshots runs outside the PAK writer lock. An isolated
+  PAK run can read registrations without a package graph.
 - A finished `partial` pass is usable with known gaps. Only explicit
   `build --retry` schedules retries for those packages.
 

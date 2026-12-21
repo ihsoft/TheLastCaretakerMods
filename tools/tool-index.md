@@ -26,6 +26,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Index cooked mods, find affected mods or check conflicting overrides | [AssetNav cooked mods](asset_nav/AGENTS.md#cooked-mods) |
 | Locate mounted PAK files, identify providers or compare mod paths with stock | [AssetNav PAK files](asset_nav/examples/mods.md#pak-files) |
 | Search packaged INI settings, JSON, plugin descriptors or translations | [AssetNav PAK content](asset_nav/examples/mods.md#search-pak-content) |
+| Trace cooked primary IDs, registry entries and package providers | [AssetNav registry](asset_nav/examples/mods.md#asset-registrations) |
 | Find dependencies, consumers, stored values, overrides and widget instances | [AssetNav assets and instances](asset_nav/AGENTS.md#assets-and-instances) |
 | Trace Blueprint calls, delegates, arguments, branches, results and indirect writes | [AssetNav Blueprint behavior](asset_nav/AGENTS.md#blueprint-behavior) |
 | Find reflected signatures, native calls and subscription sites | [AssetNav reflection and native code](asset_nav/AGENTS.md#reflection-and-native-code) |
