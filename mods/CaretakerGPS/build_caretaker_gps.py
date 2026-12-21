@@ -4,13 +4,13 @@ if __name__ == "__main__" and not __package__:
     import sys
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.voyage_tools import DmlMod, cli
+from tools.voyage_tools import LogicMod, cli
 
 PROJECT = Path(__file__).parent / "Project/Voyage.uproject"
 
 
 def main():
-    mod = DmlMod(PROJECT)
+    mod = LogicMod(PROJECT)
     # ModActor and Readout provide the underwater navigation overlay.
     cli.print_result(mod.build().summary())
 

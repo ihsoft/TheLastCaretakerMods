@@ -8,12 +8,12 @@ python -B -m mods.CaretakerGPS.build_caretaker_gps
 
 Pass the resulting `releaseManifestPath` to the
 [shared installer](../../tools/release-installation.md#python-candidates).
-DML loads the actor from `LogicMods`.
+A compatible LogicMods loader creates the actor in game.
 
 ## Authoring
 
 For new Voyage members, use [`declare`](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
-before creating the [DmlMod working copy](../../tools/release-build.md#project-copies-and-editor-checks)
+before creating the [LogicMod working copy](../../tools/release-build.md#project-copies-and-editor-checks)
 of [the maintained project](Project/Voyage.uproject). See
 [editor declarations](ARCHITECTURE.md#editor-declarations) for game dependencies.
 

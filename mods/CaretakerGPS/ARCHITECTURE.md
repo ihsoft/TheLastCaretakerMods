@@ -1,6 +1,6 @@
 # CaretakerGPS architecture
 
-The [maintained project](Project/Voyage.uproject) owns two DML assets.
+The [maintained project](Project/Voyage.uproject) owns two assets.
 `ModActor` tracks the local character, camera and navigation targets.
 `Readout` displays map coordinates, heading, depth and optional guidance
 to the right of the health and charge bars. GPS has no input bindings.
