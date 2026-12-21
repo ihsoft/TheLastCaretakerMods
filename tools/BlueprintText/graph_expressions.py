@@ -3,8 +3,8 @@ import json
 import re
 from collections import Counter, defaultdict, deque
 
-from asset_text_codec import fields
-from expression_operations import OPERATIONS as EXTRA_OPERATIONS, METHODS, CONTAINERS, LABELS, INFIX
+from tools.BlueprintText.asset_text_codec import fields
+from tools.BlueprintText.expression_operations import OPERATIONS as EXTRA_OPERATIONS, METHODS, CONTAINERS, LABELS, INFIX
 
 
 MATH_OWNER = '"/Script/CoreUObject.Class\'/Script/Engine.KismetMathLibrary\'"'

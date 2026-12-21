@@ -10,7 +10,7 @@ not alter GLB geometry unless explicitly requested.
   Read when changing behavior, asset ownership or game contracts.
 - [Project layout, build and tests](BUILD.md): maintained `Project/`, disposable
   working copies, public commands and accepting authoring changes.
-  Use the shared [BPT workflow](../../tools/blueprint-workspace.md) for graph edits.
+  Use the shared [BPT workflow](../../tools/BlueprintText/docs/blueprint-workspace.md) for graph edits.
 - [Model authoring and preview](BUILD.md#model-authoring-and-preview): project-owned
   model, GLB review copy and accepting an explicitly requested model replacement.
 - [Images and audio](BUILD.md#images-and-audio): locate the saved resources and

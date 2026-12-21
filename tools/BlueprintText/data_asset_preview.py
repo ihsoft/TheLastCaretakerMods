@@ -4,7 +4,7 @@ import html
 
 def compare(before, after):
     # A comparison is not an edit request: read-only values may differ too.
-    from data_asset_workspace import validate
+    from tools.BlueprintText.data_asset_workspace import validate
     validate(before); validate(after)
     if any(before[k] != after[k] for k in ('asset', 'objectName', 'class')):
         raise ValueError('Comparison DataAsset identity/class differs from the selected asset')

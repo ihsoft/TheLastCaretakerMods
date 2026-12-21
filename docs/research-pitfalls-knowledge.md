@@ -120,7 +120,7 @@ both. Inspect the consumers before choosing a structural edit.
 
 ## Asset inspection and delivery
 
-- Use the public [stock asset query](../tools/asset-inspection.md) to separate
+- Use the public [stock asset query](../tools/voyage_tools/docs/asset-inspection.md) to separate
   game inputs from installed overrides. A plausible path or container inventory
   does not prove the selected asset is stock. Normal queries do not require
   removing installed mods.
@@ -140,7 +140,7 @@ both. Inspect the consumers before choosing a structural edit.
 - A USMAP header alone does not establish schema content. A mapping producer
   needs payload/schema validation and a stable live-object snapshot; plausible
   pointer/count checks during process startup have still led to invalid dumps.
-  Use the supported [mapping workflow](../tools/mappings.md) and its diagnostics.
+  Use the supported [mapping workflow](../tools/mappings/docs/mappings.md) and its diagnostics.
 - Serialization-layout, opaque-export, JSON-write and reproducibility boundaries
   are owned by [cooked-asset knowledge](voyage-cooked-asset-toolchain-knowledge.md#known-boundaries).
   Keep those checks distinct from runtime validation instead of duplicating

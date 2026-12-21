@@ -2,12 +2,16 @@
 import copy
 import json
 from pathlib import Path
+import sys
 
-from asset_text_codec import unquote
-from graph_hierarchy import graph_key, validate_hierarchy
-from graph_inspection import checked_graph
-from graph_context import local_declarations
-from graph_symbols import (CALL_KINDS, node_kind, member_identity, matching_symbols,
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.asset_text_codec import unquote
+from tools.BlueprintText.graph_hierarchy import graph_key, validate_hierarchy
+from tools.BlueprintText.graph_inspection import checked_graph
+from tools.BlueprintText.graph_context import local_declarations
+from tools.BlueprintText.graph_symbols import (CALL_KINDS, node_kind, member_identity, matching_symbols,
                            function_matches, graph_path, input_literal, target_owner)
 
 

@@ -109,7 +109,7 @@ cooks them once for both editions. Only the distributed INI differs.
 The additive LogicMod excludes editor support from the payload.
 
 The [local selection](Project/EditorSupport/Declarations.json) supplies
-[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+[generated declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 for the editor. Voyage supplies runtime implementations.
 
 `FModuleRuntimeRequirements` retains its full reflected field order for Blueprint

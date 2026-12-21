@@ -1,7 +1,7 @@
 """Copy a native UObject/function-library Blueprint into a consumer project."""
 from pathlib import Path
 
-from blueprint_workspace import read, write, target
+from tools.BlueprintText.blueprint_workspace import read, write, target
 
 
 def copy_asset(workspace, source, destination):

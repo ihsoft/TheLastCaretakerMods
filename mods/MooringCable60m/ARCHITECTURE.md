@@ -33,7 +33,7 @@ uses the saved values, including edits made through BlueprintText.
 ## Editor input provenance
 
 Each imported asset carries its source Steam build in `VoyageTools.SteamBuildId`.
-The [importer](../../tools/release-build.md#importing-editable-stock-blueprints)
+The [importer](../../tools/voyage_tools/docs/release-build.md#importing-editable-stock-blueprints)
 reconstructs the data-only Blueprints from stock exports and UE 5.8 reflection.
 It restores missing inputs and refreshes assets whose build differs from the
 installed game. The Blueprint metadata tracks the required editor dependencies.

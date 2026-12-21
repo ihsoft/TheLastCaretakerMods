@@ -8,7 +8,7 @@ Use the [repository index](../../AGENTS.md) for shared rules and knowledge.
   and installation commands, including complete INI replacement and recovery.
 - [Public producer](build_smart_outlet.py) cooks maintained project assets
   and creates the additive LogicMod candidate and release manifest.
-- [Installer](../../tools/release-installation.md#python-candidates) deploys a candidate and its complete
+- [Installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates) deploys a candidate and its complete
   packaged INI. [Commented INI](Assets/SmartOutlet.ini) owns rule keys and defaults.
 - [Editor and game checks](BUILD.md#validation-boundary) separate controller logic from live flow and persistence.
 - [Editor dependencies](ARCHITECTURE.md#editor-dependencies-and-provenance): required identities,
@@ -17,4 +17,4 @@ Use the [repository index](../../AGENTS.md) for shared rules and knowledge.
 
 - [Shared BPT ownership](../../docs/blueprint-text-maintenance-rule.md): decision
   boundaries for proposed tool, process or shared parser changes. Routine mod
-  authoring uses the [BPT workflow](../../tools/blueprint-workspace.md).
+  authoring uses the [BPT workflow](../../tools/BlueprintText/docs/blueprint-workspace.md).

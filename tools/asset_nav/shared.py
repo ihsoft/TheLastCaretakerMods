@@ -7,7 +7,7 @@ import subprocess
 import sys
 import time
 
-from tools.file_lock import try_lock
+from tools.coordination.locks import try_lock
 from tools.voyage_tools.paths import REPO
 from .operations import parse_request
 

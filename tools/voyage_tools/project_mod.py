@@ -9,7 +9,7 @@ import re
 import shutil
 import subprocess
 
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from tools.UnrealEditorSupport.host import current_host
 
 from .archive import Layout

@@ -7,7 +7,7 @@ import tempfile
 import time
 import tomllib
 
-from tools.file_lock import mutex
+from tools.coordination.locks import mutex
 from tools.voyage_tools.paths import REPO
 from .dependencies import definitions_for, named_ranges, version_ranges
 from .match_images import match_gallery

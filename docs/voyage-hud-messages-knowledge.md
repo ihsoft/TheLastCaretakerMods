@@ -87,7 +87,7 @@ a usage subset, not a struct declaration. UObject declarations exposing selected
 properties do not justify a partial value-struct mirror.
 
 When implementing this interface or investigating a mismatch, use the public
-[asset inspection tools](../tools/asset-inspection.md) to inspect the current
+[asset inspection tools](../tools/voyage_tools/docs/asset-inspection.md) to inspect the current
 `MessageContent` mapping and these stock packages:
 
 - `/Game/Game/BP_VoyagePlayerController`: selected class and duration defaults.
@@ -98,6 +98,6 @@ When implementing this interface or investigating a mismatch, use the public
 
 For return and throttle behavior, follow `VoyagePlayerController.AddMessageBySlot`
 from its reflected exec thunk to the implementation with the public
-[executable inspection tools](../tools/executable-inspection.md). Reflection
+[executable inspection tools](../tools/native_access/docs/executable-inspection.md). Reflection
 construction helpers are not the function body. Editor declarations support
 compilation; the packaged Blueprint calls the game's native implementation.

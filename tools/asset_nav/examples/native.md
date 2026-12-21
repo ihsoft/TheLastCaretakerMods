@@ -65,7 +65,7 @@ reader requires a mapped owner and matching class link and function registration
 `unmatchedLinks` counts gaps among the links recognized on those owners.
 Unreflected C++ functions and unsupported layouts can escape the index.
 With `mapping-only` status, `lineage` and `fields` remain available. Function
-queries report the diagnostic. Continue with [focused inspection](../../executable-inspection.md)
+queries report the diagnostic. Continue with [focused inspection](../../native_access/docs/executable-inspection.md)
 when coverage is insufficient.
 
 ## Function usage by owner
@@ -394,7 +394,7 @@ field offset alone supplies no Blueprint access path.
   Neither event filter uses the hint.
 - `--limit` bounds each list independently, default 20.
 - RVAs are relative to this build's image base. For a specific instruction
-  question use [executable inspection](../../executable-inspection.md) on the
+  question use [executable inspection](../../native_access/docs/executable-inspection.md) on the
   same build. The declaration's `dataSectionOffset` uses a different origin.
 
 **Active subscriptions remain unknown.** These patterns cover a subset of

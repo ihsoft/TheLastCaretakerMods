@@ -33,7 +33,7 @@ before deciding which readers or queries need attention.
 | On-demand refresh, writer coordination and input rechecks | [refresh.py](refresh.py) |
 | Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
-| Mounted file inventories, explicit PAK registration and path collisions | [paks.py](paks.py) using the [Voyage Tools PAK reader](../asset-inspection.md#read-pak-files) |
+| Mounted file inventories, explicit PAK registration and path collisions | [paks.py](paks.py) using the [Voyage Tools PAK reader](../voyage_tools/docs/asset-inspection.md#read-pak-files) |
 | INI entries, structured JSON fields and localized PAK strings | [pak_content.py](pak_content.py) and [content queries](examples/mods.md#search-pak-content) |
 | Cooked registry records, primary ID collisions and IoStore providers | [registry.py](registry.py) and [registration queries](examples/mods.md#asset-registrations) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
@@ -66,7 +66,7 @@ before deciding which readers or queries need attention.
 
 Codex loads the project configuration in a trusted checkout. The launcher
 uses `python` on PATH and finds the Git root from the working directory.
-Use a [supported Voyage Python environment](../release-build.md#python-builds).
+Use a [supported Voyage Python environment](../voyage_tools/docs/release-build.md#python-builds).
 The bridge uses the Python standard library. The underlying queries still
 need their normal game and reader inputs.
 
@@ -197,17 +197,17 @@ Check discovery from the mod author's starting point. Verify that an agent
 can choose, run and interpret the query using only the [query index](AGENTS.md),
 public help and examples. Link from the related MCP tool. Check the CLI
 fallback when a chat exposes only some tools. For a new public entry point,
-update the [tool catalog](../tool-catalog.md). Exercise the route on a saved project or cooked mod when
+update the [tool catalog](../docs/tool-catalog.md). Exercise the route on a saved project or cooked mod when
 scope matters. A successful tool listing verifies availability. Actual use
 needs evidence from a mod task.
 
 Keep game-specific behavior in the repository. Follow the
-[toolchain maintenance guide](../toolchain-maintenance.md) for reader updates.
+[toolchain maintenance guide](../voyage_tools/docs/toolchain-maintenance.md) for reader updates.
 Run the package tests from the repository root. The second command checks
 the shared reader that supplies the index.
 
 ```powershell
-python -m unittest discover -s tools/asset_nav/tests
+python -m unittest discover -s tools/asset_nav/tests -t .
 python -m unittest tools.voyage_tools.tests.test_inspection
 ```
 

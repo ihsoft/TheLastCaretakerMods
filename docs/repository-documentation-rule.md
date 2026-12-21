@@ -106,8 +106,10 @@
   its public producer. Put only mod-specific behavior, settings, exceptional
   build boundaries, and compatibility contracts in their owning documents.
   AGENTS indexes and agent-facing documents link to those documents instead
-  of a README. The tools directory uses `tools/tool-index.md` for routing and
-  `tools/tool-catalog.md` for entry-point registration. Its README is a short
+  of a README. Use `tools/AGENTS.md` for routing and
+  `tools/docs/tool-catalog.md` for entry-point registration. Put focused guides
+  in the owning package's `docs/` and cross-package workflows in `tools/docs/`.
+  The tools README is a short
   folder description. Do not maintain a second `README.txt` with a
   competing summary.
   If a release ZIP includes a README, package that same `README.md`.

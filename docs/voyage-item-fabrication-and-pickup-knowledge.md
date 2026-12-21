@@ -93,11 +93,11 @@ these actual gameplay consumers.
 
 For a maintained Unreal project, saved DataAssets own the item object graph and
 values. Compare their native readback with a fresh cook and inspect the actual
-packed references through [Voyage Tools](../tools/asset-inspection.md). Stored
+packed references through [Voyage Tools](../tools/voyage_tools/docs/asset-inspection.md). Stored
 object and custom versions describe the package format. They do not imply a
 runtime dependency on another item.
 
-When [diagnosing a serialization gap](../tools/uasset.md#json-round-trip),
+When [diagnosing a serialization gap](../tools/uasset/docs/uasset.md#json-round-trip),
 use the matching mapping and engine profile. Compare any JSON conversion with
 the fresh cook. Keep diagnostic outputs separate from mod sources and builds.
 Item changes still need checks in the affected gameplay consumers.
@@ -262,8 +262,8 @@ debits and compensation explicitly, and obtain gameplay validation. Do not
 transplant executable addresses into runtime code.
 
 Reproduce by locating the reflected native registration with
-`python -m tools.voyage_tools native`, then following the bounded thunk,
-constructor/vtable and implementation with `Inspect-VoyageNativeMemberAccess.py`.
+`python -m tools.native_access names`, then following the bounded thunk,
+constructor/vtable and implementation with `python -B -m tools.native_access members`.
 Raw inspection output follows the [artifact lifecycle](artifact-lifecycle-rule.md).
 Exact addresses and extracted inputs retain their build provenance; recheck the
 general contract when current evidence disagrees.
@@ -346,7 +346,7 @@ Floating-point rounding and native partial-transfer behavior have not
 been established by this static inspection. Never silently accept extra items
 or discard rejected ones to compensate for a failed boundary test.
 
-Use [focused inspection](../tools/asset-inspection.md) on the refinery with
+Use [focused inspection](../tools/voyage_tools/docs/asset-inspection.md) on the refinery with
 `--view components` and `--function ValidateItem`. Read exact exports for
 component defaults and interfaces. Use `--pseudo` for pseudocode and `schema`
 for `VoyageBaseInventoryComponent` and `VoyageInventoryWeightLimitedComponent`.

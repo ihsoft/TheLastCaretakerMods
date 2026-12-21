@@ -4,8 +4,8 @@ Use these rules to design and finalize Blueprint graphs through BPT, with the
 prototype exception below.
 The objective is human understanding of the behavior authored by the agent.
 Node count is a review signal, not a quota or evidence of faster execution.
-The [workspace workflow](../tools/blueprint-workspace.md) owns editing,
-asset acceptance and preview; the [format guide](../tools/blueprint-text.md)
+The [workspace workflow](../tools/BlueprintText/docs/blueprint-workspace.md) owns editing,
+asset acceptance and preview; the [format guide](../tools/BlueprintText/docs/blueprint-text.md)
 owns supported graph representations.
 
 ## Optimize when finalizing
@@ -25,7 +25,7 @@ implementations; preview folding does not replace this source-level pass.
 
 If the project uses `EditorSupport/Declarations.json`, graph changes can leave
 unused native stubs. Once the finished graphs are saved in the maintained
-project, consider a separate [declaration cleanup](../tools/release-build.md#clean-up-unused-declarations)
+project, consider a separate [declaration cleanup](../tools/voyage_tools/docs/release-build.md#clean-up-unused-declarations)
 before final validation. Keep declarations reserved for work still in progress.
 
 Complete the pass before the final candidate validation so that acceptance
@@ -69,7 +69,7 @@ when the callee happens to default to 1000. If the caller has no maximum
 requirement, omit that argument and let the callee supply its own default;
 BPT rejects the omission if that parameter has no default. Do not ask an agent
 to enumerate or compare callee defaults before deciding what its caller needs.
-The [BPT argument contract](../tools/blueprint-text.md#optional-call-arguments)
+The [BPT argument contract](../tools/BlueprintText/docs/blueprint-text.md#optional-call-arguments)
 accepts this distinction while applying the request. Saved nodes use native
 Unreal semantics: an explicit value equal to the current default can be reset
 when the declaration is reconstructed. When a future graph must keep a fixed
@@ -242,7 +242,7 @@ coherent design.
 | Collapsed graph | A local stage or expression needs a name and a separate view while retaining its surrounding graph context. |
 | Function | A complete callable operation has a useful contract; reuse shares one implementation, with genuine participant or value differences expressed as parameters. A single caller can also justify that contract. |
 | Separate Blueprint object | A responsibility has its own state, lifecycle and small useful interface. Define that ownership before moving it. |
-| Blueprint Function Library | Stateless pure calculations or predicates are shared across Blueprint owners. Follow the supported [library contract](../tools/blueprint-text.md#blueprint-function-libraries). |
+| Blueprint Function Library | Stateless pure calculations or predicates are shared across Blueprint owners. Follow the supported [library contract](../tools/BlueprintText/docs/blueprint-text.md#blueprint-function-libraries). |
 
 A collapsed graph represents a local implementation, not a reusable definition
 shared by several calls. A function supplies one implementation for its callers.
@@ -301,7 +301,7 @@ Use a straight execution chain for ordered calls. Use Sequence when the graph
 actually needs separately dispatched branches; Sequence is not a generic way to
 preserve the termination behavior of an extracted operation.
 
-Distinguish [empty and absent graphs](../tools/blueprint-text.md#empty-and-absent-graphs)
+Distinguish [empty and absent graphs](../tools/BlueprintText/docs/blueprint-text.md#empty-and-absent-graphs)
 from an unused Blueprint. A Construction Script containing only a parent call
 is not proven empty by its node count: establish the actual parent's behavior.
 An empty editor stub does not establish empty behavior in the shipping parent.

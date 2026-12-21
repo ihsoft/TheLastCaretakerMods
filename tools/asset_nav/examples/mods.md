@@ -8,7 +8,7 @@ Use `paks` to find a file by its mounted path, identify its providers or
 check for collisions before deploying mods. For Unreal package references
 use [combined queries](#query-a-selection). [Search file contents](#search-pak-content)
 or read an individual file with
-[Voyage Tools](../../asset-inspection.md#read-pak-files) with the exact
+[Voyage Tools](../../voyage_tools/docs/asset-inspection.md#read-pak-files) with the exact
 archive and path from the result.
 
 ```powershell
@@ -128,7 +128,7 @@ python -m tools.asset_nav registry --conflicts
   link under that ID in the same registry. Both records remain searchable.
   Check `mods` separately for competing providers of the same package.
 
-Registry records are static evidence. Check [primary asset scan settings](../../release-build.md#voyage-primary-assets),
+Registry records are static evidence. Check [primary asset scan settings](../../voyage_tools/docs/release-build.md#voyage-primary-assets),
 the [plugin discovery contract](../../../docs/voyage-cooked-asset-toolchain-knowledge.md#additive-content-plugin-registries)
 and actual behavior in game. A registry entry cannot prove that a plugin
 loaded or that the Asset Manager selected its object.
@@ -230,4 +230,4 @@ On Steam 27024100 the stock caller search above is empty. With MoreMacros,
 `BP_FillTasks.ExecuteMacro` calls the native `PlayerInventoryChanged` at
 statement 8572. This establishes a static call site. Confirm the live
 receiver and execution separately. For missing evidence, continue with
-[focused container inspection](../../asset-inspection.md) and the mod's sources.
+[focused container inspection](../../voyage_tools/docs/asset-inspection.md) and the mod's sources.

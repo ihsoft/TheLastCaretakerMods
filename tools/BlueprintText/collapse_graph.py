@@ -4,9 +4,9 @@ import copy
 import re
 import uuid
 
-import asset_text_codec as codec
-from graph_review import review_marks
-from graph_hierarchy import graph_key, select_graph
+from tools.BlueprintText import asset_text_codec as codec
+from tools.BlueprintText.graph_review import review_marks
+from tools.BlueprintText.graph_hierarchy import graph_key, select_graph
 
 
 TYPE_DEFAULTS = dict(PinCategory='""', PinSubCategory='""', PinSubCategoryObject='None',

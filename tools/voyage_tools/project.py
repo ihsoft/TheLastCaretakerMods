@@ -9,7 +9,7 @@ import shutil
 import subprocess
 from uuid import uuid4
 
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from tools.UnrealEditorSupport.host import current_host
 
 from .build import BuildRun, _check_path, _check_tree
@@ -181,7 +181,7 @@ def _prepare_test_reader(project: Path):
     profile["members"].remove(reader)
     if any(key.partition(".")[0] == owner for key in profile["members"]):
         raise ValueError(f"The BPT test reader cannot supply other members of {owner} in {selection}")
-    source = Path(__file__).resolve().parents[1] / f"BlueprintText/Tests/IniParser/EditorSupport/Source/Voyage/{owner}.h"
+    source = Path(__file__).resolve().parents[1] / f"BlueprintText/tests/fixtures/IniParser/EditorSupport/Source/Voyage/{owner}.h"
     target = (project.parent / HEADER).with_name(source.name)
     selection.write_text(json.dumps(profile, indent=2) + "\n", encoding="utf-8")
     plan = pending(project, Game.open(), regenerate=True)

@@ -67,9 +67,9 @@ def preview_documents(documents):
     This is a view, never engine validation or a runtime dispatch prediction.
     """
     import copy
-    from asset_text_codec import quote
-    from graph_references import function_catalog
-    from graph_symbols import member_identity, function_matches
+    from tools.BlueprintText.asset_text_codec import quote
+    from tools.BlueprintText.graph_references import function_catalog
+    from tools.BlueprintText.graph_symbols import member_identity, function_matches
     result = copy.deepcopy(documents)
     catalog = function_catalog(result)
     by_asset = {d['asset']: d for d in result}

@@ -1,8 +1,8 @@
 # GLB support tools index
 
 This directory contains source-only GLB inspection, selection, preview, validation,
-and Blender conversion helpers. Choose the operation in [GLB tools](../glb-tools.md)
-and invoke the documented script directly.
+and Blender conversion helpers. Choose the operation in [GLB tools](docs/glb-tools.md)
+and use its public API from Python. For stock and project assets, use the\n[model export API](../voyage_tools/docs/model-export.md).
 
 The inspectors never execute `extras`; preview and conversion require Blender,
 while structural inspection and face selection use Python. Inspection outputs

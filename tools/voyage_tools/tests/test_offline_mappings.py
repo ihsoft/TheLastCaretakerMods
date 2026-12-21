@@ -8,7 +8,7 @@ from types import SimpleNamespace
 from unittest import TestCase
 from unittest.mock import Mock, patch
 
-from tools.register_voyage_mappings import MANIFEST, _replace_entry
+from tools.mappings.registry import MANIFEST, _replace_entry
 from .. import editor_reflection, mapping_capture, mapping_defaults, native_defaults
 from ..mapping_attributes import Attributes, Capabilities, HASH, NO_DTOR, POD, ZERO
 from ..mapping_cooked import _schema

@@ -31,7 +31,7 @@ with preserved metadata. To force a fresh scan, run `index-project ID` or
 
 ## Relocated cooked parents
 
-For a [maintained cooked parent](../../release-build.md#inheriting-a-cooked-game-blueprint),
+For a [maintained cooked parent](../../voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint),
 `index-project` uses the `cookedParent` destination and `steamBuildId` in
 `Project/StockAssets.json`. It pairs the saved header with its sibling
 `.uexp` and selects the reviewed USMAP for that build. A separate reader
@@ -54,7 +54,7 @@ A partial index may have useful exports. Review the build's `issues` for
 individual paths and ordinals. Exit 2 indicates partial results or failed
 projects during a batch. Check the JSON before continuing.
 
-Only a primary asset marked [`BlueprintText.Role=stub`](../../blueprint-workspace.md#editor-stub-identity)
+Only a primary asset marked [`BlueprintText.Role=stub`](../../BlueprintText/docs/blueprint-workspace.md#editor-stub-identity)
 is excluded. Its empty graphs and defaults must not replace the real parent.
 Its path can still resolve to stock or another selected project. Unmarked
 assets participate in source queries even when a producer later excludes
@@ -86,7 +86,7 @@ Serialized export references retain their ordinal and field. A target found
 only in the package header uses ordinal `-1` and an `import` or `soft-path`
 entry. Header entries include editor dependencies. The saved Blueprint
 bytecode may differ from a fresh compile. For authoring graphs and pins see
-[BlueprintText](../../blueprint-workspace.md). Verify live behavior separately.
+[BlueprintText](../../BlueprintText/docs/blueprint-workspace.md). Verify live behavior separately.
 
 ## Compare package inventories
 

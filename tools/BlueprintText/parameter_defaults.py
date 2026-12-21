@@ -1,19 +1,13 @@
 """Function declaration defaults, including the distinction between empty and absent."""
 import json
 
-if __package__:
-    from . import call_arguments
-else:
-    import call_arguments
+from tools.BlueprintText import call_arguments
 
 METADATA = 'BlueprintText.OptionalParameters'
 
 
 def metadata(properties, names=None):
-    if __package__:
-        from .asset_text_codec import fields, split_fields, quote, unquote
-    else:
-        from asset_text_codec import fields, split_fields, quote, unquote
+    from tools.BlueprintText.asset_text_codec import fields, split_fields, quote, unquote
     raw = properties.get('MetaData', '()')
     meta = fields(raw[1:-1])
     pairs = split_fields(meta.get('MetaDataMap', '()')[1:-1])
@@ -42,10 +36,7 @@ def supported(alias, pin):
 
 
 def user_pins(custom, values, managed_names):
-    if __package__:
-        from .asset_text_codec import fields, quote, unquote
-    else:
-        from asset_text_codec import fields, quote, unquote
+    from tools.BlueprintText.asset_text_codec import fields, quote, unquote
     result = []
     for line in custom:
         prefix = 'CustomProperties UserDefinedPin ('
@@ -62,10 +53,7 @@ def user_pins(custom, values, managed_names):
 
 
 def decode(node):
-    if __package__:
-        from .asset_text_codec import unquote, pin_alias
-    else:
-        from asset_text_codec import unquote, pin_alias
+    from tools.BlueprintText.asset_text_codec import unquote, pin_alias
     if node['class'] != '/Script/BlueprintGraph.K2Node_FunctionEntry':
         return None
     # Do not normalize unrelated native metadata on legacy declarations.

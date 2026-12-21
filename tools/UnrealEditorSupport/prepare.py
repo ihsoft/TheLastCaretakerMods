@@ -8,7 +8,7 @@ import uuid
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from tools.UnrealEditorSupport import editor_support as support
 from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
 

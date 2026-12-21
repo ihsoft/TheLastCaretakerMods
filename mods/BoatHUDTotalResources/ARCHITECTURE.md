@@ -6,7 +6,7 @@
 that exact identity. The game loads it through the existing reference.
 
 The [producer](build_boat_hud_total_resources.py) declares the
-[cooked parent](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+[cooked parent](../../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
 `/Game/Mods/Boat/BP_VoyageIngameBoatHud_O.BP_VoyageIngameBoatHud_O_C`.
 This is the original HUD derived from `VoyageInGameBoatWidget`. The editor
 and game use the same parent. Distinct Blueprint names keep the child's

@@ -4,8 +4,12 @@ import copy
 import json
 from pathlib import Path
 
-from glb_binary import encode_glb
-from inspect_glb import inspect, read_accessor, read_glb, require
+if __package__:
+    from .glb_binary import encode_glb
+    from .inspect_glb import inspect, read_accessor, read_glb, require
+else:
+    from glb_binary import encode_glb
+    from inspect_glb import inspect, read_accessor, read_glb, require
 import numpy as np
 
 

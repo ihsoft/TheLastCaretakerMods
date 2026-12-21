@@ -124,8 +124,8 @@ reevaluated for length and element access on every iteration.
 
 ## Reproduction and boundaries
 
-Use the public [asset inspection](../tools/asset-inspection.md) and
-[executable inspection](../tools/executable-inspection.md) tools for the exact
+Use the public [asset inspection](../tools/voyage_tools/docs/asset-inspection.md) and
+[executable inspection](../tools/native_access/docs/executable-inspection.md) tools for the exact
 socket, cable and consumer. When exact native locations for the inspected Gyro
 case are useful, [StableGyro native socket contracts](../mods/StableGyro/ARCHITECTURE.md#mooring-native-contracts)
 is an optional reference, not a template for another consumer.

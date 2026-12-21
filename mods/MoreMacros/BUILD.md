@@ -1,7 +1,7 @@
 # More Macros candidate
 
 Configure the game and engine paths for the checkout as described in the
-[Python build guide](../../tools/release-build.md#python-builds).
+[Python build guide](../../tools/voyage_tools/docs/release-build.md#python-builds).
 From the repository root, run the producer with the configured project interpreter.
 
 ```powershell
@@ -9,7 +9,7 @@ python -B mods/MoreMacros/build_more_macros.py
 ```
 
 The [producer](build_more_macros.py) uses `PatchMod` with
-`ContentPlugin("MoreMacrosCatalogue")`. The [project cook](../../tools/release-build.md#maintained-unreal-projects)
+`ContentPlugin("MoreMacrosCatalogue")`. The [project cook](../../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
 ships eight stock input action overrides, the trigger, the shared parent,
 two action components, two definitions and their icons. Keep the input
 overrides in the cook. Only editor stand-ins use `BlueprintText.Role=stub`.
@@ -22,7 +22,7 @@ manual installation remove only `MoreMacros.pak`, `MoreMacros.ucas` and
 and their loaders in place. Before rolling back to V1, remove the V2 patch.
 
 Use the returned `releaseManifestPath` with the
-[release installer](../../tools/release-installation.md#python-candidates).
+[release installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 Check for `MoreMacros_P.pak`, `MoreMacros_P.ucas` and `MoreMacros_P.utoc` in
 `Voyage/Content/Paks/` and the descriptor at
 `Voyage/Mods/MoreMacrosCatalogue/MoreMacrosCatalogue.uplugin`.
@@ -58,14 +58,14 @@ on the tree.
 
 Create editor and BPT copies through `PatchMod.copy_project()` with the
 [producer's project and plugin](build_more_macros.py). The [generated Voyage module](Project/EditorSupport/Source/Voyage/RuntimeContracts.h)
-uses the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
+uses the [shared primary asset base](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets).
 Keep the [definition and class names paired](ARCHITECTURE.md#extension-contract).
 The class supplies the default `Macro` type. The producer needs no per-action
 ID table. See [input and account declarations](ARCHITECTURE.md#input-and-account-declarations)
 for stock identities and the editor-only account mirror.
 
 Update the [local selection](Project/EditorSupport/Declarations.json) with
-[declare](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+[declare](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 Reviewed mappings and native registrations supply the task and inventory
 types and signatures.
 BP_Base_Character supplies the personal VoyageFabricatorComponent. The

@@ -7,7 +7,7 @@ from unittest.mock import patch
 
 from .. import export_materials, export_model, exporters
 from ..paths import REPO, ToolPaths
-from tools.python_packages import local_packages
+from tools.runtime.packages import local_packages
 from ..preview_materials import masked_color
 
 

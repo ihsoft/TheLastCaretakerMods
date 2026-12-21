@@ -7,17 +7,17 @@ python -B -m mods.CaretakerGPS.build_caretaker_gps
 ```
 
 Pass the resulting `releaseManifestPath` to the
-[shared installer](../../tools/release-installation.md#python-candidates).
+[shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 A compatible LogicMods loader creates the actor in game.
 
 ## Authoring
 
-For new Voyage members, use [`declare`](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
-before creating the [LogicMod working copy](../../tools/release-build.md#project-copies-and-editor-checks)
+For new Voyage members, use [`declare`](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
+before creating the [LogicMod working copy](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks)
 of [the maintained project](Project/Voyage.uproject). See
 [editor declarations](ARCHITECTURE.md#editor-declarations) for game dependencies.
 
-Use the [BlueprintText workspace](../../tools/blueprint-workspace.md#start-a-workspace)
+Use the [BlueprintText workspace](../../tools/BlueprintText/docs/blueprint-workspace.md#start-a-workspace)
 to export `ModActor` and `Readout` from that copy. Start with the event graph
 for timing and visibility, then open the relevant
 [reading](ARCHITECTURE.md#readings-and-visibility) or

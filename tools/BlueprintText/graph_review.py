@@ -2,8 +2,8 @@
 import copy
 from collections import Counter
 
-from graph_hierarchy import graph_key
-import call_arguments
+from tools.BlueprintText.graph_hierarchy import graph_key
+from tools.BlueprintText import call_arguments
 
 
 def node_signature(document, node, connected_inputs=()):

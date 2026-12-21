@@ -13,15 +13,20 @@ import re
 import textwrap
 from collections import defaultdict
 from pathlib import Path
-from function_labels import lookup as lookup_function_label
-from review_details import render_details
-from preview_references import node_references, package as reference_package, label as reference_label
-from preview_references import is_type_reference, is_implicit_target, with_type_reference_details
-from graph_hierarchy import select_graph, graph_key
-from editor_scaffolding import editor_nodes
-from asset_text_codec import split_fields
-from graph_expressions import fold_expressions, format_expression
-from graph_routing import feedback_lanes, break_edges
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.function_labels import lookup as lookup_function_label
+from tools.BlueprintText.review_details import render_details
+from tools.BlueprintText.preview_references import node_references, package as reference_package, label as reference_label
+from tools.BlueprintText.preview_references import is_type_reference, is_implicit_target, with_type_reference_details
+from tools.BlueprintText.graph_hierarchy import select_graph, graph_key
+from tools.BlueprintText.editor_scaffolding import editor_nodes
+from tools.BlueprintText.asset_text_codec import split_fields
+from tools.BlueprintText.graph_expressions import fold_expressions, format_expression
+from tools.BlueprintText.graph_routing import feedback_lanes, break_edges
 
 # Legacy names remain accepted by Python/CLI callers; the viewer exposes options.
 VIEW_MODES = ('simplified', 'full', 'expressions', 'combined')
@@ -1082,6 +1087,75 @@ def caller_navigation(callers):
     return '<aside id="caller-menu" hidden aria-label="Calling graphs"><ul>' + ''.join(links) + '</ul></aside>'
 
 
+def render(document, output, *, graph=None, review=None, before=None, asset_context=None,
+           graph_context=None, view="simplified", group_chains=None, expressions=None,
+           direction="TB", columns=8):
+    """Render one graph from in-memory snapshots and return viewer statistics."""
+    output = Path(output)
+    if output.suffix.lower() != ".html":
+        raise ValueError("Output must end in .html")
+    if direction not in ("TB", "LR") or view not in VIEW_MODES or columns not in range(1, 13):
+        raise ValueError("Invalid graph layout options")
+    asset_context = asset_context or {}
+    graph_context = graph_context or {}
+    group, default_expressions = VIEW_OPTIONS[view]
+    group = group if group_chains is None else group_chains
+    expressions = default_expressions if expressions is None else expressions
+    preset = next(key for key, options in VIEW_OPTIONS.items() if options == (group, expressions))
+    final_document = document
+    has_review = any(c.get('changed') for c in graph_context.get('children', {}).values())
+    if before is not None and review is None:
+        raise ValueError('--before requires --review.')
+    if review is not None:
+        reviewed = review_document(document, before, review, graph)
+        if any(review.values()):
+            has_review = True
+            document = reviewed
+    cards = {}
+    models = {view: graph_model(document, graph, view, cards, asset_context=asset_context,
+                                graph_context=graph_context) for view in VIEW_MODES}
+    # A whole new/deleted graph has one snapshot, not a comparison to toggle.
+    has_review = has_review and graph_context.get('comparisonAvailable', before is not None)
+    if has_review:
+        final_context = copy.deepcopy(graph_context)
+        for child in final_context.get('children', {}).values():
+            child.pop('changed', None)
+        for view in VIEW_MODES:
+            models['final-' + view] = graph_model(final_document, graph, view, cards,
+                                                  asset_context=asset_context, graph_context=final_context)
+    initial = models[preset]
+    title = initial['title']
+    # The HTML parser recognises closing script tags even inside JSON strings.
+    payload = json.dumps(dict(models=models, cards=list(cards)), ensure_ascii=False,
+                         separators=(',', ':')).replace('<', r'\u003c')
+    sections = '<noscript>Enable JavaScript to view this graph.</noscript><section></section><script type="application/json" id="graph-data">' + payload + '</script>'
+    page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>''' + escape(title) + '''</title>
+<style>body{margin:0;background:#f8fafc;font:14px 'Segoe UI',sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}nav{padding:10px 18px;background:#fff;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,select{padding:6px 10px}main{overflow:auto;min-height:0;position:relative}svg{display:block}</style>
+<style>.graph-node{cursor:pointer}.graph-node:focus-visible{outline:none}.graph-node:focus-visible>rect{stroke:#1d4ed8;stroke-width:3}svg.has-selection .graph-node:not(.selected):not(.neighbor),svg.has-selection .graph-edge:not(.related):not(.inspected):not(:hover){opacity:.16}.graph-node.selected,.graph-node.neighbor{opacity:1}.graph-node.selected>rect{stroke:#1d4ed8;stroke-width:4}.graph-node.neighbor>rect{stroke-width:2.5}.graph-edge.related>.edge-line,.graph-edge.inspected>.edge-line{stroke-width:3.5}.graph-edge.inspected{opacity:1}.hint{color:#52657a;font-size:12px}.copy-node-id{cursor:copy}.node-info{cursor:pointer}.copy-node-id:hover>rect,.copy-node-id:focus>rect,.node-info:hover>rect,.node-info:focus>rect{fill:#dbeafe;stroke:#1d4ed8}.copy-node-id:focus,.node-info:focus{outline:none}#edge-tooltip{position:fixed;z-index:30;max-width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:10px 12px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.5 Consolas,monospace}#copy-status{font-size:12px;color:#17614b}#node-details{position:absolute;z-index:20;width:min(520px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 6px 28px #20334b44;user-select:text}#node-details[hidden]{display:none}.detail-toolbar{position:sticky;top:0;display:flex;gap:6px;background:#f1f5f9;padding:8px;border-bottom:1px solid #cbd5e1}#close-details{margin-left:auto}#detail-ids{padding:10px 12px 0;overflow-wrap:anywhere;font-weight:600}#detail-text{margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,monospace;cursor:text}</style>
+<style>.detail-row{display:block;min-height:1.5em}.detail-mark{display:inline-block;width:1.5em;user-select:none}.detail-changed{color:#7c3aed}.detail-added{color:#15803d}.detail-removed{color:#b42318;text-decoration:line-through}.detail-technical{color:#64748b}</style>
+<nav><label>Direction <select id="direction" onchange="choose()"><option value="TB">Top to bottom</option><option value="LR">Left to right</option></select></label>
+<button onclick="zoom(.8)" aria-label="Zoom out">−</button><button onclick="zoom(1.25)" aria-label="Zoom in">+</button><button onclick="fit()">Fit width</button><button onclick="fit(true)">Fit graph</button>
+<label>Row width (nodes) <input id="nodes-per-row" type="number" min="1" max="12" step="1" value="8" style="width:4em;padding:6px" onchange="changeColumns()" title="Target row width. Connected fragments stay together, even when wider."></label>
+<label title="Group exclusive data chains and linear actions into numbered steps."><input id="group-chains" type="checkbox" checked onchange="choose()">Group chains</label>
+<label title="Show supported pure calculations as formulas. Can be combined with chain grouping."><input id="expressions" type="checkbox" onchange="choose()">Show expressions</label>
+<label title="Show unconnected outputs on every node, including execution branches and output defaults."><input id="unconnected" type="checkbox" onchange="changeUnconnected()">Show unconnected</label>
+<label hidden title="Show automatic starter events and their parent calls."><input id="editor-nodes" type="checkbox" onchange="choose()">Show editor nodes</label>
+<style>svg.hide-unconnected [data-unconnected-output="true"]{display:none}svg.hide-unconnected [data-card-row]{transform:translateY(var(--compact-dy,0px))}</style>
+<span id="copy-status" role="status" aria-live="polite"></span></nav><main>''' + sections + '''
+<aside id="node-details" hidden aria-label="Node details"><div class="detail-toolbar"><select id="detail-version" aria-label="Details version" hidden><option>After</option><option>Before</option></select><button id="copy-detail-ids">Copy IDs</button><button id="copy-details">Copy contents</button><button id="close-details" aria-label="Close details">×</button></div><div id="detail-ids"></div><pre id="detail-text" tabindex="0"></pre></aside></main><div id="edge-tooltip" role="tooltip" hidden></div>
+<script>''' + '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8') for name in ('graph_layout.js', 'graph_markup.js', 'graph_viewer.js')) + '''
+''' + f'groupChains.checked={str(group).lower()};showExpressions.checked={str(expressions).lower()};direction.value="{direction}";' + '''restoreViewerState();</script></html>'''
+    page = page.replace('step="1" value="8"', f'step="1" value="{columns}"', 1)
+    if has_review:
+        page = page.replace('>Show unconnected</label>', '>Show unconnected</label>\n<label title="Turn off to see only the final graph, without review marks or removed nodes."><input id="show-changes" type="checkbox" checked onchange="changeReview()">Show changes</label>', 1)
+    page = page.replace('<aside id="node-details"', caller_navigation(graph_context.get('callers', [])) + '<aside id="node-details"', 1)
+    page = page.replace('<nav>', '<style>.open-caller-graph{cursor:pointer}.open-caller-graph:focus{outline:none}.open-caller-graph:hover>rect,.open-caller-graph:focus-visible>rect{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2}#caller-menu{position:absolute;z-index:40;min-width:280px;width:max-content;max-width:min(650px,85vw);max-height:60vh;overflow:auto;padding:5px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33}#caller-menu[hidden]{display:none}#caller-menu ul{list-style:none;margin:0;padding:0}#caller-menu a{display:block;padding:8px;color:#175ba4;overflow-wrap:anywhere;text-decoration:none}#caller-menu a:hover,#caller-menu a:focus-visible{background:#dbeafe}#caller-menu small{display:block;color:#52657a}</style><nav>', 1)
+    output.parent.mkdir(parents=True, exist_ok=True)
+    output.write_text(page, encoding="utf-8")
+    return dict(html=str(output.resolve()), view=preset, direction=direction,
+                nodes=len(initial['nodes']), links=len(initial['edges']))
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("input", type=Path)
@@ -1098,73 +1172,20 @@ def main():
     parser.add_argument('--columns', type=int, choices=range(1, 13), default=8,
                         help='Target row width in node widths; connected fragments stay intact')
     args = parser.parse_args()
-    group, expressions = VIEW_OPTIONS[args.view]
-    group = group if args.group_chains is None else args.group_chains
-    expressions = expressions if args.expressions is None else args.expressions
-    args.view = next(key for key, options in VIEW_OPTIONS.items() if options == (group, expressions))
+
+    def load(path):
+        return json.loads(path.read_text(encoding="utf-8-sig")) if path else None
+
     try:
-        if args.output.suffix.lower() != ".html":
-            raise ValueError("--output must end in .html")
         if any(p and p.resolve() == args.output.resolve()
                for p in (args.input, args.review, args.before, args.asset_context, args.graph_context)):
             raise ValueError("Output must not overwrite the input.")
-        document = json.loads(args.input.read_text(encoding="utf-8-sig"))
-        asset_context = json.loads(args.asset_context.read_text(encoding='utf-8')) if args.asset_context else {}
-        graph_context = json.loads(args.graph_context.read_text(encoding='utf-8')) if args.graph_context else {}
-        final_document = document
-        has_review = any(c.get('changed') for c in graph_context.get('children', {}).values())
-        if args.before and not args.review:
-            raise ValueError('--before requires --review.')
-        if args.review:
-            review = json.loads(args.review.read_text(encoding='utf-8-sig'))
-            before = json.loads(args.before.read_text(encoding='utf-8-sig')) if args.before else None
-            reviewed = review_document(document, before, review, args.graph)
-            if any(review.values()):
-                has_review = True
-                document = reviewed
-        cards = {}
-        models = {view: graph_model(document, args.graph, view, cards, asset_context=asset_context,
-                                    graph_context=graph_context) for view in VIEW_MODES}
-        # A whole new/deleted graph has one snapshot, not a comparison to toggle.
-        has_review = has_review and graph_context.get('comparisonAvailable', args.before is not None)
-        if has_review:
-            final_context = copy.deepcopy(graph_context)
-            for child in final_context.get('children', {}).values():
-                child.pop('changed', None)
-            for view in VIEW_MODES:
-                models['final-' + view] = graph_model(final_document, args.graph, view, cards,
-                                                      asset_context=asset_context, graph_context=final_context)
-        initial = models[args.view]
-        title = initial['title']
-        # The HTML parser recognises closing script tags even inside JSON strings.
-        payload = json.dumps(dict(models=models, cards=list(cards)), ensure_ascii=False,
-                             separators=(',', ':')).replace('<', r'\u003c')
-        sections = '<noscript>Enable JavaScript to view this graph.</noscript><section></section><script type="application/json" id="graph-data">' + payload + '</script>'
-        page = '''<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>''' + escape(title) + '''</title>
-<style>body{margin:0;background:#f8fafc;font:14px 'Segoe UI',sans-serif;height:100vh;display:grid;grid-template-rows:auto 1fr}nav{padding:10px 18px;background:#fff;border-bottom:1px solid #ddd;display:flex;gap:8px;align-items:center;flex-wrap:wrap}button,select{padding:6px 10px}main{overflow:auto;min-height:0;position:relative}svg{display:block}</style>
-<style>.graph-node{cursor:pointer}.graph-node:focus-visible{outline:none}.graph-node:focus-visible>rect{stroke:#1d4ed8;stroke-width:3}svg.has-selection .graph-node:not(.selected):not(.neighbor),svg.has-selection .graph-edge:not(.related):not(.inspected):not(:hover){opacity:.16}.graph-node.selected,.graph-node.neighbor{opacity:1}.graph-node.selected>rect{stroke:#1d4ed8;stroke-width:4}.graph-node.neighbor>rect{stroke-width:2.5}.graph-edge.related>.edge-line,.graph-edge.inspected>.edge-line{stroke-width:3.5}.graph-edge.inspected{opacity:1}.hint{color:#52657a;font-size:12px}.copy-node-id{cursor:copy}.node-info{cursor:pointer}.copy-node-id:hover>rect,.copy-node-id:focus>rect,.node-info:hover>rect,.node-info:focus>rect{fill:#dbeafe;stroke:#1d4ed8}.copy-node-id:focus,.node-info:focus{outline:none}#edge-tooltip{position:fixed;z-index:30;max-width:min(440px,calc(100vw - 24px));max-height:60vh;overflow:auto;padding:10px 12px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33;white-space:pre-wrap;overflow-wrap:anywhere;user-select:text;font:12px/1.5 Consolas,monospace}#copy-status{font-size:12px;color:#17614b}#node-details{position:absolute;z-index:20;width:min(520px,calc(100vw - 24px));max-height:70vh;overflow:auto;background:#fff;border:1px solid #94a3b8;border-radius:8px;box-shadow:0 6px 28px #20334b44;user-select:text}#node-details[hidden]{display:none}.detail-toolbar{position:sticky;top:0;display:flex;gap:6px;background:#f1f5f9;padding:8px;border-bottom:1px solid #cbd5e1}#close-details{margin-left:auto}#detail-ids{padding:10px 12px 0;overflow-wrap:anywhere;font-weight:600}#detail-text{margin:0;padding:12px;white-space:pre-wrap;overflow-wrap:anywhere;font:12px/1.5 Consolas,monospace;cursor:text}</style>
-<style>.detail-row{display:block;min-height:1.5em}.detail-mark{display:inline-block;width:1.5em;user-select:none}.detail-changed{color:#7c3aed}.detail-added{color:#15803d}.detail-removed{color:#b42318;text-decoration:line-through}.detail-technical{color:#64748b}</style>
-<nav><label>Direction <select id="direction" onchange="choose()"><option value="TB">Top to bottom</option><option value="LR">Left to right</option></select></label>
-<button onclick="zoom(.8)" aria-label="Zoom out">−</button><button onclick="zoom(1.25)" aria-label="Zoom in">+</button><button onclick="fit()">Fit width</button><button onclick="fit(true)">Fit graph</button>
-<label>Row width (nodes) <input id="nodes-per-row" type="number" min="1" max="12" step="1" value="8" style="width:4em;padding:6px" onchange="changeColumns()" title="Target row width. Connected fragments stay together, even when wider."></label>
-<label title="Group exclusive data chains and linear actions into numbered steps."><input id="group-chains" type="checkbox" checked onchange="choose()">Group chains</label>
-<label title="Show supported pure calculations as formulas. Can be combined with chain grouping."><input id="expressions" type="checkbox" onchange="choose()">Show expressions</label>
-<label title="Show unconnected outputs on every node, including execution branches and output defaults."><input id="unconnected" type="checkbox" onchange="changeUnconnected()">Show unconnected</label>
-<label hidden title="Show automatic starter events and their parent calls."><input id="editor-nodes" type="checkbox" onchange="choose()">Show editor nodes</label>
-<style>svg.hide-unconnected [data-unconnected-output="true"]{display:none}svg.hide-unconnected [data-card-row]{transform:translateY(var(--compact-dy,0px))}</style>
-<span id="copy-status" role="status" aria-live="polite"></span></nav><main>''' + sections + '''
-<aside id="node-details" hidden aria-label="Node details"><div class="detail-toolbar"><select id="detail-version" aria-label="Details version" hidden><option>After</option><option>Before</option></select><button id="copy-detail-ids">Copy IDs</button><button id="copy-details">Copy contents</button><button id="close-details" aria-label="Close details">×</button></div><div id="detail-ids"></div><pre id="detail-text" tabindex="0"></pre></aside></main><div id="edge-tooltip" role="tooltip" hidden></div>
-<script>''' + '\n'.join(Path(__file__).with_name(name).read_text(encoding='utf-8') for name in ('graph_layout.js', 'graph_markup.js', 'graph_viewer.js')) + '''
-''' + f'groupChains.checked={str(group).lower()};showExpressions.checked={str(expressions).lower()};direction.value="{args.direction}";' + '''restoreViewerState();</script></html>'''
-        page = page.replace('step="1" value="8"', f'step="1" value="{args.columns}"', 1)
-        if has_review:
-            page = page.replace('>Show unconnected</label>', '>Show unconnected</label>\n<label title="Turn off to see only the final graph, without review marks or removed nodes."><input id="show-changes" type="checkbox" checked onchange="changeReview()">Show changes</label>', 1)
-        page = page.replace('<aside id="node-details"', caller_navigation(graph_context.get('callers', [])) + '<aside id="node-details"', 1)
-        page = page.replace('<nav>', '<style>.open-caller-graph{cursor:pointer}.open-caller-graph:focus{outline:none}.open-caller-graph:hover>rect,.open-caller-graph:focus-visible>rect{fill:#dbeafe;stroke:#1d4ed8;stroke-width:2}#caller-menu{position:absolute;z-index:40;min-width:280px;width:max-content;max-width:min(650px,85vw);max-height:60vh;overflow:auto;padding:5px;border:1px solid #94a3b8;border-radius:6px;background:#fff;box-shadow:0 4px 18px #20334b33}#caller-menu[hidden]{display:none}#caller-menu ul{list-style:none;margin:0;padding:0}#caller-menu a{display:block;padding:8px;color:#175ba4;overflow-wrap:anywhere;text-decoration:none}#caller-menu a:hover,#caller-menu a:focus-visible{background:#dbeafe}#caller-menu small{display:block;color:#52657a}</style><nav>', 1)
-        args.output.parent.mkdir(parents=True, exist_ok=True)
-        args.output.write_text(page, encoding="utf-8")
-        print(json.dumps(dict(html=str(args.output.resolve()), view=args.view, direction=args.direction,
-                              nodes=len(initial['nodes']), links=len(initial['edges']))))
+        result = render(load(args.input), args.output, graph=args.graph,
+                        review=load(args.review), before=load(args.before),
+                        asset_context=load(args.asset_context), graph_context=load(args.graph_context),
+                        view=args.view, group_chains=args.group_chains, expressions=args.expressions,
+                        direction=args.direction, columns=args.columns)
+        print(json.dumps(result))
     except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as error:
         parser.exit(2, f"Cannot render graph: {error}\n")
 

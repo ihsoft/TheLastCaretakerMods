@@ -161,7 +161,7 @@ listed item flags are necessary checks, not a complete sufficient condition.
 
 ## Reproducing the inspection
 
-Follow [asset inspection](../tools/asset-inspection.md) to inspect the stock
+Follow [asset inspection](../tools/voyage_tools/docs/asset-inspection.md) to inspect the stock
 assets above with `python -m tools.voyage_tools inspect PACKAGE --view logic`.
 Use `--pseudo` for pseudocode. Query `schema VoyageItem` and
 `schema EVoyageInventoryType` through the same CLI.
@@ -172,9 +172,9 @@ function through `inspect PACKAGE --function NAME` and its export through
 `--export ORDINAL` in that case. The equipment and vault-add logic
 pseudocode were available.
 
-For native confirmation, `python -m tools.voyage_tools native` locates
+For native confirmation, `python -m tools.native_access names` locates
 `MarkItemScanned` and the two property registration records. Follow the
-resolved exec call with bounded `Inspect-VoyageNativeMemberAccess.py` windows
-as documented in [executable inspection](../tools/executable-inspection.md).
+resolved exec call with bounded `python -B -m tools.native_access members` windows
+as documented in [executable inspection](../tools/native_access/docs/executable-inspection.md).
 Do not reuse raw addresses on another build
 or treat string references alone as proof of behavior.

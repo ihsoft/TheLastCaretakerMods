@@ -9,8 +9,8 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
-from tools.processes import process_api
-from tools.unreal_coordination import running_editors
+from tools.runtime.processes import process_api
+from tools.coordination.unreal import running_editors
 from ..installation import _require_closed
 from ..native import diagnose_tool, read, run_tool
 from ..paths import REPO
@@ -23,7 +23,7 @@ class ProcessTests(unittest.TestCase):
         game = SimpleNamespace(pid=42, info={"name": "VOYAGEsteam-Win64-Shipping.exe"})
         editor = SimpleNamespace(pid=43, info={"name": "UnrealEditor-Cmd"})
         unknown = SimpleNamespace(pid=44, info={"name": None})
-        with patch("tools.processes.process_api") as api:
+        with patch("tools.runtime.processes.process_api") as api:
             api.return_value.process_iter.side_effect = [
                 [current, editor], [current, game], [current, editor], [], [current, unknown]]
             _require_closed()

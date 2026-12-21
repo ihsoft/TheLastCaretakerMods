@@ -1,7 +1,7 @@
 """Recognize UE starter content for presentation only, never for asset edits."""
 from collections import defaultdict
 
-from graph_symbols import node_kind, reference_fields
+from tools.BlueprintText.graph_symbols import node_kind, reference_fields
 
 
 def editor_nodes(document, body):

@@ -36,7 +36,7 @@ stock mappings separately. Only the context is refreshed automatically.
 
 The [producer](build_donk_lift_keyboard_control.py) declares the source
 `/Game/Blueprints/Vehicles/BP_Forklift_Possesable`. The shared
-[cooked parent workflow](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+[cooked parent workflow](../../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
 maintains `Project/Content/Mods/DonkLiftKeyboard/BP_Forklift_Original.uasset`
 and its `.uexp` with [StockAssets.json](Project/StockAssets.json). Keep all
 three in Git. The parent retains the game's export payload and bytecode.
@@ -46,7 +46,7 @@ The authored child under `Project/Content/Blueprints/Vehicles` references
 ## Editor declarations
 
 The [editor profile](Project/EditorSupport/InheritedStubs.json) enables
-[automatic generation](../../tools/release-build.md#editor-declarations-for-cooked-parents).
+[automatic generation](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-cooked-parents).
 Keep the generated `VoyageInherited.h` and `VoyageInherited.cpp` in
 [the Voyage module](Project/EditorSupport/Source/Voyage) with the stock record.
 The build derives the field order, component names, classes and attachments
@@ -75,7 +75,7 @@ forklift DataAsset ships from that directory.
 
 Build first to refresh the parent, declarations and input context. If a dependency changes
 shape, inspect the affected graph, editor stub or profile entry.
-Use [asset inspection](../../tools/asset-inspection.md) to review the new
+Use [asset inspection](../../tools/voyage_tools/docs/asset-inspection.md) to review the new
 stock class, component defaults, bindings and the imports of cells containing
 forklifts. On Steam 27024100 the VoyageWorld2 cells
 `5ZTSROSB22EMQNLBD8X9YB2WI` and `6F4949SZ4W5VI6HRL7MB4GRS9` each imported

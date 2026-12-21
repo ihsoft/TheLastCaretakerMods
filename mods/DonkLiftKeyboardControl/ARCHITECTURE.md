@@ -29,7 +29,7 @@ unversioned index. The child must declare zero fields. Even a compiler-generated
 The cells also import the class, its default object, native subobjects,
 component templates and nested objects at their original public paths.
 The [producer](build_donk_lift_keyboard_control.py) requests
-`preserve_instances=True` on [PatchMod.inherit](../../tools/release-build.md#inheriting-a-cooked-game-blueprint).
+`preserve_instances=True` on [PatchMod.inherit](../../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint).
 After compilation the engine creates inherited overrides for the parent's
 construction script nodes in the working copy. This also restores the
 lever and light templates and their nested components. The editor module
@@ -76,7 +76,7 @@ the parent only when its source changes or either file is missing. The
 and the editor profile used to generate the native declarations. The build
 updates those declarations alongside the parent before the same cook.
 
-The [DataAsset import](../../tools/release-build.md#importing-editable-stock-dataassets)
+The [DataAsset import](../../tools/voyage_tools/docs/release-build.md#importing-editable-stock-dataassets)
 refreshes the forklift context independently and checks that the keyboard
 entry still points to the expected stock layout before redirecting it.
 The single `DonkLiftKeyboardControl_P` container ships all seven packages.

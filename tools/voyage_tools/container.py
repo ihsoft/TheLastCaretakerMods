@@ -5,7 +5,7 @@ from pathlib import Path
 
 from tools.AssetPackaging import pak_files
 from tools.UnrealEditorSupport.host import current_host
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 
 from .assets import inventory, virtual_path
 from .archive import Layout

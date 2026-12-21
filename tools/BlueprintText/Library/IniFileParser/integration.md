@@ -26,7 +26,7 @@ Engine nodes handle the remaining operations. The editor mirror must retain the
 game's reflected owner and signature; it is not a runtime DLL for the mod.
 
 Use a prepared working project copy under `Tmp/<Mod>/`, following the
-[workspace ownership contract](../../../blueprint-workspace.md#source-of-truth-and-git).
+[workspace ownership contract](../../docs/blueprint-workspace.md#source-of-truth-and-git).
 CopyAsset does not create that project copy. After review, accept only the
 intended saved assets back into the maintained project.
 
@@ -80,7 +80,7 @@ Parser lifetime and the owner's settings read policy are separate decisions.
 | `GetString` | `Name`, `Default = ""` | Decoded string or Default. |
 
 The getters are pure and do not read files or mutate the cache. Unconnected
-optional input pins use the defaults above. With the [BPT argument contract](../../../blueprint-text.md#optional-call-arguments),
+optional input pins use the defaults above. With the [BPT argument contract](../../docs/blueprint-text.md#optional-call-arguments),
 omit unneeded overrides at calls: for a positive capacity with fallback 200,
 set only `Name`, `Default=200`, and `Min=1`; omit `Max` when the caller has no
 upper-bound requirement. A required fixed bound must be passed even if it
@@ -205,14 +205,14 @@ python -B -m unittest tools.voyage_tools.tests.test_settings tools.voyage_tools.
 For changes to the flat Blueprint parser, run its editor integration test in a fresh output directory:
 
 ```powershell
-python -B tools/BlueprintText/acceptance.py IniParser `
+python -B -m tools.BlueprintText.tests.acceptance IniParser `
   --output './Tmp/BlueprintText/test-ini-parser'
 ```
 
 For the sectioned variant, run:
 
 ```powershell
-python -B tools/BlueprintText/acceptance.py SectionedIniParser `
+python -B -m tools.BlueprintText.tests.acceptance SectionedIniParser `
   --output './Tmp/BlueprintText/test-sectioned-ini-parser'
 ```
 
@@ -234,7 +234,7 @@ executes the same cases against existing test copies. On failure, use the
 reported step and diagnostic directory to investigate; after source changes,
 rerun the full test to duplicate fresh source assets before accepting the result.
 
-`Tests/IniParser/EditorSupport` is test-only. Its native code supplies a file-reader
+`tests/fixtures/IniParser/EditorSupport` is test-only. Its native code supplies a file-reader
 mirror and a reflective test driver; it does not implement parsing or generate
 Blueprint graphs. Do not copy that plugin into a mod or ship it. Validation is
 against the local UE 5.8.2 editor and the maintained Voyage API signature. It is

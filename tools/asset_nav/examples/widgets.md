@@ -23,7 +23,7 @@ and `ordinal`. In `BP_PlayingWidget`, the nested `TaskListWidget` selects
 `BP_VoyageTaskItemLargeWidget_Hud` over the class default
 `BP_VoyageTaskItemLargeWidget`. Compare with `TaskListWidget_1` in
 `BP_VoyageTaskViewWidget`, which inherits the default. Verify each owner
-with [strict inspection](../../asset-inspection.md#strict-python-inspection).
+with [strict inspection](../../voyage_tools/docs/asset-inspection.md#strict-python-inspection).
 Ordinals are local to a package. Serialized overrides alone cannot establish
 live widget state.
 

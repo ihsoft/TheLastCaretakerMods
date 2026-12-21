@@ -59,7 +59,7 @@ for the first manual upload. Set the file description to `For Update <N>`
 and wait for scan clearance and a public primary download. Keep the
 original gallery files in `mods/<Mod>/Nexus/Slideshow/`. Matching images
 requires Pillow with WebP support from the
-[shared image dependencies](../tools/toolchain-maintenance.md#python-dependencies).
+[shared image dependencies](../tools/voyage_tools/docs/toolchain-maintenance.md#python-dependencies).
 
 ```text
 python -B -m tools.nexus --key-file <path> register --mod <mod>

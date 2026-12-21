@@ -23,7 +23,7 @@ The gameplay Blueprints, settings parser and compass widgets are authored source
 The [graph selection](Project/EditorSupport/Declarations.json) and the
 [stock item import](BUILD.md#source-updates) share the local Voyage module.
 `VoyageItemMirrors.h` owns the imported item hierarchy. The
-[graph generator](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+[graph generator](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 reuses that hierarchy in `RuntimeContracts.h`. Both keep `/Script/Voyage`
 identities for compilation. Native plugins stay out of the release.
 
@@ -102,7 +102,7 @@ validator. Compare all decoded exports with stock on refresh, allowing only
 the declared `DroppedActor` replacement. The [source updates](BUILD.md#source-updates)
 also cover the editable mooring plate.
 
-All project packages use [unversioned headers and tagged properties](../../tools/release-build.md#maintained-unreal-projects)
+All project packages use [unversioned headers and tagged properties](../../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
 in one cook. In particular, the native HUD mirrors expose only part of the
 shipping schema. Preserve named inherited overrides for
 `WBP_StableGyroCompassDisplay`, `WBP_StableGyroMinimapDisplay`,
@@ -556,7 +556,7 @@ can copy the authored mesh, material, collision and socket settings at runtime.
 Regeneration replaces the editor mesh at its existing package identity.
 Previous LOD, collision and socket data do not carry over. Keep DX12/SM6
 and ray tracing enabled and preserve all bulk companions. Every build
-[checks the packed mesh](../../tools/release-build.md#packed-staticmesh-checks)
+[checks the packed mesh](../../tools/voyage_tools/docs/release-build.md#packed-staticmesh-checks)
 for decoded Nanite triangles and usable ray-tracing buffers. See the
 [representation boundaries](../../docs/static-mesh-cooking-knowledge.md)
 when investigating rendering.
@@ -680,5 +680,5 @@ or tool diagnostics cast doubt on them. Retain the evidence boundaries in
 | `Project/Content/Data/Assets/Modules/DA_Item_Module_GyroCopter.uasset` | Editable stock item, owned generator and native placement validator. | [Source updates](BUILD.md#source-updates) preserve the declared class replacement. |
 | `Project/Content/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.uasset` | Editor-only class identity used by the item's generator. | Review the stub separately when the stock generator changes. |
 | `Project/Content/UI/Icons/Generated/T_Icon_Module_GyroCopter.uasset` | Editor-only Texture2D placeholder for the stock gyro item's icon on Steam 26971318, UE 5.8. The VoyageItem importer created it from the current item's import table. | Exclude from the release. Recheck the package and class when the item references change. |
-| Other `Project/Content/` dependencies | Stock Gyro parent, material, icon, actions, item references and string-table stubs. | Review identities and layouts when affected. Item import relies on the existing stubs. [Material stubs](../../tools/release-build.md#derived-staticmeshes) created by the mesh importer carry their own ownership tags. |
-| `Project/EditorSupport/Source/Voyage/` | Native API mirrors from reflection and mappings. The [item importer](../../tools/release-build.md#generated-voyageitem-declarations) derives `VoyageItemMirrors.h` from the stock item class and the reviewed USMAP. | Keep the generated header with the item. Preserve `/Script/Voyage` identity, field order and consumed metadata. Exclude editor binaries from the release. |
+| Other `Project/Content/` dependencies | Stock Gyro parent, material, icon, actions, item references and string-table stubs. | Review identities and layouts when affected. Item import relies on the existing stubs. [Material stubs](../../tools/voyage_tools/docs/release-build.md#derived-staticmeshes) created by the mesh importer carry their own ownership tags. |
+| `Project/EditorSupport/Source/Voyage/` | Native API mirrors from reflection and mappings. The [item importer](../../tools/voyage_tools/docs/release-build.md#generated-voyageitem-declarations) derives `VoyageItemMirrors.h` from the stock item class and the reviewed USMAP. | Keep the generated header with the item. Preserve `/Script/Voyage` identity, field order and consumed metadata. Exclude editor binaries from the release. |

@@ -1,5 +1,10 @@
 """Explicit, asset-local collapsed graph ownership; no engine lookups."""
 import re
+import sys
+from pathlib import Path
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 
 def graph_key(graph):
@@ -161,7 +166,6 @@ def inspect_graphs(document, selection=None):
 def main():
     import argparse
     import json
-    from pathlib import Path
     parser = argparse.ArgumentParser(description='Read graph summaries or one graph and its boundary context from BPT. No Unreal launch; output is a read-only view.')
     parser.add_argument('input', type=Path)
     parser.add_argument('--graph', help='Stable GraphGuid or unambiguous display name')
@@ -177,11 +181,11 @@ def main():
         document = json.loads(args.input.read_text(encoding='utf-8-sig'))
         if document.get('schema') != 2 or document.get('format') != 'compact-asset':
             raise ValueError('Expected schema-2 compact-asset')
-        from graph_inspection import inspect_source
+        from tools.BlueprintText.graph_inspection import inspect_source
         if args.component:
             if args.graph or args.node or args.pin or args.context or args.view != 'compact':
                 raise ValueError('--component cannot be combined with graph/detail selectors')
-            from graph_context import component_detail
+            from tools.BlueprintText.graph_context import component_detail
             result = component_detail(document, args.component)
         else:
             result = inspect_source(document, args.graph, view=args.view, node_ids=args.node, pin=args.pin, context=args.context)

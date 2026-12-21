@@ -41,7 +41,7 @@ In particular, Voyage `VoyageLevelInstanceComponent.OwnedActors` is a weak
 Actor array. Declaring it as a strong object array changes the element layout
 and is not a compatible Blueprint exposure workaround.
 
-For UE 5.8, the [declaration generator](../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+For UE 5.8, the [declaration generator](../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 can expose a selected weak array on a class as read-only. Access still
 requires a compatible node. A saved standard array-get node can lose the
 by-reference result and compile with a strong temporary. An editor-only
@@ -114,8 +114,8 @@ determine the type. A native class default can also differ from a scan label.
 For example, `VoyageItemPart` defaults to `Item` even though it is the scan
 base for `Part`. An asset can explicitly set its own type.
 
-The [shared editor declaration](../tools/release-build.md#voyage-primary-assets)
-uses the installed build's [primary asset profile](../tools/mappings.md#primary-asset-profile)
+The [shared editor declaration](../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
+uses the installed build's [primary asset profile](../tools/mappings/docs/mappings.md#primary-asset-profile)
 to apply these rules during cook. A missing serialized `Type` can mean the
 asset inherits the class default. Check the cooked registry for the resulting
 ID and the game for discovery and recipe availability.
@@ -127,7 +127,7 @@ not guarantee gameplay registration or initialization order.
 
 Plugin descriptors extend the installed footprint beyond `Content/Paks`.
 Use the [archive-layout contract](vortex-release-archive-knowledge.md) and
-[release installation interface](../tools/release-installation.md) for packaging,
+[release installation interface](../tools/voyage_tools/docs/release-installation.md) for packaging,
 manifest validation and recovery. A successful additive registry does not
 establish arbitrary registry overrides or duplicate-ID resolution.
 
@@ -148,7 +148,7 @@ build; these general format observations remain usable until evidence disagrees.
   selects the default key; it does not mean the AES key is zero or absent.
   UnrealPak without that key fails with `Failed to find requested encryption
   key 00000000000000000000000000000000`.
-- The [stock asset reader](../tools/asset-inspection.md) registers stock
+- The [stock asset reader](../tools/voyage_tools/docs/asset-inspection.md) registers stock
   `.utoc` containers only. Successful package extraction through that route
   does not establish access to the PAK or its `AssetRegistry.bin`.
 - The game contains a 32-byte key callback. UE 5.8's
@@ -177,7 +177,7 @@ that a gameplay consumer can use the reconstructed package.
 
 ### Unversioned headers with tagged properties
 
-The [Python project builder](../tools/release-build.md#maintained-unreal-projects)
+The [Python project builder](../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
 uses one UE 5.8 cook for all owned packages. Two independent choices matter.
 
 | Dimension | Expected result in the final IoStore package | Reason |
@@ -248,13 +248,13 @@ Reopen establishes reader/writer consistency, not gameplay compatibility.
   Unfiltered records retain `PackageName`.
 - Source legacy layout and target IoStore profile are separate. Do not use the
   target profile as an unproven source fallback. A conversion failure or
-  unbounded allocation belongs in the [toolchain diagnostic workflow](../tools/toolchain-validation.md),
+  unbounded allocation belongs in the [toolchain diagnostic workflow](../tools/voyage_tools/docs/toolchain-validation.md),
   not another unchecked retry.
 
 ### JSON, opaque exports and schemas
 
-The following JSON details concern [UAsset fork diagnostics](../tools/uasset.md#diagnostics).
-The [Voyage Tools reader](../tools/asset-inspection.md#read-a-loose-cooked-package)
+The following JSON details concern [UAsset fork diagnostics](../tools/uasset/docs/uasset.md#diagnostics).
+The [Voyage Tools reader](../tools/voyage_tools/docs/asset-inspection.md#read-a-loose-cooked-package)
 uses CUE4Parse. Its output describes the package for inspection.
 
 - `SpecifiedEngineVersion` is runtime-only and absent from JSON. After JSON
@@ -304,7 +304,7 @@ uses CUE4Parse. Its output describes the package for inspection.
   Compare the listing against the selected input files and manifest IDs.
   Conversely, a damaged UCAS can still list correctly and produce only a
   `Read hash mismatch` warning during validation. Require both checks in
-  the [container workflow](../tools/release-build.md#release-container-verification).
+  the [container workflow](../tools/voyage_tools/docs/release-build.md#release-container-verification).
 - Repeated builds can place identical IoStore chunks in different orders.
   Report whole-file equality separately from payload equality. For differing
   `.utoc` or `.ucas` files, verify both containers, compare the mount point,
@@ -321,5 +321,5 @@ uses CUE4Parse. Its output describes the package for inspection.
   a real-game test of the affected behavior.
 - Digest use is owned by the [hash rule](hash-usage-rule.md). Tool identities,
   dependency preparation and publishing interfaces belong in the
-  [tool maintenance guide](../tools/toolchain-maintenance.md), not a historical
+  [tool maintenance guide](../tools/voyage_tools/docs/toolchain-maintenance.md), not a historical
   dependency checkpoint list in this document.

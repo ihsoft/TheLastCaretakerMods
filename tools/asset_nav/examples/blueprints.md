@@ -6,7 +6,7 @@
 
 Use the [stock catalog](../catalog.md#stock-package-catalog) for static Kismet bytecode
 and serialized bindings. Check the source export with
-[strict inspection](../../asset-inspection.md#strict-python-inspection) before
+[strict inspection](../../voyage_tools/docs/asset-inspection.md#strict-python-inspection) before
 relying on a match. If evidence is incomplete or absent, continue with
 the asset and relevant code. Native C++ bodies, runtime subscriptions,
 the actual path taken and the active implementation of a virtual call require

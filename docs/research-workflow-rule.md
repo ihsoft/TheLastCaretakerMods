@@ -5,7 +5,7 @@ and data contract behind game behavior. A patch that happens to work is not by
 itself a complete explanation. This document covers research decisions and
 evidence; generated output follows the shared
 [artifact lifecycle](artifact-lifecycle-rule.md), and tool commands live in the
-[tool index](../tools/tool-index.md).
+[tool index](../tools/AGENTS.md).
 
 After context compaction, recover from repository state rather than relying on
 chat history. For a large active investigation, first read the backlog's
@@ -26,10 +26,10 @@ backlog only when those pointers are insufficient.
    this step. General engine behavior instead follows its engine,
    serialization, and structural evidence.
 3. When reflection data is needed, use the reviewed mapping selected by
-   `python -B tools/new_voyage_mappings.py --resolve`. For an unmatched new
+   `python -B -m tools.mappings --resolve`. For an unmatched new
    Steam build or a demonstrated defect in the current entry, follow the
    [game-derived data rules](game-derived-data-rule.md) and the
-   [offline mapping guide](../tools/mappings.md).
+   [offline mapping guide](../tools/mappings/docs/mappings.md).
 4. Before an experiment, state the hypothesis, the one contract or variable to
    change, the distinguishable outcomes, and the decision supported by each
    outcome. If observation can answer the question, an in-game experiment is
@@ -105,7 +105,7 @@ or assess an asset change.
 
 Choose the smallest observation or experiment that can distinguish the live
 hypotheses. Start with the relevant public tool from the
-[tool index](../tools/tool-index.md), using the narrowest query and its compact
+[tool index](../tools/AGENTS.md), using the narrowest query and its compact
 result. For the structure of one known Blueprint, a focused summary usually
 suffices. For one known package, prefer narrow extraction to a broad scan.
 
@@ -116,9 +116,9 @@ you move from locating a symbol to explaining a result, checking side
 effects or choosing a callback. Check the relevant owner and source
 expression before relying on a static match. An empty Blueprint search
 leaves native behavior open. If the catalog cannot answer, continue with
-[focused inspection](../tools/asset-inspection.md) and relevant code.
+[focused inspection](../tools/voyage_tools/docs/asset-inspection.md) and relevant code.
 
-For saved world state, use the [Voyage save CLI](../tools/voyage-save.md) as
+For saved world state, use the [Voyage save CLI](../tools/saves/docs/voyage-save.md) as
 a black box. Start with a filtered search if the persistent ID is unknown.
 For before/after checks, follow that ID across slots from the same world history.
 Report record presence and replacement links separately from any inferred cause

@@ -2,7 +2,7 @@
 
 The [maintained project](Project/Voyage.uproject) owns the entry actor.
 The [native selection](Project/EditorSupport/Declarations.json) supplies
-[generated editor declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+[generated editor declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 Keep inspection output outside the project.
 
 The accepted Steam build is in [game-build.json](game-build.json). The

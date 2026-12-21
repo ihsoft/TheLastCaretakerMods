@@ -62,7 +62,7 @@ def validate(values, schema, owners=None):
         owners = FIELDS.keys()
     if not isinstance(values, dict) or not owners <= values.keys():
         raise ValueError("Missing native defaults. Obtain the reviewed manifest or run "
-                         "python -B tools/new_voyage_mappings.py --native-defaults-only "
+                         "python -B -m tools.mappings --native-defaults-only "
                          "and register the offline candidate.")
     for owner in owners:
         row = values[owner]

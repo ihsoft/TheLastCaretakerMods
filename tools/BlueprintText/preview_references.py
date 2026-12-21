@@ -1,7 +1,7 @@
 """Locate literal asset references in editable BPT fields, not registry dependencies."""
 import re
-import call_arguments
-from asset_text_codec import fields as native_fields
+from tools.BlueprintText import call_arguments
+from tools.BlueprintText.asset_text_codec import fields as native_fields
 
 ASSET_PATH = re.compile(r'/[A-Za-z0-9_]+(?:/[A-Za-z0-9_]+)+(?:\.[A-Za-z0-9_]+)?')
 

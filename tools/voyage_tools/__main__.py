@@ -4,7 +4,7 @@ from pathlib import Path
 
 from tools.AssetPackaging.pak_files import mappings
 
-from . import asset_query, executable, materials, pak_query
+from . import asset_query, materials, pak_query
 from .exporters import MODES
 from .native import read
 from .paths import REPO
@@ -18,7 +18,6 @@ def main():
     actions = parser.add_subparsers(dest="action", required=True)
     asset_query.arguments(actions)
     pak_query.arguments(actions)
-    executable.arguments(actions)
     declarations = actions.add_parser("declare", help="Manage local editor declarations for Blueprint graphs")
     declarations.add_argument("mod", help="Directory name under mods/")
     declarations.add_argument("members", metavar="Type[.Member]", nargs="*",

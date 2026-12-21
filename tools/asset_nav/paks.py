@@ -6,7 +6,7 @@ import json
 from pathlib import Path
 import sqlite3
 
-from tools.file_lock import mutex
+from tools.coordination.locks import mutex
 from tools.voyage_tools import Game, open_pak
 from tools.voyage_tools.assets import cue_bundle, stock_chunks
 from tools.voyage_tools.native import read

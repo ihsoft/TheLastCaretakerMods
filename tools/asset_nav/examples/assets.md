@@ -4,7 +4,7 @@
 
 ## Stock asset graph
 
-Queries read SQLite for the installed Steam build. Use [focused inspection](../../asset-inspection.md#find-an-asset-or-query-mappings)
+Queries read SQLite for the installed Steam build. Use [focused inspection](../../voyage_tools/docs/asset-inspection.md#find-an-asset-or-query-mappings)
 and relevant code for missing or inconclusive evidence.
 
 ```powershell
@@ -50,7 +50,7 @@ python -m tools.asset_nav view DA_Cable_Mooring
 Use the [stock catalog](../catalog.md#stock-package-catalog) to compare a serialized
 instance with its templates or find all readable exports using a value.
 If the index is unavailable, incomplete or inconclusive, continue with
-[strict inspection](../../asset-inspection.md#strict-python-inspection) and relevant code.
+[strict inspection](../../voyage_tools/docs/asset-inspection.md#strict-python-inspection) and relevant code.
 
 ```powershell
 python -m tools.asset_nav objects BP_PlayingWidget --type BP_VoyageTaskListWidget_C

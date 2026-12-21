@@ -54,7 +54,7 @@ maintenance. Compare them on representative tasks without a default preference
 for our implementation or an external solution. Consider readability, fidelity,
 workflow fit and integration and maintenance costs. The outcome may be adoption,
 reuse of one part, or keeping the current implementation. Consult the
-[reviewed alternatives](../tools/blueprint-text-maintenance.md#reviewed-alternatives)
+[reviewed alternatives](../tools/BlueprintText/docs/blueprint-text-maintenance.md#reviewed-alternatives)
 when relevant; before repeating a comparison, identify the new question or
 evidence. A decision about one candidate does not settle the value of others.
 
@@ -66,12 +66,12 @@ boundary. Use the [test scope rule](testing-rule.md) to decide which checks
 deserve retained regression coverage.
 Do not expand supported state merely by disabling validation.
 
-Preserve the [native project and temporary exchange contract](../tools/blueprint-workspace.md#source-of-truth-and-git).
+Preserve the [native project and temporary exchange contract](../tools/BlueprintText/docs/blueprint-workspace.md#source-of-truth-and-git).
 Editor reconstruction, structural comparison, review presentation and gameplay
 are separate evidence levels. A preview improvement must not silently transform
 the source algorithm; an import improvement must not weaken strict comparison
 to make a candidate pass. Choose checks through the
-[maintenance guide](../tools/blueprint-text-maintenance.md).
+[maintenance guide](../tools/BlueprintText/docs/blueprint-text-maintenance.md).
 
 ## Keep guidance useful
 

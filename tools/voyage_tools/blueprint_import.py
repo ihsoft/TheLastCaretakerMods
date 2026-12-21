@@ -408,7 +408,7 @@ def accept_files(project, updates, before, work):
 
 
 def refresh(mod, edits, options):
-    from tools.unreal_coordination import engine_slot
+    from tools.coordination.unreal import engine_slot
     from .game import Game
     from .project import COOK_TARGET, copy_project
 

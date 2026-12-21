@@ -102,7 +102,7 @@ This loader does not poll or add a container-processing queue.
 ## Editor dependencies and provenance
 
 The [local selection](Project/EditorSupport/Declarations.json) supplies
-[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+[generated declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 for the inventory, icon palette and persistent subsystem. The Voyage module
 registers the reflected identities for editor compilation. The game supplies
 the implementations. BPT owns the Blueprint stand-ins.

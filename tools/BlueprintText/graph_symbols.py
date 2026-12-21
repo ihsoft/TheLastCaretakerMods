@@ -1,5 +1,5 @@
 """Source member identities shared by navigation and inspection; no engine queries."""
-from asset_text_codec import fields, unquote
+from tools.BlueprintText.asset_text_codec import fields, unquote
 
 
 CALL_KINDS = {'call', 'CallFunction', 'CallParentFunction', 'K2Node_CallFunction', 'K2Node_CallParentFunction'}
@@ -62,7 +62,7 @@ def function_matches(identity, catalog):
 
 
 def graph_path(document, graph):
-    from graph_hierarchy import graph_key
+    from tools.BlueprintText.graph_hierarchy import graph_key
     registry = {graph_key(g): g for g in document['graphs']}
     path = [graph['name']]
     while 'owner' in graph:
@@ -72,7 +72,7 @@ def graph_path(document, graph):
 
 
 def enclosing_graph(document, graph):
-    from graph_hierarchy import graph_key
+    from tools.BlueprintText.graph_hierarchy import graph_key
     registry = {graph_key(g): g for g in document['graphs']}
     while 'owner' in graph:
         graph = registry[graph['owner']['graph']]

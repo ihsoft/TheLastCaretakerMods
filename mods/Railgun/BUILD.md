@@ -15,19 +15,19 @@ owns installation, game acceptance and candidate selection.
 | `Project/EditorSupport/` | Local declaration selection and generated Voyage module. |
 | `Assets/` | Model review/editing copy and distributed INI template. |
 | `Settings/` | Runtime settings schema and bindings. |
-| `Build/` | [Catalogue descriptor](Build/RailgunCatalogue.uplugin) declaring the [Railgun localization target](../../tools/release-build.md#content-plugin-localization). |
+| `Build/` | [Catalogue descriptor](Build/RailgunCatalogue.uplugin) declaring the [Railgun localization target](../../tools/voyage_tools/docs/release-build.md#content-plugin-localization). |
 | `Nexus/` | [Page texts, publication settings and Slideshow images](../../docs/nexus-publication-knowledge.md#mod-owned-page-files). |
 
 [EditorSupport.json](Project/EditorSupport.json) declares the native
 `RailgunSupport` plugin. Its `Voyage` module preserves `/Script/Voyage` identities.
 Public BPT preparation supplies this support and `BlueprintTextWorkspace`
-through the shared [native support provider](../../tools/unreal-editor-support.md).
+through the shared [native support provider](../../tools/UnrealEditorSupport/docs/unreal-editor-support.md).
 Keep editor binaries out of the game payload.
 
 Edit English labels in the assets. The [gather script](Project/Config/Localization/Railgun_Gather.ini)
 includes `Content/Mods/Railgun` and `Content/Data/Assets`. Use culture-invariant
 text for symbols such as the central reticle. If the build reports missing
-or stale translations, use the [translation workflow](../../tools/release-build.md#content-plugin-localization)
+or stale translations, use the [translation workflow](../../tools/voyage_tools/docs/release-build.md#content-plugin-localization)
 and the generated `output/localization/Railgun/ru/Railgun.archive` to update
 the [project archive](Project/Content/Localization/Railgun/ru/Railgun.archive).
 
@@ -44,7 +44,7 @@ project; [model bindings](ARCHITECTURE.md#model-bindings) explain their purpose.
 The project inventory includes the saved visual assets. The GLB is not a build input.
 
 For an explicitly requested replacement, use the shared
-[complete GLB importer](../../tools/unreal-glb-import.md) in a fresh content
+[complete GLB importer](../../tools/project_assets/docs/unreal-glb-import.md) in a fresh content
 directory of the working project. Review its `BP_Model`, then integrate the
 accepted hierarchy/resources with the maintained shell and
 [model bindings](ARCHITECTURE.md#model-bindings). The imported
@@ -58,9 +58,9 @@ areas and placement/pickup collision in the working project, then verify the
 affected behavior in game. Geometry and placement values belong to the saved
 assets; do not maintain a second JSON copy of those settings.
 
-Use the shared [project model preview](../../tools/blueprint-workspace.md#preview-a-project-model)
+Use the shared [project model preview](../../tools/BlueprintText/docs/blueprint-workspace.md#preview-a-project-model)
 with `/Game/Mods/Railgun/Module/BP_Module_Railgun` in a working project to review
-the saved assembly. The [GLB preview](../../tools/glb-tools.md) remains available
+the saved assembly. The [GLB preview](../../tools/glb/docs/glb-tools.md) remains available
 for the external review/editing copy. Preview workspaces and output remain under
 `Tmp/`; accept model changes against the project and affected game behavior.
 
@@ -68,7 +68,7 @@ for the external review/editing copy. Preview workspaces and output remain under
 
 Edit images and sound in the Unreal working project. For agent-assisted export
 or an explicitly selected replacement file, use the shared
-[resource tool](../../tools/unreal-resources.md). Accept reviewed saved assets
+[resource tool](../../tools/project_assets/docs/unreal-resources.md). Accept reviewed saved assets
 through the shared authoring workflow; ordinary builds cook those assets.
 No external PNG/WAV copies are maintained as alternative inputs.
 
@@ -88,7 +88,7 @@ resources below `Tmp/Railgun/` for visual/audio review.
 ### Game-derived editor inputs
 
 The [local selection](Project/EditorSupport/Declarations.json) supplies
-[generated Voyage declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+[generated Voyage declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 Keep the selected default components, root identities and stored fields with
 the authored assets. After a game update compare changed class defaults
 and the cooked overrides before accepting [the game pin](game-build.json).
@@ -107,12 +107,12 @@ the multiplication dot in Russian energy units. The HUD uses empty UE 5.8
 `DSEG7Classic-Bold_Font`.
 Their package paths and `Font` class match the stock assets checked with AssetNav
 on Steam build 27464364. Recheck these identities and the default typefaces
-after game updates. For [local HUD previews](../../tools/blueprint-text.md#local-hud-fonts),
+after game updates. For [local HUD previews](../../tools/BlueprintText/docs/blueprint-text.md#local-hud-fonts),
 keep font files and generated HTML under `Tmp/`.
 
 ## Build and test
 
-Configure `game_root` and `engine_root` using the [Python build guide](../../tools/release-build.md#python-builds).
+Configure `game_root` and `engine_root` using the [Python build guide](../../tools/voyage_tools/docs/release-build.md#python-builds).
 From the repository root run
 
 ```text
@@ -124,7 +124,7 @@ The producer returns `archivePath`, `releaseManifestPath` and
 owns the research tier, costs and recipes. On a game build mismatch follow
 the [candidate workflow](../../docs/release-and-installation-rule.md#game-update-and-candidate-builds).
 
-The [project builder](../../tools/release-build.md#maintained-unreal-projects)
+The [project builder](../../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
 discovers the owned inventory and cooks it together. Embedded shader code
 and the Windows D3D shader targets keep the saved materials usable without
 a separate shader library. The build validates the INI against its schema,
@@ -138,7 +138,7 @@ alone cannot verify live reload.
 
 ## Install an existing candidate
 
-Use the returned manifest with the [shared installer](../../tools/release-installation.md#python-candidates)
+Use the returned manifest with the [shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates)
 while the game is closed. Add `--allow-dirty-source` for a local candidate
 from uncommitted inputs. Use `--validate-only` for a read-only check.
 
@@ -161,7 +161,7 @@ Installation replaces the complete INI.
 Unreal cooks the two items and skill with [tagged properties and no native
 version block](../../docs/voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties).
 The [working copy](#interactive-and-bpt-authoring) supplies the
-[shared primary asset declaration](../../tools/release-build.md#voyage-primary-assets)
+[shared primary asset declaration](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
 for both items and the skill. After an identity change, resave the asset,
 check the [three expected primary records](ARCHITECTURE.md#primary-assets-and-research)
 in the cooked registry, then check research and both recipes in game.
@@ -184,20 +184,20 @@ project = mod.copy_project(Path("Tmp/Railgun/edit/Project").resolve())
 print(project)
 ```
 
-Use the printed path for the project. Follow the shared [BPT workflow](../../tools/blueprint-workspace.md) for
+Use the printed path for the project. Follow the shared [BPT workflow](../../tools/BlueprintText/docs/blueprint-workspace.md) for
 Export/edit/Apply/Preview. For a whole-mod Blueprint preview, pass the
 [Railgun Blueprint assets](ARCHITECTURE.md) together in the Export selection,
 including the HUD, projectile, effects and INI parser. Run Preview on that
 workspace to get a single review page. For native DataAssets, use the
 [property authoring workflow](#primary-dataasset-authoring).
-Launch interactive Unreal through the [queue](../../tools/unreal-coordination.md).
+Launch interactive Unreal through the [queue](../../tools/coordination/docs/unreal-coordination.md).
 Accept reviewed changes back into matching paths under `Project/` using the
 [shared transfer rules](../../docs/unreal-project-rule.md#project-layout-and-temporary-data).
 
 ### Primary DataAsset authoring
 
 Edit ammo, gun and skill in the working copy through the shared
-[BPT DataAsset workflow](../../tools/blueprint-workspace.md#edit-an-existing-dataasset).
+[BPT DataAsset workflow](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset).
 Select the package from [the project identities](ARCHITECTURE.md#primary-assets-and-research)
 and export it with `ExportDataAsset` into a temporary DataAsset workspace.
 Review the full state and changes there, then accept the saved asset. JSON stays

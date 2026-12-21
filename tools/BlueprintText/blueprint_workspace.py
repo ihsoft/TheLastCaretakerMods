@@ -11,19 +11,15 @@ import sys
 import uuid
 import time
 
-if __package__:
-    from .render_widget import bundle_fonts
-    from . import asset_text_codec as codec
-    from ..unreal_coordination import engine_slot, running_editors
-    from ..UnrealEditorSupport.host import current_host
-    from ..UnrealEditorSupport.project_support import prepare_project, prepare_provider
-else:
-    from render_widget import bundle_fonts
-    import asset_text_codec as codec
-    sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
-    from unreal_coordination import engine_slot, running_editors
-    from UnrealEditorSupport.host import current_host
-    from UnrealEditorSupport.project_support import prepare_project, prepare_provider
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.render_widget import bundle_fonts
+from tools.BlueprintText import asset_text_codec as codec
+from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
+
+from tools.coordination.unreal import engine_slot, running_editors
 
 HERE = Path(__file__).resolve().parent
 OWNER = HERE.parents[1] / 'Tmp' / 'BlueprintText'
@@ -247,7 +243,7 @@ class Workspace:
             raise ValueError('ModelPreview requires an explicit /Game package path')
         if not (self.project.parent / 'Content' / (asset[6:] + '.uasset')).is_file():
             raise ValueError('ModelPreview asset is missing from the project: ' + asset)
-        from render_model import render_model
+        from tools.BlueprintText.render_model import render_model
         self.prepare(self.project)
         output = self.run / 'model-preview'
         output.mkdir(parents=True)
@@ -334,7 +330,7 @@ class Workspace:
         journal.unlink()
 
     def collapse(self, asset, graph, nodes, name, boundary_names=None):
-        from collapse_graph import collapse, review_marks
+        from tools.BlueprintText.collapse_graph import collapse, review_marks
         data, entries = self.load()
         matches = [entry for entry in entries if asset is None or entry[2]['asset'] == asset]
         if len(matches) != 1:
@@ -689,19 +685,19 @@ class Workspace:
         return dict(status='stubs-marked', assets=len(assets))
 
     def preview(self):
-        from render_preview_index import generate
+        from tools.BlueprintText.render_preview_index import generate
         self.font_warnings.clear()
         data, entries = self.load()
         self.check(entries)
         self.prepare(self.project)
         # The catalog skips exporting the packages in this list. Include selected
         # widgets in its exports so their images are current, independently of Apply.
-        from preview_properties import default_queries, resolved_defaults
+        from tools.BlueprintText.preview_properties import default_queries, resolved_defaults
         queries, sources = default_queries(d for _, _, d in entries)
         catalog = self.preview_catalog([d['asset'] for _, _, d in entries if 'widget' not in d], queries)
         baseline, records = self.baseline(), []
-        from call_arguments import preview_documents
-        from graph_review import review_marks
+        from tools.BlueprintText.call_arguments import preview_documents
+        from tools.BlueprintText.graph_review import review_marks
         views = {d['asset']: d for d in preview_documents([d for _, _, d in entries])}
         defaults = resolved_defaults(sources, views, catalog)
         selected = {d['asset'] for _, _, d in entries}
@@ -721,7 +717,7 @@ class Workspace:
         # Preview is a review of the selected work, not a project inventory.
         # Include forward context from both snapshots (also before Apply), but
         # never pull in unrelated assets merely because they refer to this work.
-        from preview_references import node_references, property_references, package
+        from tools.BlueprintText.preview_references import node_references, property_references, package
         visible = set(selected)
         for _, _, document in entries:
             old = baseline.get(document['asset'])
@@ -932,7 +928,7 @@ def execute(action, workspace, *, engine=None, project=None, asset=None, source=
             if (comparison_workspace or comparison_label) and (not data_assets or action != 'Preview'):
                 raise ValueError('ComparisonWorkspace/ComparisonLabel are supported only by DataAsset Preview')
             if data_assets:
-                from data_asset_workspace import DataAssetWorkspace
+                from tools.BlueprintText.data_asset_workspace import DataAssetWorkspace
                 if action not in ('ExportDataAsset', 'Apply', 'Preview', 'Recover', 'Prepare', 'ModelPreview'):
                     raise ValueError('This action requires a Blueprint workspace, not a DataAsset workspace')
                 workspace = DataAssetWorkspace(root, engine)
@@ -978,11 +974,7 @@ def execute(action, workspace, *, engine=None, project=None, asset=None, source=
                     raise ValueError('ProjectFile disagrees with the DataAsset workspace project')
             if not (data_assets and action == 'Preview'):
                 if engine is None:
-                    if __package__:
-                        from ..UnrealEditorSupport.prepare import selected_engine
-                    else:
-                        sys.path.insert(0, str(HERE.parents[1]))
-                        from tools.UnrealEditorSupport.prepare import selected_engine
+                    from tools.UnrealEditorSupport.prepare import selected_engine
                     workspace.engine = selected_engine()
                 stack.enter_context(project_operation(workspace.project))
             if action != 'Recover' and (workspace.internal / 'recovery.json').exists():
@@ -992,7 +984,7 @@ def execute(action, workspace, *, engine=None, project=None, asset=None, source=
             elif action == 'CopyAsset':
                 if not source or not asset or len(asset) != 1:
                     raise ValueError('CopyAsset requires SourcePath and exactly one destination Asset')
-                from native_library import copy_asset
+                from tools.BlueprintText.native_library import copy_asset
                 result = copy_asset(workspace, source, asset[0])
             elif action in ('Export', 'ExportDataAsset'):
                 result = workspace.export(project, asset)

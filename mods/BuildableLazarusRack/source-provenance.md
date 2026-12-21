@@ -22,7 +22,7 @@ The recipe follows each component's material override when present.
 The platform currently needs its root override because the underlying mesh
 uses the engine grid material. The four current material paths resolve to
 editor stubs during authoring and to the real materials in Voyage. The
-[mesh importer](../../tools/release-build.md#derived-staticmeshes) manages
+[mesh importer](../../tools/voyage_tools/docs/release-build.md#derived-staticmeshes) manages
 missing and obsolete generated stubs when the stock bindings change.
 After a game update, inspect their alignment on the chamber and seat.
 
@@ -35,7 +35,7 @@ See [mesh authoring](BUILD.md#compact-chamber-mesh) for refresh behavior.
 ## Editor declarations
 
 The [local selection](Project/EditorSupport/Declarations.json) supplies the
-[generated editor declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+[generated editor declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 for the station. The stock rack's generated class overrides its
 native ModuleComponent with VoyageCustomModuleComponent. The rack event
 graph supplies physical socket and persistent attachment usage. The stock
@@ -56,7 +56,7 @@ child check](ARCHITECTURE.md#update-schedule) regardless of load order.
 The [skill and item](ARCHITECTURE.md#research-and-construction) are saved
 Unreal DataAssets reconstructed from the Steam 27024100 game properties
 and the accepted rack overrides in UE 5.8. Their generated declarations
-use the [shared primary asset base](../../tools/release-build.md#voyage-primary-assets).
+use the [shared primary asset base](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets).
 The item keeps the stock explicit false for `bIsRecyclable`. Its editor
 default is true so the cook writes the false value.
 
@@ -69,7 +69,7 @@ Keep these dependencies marked `BlueprintText.Role=stub`.
 
 Before release, review the two stock packages with
 [AssetNav](../../tools/asset_nav/AGENTS.md#assets-and-instances) and the
-[asset reader](../../tools/release-build.md#read-game-and-candidate-assets).
+[asset reader](../../tools/voyage_tools/docs/release-build.md#read-game-and-candidate-assets).
 Check the declarations against the current mapping and generator class.
 Update changed stock fields on a working copy, retaining the mod's skill
 unlock and item grant, icon, description, recipes, placement, spawn class,

@@ -55,11 +55,10 @@ def package_release(
         raise ValueError(f"Release inputs no longer match Steam build {game.steam_build_id}")
     archive = run.output / f"{name}-{run.version}.zip"
     manifest = run.output / "release-manifest.json"
-    sources = [run.mod, REPO / "tools/voyage_tools", REPO / "tools/python_packages.py",
-               REPO / "tools/processes.py", REPO / "tools/requirements-processes.txt"]
+    sources = [run.mod, REPO / "tools/voyage_tools", REPO / "tools/runtime", REPO / "tools/coordination/locks.py"]
     if "taggedPackages" in validation:
         sources.extend(REPO / "tools" / item for item in (
-            "unreal_coordination.py", "file_lock.py", "UnrealCookSupport", "UnrealEditorSupport", "BlueprintText"))
+            "coordination/unreal.py", "UnrealCookSupport", "UnrealEditorSupport", "BlueprintText"))
     if validation.get("importedBlueprints") or validation.get("importedDataAssets"):
         sources.append(REPO / "tools/UnrealStockBlueprint")
     if layout.plugin:

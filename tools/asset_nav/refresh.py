@@ -3,7 +3,7 @@
 from contextlib import closing, ExitStack
 import sqlite3
 
-from tools.file_lock import mutex
+from tools.coordination.locks import mutex
 from . import catalog, mods, native, projects
 
 

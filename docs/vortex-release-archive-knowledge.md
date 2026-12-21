@@ -3,7 +3,7 @@
 This knowledge describes ZIP layouts for The Last Caretaker's Vortex extension.
 Use the [release rule](release-and-installation-rule.md) for candidate identity,
 retention, and acceptance. The ZIP contains files Vortex must deploy, with no
-enclosing version directory. The [Python producer](../tools/release-build.md#python-builds) selects and
+enclosing version directory. The [Python producer](../tools/voyage_tools/docs/release-build.md#python-builds) selects and
 checks these layouts for a standard three-file IoStore container.
 
 | Payload | ZIP entries | Vortex destination | Override |

@@ -9,7 +9,7 @@ from pathlib import Path
 import warnings
 
 from tools.glb.glb_binary import encode_glb
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 from . import viewer_assets
 from .build import _check_path
 from .native import BIN

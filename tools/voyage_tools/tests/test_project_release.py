@@ -29,7 +29,7 @@ class ProjectReleaseTests(unittest.TestCase):
             descriptor.write_text('{"LocalizationTargets":[{"Name":"Labels"}]}')
             with self.assertRaises(FileNotFoundError) as missing:
                 localization.localization_files(cook, descriptor)
-            self.assertIn("tools/localization.md#check-the-target", str(missing.exception.__notes__))
+            self.assertIn("tools/voyage_tools/docs/localization.md#check-the-target", str(missing.exception.__notes__))
             config = root / "Config/Localization"
             config.mkdir(parents=True)
             gather = config / "Labels_Gather.ini"
@@ -93,7 +93,7 @@ class ProjectReleaseTests(unittest.TestCase):
                 localization._coverage(manifest, [archive], root)
             message = str(caught.exception)
             self.assertEqual((root / "validation.log").read_text(encoding="utf-8").strip(), message)
-            self.assertIn("tools/localization.md#fix-translations", message)
+            self.assertIn("tools/voyage_tools/docs/localization.md#fix-translations", message)
             for expected in ("ru 1/4", "ru/Labels.archive", "namespace='UI'", "source='Open'",
                              "/Game/Skill", "/Game/Button", "/Game/Title", "stale translation", "Old"):
                 self.assertIn(expected, message)

@@ -14,7 +14,7 @@ from tools.BlueprintText.asset_text import owned
 from tools.BlueprintText.blueprint_workspace import HERE, Workspace, closed, read, write
 from tools.UnrealEditorSupport.prepare import selected_engine
 from tools.UnrealEditorSupport.host import current_host
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 
 CATALOG = HERE / '.cache/catalog.json'
 SIMULATIONS = dict(SimulateEdit='engine-edit', SimulateUnsupportedGraph='unsupported-graph',

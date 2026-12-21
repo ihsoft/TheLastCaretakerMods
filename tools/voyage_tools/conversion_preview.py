@@ -5,7 +5,7 @@ import json
 from pathlib import Path
 import sys
 
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 from .inspection import open_assets
 from .native import write
 

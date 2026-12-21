@@ -13,20 +13,23 @@ Output must be a new or empty directory. Existing input files are never edited.
 import argparse
 import copy
 import json
-import subprocess
-import sys
 from html import escape
 from pathlib import Path
 from urllib.parse import quote
 
-from graph_review import graph_signature, review_marks
-from render_graph import load_graph, review_document, node_lines
-from render_widget import render as render_widget
-from preview_references import property_references, package as reference_package, label as reference_label
-from preview_properties import property_review
-from editor_scaffolding import editor_nodes, scaffolding
-from graph_hierarchy import graph_key, select_graph, validate_hierarchy
-from preview_graph_links import build_catalog, build_callers, displayed as entry_displayed, graph_pages, resolve_calls
+import sys
+
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.graph_review import graph_signature, review_marks
+from tools.BlueprintText.render_graph import render as render_graph, load_graph, review_document, node_lines
+from tools.BlueprintText.render_widget import render as render_widget
+from tools.BlueprintText.preview_references import property_references, package as reference_package, label as reference_label
+from tools.BlueprintText.preview_properties import property_review
+from tools.BlueprintText.editor_scaffolding import editor_nodes, scaffolding
+from tools.BlueprintText.graph_hierarchy import graph_key, select_graph, validate_hierarchy
+from tools.BlueprintText.preview_graph_links import build_catalog, build_callers, displayed as entry_displayed, graph_pages, resolve_calls
 
 STATUSES = ('unchanged', 'added', 'changed', 'removed')
 
@@ -138,26 +141,19 @@ def plan(manifest):
 def graph_preview(document, name, directory, stem, marks=None, before=None, asset_context=None, navigation=None, columns=8):
     source = directory / f'{stem}.json'
     write(source, document)
-    command = [sys.executable, '-B', str(Path(__file__).with_name('render_graph.py')),
-               str(source), '--graph', name, '--output', str(directory / f'{stem}.html'), '--columns', str(columns)]
-    if asset_context:
-        command += ['--asset-context', str(asset_context)]
     if navigation:
-        path = directory / f'{stem}.navigation.json'
-        write(path, navigation)
-        command += ['--graph-context', str(path)]
+        write(directory / f'{stem}.navigation.json', navigation)
     if marks is not None:
-        review = directory / f'{stem}.review.json'
-        write(review, marks)
-        command += ['--review', str(review)]
+        write(directory / f'{stem}.review.json', marks)
         if before is not None:
-            old = directory / f'{stem}.before.json'
-            write(old, before)
-            command += ['--before', str(old)]
-    completed = subprocess.run(command, capture_output=True, text=True)
-    if completed.returncode:
-        raise ValueError(f'Graph preview failed for {name}: {completed.stderr.strip()}')
-    return directory / f'{stem}.html'
+            write(directory / f'{stem}.before.json', before)
+    target = directory / f'{stem}.html'
+    try:
+        render_graph(document, target, graph=name, columns=columns, asset_context=asset_context,
+                     graph_context=navigation, review=marks, before=before if marks is not None else None)
+    except (ValueError, KeyError, TypeError, AttributeError, OSError, RecursionError) as error:
+        raise ValueError(f'Graph preview failed for {name}: {error}') from error
+    return target
 
 
 def one_graph(document, graph):
@@ -375,7 +371,7 @@ def generate(manifest, output, columns=8):
             navigation['beforeCalls'] = resolve_calls(old, name, graph_catalog['before']) if before else {}
             snapshot = 'source' if name in current_graphs else 'before'
             navigation['callers'] = callers[snapshot].get((entry['asset'], name), [])
-            target = graph_preview(after, name, directory, f'graph-{index:03d}', marks, before, asset_context_path, navigation, columns)
+            target = graph_preview(after, name, directory, f'graph-{index:03d}', marks, before, asset_context, navigation, columns)
             links = link(target, caption)
             if graph_status:
                 caption_status = ('Nested changes' if graph_status == 'changed' and not navigation['localChanged']
@@ -388,7 +384,7 @@ def generate(manifest, output, columns=8):
                 before_navigation = graph_navigation(old, None, name, old_pages)
                 before_navigation['calls'] = navigation['beforeCalls']
                 before_navigation['callers'] = callers['before'].get((entry['asset'], name), [])
-                target = graph_preview(before, name, directory, f'graph-{index:03d}-before', asset_context=asset_context_path,
+                target = graph_preview(before, name, directory, f'graph-{index:03d}-before', asset_context=asset_context,
                     navigation=before_navigation, columns=columns)
                 if navigation['comparisonAvailable'] and (navigation['changed'] or navigation.get('movedFrom')):
                     links += ' · ' + link(target, 'Before')

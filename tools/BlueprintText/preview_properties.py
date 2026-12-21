@@ -6,8 +6,8 @@ import math
 import re
 from uuid import UUID
 
-from editor_scaffolding import scaffolding
-from graph_symbols import object_package, object_path
+from tools.BlueprintText.editor_scaffolding import scaffolding
+from tools.BlueprintText.graph_symbols import object_package, object_path
 
 TAG = 'BlueprintText.ImportEdits'
 NUMBER = r'[+-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+-]?\d+)?'

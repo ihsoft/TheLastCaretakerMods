@@ -8,15 +8,17 @@ import sys
 import zipfile
 from pathlib import Path
 
-from blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
 
 REPO = HERE.parents[1]
-sys.path.insert(0, str(REPO))
 from tools.UnrealEditorSupport.prepare import selected_engine
 
 
 def blueprint_records(assets, exports):
-    from asset_text_codec import compare
+    from tools.BlueprintText.asset_text_codec import compare
     records = []
     for asset in assets:
         old, new = exports['before'].get(asset), exports['after'].get(asset)
@@ -102,7 +104,7 @@ def review(root, project_relative, before, after, assets, kind, engine=None):
         if not selected:
             continue
         if kind == 'DataAsset':
-            from data_asset_workspace import DataAssetWorkspace
+            from tools.BlueprintText.data_asset_workspace import DataAssetWorkspace
             workspace = DataAssetWorkspace(root / side, engine)
         else:
             workspace = Workspace(root / side, engine)
@@ -115,13 +117,13 @@ def review(root, project_relative, before, after, assets, kind, engine=None):
         raise ValueError('A selected asset is absent from both revisions')
     label = f'{before} ({commits["before"][:12]}) → {after} ({commits["after"][:12]})'
     if kind == 'Blueprint':
-        from render_preview_index import generate
+        from tools.BlueprintText.render_preview_index import generate
         records = blueprint_records(assets, exports)
         manifest = root / 'preview.json'
         write(manifest, dict(title='Git asset review', description=label, assets=records))
         generate(manifest, root / 'preview')
     else:
-        from data_asset_preview import render
+        from tools.BlueprintText.data_asset_preview import render
         # Structural/property inventory changes retain the existing renderer's
         # explicit unsupported diagnostic; never label them unchanged.
         if set(exports['before']) != set(exports['after']):

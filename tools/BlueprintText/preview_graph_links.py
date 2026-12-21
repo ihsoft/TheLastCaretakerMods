@@ -1,7 +1,7 @@
 """Resolve function navigation only against BPT graphs present in the preview."""
 from urllib.parse import quote
-from graph_hierarchy import graph_key, select_graph
-from graph_symbols import CALL_KINDS, node_kind, member_identity, function_matches, object_package
+from tools.BlueprintText.graph_hierarchy import graph_key, select_graph
+from tools.BlueprintText.graph_symbols import CALL_KINDS, node_kind, member_identity, function_matches, object_package
 
 
 def displayed(entry):

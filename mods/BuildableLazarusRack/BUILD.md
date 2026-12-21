@@ -3,16 +3,16 @@
 ## Sources
 
 Edit the actor and screen under `Project/Content/Mods/BuildableLazarusRack`
-through the [Blueprint workspace](../../tools/blueprint-workspace.md) on a
+through the [Blueprint workspace](../../tools/BlueprintText/docs/blueprint-workspace.md) on a
 disposable project copy. Keep the mesh, water material and icon in that
 same content directory. See [asset provenance](source-provenance.md) for
 stock paths and editor declarations. The native Voyage module belongs to
 the game. Editor stand-ins must stay out of the installed container.
 
-Use [PatchMod.copy_project](../../tools/release-build.md#voyage-primary-assets)
+Use [PatchMod.copy_project](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
 to prepare the working copy with the shared Voyage primary asset declarations.
 Open the [skill and item](ARCHITECTURE.md#research-and-construction) in a
-separate [DataAsset workspace](../../tools/blueprint-workspace.md#edit-an-existing-dataasset).
+separate [DataAsset workspace](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset).
 The item's owned `BP_CraftingLocationGenerator_Default_C_0` holds `MaxRange`
 in centimeters. Review the saved properties and accept only the intended
 files before building. Use the [refresh procedure](source-provenance.md#skill-and-item)
@@ -29,12 +29,12 @@ For local tests, edit the saved mesh and preserve its metadata. To make
 the change survive regeneration, update `make_chamber` or remove the
 `derive_static_mesh` declaration and maintain the mesh in the editor.
 Keep `require_static_mesh` for the packed geometry check. See the
-[refresh rules](../../tools/release-build.md#derived-staticmeshes) for
+[refresh rules](../../tools/voyage_tools/docs/release-build.md#derived-staticmeshes) for
 testing recipe changes and handling an unmarked mesh.
 
 ## Build and install
 
-Complete the [Voyage Tools setup](../../tools/release-build.md#prepare-a-checkout)
+Complete the [Voyage Tools setup](../../tools/voyage_tools/docs/release-build.md#prepare-a-checkout)
 with both game and engine paths. Run from the repository root.
 
 ```text
@@ -44,11 +44,11 @@ python -B -m mods.BuildableLazarusRack.build_lazarus_rack
 Voyage Tools discovers and cooks the saved project packages, skips
 `BlueprintText.Role=stub` assets and checks the packed inventory. Expect
 the five chamber packages plus the skill and item. Before producing the ZIP,
-Voyage Tools [checks the packed mesh](../../tools/release-build.md#packed-staticmesh-checks).
+Voyage Tools [checks the packed mesh](../../tools/voyage_tools/docs/release-build.md#packed-staticmesh-checks).
 The chamber requires a successful Nanite decode with at least one triangle.
 
 Close Voyage and pass the returned `releaseManifestPath` to the
-[Python installer](../../tools/release-installation.md#python-candidates).
+[Python installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 For a local candidate built with uncommitted changes use
 
 ```text

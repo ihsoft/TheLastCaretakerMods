@@ -14,10 +14,10 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
-from tools.python_packages import local_packages, use_local_packages
-from tools.unreal_coordination import try_lock
+from tools.runtime.packages import local_packages, use_local_packages
+from tools.coordination.locks import try_lock
 from tools.UnrealEditorSupport.host import current_host
-from tools.voyage_save import ENGINE_OODLE
+from tools.runtime.oodle import ENGINE_OODLE
 
 from . import viewer_assets
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
@@ -136,7 +136,7 @@ def _python_packages(work: Path, group="inspection"):
     requirements = Path(__file__).with_name(f"requirements-{group}.txt")
     files = [requirements]
     if group == "inspection":
-        files.append(requirements.parents[1] / "requirements-processes.txt")
+        files.append(requirements.parents[1] / "runtime/requirements.txt")
     pins = [line.split("==") for path in files
             for line in path.read_text(encoding="utf-8").splitlines() if "==" in line]
 

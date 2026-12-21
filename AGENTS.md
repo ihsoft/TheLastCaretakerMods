@@ -53,7 +53,7 @@ database inspection for maintenance of AssetNav itself.
   can use a changed parent or embedded struct. Verify the affected mod sources.
 
 If the catalog is missing, stale or inconclusive, including zero matches,
-continue with [focused inspection](tools/asset-inspection.md) and relevant
+continue with [focused inspection](tools/voyage_tools/docs/asset-inspection.md) and relevant
 mod or game evidence. A missing link cannot rule out a dependency. Research can proceed
 without building the catalog.
 
@@ -67,7 +67,7 @@ without building the catalog.
 - [Mod setup and Unreal project ownership](docs/unreal-project-rule.md): standard
   folders and public commands when creating or unifying a mod; source ownership,
   working copies and the shared Unreal queue.
-- [BlueprintText](tools/blueprint-workspace.md): bidirectional Blueprint editing
+- [BlueprintText](tools/BlueprintText/docs/blueprint-workspace.md): bidirectional Blueprint editing
   through temporary JSON, with native assets and visual review.
 - [BPT specialist decisions](docs/blueprint-text-maintenance-rule.md): shared
   BPT ownership, evidence-based proposal review and tool-maintenance criteria.
@@ -153,15 +153,17 @@ without building the catalog.
 
 ## Entry points outside shared docs
 
-- [Tool index](tools/tool-index.md): choose a public script by intent and read its
-  supported interface before inspecting implementations.
-- [Shared tool dependency map](tools/graphify.md): before replacing or removing
+- [Tool index](tools/AGENTS.md) routes tasks to focused public guides. Use
+  the documented interface first. In scripts import the Python API. Reserve
+  source and tests for tool maintenance, gaps and unexpected results.
+- [Shared tool dependency map](tools/graph/docs/graphify.md): before replacing or removing
   a shared tool API or mechanism, check direct and indirect consumers with
-  `python -B tools/query_graph.py` for automatic refresh. Continue from source
-  if the graph cannot answer.
-- [Voyage save inspection](tools/voyage-save.md): find actor IDs in a world
+  `python -B -m tools.graph`. Analysis can use the incremental cache in
+  `Tmp/`. For strictly read-only work add `--read-only` before the lookup.
+  Check current sources for stale, missing or inconclusive results.
+- [Voyage save inspection](tools/saves/docs/voyage-save.md): find actor IDs in a world
   `.sav`, compare records and replacement links, or unpack GVAS.
-- [Git coordination](tools/repository-git-coordination.md): required semaphore
+- [Git coordination](tools/repository/docs/repository-git-coordination.md): required semaphore
   and exact-path commit wrapper for Git mutations.
 - [Artifact families](artifacts/ARTIFACT-FAMILIES.md): owners and consumers of
   retained ignored output; read it and local `AGENTS.md` for new families or

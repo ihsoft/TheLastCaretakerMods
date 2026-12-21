@@ -12,7 +12,7 @@
 - A mod adopting the [maintained Unreal project workflow](unreal-project-rule.md)
   may track the game-derived editor assets and compilation stubs required by its
   implementation, including complete derived meshes and patched DataAssets.
-  A [relocated cooked Blueprint parent](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+  A [relocated cooked Blueprint parent](../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
   also qualifies when the editor and game directly use the same transformed
   package for inheritance. Track the pair with its source build and recipe.
   The original extraction stays ignored.
@@ -43,23 +43,23 @@
   directory and have a sibling manifest containing the Steam build ID,
   exact engine/parser version, structural validation evidence, and revalidation
   condition. Add reviewed candidates through
-  [register_voyage_mappings.py](../tools/mappings.md#register_voyage_mappingspy).
+  [mapping registration](../tools/mappings/docs/mappings.md#registration).
   It names new registry files `Voyage-<gameVersion>.usmap` using the
   player-facing Voyage version (for example, `Voyage-0.10.0.653173.usmap`).
   Record the version and its source in the manifest as `gameVersion` and
   `gameVersionBasis`, and set `mappingFile` to the exact filename. The Steam
   build ID identifies the registry directory and lets the mapping resolver
   select the entry for the installed game. The same reviewed manifest owns
-  the [primary asset profile](../tools/mappings.md#primary-asset-profile)
+  the [primary asset profile](../tools/mappings/docs/mappings.md#primary-asset-profile)
   for editor builds. Keep the raw settings and class default dump in `Tmp/`.
   Never overwrite an older mapping for a new game
   build. Keep a selected candidate and the evidence required to review it as a
   durable artifact; raw dumper output and logs are temporary unless retained
   explicitly for an unresolved investigation.
 - Never generate mappings merely because a task needs them. Call
-  `tools/new_voyage_mappings.py --resolve`; it reads the installed Steam build ID, selects
+  `python -B -m tools.mappings --resolve`; it reads the installed Steam build ID, selects
   the matching reviewed entry from `mappings/Voyage/`, validates it, and returns
-  the path. Run `new_voyage_mappings.py` only after that resolver reports that
+  the path. Run `python -B -m tools.mappings` only after that resolver reports that
   no reviewed mapping matches a genuinely new Steam build ID, or to correct a
   demonstrated defect in the entry for the installed build. For a missing
   or incorrect profile on an otherwise valid mapping, use
@@ -89,13 +89,13 @@
   commit the method, not the snapshot.
   Reusable game identification, extraction, inspection, patching, and disassembly
   logic belongs under `tools/`, with exact usage documented.
-- Treat `tools/tool-index.md` as the task router and `tools/tool-catalog.md` as
+- Treat `tools/AGENTS.md` as the task router and `tools/docs/tool-catalog.md` as
   the entry-point registry. Read only the relevant guide before surveying tool
   implementations. Update the catalog and owning guide whenever a reusable tool
   is added, renamed, or its interface, prerequisites, outputs, or safety
   contract change.
 - Treat the documented scripts as black boxes on their supported path. Select
-  the tool by intent in `tools/tool-index.md`, run its documented interface, and
+  the tool by intent in `tools/AGENTS.md`, run its documented interface, and
   evaluate its exit code, manifest, summary, and output before reading source
   or tracing third-party internals. Do not demand a separate tool version,
   commit, or binary hash check before a normal call. Hashes are permitted only
@@ -111,7 +111,7 @@
   and unrelated development are outside this metric. Do not inflate or dilute the
   metric with reasoning, source editing, documentation, or genuinely novel
   diagnosis after a black-box failure. Report uncovered operations and their
-  impact using the [tool-use report and counting method](../tools/tool-use-and-reporting.md)
+  impact using the [tool-use report and counting method](../tools/docs/tool-use-and-reporting.md)
   instead of normalizing ad-hoc commands.
 - The pipeline's primary outcome is low agent effort and low context/token use
   for ordinary predictable work, while preserving correctness, provenance and
@@ -160,7 +160,7 @@
   `dotnet run`. Consume a manifest-validated published binary from
   `.tools/bin/`; reserve source-project execution for explicit tool development.
 - Start with [AssetNav](../tools/asset_nav/AGENTS.md) for indexed relationships.
-  For individual packages or gaps, use [focused inspection](../tools/asset-inspection.md)
+  For individual packages or gaps, use [focused inspection](../tools/voyage_tools/docs/asset-inspection.md)
   with the narrowest applicable view. Preserve original export indices and
   diagnostics. Use the returned path when complete JSON or an inventory is needed.
   The default source is stock. Select one explicit mod container for diagnostic
@@ -186,7 +186,7 @@
   an old extracted input as current. No game-build pin is needed for a contract
   governed only by the engine or serialization format.
 - If the producer cannot resolve reviewed mappings for the installed game, use
-  `new_voyage_mappings.py --resolve` to confirm the gap, then ask the user whether to
+  `python -B -m tools.mappings --resolve` to confirm the gap, then ask the user whether to
   update mappings. Retry the producer after the mapping is ready.
   Investigate source and game contracts only when the normal build path still
   fails or a game test reveals a problem. Follow the

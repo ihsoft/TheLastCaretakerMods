@@ -9,7 +9,7 @@ import struct
 from tools.asset_nav.dispatch import Image
 from tools.asset_nav.native import EXECUTABLE
 from tools.asset_nav.registration import _KINDS, _reflected
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 from .mapping_attributes import Attributes, Capabilities, COMPUTED, HASH, NO_DTOR
 from .reflection import Schema, Properties, Property, PropertyType, EnumDefinition
 from .usmap_writer import mapping

@@ -2,8 +2,8 @@
 
 ## Source and authoring
 
-Create a fresh [authoring copy](../../tools/release-build.md#project-copies-and-editor-checks)
-of `Project/Voyage.uproject`. Use [BlueprintText](../../tools/blueprint-workspace.md)
+Create a fresh [authoring copy](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks)
+of `Project/Voyage.uproject`. Use [BlueprintText](../../tools/BlueprintText/docs/blueprint-workspace.md)
 on the copy to edit `ModActor`, `BP_BuildingSocket` and
 `Settings/BP_IniFileParser` under `/Game/Mods/ElectrifiedBuildings/`.
 Keep JSON and previews in temporary workspaces.
@@ -35,7 +35,7 @@ the other. They install to identical paths; players install one variant, never b
 The installed INI always has the name `ElectrifiedBuildings.ini`.
 
 The game needs a compatible LogicMods loader. Pass the selected manifest to the
-[shared installer](../../tools/release-installation.md#python-candidates).
+[shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 It replaces the entire INI in `Voyage/Content/Paks/LogicMods` along with
 the container. Save local customizations before installing.
 

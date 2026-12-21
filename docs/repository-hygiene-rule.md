@@ -13,6 +13,10 @@ even when another chat makes the request easy to understand.
 Write new repository and mod scripts in Python 3.
 
 Keep argument handling in the CLI and put the operation in named functions.
+Call another repository tool through its public Python API. Use a separate
+process when the operation needs one, for example an editor, a persistent
+service, an isolated interpreter or a test of the CLI itself. Group related
+commands by task and give each group focused help.
 Use classes where data and behavior belong together, and modules where logic
 has a distinct responsibility or multiple callers. Reuse suitable libraries
 and repository helpers. A small operation can stay in one file.
@@ -34,8 +38,8 @@ and repository helpers. A small operation can stay in one file.
   merge, amend, or replacement of such a checkpoint requires its own explicit
   authorization when it creates or rewrites repository history.
 - Serialize every Git-state mutation through the repository `git-transaction`
-  semaphore documented in `tools/repository-git-coordination.md`. Normal scoped
-  commits must use `tools/commit_repository_changes.py`, which owns exact-path
+  semaphore documented in `tools/repository/docs/repository-git-coordination.md`. Normal scoped
+  commits must use `python -B -m tools.repository`, which owns exact-path
   staging, commit, and post-commit verification inside one lock. Do not run
   direct `git add`, `git commit`, or another index/HEAD/ref mutation, and never
   split staging and commit across lock acquisitions. Read-only Git commands and
@@ -45,7 +49,7 @@ and repository helpers. A small operation can stay in one file.
   to the validated change.
 - For BPT-authored changes, commit accepted Unreal assets and maintained source
   inputs. Keep exported JSON and previews temporary under the
-  [BPT source contract](../tools/blueprint-workspace.md#source-of-truth-and-git).
+  [BPT source contract](../tools/BlueprintText/docs/blueprint-workspace.md#source-of-truth-and-git).
   Unapplied JSON is a proposal, not a completed project change.
 - When a mod change alters the [player-facing release notes](release-and-installation-rule.md#changelog),
   update its `CHANGELOG.md` in the same proposed commit.
@@ -54,7 +58,7 @@ and repository helpers. A small operation can stay in one file.
   settings, requirements, installation or removal change. Update affected
   files alongside the mod. This does not authorize a remote edit.
 - When changing C++ editor tooling, follow the
-  [C++ generator conventions](../tools/toolchain-maintenance.md#c-generator-conventions)
+  [C++ generator conventions](../tools/voyage_tools/docs/toolchain-maintenance.md#c-generator-conventions)
   for named constants and semantic reflected-pin roles.
 - Keep toolchain-specific ignore rules in the owning mod. The repository root
   should contain only genuinely repository-wide ignore patterns.

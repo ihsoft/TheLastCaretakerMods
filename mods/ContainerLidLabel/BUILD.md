@@ -1,11 +1,11 @@
 # ContainerLidLabel build entry points
 
-Follow the [Python build setup](../../tools/release-build.md#python-builds)
+Follow the [Python build setup](../../tools/voyage_tools/docs/release-build.md#python-builds)
 and set `game_root` and `engine_root`. Run from the repository root. Build and test
 commands enter the Unreal queue automatically. Follow the shared
 [project layout rule](../../docs/unreal-project-rule.md#project-layout-and-temporary-data),
-[Unreal queue guide](../../tools/unreal-coordination.md) and
-[release workflow](../../tools/release-build.md).
+[Unreal queue guide](../../tools/coordination/docs/unreal-coordination.md) and
+[release workflow](../../tools/voyage_tools/docs/release-build.md).
 
 ## Build
 
@@ -32,7 +32,7 @@ python -B -m tools.voyage_tools.editor_tests mods/ContainerLidLabel/Project/Voya
 The [editor tests](Project/Tests/test_containers.py) check that Small matches
 only its own class. They call `InitializeSettings` with distinct capacities
 in a temporary INI and check the selected weight for each box size. Use the
-[shared runner](../../tools/release-build.md#editor-tests) for a disposable
+[shared runner](../../tools/voyage_tools/docs/release-build.md#editor-tests) for a disposable
 copy and the test report.
 
 For gameplay acceptance, check a fresh and a restored container. Rename
@@ -51,7 +51,7 @@ project = mod.copy_project(Path("Tmp/ContainerLidLabel/edit-label/Project"))
 ```
 
 Destination must be fresh and below `Tmp/ContainerLidLabel`. Use the returned
-.uproject with the shared [BPT workflow](../../tools/blueprint-workspace.md).
+.uproject with the shared [BPT workflow](../../tools/BlueprintText/docs/blueprint-workspace.md).
 The copy helper is also used automatically by the build and test entry points.
 
 ## Install and upgrade
@@ -65,7 +65,7 @@ python -B -m tools.voyage_tools.install --release-manifest Tmp/ContainerLidLabel
 
 Omit `--allow-dirty-source` for a candidate built from clean source.
 The installer replaces the complete INI from the selected ZIP, together with
-its containers, through the [shared installer](../../tools/release-installation.md#python-candidates).
+its containers, through the [shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 `--validate-only` checks the candidate and destinations without installing.
 
 ## Changing settings

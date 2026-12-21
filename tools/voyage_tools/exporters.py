@@ -7,7 +7,7 @@ import re
 import shutil
 from uuid import uuid4
 
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from .archive import Layout
 from .build import BuildRun, _check_path
 from .container import pack

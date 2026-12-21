@@ -6,13 +6,13 @@ import math
 import os
 import struct
 from pathlib import Path
+import sys
 
-if __package__:
-    from .asset_text_codec import split_fields
-    from .widget_fonts import LIMIT, check_font, font_key, stock_fonts
-else:
-    from asset_text_codec import split_fields
-    from widget_fonts import LIMIT, check_font, font_key, stock_fonts
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+
+from tools.BlueprintText.asset_text_codec import split_fields
+from tools.BlueprintText.widget_fonts import LIMIT, check_font, font_key, stock_fonts
 
 
 def parse(value):

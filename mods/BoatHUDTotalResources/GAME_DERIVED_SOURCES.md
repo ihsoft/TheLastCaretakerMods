@@ -24,13 +24,13 @@ justification, and uppercase transformation.
 
 [StockAssets.json](Project/StockAssets.json) records
 the accepted source build and parent recipe. The shared
-[inheritance step](../../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+[inheritance step](../../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
 relocates the stock HUD into `Project/Content/Mods/Boat/`. Keep both
 `BP_VoyageIngameBoatHud_O.uasset` and its unchanged `.uexp` as the child's
 read-only parent. Raw extractions and containers stay outside the project.
 
 The [local selection](Project/EditorSupport/Declarations.json) uses the
-[declaration generator](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+[declaration generator](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 to mirror the widget hierarchy and preserve the mapped slot order for
 unversioned loading. Keep the settings and input classes selected for full
 serialization. `VoyageInGameWidget.PostInterfaceSettingsChanged` receives

@@ -20,7 +20,7 @@ A changed label requests a manual redraw. The text widget has no Tick or animati
 
 The three shipped Blueprints (`ModActor`, `PanelComponent` and `Readout`) are mod-owned.
 The [local selection](Project/EditorSupport/Declarations.json) supplies
-[generated Voyage declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+[generated Voyage declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 The [small heater stand-in](Project/Content/Blueprints/Modules/Utility/Heating/BP_Module_Heater_Small.uasset)
 supplies the stock class identity for discovery. Voyage supplies the real heater.
 

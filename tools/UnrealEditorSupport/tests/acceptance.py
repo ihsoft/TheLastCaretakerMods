@@ -10,7 +10,7 @@ if not __package__:
 
 from tools.UnrealEditorSupport import editor_support as support
 from tools.UnrealEditorSupport.prepare import fresh_output, prepare, selected_engine
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 
 HERE = Path(__file__).resolve().parent
 FIXTURE = HERE / 'Fixture'

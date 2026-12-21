@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 import sqlite3
 
-from tools.file_lock import mutex, try_lock
+from tools.coordination.locks import mutex, try_lock
 from tools.voyage_tools.paths import REPO
 from .native import _stamp
 

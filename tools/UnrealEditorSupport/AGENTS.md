@@ -1,6 +1,6 @@
 # Unreal editor support
 
-Use the public [editor support guide](../unreal-editor-support.md) and
+Use the public [editor support guide](docs/unreal-editor-support.md) and
 `prepare.py` for normal work. The shared mechanism knows
 no game schemas or BPT contracts. Plugin source and native stubs belong to the
 mod or tool that supplies them.
@@ -9,11 +9,11 @@ For tool development, `prepare.py` owns the queued API and CLI. `editor_support.
 transactional installation and recovery. `tests/test_editor_support.py` checks
 failure and ownership boundaries without Unreal; `tests/acceptance.py`
 checks the public path with a standalone native fixture and a project without
-own C++ sources. [C++ consumer acceptance](../BlueprintText/acceptance.py)
+own C++ sources. [C++ consumer acceptance](../BlueprintText/tests/acceptance.py)
 covers normal UBT builds with ready providers, stale receipt recovery and BPT
 write/reopen/cook. Generated precompiled rules are managed package files, not
 owner-maintained module sources.
-[Clean-checkout acceptance](../BlueprintText/acceptance.py)
+[Clean-checkout acceptance](../BlueprintText/tests/acceptance.py)
 covers BPT-owned bootstrap, reuse across fresh project copies, overlay
 invalidation and public source-mode reuse.
 `project_support.py` composes declared owner inputs and reuses ready providers;

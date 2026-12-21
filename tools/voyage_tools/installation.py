@@ -8,8 +8,8 @@ import re
 import shutil
 from uuid import uuid4
 
-from tools.file_lock import try_lock
-from tools.processes import game_processes
+from tools.coordination.locks import try_lock
+from tools.runtime.processes import game_processes
 
 from .archive import Layout
 from .build import _check_path, _unlinked

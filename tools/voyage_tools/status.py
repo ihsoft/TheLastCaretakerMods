@@ -5,7 +5,7 @@ from pathlib import Path
 import re
 import stat
 
-from tools.processes import game_processes
+from tools.runtime.processes import game_processes
 
 from .build import _check_path, _unlinked
 from .game import Game

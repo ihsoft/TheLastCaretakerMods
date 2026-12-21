@@ -7,7 +7,7 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-from .. import asset_query, executable, retoc
+from .. import asset_query, retoc
 from ..inspection import AssetReader, PackageInspection
 from ..paths import REPO
 from ..reflection import EnumDefinition, Mappings, Properties, Property, PropertyType, Schema
@@ -106,10 +106,3 @@ class QueryTests(unittest.TestCase):
         self.assertEqual([row["package"] for row in rows], ["/Script/A", "/Script/B"])
         enum, = asset_query.declarations(mapping, "Mode")
         self.assertEqual(len(enum["entries"]), 2)
-
-    def test_names_use_string_start_and_do_not_duplicate_substring_hits(self):
-        image = SimpleNamespace(ro=SimpleNamespace(base=100, data=b"OneThing\0\0" + "Thing".encode("utf-16-le")),
-                                rw=SimpleNamespace(base=200, data=b""))
-        names = list(executable.names(image, ["thing", "One"]))
-        self.assertEqual([(n.address, n.text) for n in names], [(100, "OneThing"), (110, "Thing")])
-        self.assertEqual(list(executable.names(image, ["Absent"])), [])

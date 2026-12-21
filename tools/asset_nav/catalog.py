@@ -7,8 +7,8 @@ import sys
 from time import monotonic
 
 from . import editor, graph, logic, mods, native, projects, properties
-from tools.processes import process_api
-from tools.unreal_coordination import try_lock
+from tools.runtime.processes import process_api
+from tools.coordination.locks import try_lock
 from tools.voyage_tools import Game
 from tools.voyage_tools.inspection import _read_lock, stock_source
 from tools.voyage_tools.paths import REPO

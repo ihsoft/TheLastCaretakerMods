@@ -60,7 +60,7 @@ def _coverage(manifest: Path, archives: list[Path], report: Path) -> dict[str, s
     if errors:
         message = (f"Incomplete localization for {manifest.stem}:\n" + "\n".join(errors)
                    + "\nUpdate Source.Text and Translation.Text, then rebuild."
-                   + "\nSee tools/localization.md#fix-translations")
+                   + "\nSee tools/voyage_tools/docs/localization.md#fix-translations")
         log.write_text(message + "\n", encoding="utf-8")
         raise ValueError(message)
     summary = ", ".join(f"{culture} {count}" for culture, count in coverage.items())
@@ -115,17 +115,17 @@ def localization_files(cook: CookedProject, descriptor: Path):
     targets = read(descriptor).get("LocalizationTargets", [])
     if not isinstance(targets, list):
         raise ValueError(f"Expected a LocalizationTargets array in {descriptor}."
-                         "\nSee tools/localization.md#set-up-a-target")
+                         "\nSee tools/voyage_tools/docs/localization.md#set-up-a-target")
     for target in targets:
         name = target.get("Name") if isinstance(target, dict) else None
         if not isinstance(name, str) or not re.fullmatch(r"[A-Za-z0-9_-]+", name):
             raise ValueError(f"Invalid localization target in {descriptor}: {target!r}."
-                             "\nSee tools/localization.md#set-up-a-target")
+                             "\nSee tools/voyage_tools/docs/localization.md#set-up-a-target")
         report = cook.run.output / "localization" / name
         try:
             manifest, archives, resources = _gather(cook, name, report)
         except (ValueError, OSError, RuntimeError) as error:
-            error.add_note(f"Check target {name} in the project. See tools/localization.md#check-the-target")
+            error.add_note(f"Check target {name} in the project. See tools/voyage_tools/docs/localization.md#check-the-target")
             raise
         coverage[name] = _coverage(manifest, archives, report)
         for file in resources:

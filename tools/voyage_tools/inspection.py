@@ -6,7 +6,7 @@ import json
 from pathlib import Path, PurePosixPath
 from threading import RLock
 
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 
 from .assets import cue_bundle, mappings, stock_containers, stock_path, virtual_path
 from .blueprint_import import _class_path, plan_blueprints

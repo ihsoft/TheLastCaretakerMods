@@ -10,7 +10,7 @@ or `projects` with `{"project":"CaretakerGPS"}`. Check the returned coverage.
 Use [connection diagnostics](maintenance.md#codex-mcp) if needed.
 
 For CLI access and manual maintenance, use the
-[Voyage Tools Python environment](../release-build.md#python-builds) from the
+[Voyage Tools Python environment](../voyage_tools/docs/release-build.md#python-builds) from the
 repository root. Run `python -m tools.asset_nav` followed by one query below.
 Replace uppercase arguments and append `--help` for options.
 **Omitting the command starts a build.**
@@ -33,7 +33,7 @@ projects or mods before limiting. Those rows come first. Check `total` and
 start with five rows per group. Increase `limit` or narrow the source package.
 
 Check coverage, `gaps` and `stops`. If the catalog is unavailable,
-stale or inconclusive, including zero matches, continue with [focused inspection](../asset-inspection.md)
+stale or inconclusive, including zero matches, continue with [focused inspection](../voyage_tools/docs/asset-inspection.md)
 and the relevant mod or game evidence. No rebuild is required for research. Verify runtime behavior separately.
 The historical mods named in the [repository rule](../../docs/repository-hygiene-rule.md#repository-work)
 are excluded from batch project indexing, default project and cooked-mod queries,
@@ -72,7 +72,7 @@ the tool and its arguments.
   [saved projects](#saved-projects). Check `missingSidecars` and `gaps`.
   A read error in `gaps` leaves that archive unchecked even when `total`
   is zero. For missing reader dependencies, check the [prepared Python
-  environment](../release-build.md#python-builds) and retry with that interpreter.
+  environment](../voyage_tools/docs/release-build.md#python-builds) and retry with that interpreter.
 - For [translations](examples/mods.md#search-pak-content), keep the file,
   namespace and key, then remove the culture filter to compare languages.
 - For [registrations](examples/mods.md#asset-registrations), compare the

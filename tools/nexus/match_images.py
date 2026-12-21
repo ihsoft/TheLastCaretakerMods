@@ -3,7 +3,7 @@
 from http.client import HTTPException
 from io import BytesIO
 
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 from tools.voyage_tools.paths import REPO
 from .gallery import check_gallery, slideshow_files
 from .targets import publication_path

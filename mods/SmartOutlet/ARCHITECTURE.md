@@ -128,7 +128,7 @@ for the shader packaging contract.
 The [maintained project](Project/Voyage.uproject) owns the assets; the
 [build guide](BUILD.md) owns working-copy and validation commands.
 The [local selection](Project/EditorSupport/Declarations.json) supplies
-[generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs).
+[generated declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 See [editor provenance](#editor-dependencies-and-provenance) for the required
 stock input and widget identities. Preserve the generated layout checks for
 `ModuleSocketIOData`. Write members by reference so that changes to the

@@ -3,7 +3,7 @@ import copy
 import shutil
 from pathlib import Path
 
-from blueprint_workspace import Workspace, inside, read, target, write
+from tools.BlueprintText.blueprint_workspace import Workspace, inside, read, target, write
 
 
 def validate(document):
@@ -176,7 +176,7 @@ class DataAssetWorkspace(Workspace):
                     changes=[dict(asset=d['asset'], properties=delta) for _, d, _, delta in selected])
 
     def preview(self, comparison_workspace=None, comparison_label=None):
-        from data_asset_preview import render
+        from tools.BlueprintText.data_asset_preview import render
         _, entries = self.load(); baseline = self.check(entries)
         if bool(comparison_workspace) != bool(comparison_label and comparison_label.strip()):
             raise ValueError('ComparisonWorkspace and a nonempty ComparisonLabel must be supplied together')

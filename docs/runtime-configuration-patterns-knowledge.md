@@ -46,7 +46,7 @@ For schema-driven settings:
 2. Keep the key, type, optional inclusive bounds, final storage and binding
    in the settings schema. Record the runtime fallback for global settings.
    A missing profile field can invalidate a mode instead of supplying a value.
-3. Use the [INI preparation guide](../tools/mod-setup.md#runtime-ini-preparation)
+3. Use the [INI preparation guide](../tools/docs/mod-setup.md#runtime-ini-preparation)
    to validate changes to the schema or canonical INI. Python release builds
    with `ini_schema` also validate the distributed bytes. The consuming
    Blueprint owns the getters, members and application of settings.
@@ -54,7 +54,7 @@ For schema-driven settings:
    fallback. BPT getters return that fallback for missing or invalid values;
    a separate reset-before-read chain is unnecessary.
 
-For [sectioned files](../tools/mod-setup.md#sectioned-ini), declare repeated
+For [sectioned files](../tools/docs/mod-setup.md#sectioned-ini), declare repeated
 profile fields and the ordering of related keys in the same schema. A profile
 name matching a pattern still needs to match the actual consumer in game.
 
@@ -70,7 +70,7 @@ references or lifecycle events instead of polling for the owner.
 
 When a wrong file path, key, section or unit conversion could silently
 select a fallback, exercise the mod's loader with a
-[temporary INI in the editor](../tools/release-build.md#testing-ini-consumers).
+[temporary INI in the editor](../tools/voyage_tools/docs/release-build.md#testing-ini-consumers).
 Check the consumer's result. The shared library owns grammar tests.
 
 ## Distribute the complete INI

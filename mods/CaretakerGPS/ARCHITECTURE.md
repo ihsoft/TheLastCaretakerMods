@@ -71,7 +71,7 @@ Locator registration, updates and removal mark the target for a fresh lookup.
 ## Editor declarations
 
 The [member list](Project/EditorSupport/Declarations.json) selects the fields,
-methods and delegates used by the graphs. The [Voyage Tools generator](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
+methods and delegates used by the graphs. The [Voyage Tools generator](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 uses the reviewed mappings and native reflection for the installed game to
 produce [RuntimeContracts.h](Project/EditorSupport/Source/Voyage/RuntimeContracts.h).
 The header records the source Steam build. The [editor plugin](Project/EditorSupport.json)

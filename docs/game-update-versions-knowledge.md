@@ -33,7 +33,7 @@ version.
 The main-menu build string has a separate source. On Steam build `27024100`
 the shipping executable formats `Early Access - 0.11.0.655540`, while the
 Windows numeric file version of both executables is `5.8.2.0`. Use the
-[display version reader](../tools/mappings.md#read-the-installed-games-display-version)
+[display version reader](../tools/mappings/docs/mappings.md#read-the-installed-games-display-version)
 for mapping filenames.
 
 Use the Update label and displayed game version to describe player-facing

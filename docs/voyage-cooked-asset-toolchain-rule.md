@@ -2,7 +2,7 @@
 
 This document owns the repository workflow for cooked-asset tools. Game and
 engine contracts are in [toolchain knowledge](voyage-cooked-asset-toolchain-knowledge.md);
-commands and parameters are in the guides linked from [the tool index](../tools/tool-index.md).
+commands and parameters are in the guides linked from [the tool index](../tools/AGENTS.md).
 
 ## Operating rule
 
@@ -19,17 +19,17 @@ tool log/manifest, minimal reproducer, then source.
 
 ## Tool boundary
 
-Use the repository's [public tools](../tools/tool-catalog.md) first for
+Use the repository's [public tools](../tools/docs/tool-catalog.md) first for
 inspection, mapping generation, builds and verification. We maintain the
-[UAssetAPI and UAssetGUI forks](../tools/uasset.md) separately. Use them for
+[UAssetAPI and UAssetGUI forks](../tools/uasset/docs/uasset.md) separately. Use them for
 fork maintenance or a specific diagnostic question the repository tools
 cannot answer. Keep both out of the mod build and verification pipeline.
 Normal callers do not compare tool commits, sizes, or
 hashes in advance; the shared [hash-usage rule](hash-usage-rule.md) applies.
 
-For mappings, follow the [offline workflow](../tools/mappings.md). The
+For mappings, follow the [offline workflow](../tools/mappings/docs/mappings.md). The
 [live comparison rules](game-derived-data-rule.md) govern exceptional use of
-the [separately maintained jmap fork](../tools/toolchain-maintenance.md#jmap-fork).
+the [separately maintained jmap fork](../tools/voyage_tools/docs/toolchain-maintenance.md#jmap-fork).
 
 If a tool fails or produces unexpected output, inspect its diagnostics before
 changing the asset contract. The reviewed mapping still has its structural,
@@ -50,51 +50,51 @@ explains this layout.
 
 ## Operations
 
-For [Python producers](../tools/release-build.md#python-builds), the shared
+For [Python producers](../tools/voyage_tools/docs/release-build.md#python-builds), the shared
 Voyage Tools API owns game identity, reviewed mappings, extraction, cook,
 container verification and candidate creation. Patch and LogicMod candidates use
 manifest schema 4. A content plugin selects schema 5. Use the
-[Python setup](../tools/release-build.md#prepare-a-checkout) for dependencies.
+[Python setup](../tools/voyage_tools/docs/release-build.md#prepare-a-checkout) for dependencies.
 Voyage Tools reads cooked exports in process, packs IoStore with UnrealPak
 and uses the optional Rust library built with retoc for package extraction
 and standalone container verification. It loads Oodle from the configured
 engine. Prepare the library with `prepare retoc`. Use the separate
 `prepare retoc-cli` for explicit fork compatibility checks.
-Use the [Python installer](../tools/release-installation.md#python-candidates)
+Use the [Python installer](../tools/voyage_tools/docs/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.
 
-For standalone operations use the [tool catalog](../tools/tool-catalog.md).
+For standalone operations use the [tool catalog](../tools/docs/tool-catalog.md).
 
-- read the installation identity with `new_voyage_mappings.py --fingerprint`;
-- resolve the existing reviewed mapping with `new_voyage_mappings.py --resolve`; create a
-  new offline candidate with `new_voyage_mappings.py` for an unmatched Steam
+- read the installation identity with `python -B -m tools.mappings --fingerprint`;
+- resolve the existing reviewed mapping with `python -B -m tools.mappings --resolve`; create a
+  new offline candidate with `python -B -m tools.mappings` for an unmatched Steam
   build or demonstrated mapping defect, then validate it with
-  `new_voyage_mappings.py --validate <usmap>`;
+  `python -B -m tools.mappings --validate <usmap>`;
 - use [AssetNav](../tools/asset_nav/AGENTS.md) for indexed Blueprint behavior
-  and dependency questions. Use [Voyage Tools](../tools/asset-inspection.md)
+  and dependency questions. Use [Voyage Tools](../tools/voyage_tools/docs/asset-inspection.md)
   for live inventory, focused reads, USMAP declarations and exact package
   extraction. Request complete export JSON only when necessary. Check read
   errors and source ownership before interpreting missing fields.
 - publish retoc and CUE4Parse through their
-  [dedicated publishers](../tools/toolchain-maintenance.md#repair-a-published-binary),
+  [dedicated publishers](../tools/voyage_tools/docs/toolchain-maintenance.md#repair-a-published-binary),
   then consume the published tools under `.tools/bin/`;
 - when a third-party tool requires source changes, maintain them as clear,
   human-readable commits in an owned fork. Keep the original repository as
   `upstream`, record the upstream base, and make comments and commit messages
   understandable outside this repository. Publishers consume one exact clean
   fork commit; they must not apply local source patches during publication;
-- run [native inspection](../tools/executable-inspection.md) against the
+- run [native inspection](../tools/native_access/docs/executable-inspection.md) against the
   installed build and keep its identity with any saved addresses. A static
   reference alone does not establish ownership or runtime dispatch.
 - build or prepare fork source only while deliberately changing a dependency
   checkpoint or diagnosing an unexpected publisher/tool result;
-- use the [Python producer](../tools/release-build.md#python-builds) with the
+- use the [Python producer](../tools/voyage_tools/docs/release-build.md#python-builds) with the
   exact source scope to create and validate the ZIP and manifest together.
   Use schema 4 for ordinary releases and schema 5 for releases with a
   content-plugin descriptor.
 - validate or install a ready package through the
-  [shared installer](../tools/release-installation.md#python-candidates).
+  [shared installer](../tools/voyage_tools/docs/release-installation.md#python-candidates).
   Retain finalized packages under the
   [release workflow](release-and-installation-rule.md#finalize-a-release-locally);
   use temporary transaction data during mutation and reinstall the
@@ -117,7 +117,7 @@ Reuse the result for the same package. Missing or inconclusive buffer evidence
 blocks acceptance. Meshes authored with ray-tracing support intentionally
 disabled are outside this requirement.
 
-See the [StaticMesh inspection guide](../tools/static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh)
+See the [StaticMesh inspection guide](../tools/voyage_tools/docs/static-mesh-assets.md#inspect-or-validate-a-cooked-staticmesh)
 for the package checks and the [cooking notes](static-mesh-cooking-knowledge.md#independent-cooked-representations)
 for the engine's LOD selection.
 
@@ -147,6 +147,6 @@ Passing a lower level never implies a higher one:
 
 Apply the checks relevant to the operation. A tool that preserves one
 reviewed layout may still reject structural changes. For example,
-[cooked Blueprint inheritance](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
+[cooked Blueprint inheritance](../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
 preserves the original export stream. Verify the child's parent and default
 object in the packed container separately.

@@ -6,7 +6,7 @@ Git source and documentation follow their owning rules.
 
 Maintained Unreal project assets are tracked source material, not disposable
 generated output. Follow [project ownership](unreal-project-rule.md) and the
-[BPT Git contract](../tools/blueprint-workspace.md#source-of-truth-and-git).
+[BPT Git contract](../tools/BlueprintText/docs/blueprint-workspace.md#source-of-truth-and-git).
 BPT exports, workspace baselines, backups, diagnostics and previews remain temporary
 tool output. Game-derived content remains subject to the Git restrictions below.
 

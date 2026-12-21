@@ -4,7 +4,7 @@ import json
 from pathlib import Path
 import re
 
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from .build import _check_tree
 from .declarations import DeclarationPlan, HEADER, PROFILE, _read, stamp
 from .graph_declarations import render_selection, root_members, validate_profile

@@ -5,7 +5,7 @@ import json
 
 from . import delegates, dispatch, native_fields
 from .registration import UnsupportedRegistration
-from tools.python_packages import use_local_packages
+from tools.runtime.packages import use_local_packages
 
 
 VERSION = 5

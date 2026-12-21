@@ -1,8 +1,8 @@
 """Optional exact declarations behind a selected graph, without runtime inference."""
 import copy
 
-from graph_hierarchy import graph_key
-from graph_symbols import (CALL_KINDS, node_kind, member_identity, reference_fields,
+from tools.BlueprintText.graph_hierarchy import graph_key
+from tools.BlueprintText.graph_symbols import (CALL_KINDS, node_kind, member_identity, reference_fields,
                            enclosing_graph, input_literal, input_alias, incoming)
 
 

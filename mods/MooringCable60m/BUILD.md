@@ -1,6 +1,6 @@
 # Building and editing MooringCable60m
 
-Follow the [Python build setup](../../tools/release-build.md#python-builds)
+Follow the [Python build setup](../../tools/voyage_tools/docs/release-build.md#python-builds)
 and set `game_root` and `engine_root`. The UE 5.8 editor support modules
 compile on first use.
 
@@ -12,7 +12,7 @@ python -B -m mods.MooringCable60m.build_mooring_cable_60m
 
 The [producer](build_mooring_cable_60m.py) checks and cooks a copy of
 [the project](Project/Voyage.uproject) in one editor process when the inputs
-are current. If it needs to [refresh stock Blueprints](../../tools/release-build.md#importing-editable-stock-blueprints),
+are current. If it needs to [refresh stock Blueprints](../../tools/voyage_tools/docs/release-build.md#importing-editable-stock-blueprints),
 it updates the maintained project before taking a fresh copy for cook.
 On a Steam build change, review both the imported assets and the
 [generated Voyage module](ARCHITECTURE.md#editor-input-provenance) before
@@ -22,7 +22,7 @@ after refresh. The importer does not merge manual edits across game versions.
 
 ## Edit the length
 
-Use [BlueprintText](../../tools/blueprint-workspace.md) on a working copy
+Use [BlueprintText](../../tools/BlueprintText/docs/blueprint-workspace.md) on a working copy
 of the project. Leave `assetMetadata` intact and set both values in
 centimeters. Changing the Python import recipe alone leaves the values in
 current Blueprints unchanged.
@@ -42,6 +42,6 @@ out of the release.
 
 The candidate's `validationSummaryPath` lists the packaged assets. Expect
 exactly the two packages above. Use the returned `releaseManifestPath` with
-the [shared installer](../../tools/release-installation.md#python-candidates).
+the [shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 In the game, check deployment to 60 meters both with a free end and with
 both ends connected. Towing stretch is separate from the deployment limit.

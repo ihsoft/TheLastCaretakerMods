@@ -4,11 +4,11 @@ No source rewriting, engine queries, execution simulation or preview inspection.
 Unknown native properties remain visible; only explicit boilerplate is omitted.
 """
 import copy
-import call_arguments
-import parameter_defaults
+from tools.BlueprintText import call_arguments
+from tools.BlueprintText import parameter_defaults
 
-from asset_text_codec import fields, unquote
-from graph_hierarchy import graph_key, inspect_graphs
+from tools.BlueprintText.asset_text_codec import fields, unquote
+from tools.BlueprintText.graph_hierarchy import graph_key, inspect_graphs
 
 
 EDITOR_PROPERTIES = {'NodeGuid', 'NodePosX', 'NodePosY', 'NodeWidth', 'NodeHeight',
@@ -240,7 +240,7 @@ def inspect_source(document, selection=None, *, view='compact', node_ids=None, p
         result.update(nodes=[compact_node(document, n, connected) for n in nodes.values()], links=links,
                       classes=detail['classes'], variables=variable_context(document, nodes.values(), compact=True))
     if context:
-        from graph_context import inspect_context
+        from tools.BlueprintText.graph_context import inspect_context
         result['context'] = inspect_context(document, graph, selected if node_ids else list(nodes.values()), context)
     result['readOnly'] = True
     return copy.deepcopy(result)

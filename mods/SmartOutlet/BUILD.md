@@ -15,7 +15,7 @@ python -B -m mods.SmartOutlet.build_smart_outlet
 ```
 
 After editing the distributed INI or its format, run the
-[shared validator](../../tools/mod-setup.md#sectioned-ini) without Unreal.
+[shared validator](../../tools/docs/mod-setup.md#sectioned-ini) without Unreal.
 It checks the global switch, section name format, threshold ordering and
 material slots. Verify actual owner names separately, including case.
 
@@ -32,7 +32,7 @@ python -B -m tools.voyage_tools.editor_tests mods/SmartOutlet/Project/Voyage.upr
 
 ## Installation and settings
 
-Pass the producer's `releaseManifestPath` to the [shared installer](../../tools/release-installation.md#python-candidates).
+Pass the producer's `releaseManifestPath` to the [shared installer](../../tools/voyage_tools/docs/release-installation.md#python-candidates).
 A LogicMods loader is required at runtime. Installation replaces the complete
 `SmartOutlet.ini` in
 `Voyage/Content/Paks/LogicMods`. Save local customizations before installing.
@@ -40,9 +40,9 @@ Use `--validate-only` for a read-only check.
 
 ## Authoring
 
-Create a fresh [authoring copy](../../tools/release-build.md#project-copies-and-editor-checks)
+Create a fresh [authoring copy](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks)
 and edit `/Game/Mods/SmartOutlet/` using the
-[BlueprintText workflow](../../tools/blueprint-workspace.md).
+[BlueprintText workflow](../../tools/BlueprintText/docs/blueprint-workspace.md).
 
 Before transferring authoring changes back, compare the maintained sources
 with the starting snapshot and resolve concurrent edits. Review and transfer

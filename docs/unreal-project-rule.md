@@ -19,13 +19,13 @@ maintained project model, not independent release sources. Keep an owned copy
 consistent with accepted changes to the model content it represents; engine-only
 materials, collision and gameplay bindings remain project contracts. Review a
 changed model visually in addition to structural checks. The shared
-[GLB preview](../tools/glb-tools.md) uses Blender and shows the supplied GLB;
+[GLB preview](../tools/glb/docs/glb-tools.md) uses Blender and shows the supplied GLB;
 it does not establish agreement with the project or runtime rendering.
 
 An explicit request to replace a model from a particular GLB authorizes a focused
 project edit: import the selected content into a working copy, review the model
 and its bindings, then accept the saved assets and corresponding review copies.
-Use the shared [complete GLB importer](../tools/unreal-glb-import.md) for rigid
+Use the shared [complete GLB importer](../tools/project_assets/docs/unreal-glb-import.md) for rigid
 assemblies: preserve the hierarchy, pivots and mesh instances, then wire the
 consumer's moving-part roles and behavior in the project. Importing geometry
 does not supply gameplay logic or authorize replacing an existing gameplay actor.
@@ -37,12 +37,12 @@ files such as configuration and documentation retain their own ownership.
 
 Images and audio are maintained as project assets and edited through Unreal
 Editor. For an agent-assisted file replacement, use the shared
-[resource authoring tool](../tools/unreal-resources.md) on a working copy, then
+[resource authoring tool](../tools/project_assets/docs/unreal-resources.md) on a working copy, then
 review and accept the saved assets. Export previews or editing copies from the
 current project when needed. Do not retain parallel PNG/WAV files solely to feed
 a build or regenerate an asset that is already maintained in the project.
 
-Use [BlueprintText (BPT)](../tools/blueprint-workspace.md#source-of-truth-and-git)
+Use [BlueprintText (BPT)](../tools/BlueprintText/docs/blueprint-workspace.md#source-of-truth-and-git)
 as the bidirectional editing and preview interface for Blueprints. Commit saved
 Unreal assets; keep BPT JSON in temporary workspaces. Saved assets must not
 depend on BPT node classes or a required BPT plugin in the maintained project.
@@ -66,7 +66,7 @@ create empty folders or placeholder scripts to complete the table.
 | `Project/Voyage.uproject` | Maintained project descriptor. |
 | `Project/Content/` | Saved release assets and required editor dependencies; distinguish their package ownership explicitly. |
 | `Project/Config/` | Deliberately maintained project configuration, when needed. |
-| `Project/EditorSupport.json`, `Project/EditorSupport/` | Native editor dependencies, when needed; use the [shared dependency declaration](../tools/unreal-editor-support.md#prepare-declared-project-dependencies). |
+| `Project/EditorSupport.json`, `Project/EditorSupport/` | Native editor dependencies, when needed; use the [shared dependency declaration](../tools/UnrealEditorSupport/docs/unreal-editor-support.md#prepare-declared-project-dependencies). |
 | `Assets/` | Review/editing copies, external authoring inputs and distributable files such as `<Mod>.ini`; saved Unreal assets belong in `Project/Content/`. |
 | `Settings/` | Settings schemas, bindings or focused template checks when the configuration requires them. |
 | `Build/` | Necessary separate packaging inputs and justified local adapters, checks or explicit source-update commands under [shared mechanics](#shared-mechanics-and-mod-owned-contracts); never build output. |
@@ -102,7 +102,7 @@ stock stand-ins and test-only assets.
 
 ## Public command conventions
 
-Use the [Python build API](../tools/release-build.md#python-builds).
+Use the [Python build API](../tools/voyage_tools/docs/release-build.md#python-builds).
 Record the mod's public interface in `BUILD.md`. Build arguments express choices
 the mod owns. Keep local tool and game paths in the checkout configuration.
 
@@ -110,8 +110,8 @@ the mod owns. Keep local tool and game paths in the checkout configuration.
 | --- | --- |
 | `mod.copy_project(destination)` | Copy maintained inputs, including intended uncommitted source, to a fresh working project below `Tmp/<Mod>/` without launching Unreal. |
 | `build_<mod>.py` | Show mod-specific imports, changes and checks. Build and validate one candidate without installing it. |
-| [Editor tests](../tools/release-build.md#editor-tests) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
-| [Installation](../tools/release-installation.md#python-candidates) | Install an existing candidate through the shared installer. Keep copying, readback and rollback there. |
+| [Editor tests](../tools/voyage_tools/docs/release-build.md#editor-tests) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
+| [Installation](../tools/voyage_tools/docs/release-installation.md#python-candidates) | Install an existing candidate through the shared installer. Keep copying, readback and rollback there. |
 
 Engine operations enter the shared Unreal queue for their full duration.
 Document the direct Python command. Return a compact structured success result
@@ -119,7 +119,7 @@ and keep detailed diagnostics in the run directory. A missing required report
 or a failed check fails the operation.
 
 Declare automatic stock refresh in the build recipe. Keep one-off authoring
-operations separate from builds and tests. Follow the [shared pipeline](../tools/mod-setup.md#explicit-source-update-acceptance)
+operations separate from builds and tests. Follow the [shared pipeline](../tools/docs/mod-setup.md#explicit-source-update-acceptance)
 for accepting changes to maintained sources.
 
 ## Shared mechanics and mod-owned contracts
@@ -130,7 +130,7 @@ tools. Do not copy another mod's producer or project-copy implementation as a
 template. Reuse the existing public tools for BPT and dependency preparation,
 the Unreal queue, game/mapping resolution, container verification, archive
 creation and release installation. Find the supported entry point through the
-[tool index](../tools/tool-index.md).
+[tool index](../tools/AGENTS.md).
 
 When a mod needs custom asset manipulation outside a supported public tool,
 first assess the missing capability in the shared tool. Prefer a bounded
@@ -143,8 +143,8 @@ its contract is specific to that mod or sharing it would add disproportionate
 complexity. State that reason in the mod's architecture. Do not turn a one-off
 experiment into a general framework.
 
-Use [Voyage Tools](../tools/release-build.md#maintained-unreal-projects)
-and its [shared pipeline](../tools/mod-setup.md#shared-mod-pipeline) for
+Use [Voyage Tools](../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
+and its [shared pipeline](../tools/docs/mod-setup.md#shared-mod-pipeline) for
 working copies, run paths, editor-test orchestration, cook, container packaging,
 explicit source-update acceptance and cleanup. Keep path containment, linked-path
 rejection, source selection and failure evidence there rather than in per-mod
@@ -207,11 +207,11 @@ the whole working project back. A working copy is not a second source of truth.
 Refreshing game-derived project inputs is a source-update stage. For manual
 updates, review and accept the refreshed assets, owned patches and provenance
 before taking the build copy. For imports declared in the
-[Python producer](../tools/release-build.md#maintained-unreal-projects),
+[Python producer](../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects),
 stage the inputs in a disposable copy and validate the result before
 acceptance. This includes checking the packed inheritance chain for a
-[read-only cooked parent](../tools/release-build.md#inheriting-a-cooked-game-blueprint)
-and comparing refreshed [DataAssets](../tools/release-build.md#importing-editable-stock-dataassets)
+[read-only cooked parent](../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
+and comparing refreshed [DataAssets](../tools/voyage_tools/docs/release-build.md#importing-editable-stock-dataassets)
 against the declared edits. Check for concurrent changes before accepting
 each source update. Keep its generated declarations and provenance with the
 inputs they describe. Preserve the previous inputs if their validation fails.
@@ -225,10 +225,10 @@ the owning mod or tool guide; do not duplicate them in this rule.
 ## Shared Unreal execution
 
 Agents share one Unreal execution resource across projects. Reserve the
-[Unreal queue](../tools/unreal-coordination.md) before an engine build, commandlet,
+[Unreal queue](../tools/coordination/docs/unreal-coordination.md) before an engine build, commandlet,
 cook, or editor session. Python builds and BPT engine entry points reserve it
 automatically. Wrap other producers with `engine_slot` or the Python queue
-CLI in `tools/unreal_coordination.py`. Keep the reservation
+CLI in `python -B -m tools.coordination.unreal`. Keep the reservation
 through the whole operation, including subprocess gaps, validation and rollback.
 Do not launch background engine children that outlive the reserved operation.
 

@@ -21,7 +21,7 @@ test, separate finalization request or publication is required.
    [changelog](#changelog) for that exact ZIP. For a mod with a Nexus page,
    check its [local page files](nexus-publication-knowledge.md#mod-owned-page-files)
    against the release, including the manual install paths and dependencies.
-3. Use the [shared installer](../tools/release-installation.md#release-installation)
+3. Use the [shared installer](../tools/voyage_tools/docs/release-installation.md#release-installation)
    to create `artifacts/installations/<Mod>-V<N>/` with the ZIP and its original
    manifest. Give the user the retained ZIP path and leave the release changes
    uncommitted for review. Local retention can run independently of installing
@@ -213,7 +213,7 @@ needed to resolve that failure.
 Check that the game is closed immediately before changing installed files,
 backup existing targets, install from a validated manifest, read back every
 installed file, and restore or stop with explicit recovery evidence on failure.
-Follow the [shared installer contract](../tools/release-installation.md#release-installation)
+Follow the [shared installer contract](../tools/voyage_tools/docs/release-installation.md#release-installation)
 and any owning mod's additional layout or settings contract.
 Do not silently change loader configuration. Report the installed package,
 physical destination, installation manifest and any unresolved recovery state.

@@ -10,7 +10,7 @@ from threading import Condition, Thread
 import time
 import traceback
 
-from tools.file_lock import try_lock
+from tools.coordination.locks import try_lock
 from tools.voyage_tools.native import BIN
 from tools.voyage_tools.paths import REPO
 from . import queries, shared
@@ -21,7 +21,8 @@ def _sources():
     tools = Path(__file__).resolve().parent.parent
     paths = [path for folder in (tools / "asset_nav", tools / "voyage_tools")
              for path in folder.glob("*.py")]
-    paths.extend(tools / name for name in ("file_lock.py", "processes.py", "python_packages.py"))
+    paths.extend((tools / "runtime").glob("*.py"))
+    paths.append(tools / "coordination/locks.py")
     paths.append(BIN / "CUE4Parse/publish-manifest.json")
     versions = {}
     for path in paths:

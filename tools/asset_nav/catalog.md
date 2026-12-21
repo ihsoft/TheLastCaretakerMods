@@ -46,7 +46,7 @@ and recheck the inputs. A failed refresh never authorizes a stale answer.
   For a moved build, register the new paths under the same ID.
 - Check `missing`, `stale` and `excludedStale` in group results. A failed
   snapshot contributes no relationships. A query depending on that
-  specific snapshot fails. Continue with [focused inspection](../asset-inspection.md)
+  specific snapshot fails. Continue with [focused inspection](../voyage_tools/docs/asset-inspection.md)
   if inputs are unavailable or results are inconclusive.
 - [Update comparisons](examples/updates.md#compare-steam-builds) with an
   implicit target refresh the installed side only. Two explicit build IDs
@@ -147,12 +147,12 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 | 2 with JSON | Build has pending work (`incomplete`) or finished with known gaps (`partial`). |
 | 2 without JSON | Invalid command or arguments. Check the command's `--help`. |
 
-- The catalog uses [strict inspection](../asset-inspection.md#strict-python-inspection).
+- The catalog uses [strict inspection](../voyage_tools/docs/asset-inspection.md#strict-python-inspection).
   Each `packages` row stores a container path and the virtual name from the
   package header when available. Compare `exports` with `readable`. Join
   `issues` by `path`. A null `ordinal` means a package-level issue.
 - For ACL animation errors involving `CUE4Parse-Natives`, use the
-  [ACL build](../toolchain-maintenance.md#cue4parse-and-acl) and rebuild the
+  [ACL build](../voyage_tools/docs/toolchain-maintenance.md#cue4parse-and-acl) and rebuild the
   catalog. For unreadable `VoyageScatterPointTile` objects, check the other
   exports in the map cell separately. The available scatter point mappings
   alone do not establish how the game serialized the points.
@@ -167,7 +167,7 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 
 Plain `build` adds the native index to a matching completed catalog without
 revisiting packages. The optional decoder uses `pefile` and `capstone` from
-the [inspection group](../toolchain-maintenance.md#python-dependencies). See
+the [inspection group](../voyage_tools/docs/toolchain-maintenance.md#python-dependencies). See
 `reflection.behavior` in the report and `nativeCoverage` in query results.
 Compare `directHelperCalls` with `delegateSites` to identify calls with
 unresolved arguments. Subtract `inlineRemovals` from the removal count for

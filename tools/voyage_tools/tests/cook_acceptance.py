@@ -10,9 +10,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
 from tools.BlueprintText.blueprint_workspace import OWNER, Workspace
-from tools.BlueprintText.check_cooked_blueprints import check_probe, read_fixture
+from tools.BlueprintText.tests.check_cooked_blueprints import check_probe, read_fixture
 from tools.UnrealEditorSupport.prepare import selected_engine
-from tools.unreal_coordination import engine_slot
+from tools.coordination.unreal import engine_slot
 from tools.voyage_tools.build import BuildRun
 from tools.UnrealEditorSupport.editor_support import write
 from tools.voyage_tools.project import copy_project, prepare_blueprints

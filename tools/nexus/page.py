@@ -6,7 +6,7 @@ from http.client import HTTPException
 import json
 import time
 
-from tools.unreal_coordination import try_lock
+from tools.coordination.locks import try_lock
 from tools.voyage_tools.paths import REPO
 from .targets import publication_path
 

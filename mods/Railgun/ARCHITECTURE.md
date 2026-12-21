@@ -377,7 +377,7 @@ fully replenish the configured loss.
 - The PAK mounts the project's cooked registry at
   `Voyage/Mods/RailgunCatalogue/AssetRegistry.bin`. A loose content plugin
   descriptor enables it. Among all cooked records exactly three have primary
-  IDs, the two items and the skill. The [shared editor base](../../tools/release-build.md#voyage-primary-assets)
+  IDs, the two items and the skill. The [shared editor base](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
   supplies their IDs. Use the registry produced by the shared content plugin builder.
   The input service's equipment under `/Game/Mods/Railgun/Inputs/` stays
   outside the scanned directories and has no primary ID.
