@@ -1,6 +1,7 @@
 # DonkLiftKeyboardControl index
 
-Start with [repository index](../../AGENTS.md) for shared rules and knowledge.
+Build from the repository root with `python -B -m mods.DonkLiftKeyboardControl.build_donk_lift_keyboard_control`.
+See the [repository index](../../AGENTS.md) for shared workflows and tools.
 
 - [Architecture](ARCHITECTURE.md):
   cooked parent, preplaced forklifts, owned input helper, and HUD actions.
@@ -8,8 +9,6 @@ Start with [repository index](../../AGENTS.md) for shared rules and knowledge.
   HUD constraints; read before changing behavior or the producer.
 - [Game-derived sources](GAME_DERIVED_SOURCES.md): version-bound native and
   Blueprint identities.
-- [Candidate producer](build_donk_lift_keyboard_control.py): runs the complete build;
-  shared release and installation rules apply.
 - [Changelog](CHANGELOG.md): player-facing notes for the next Nexus release.
 - [Vehicle and HUD patterns](../../docs/vehicle-and-hud-modding-patterns-knowledge.md):
   shared lifecycle and action presentation findings.

@@ -116,12 +116,13 @@ the implementations. BPT owns the Blueprint stand-ins.
 Revalidate affected stand-ins when game updates or observations change class
 hierarchy, component names, native signatures, icon palettes or lifecycle
 contracts. Check the typed icon palette before reading the secondary icon.
-Verify inventory notifications, actor spawn and restoration, and rendering
-in the game. See the [validation boundary](BUILD.md#editor-checks).
 
-## Source and execution data
+## Validation
 
-Keep the authored assets, generated declarations and test sources with the
-project. Unreal runs on a disposable copy under `Tmp/ContainerLidLabel`.
-Review generated header updates alongside the authored changes.
-See [build and validation](BUILD.md) for working-copy creation and acceptance.
+For container matching or capacity changes, run the [editor checks](../../tools/voyage_tools/docs/release-build.md#editor-tests)
+with [the project](Project/Voyage.uproject). The fixtures isolate Small
+from the other classes and exercise distinct capacities per size.
+
+In game, rename both fresh and restored containers and change both icons.
+Verify Small's right icon updates independently. Cycle the lid, check
+capacity and the meter, then remove the container and check for leftover displays.

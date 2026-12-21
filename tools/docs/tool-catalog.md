@@ -110,7 +110,7 @@ the operation documented in its guide instead of starting another CLI.
 | Read exact inventory entries with per-export errors | `reader.inspect(path)` | [Strict inspection](../voyage_tools/docs/asset-inspection.md#strict-python-inspection) |
 | Test both retoc import layouts against a stock package | `python -m tools.voyage_tools.check_retoc` | [Compatibility](../voyage_tools/docs/toolchain-validation.md#retoc-import-compatibility) |
 | Verify CUE4Parse against installed stock samples | `python -m tools.voyage_tools.check_inspection` | [Reader controls](../voyage_tools/docs/toolchain-maintenance.md#reader-controls) |
-| Build and package a mod candidate | [Mod producers](../voyage_tools/docs/release-build.md#release-producers) | [Release build](../voyage_tools/docs/release-build.md) |
+| Build a candidate ZIP and release manifest | Command in `mods/<Mod>/AGENTS.md` | [Results and troubleshooting](../voyage_tools/docs/release-build.md#release-producers) |
 | Refresh editable stock Blueprints and build the saved project | `PatchMod.build(refresh_blueprints=True)` | [Importing editable stock Blueprints](../voyage_tools/docs/release-build.md#importing-editable-stock-blueprints) |
 | Inherit a relocated game Blueprint at its original path and optionally preserve placed instances | `PatchMod.inherit(package, parent=..., preserve_instances=True)` | [Cooked Blueprint inheritance](../voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint) |
 | Import stock DataAssets with automatic VoyageItem declarations and targeted reference edits | `mod.import_data_asset(package)`, `replace`, `redirect_map_entry` | [Editable stock DataAssets](../voyage_tools/docs/release-build.md#importing-editable-stock-dataassets) |
@@ -118,7 +118,6 @@ the operation documented in its guide instead of starting another CLI.
 | Require decoded Nanite triangles in a shipped project mesh | `mod.require_static_mesh(package, min_nanite_triangles=1)` | [Packed StaticMesh checks](../voyage_tools/docs/release-build.md#packed-staticmesh-checks) |
 | Run a maintained Voyage Tools project's editor checks | `python -m tools.voyage_tools.editor_tests <project.uproject>` | [Editor tests](../voyage_tools/docs/release-build.md#editor-tests) |
 | Verify an IoStore container | `python -B -m tools.voyage_tools verify-container` | [Container verification](../voyage_tools/docs/release-build.md#release-container-verification) |
-| Create the Vortex ZIP and release manifest together | Mod's Python producer | [Release build](../voyage_tools/docs/release-build.md#python-builds) |
 | Inspect the installed game and mods | `python -B -m tools.voyage_tools status` | [Release installation](../voyage_tools/docs/release-installation.md) |
 | Validate or install a Python candidate | `python -m tools.voyage_tools.install` | [Python candidates](../voyage_tools/docs/release-installation.md#python-candidates) |
 | Retain the selected ZIP and original manifest | `python -B -m tools.voyage_tools retain` | [Local handoff](../voyage_tools/docs/release-installation.md#release-installation) |

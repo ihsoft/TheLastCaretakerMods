@@ -4,14 +4,12 @@
 to add a macro from a separate mod. You can use [More Macros](../MoreMacros/README.md)
 and Fill Tasks without installing this example.
 
-To try the example, install More Macros V2 and HelloMacro,
+To try the example, install More Macros and HelloMacro,
 choose **Inventory → Hello World**, set **Bind** to **Macro input** and pick
 a free slot. Press its key during gameplay to see a **Hello World** HUD card.
 
 The [Unreal Editor tutorial](https://github.com/ihsoft/TheLastCaretakerMods/wiki/Adding-a-macro-with-More-Macros)
-shows how to edit the example and package it manually. In a configured
-repository checkout, follow the [Python build guide](BUILD.md). The producer
-packages the mod with UnrealPak.
+shows how to edit the example and package it manually.
 
 The [example Blueprint](ARCHITECTURE.md#the-helloworld-component) inherits
 `BP_MacroAction`. Its only graph overrides **ExecuteMacro** and calls
@@ -21,5 +19,5 @@ The [example Blueprint](ARCHITECTURE.md#the-helloworld-component) inherits
 Build from the repository root with the configured Python interpreter.
 
 ```powershell
-python -B mods/HelloMacro/build_hello_macro.py
+python -B -m mods.HelloMacro.build_hello_macro
 ```

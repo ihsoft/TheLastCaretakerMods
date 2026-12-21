@@ -29,6 +29,10 @@ The [import recipe](build_mooring_cable_60m.py) checks that the socket still
 selects `DA_Cable_Mooring` and that neither stock limit exceeds 6000 cm.
 These checks run when the project needs stock inputs. An ordinary build
 uses the saved values, including edits made through BlueprintText.
+Change both fields together and keep permanent adjustments in the recipe
+for future imports. Review unrelated transform and physics changes after
+a text round trip. Check deployment in game with a free end and with both
+ends connected. Towing stretch is a [separate mechanism](#connected-cable-mechanics).
 
 ## Editor input provenance
 

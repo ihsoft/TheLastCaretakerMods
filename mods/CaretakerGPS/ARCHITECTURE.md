@@ -94,5 +94,23 @@ from the source of the declarations. If an update changes these Blueprints
 or GPS behavior, recheck the affected conventions. If the mappings or native
 signatures change, compare the HUD fields, character lookup, locator functions and
 delegates, selection flag and sea-level field with the installed game.
-After adjusting the declarations or graphs, run the
-[in-game checks](BUILD.md#validation).
+
+## In-game checks
+
+Select the cases affected by the HUD or guidance change.
+
+- Dive from the surface and allow up to one second for the first reading.
+  Check that readings update every 0.25 seconds and the next check hides
+  GPS on resurfacing. Repeat the crossing and enter a dry compartment
+  below sea level.
+- If a macro has a keyboard shortcut, use it while submerged. Confirm
+  that the macro runs and GPS keeps updating.
+- Load a save below sea level and check that exactly one readout appears.
+  Enter and leave the helm, then dive again. Check that the readout returns
+  once and keeps tracking the character.
+- Compare coordinates with the map and turn the camera to check heading.
+- Check alignment with the bottom of the health panel with and without a
+  target. Confirm that the pressure warning stays clear of the text.
+- Set a Minimap waypoint, select a loaded locator, then clear the selection.
+  The waypoint should return. Check that multiple selections hide guidance.
+  Change the waypoint while GPS is hidden and check it on the next dive.

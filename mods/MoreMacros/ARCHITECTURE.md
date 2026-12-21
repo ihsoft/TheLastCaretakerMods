@@ -8,7 +8,7 @@ components. Fill Tasks, Harvest Pears and the independently packaged
 
 The [stock macro editor](../../docs/voyage-macros-knowledge.md) owns the
 picker, slot assignments and hints. Each provider publishes its definitions
-and component classes in its own content plugin registry. V2 requires no
+and component classes in its own content plugin registry. The host requires no
 startup actor, DML or runtime native module.
 
 The host overrides only the eight `IA_Macro1` through `IA_Macro8` input
@@ -68,6 +68,13 @@ in-game dispatch establish the live account path. Keep the generated layout
 checks for `FVoyageMacro` when reading array elements. The host only reads
 the account and leaves save ownership with the game.
 
+The [editor selection](Project/EditorSupport/Declarations.json) uses the
+[shared primary asset base](../../tools/voyage_tools/docs/release-build.md#voyage-primary-assets)
+for macro definitions. Use the [project's catalogue](build_more_macros.py)
+when making a `PatchMod` working copy. Native registrations supply the task
+and inventory signatures. The personal fabricator comes from `BP_Base_Character`.
+The stock Gather raw materials handler supplies inventory exclusions.
+
 ## Fill Tasks
 
 Fill Tasks uses the primary ID `Macro:DA_Macro_FillTasks` and the icon
@@ -98,9 +105,10 @@ live list's `PlayerInventoryChanged` handler to the destination backpack's
 unique per receiver and handler. This also covers subsequent manual transfers.
 The full Tasks screen owns a separate list.
 
-Keep the private callback in the [editor selection](Project/EditorSupport/Declarations.json)
-so the graph can bind the stock handler. Collection proceeds if the HUD is
-unavailable. Binding by itself cannot refresh stale counts when no inventory
+Native registration identifies `UVoyageTaskListWidget::PlayerInventoryChanged()`
+as a private callback with no parameters or return value. Preserve its
+editor-only exposure for the graph's [stock HUD binding](../../docs/voyage-hud-messages-knowledge.md).
+Collection proceeds if the HUD is unavailable. Binding by itself cannot refresh stale counts when no inventory
 change occurs.
 
 ## Harvest Pears
@@ -113,7 +121,10 @@ at least 1 and whose item is `DA_Item_TreeFruit_Pear`.
 The result counter separately scans `BP_FarmingSeed` actors within the same
 radius and counts those whose `SeedInfo` is `DA_Seed_Coffee`. It includes trees
 without ripe or attached fruit. The editor project contains stock tree and
-fruit-socket stubs for the `SeedInfo` reference; neither is packaged.
+fruit-socket stubs for the `SeedInfo` reference. The editor-only
+`BP_FarmingSeed` and `FarmingSeedFruitSocket` copies derive from inspected
+stock identities on Steam build `25982825` with UE 5.8.2. Revalidate the
+selection if those identities or layouts change.
 
 The action adds one pear to the player's `WeightInventory`. Only a positive
 `AddItem` result permits removal of the fruit through

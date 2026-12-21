@@ -6,4 +6,3 @@ Human growth still requires a facility rack.
 
 Build a local candidate from the repository root with
 `python -B -m mods.BuildableLazarusRack.build_lazarus_rack`.
-See the [build guide](BUILD.md) for installation and the gameplay check.

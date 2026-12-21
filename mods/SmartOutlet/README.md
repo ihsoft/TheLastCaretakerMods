@@ -8,7 +8,7 @@ Settings: [SmartOutlet.ini](Assets/SmartOutlet.ini), with comments describing
 available modes and thresholds. Installed at
 `<game directory>/Voyage/Content/Paks/LogicMods/SmartOutlet.ini`.
 
-Build a candidate from the repository root (see [build details](BUILD.md)):
+Build a candidate from the repository root.
 
 ```sh
 python -B -m mods.SmartOutlet.build_smart_outlet

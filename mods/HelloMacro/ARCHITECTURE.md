@@ -35,6 +35,12 @@ class updates the HUD on the next frame and destroys the component.
 
 ## Adapting the example
 
+Use `UPluginMod.copy_project()` with the [example project](Project/Voyage.uproject)
+for a [working copy](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks).
+Keep the saved parent stand-in and its override reference. Match the registry
+directory name to the plugin name in the [descriptor](Build/HelloMacroCatalogue.uplugin).
+Keep the definition under `/Game/Data/Assets/Macros/`.
+
 Choose a unique plugin name and follow the [host's extension contract](../MoreMacros/ARCHITECTURE.md#extension-contract).
 Use a subfolder of `/Game/Mods/MoreMacros/Actions/` for your action components.
 Update the component's Definition, the data asset's Icon and the owned assets
@@ -44,3 +50,14 @@ stays `VoyageMacroAction` even though the component inherits `BP_MacroAction`.
 Keep the extension's content plugin enabled. The [action picker](../../docs/voyage-macros-knowledge.md#getting-an-action-into-the-picker)
 needs the primary ID from the extension's registry even when the definition
 can already load by path.
+
+## Discovery checks
+
+With More Macros and HelloMacro installed, choose **Inventory → Hello World**
+and bind a free slot. On foot, press the key twice and check the HUD result
+on each press. Try Fill Tasks on its own slot.
+
+For a missing picker entry, check the descriptor and primary ID. If selecting
+the action works but pressing the key does nothing, check the component name,
+path, parent and `ExecuteMacro` override. The second press exercises discovery
+after the class has loaded.

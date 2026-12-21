@@ -5,8 +5,8 @@ scope](docs/repository-hygiene-rule.md#chat-scope) before starting work on it.
 
 For a mod task, open its `mods/<Mod>/AGENTS.md` first. Follow
 its binding rules, then choose documents for the actual task. Read architecture
-when behavior, implementation, or game contracts matter; a routine build or
-publication can start with the release rules and public producer.
+when behavior, implementation or game contracts matter. For a routine build,
+run the command in the mod index under the [candidate rules](docs/release-and-installation-rule.md#game-update-and-candidate-builds).
 When no mod exists yet, start with the new-mod workflow below.
 
 Shared `docs/` contains repository-wide rules and reusable knowledge. A

@@ -8,4 +8,4 @@ Build a candidate from the repository root:
 python -B -m mods.TheNorthPack.build_the_north_pack
 ```
 
-Requires a LogicMods loader such as DML. If you used the standalone prototypes, disable `TH5Panel` and `NorthBastionTemperature` when installing TheNorthPack.
+Requires a LogicMods loader such as DML.

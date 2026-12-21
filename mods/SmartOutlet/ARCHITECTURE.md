@@ -125,8 +125,7 @@ for the shader packaging contract.
 
 ## Source and package boundaries
 
-The [maintained project](Project/Voyage.uproject) owns the assets; the
-[build guide](BUILD.md) owns working-copy and validation commands.
+The [maintained project](Project/Voyage.uproject) owns the assets.
 The [local selection](Project/EditorSupport/Declarations.json) supplies
 [generated declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
 See [editor provenance](#editor-dependencies-and-provenance) for the required
@@ -169,5 +168,23 @@ native reflection. UI selection uses the native detector and character HUD
 contracts described in [input and HUD](#input-and-hud).
 
 All release assets under `/Game/Mods/SmartOutlet` are mod-authored; the
-sectioned parser is a relocated copy of the shared BPT library. For editor
-coverage and required game checks, see the [validation boundary](BUILD.md#validation-boundary).
+sectioned parser is a relocated copy of the shared BPT library.
+
+## Validation
+
+For changes to the distributed INI or its format, use the [sectioned INI validator](../../tools/docs/mod-setup.md#sectioned-ini)
+with [the schema](Settings/SmartOutlet.settings.json) and [the INI](Assets/SmartOutlet.ini).
+Check owner names and case against the actual storage classes.
+
+For changes to profiles, switching, socket state or research, run the
+[project's tests](Project/Tests/test_outlet.py) with the [editor runner](../../tools/voyage_tools/docs/release-build.md#editor-tests).
+The fixtures supply fill fractions directly. Verify real flow, notifications,
+HUD hints, cleanup and settings after restart in game.
+
+For persistence, close an output in smart mode and reload with a connected
+load. Check actual flow as well as the indicator. Return to Normal and
+check that the port policy and original bandwidth are restored. Reconnect
+and verify that resource transfer resumes where the stock policy allows it.
+Recheck affected identities and notification behavior when the native contract
+changes. After an identity change, verify fresh discovery and loading with
+the target loader.

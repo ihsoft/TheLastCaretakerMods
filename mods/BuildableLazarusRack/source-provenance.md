@@ -30,7 +30,9 @@ The mod supplies 14 collision boxes around the open bay, the `PodCapture`
 and `PodLocation` mounts, and the `Electricity` and `FreshWater` sockets.
 The recipe requests a placement floor at local Z = 0 cm. Voyage Tools
 measures the compiled bounds to calculate the necessary adjustment.
-See [mesh authoring](BUILD.md#compact-chamber-mesh) for refresh behavior.
+For changes that must survive [regeneration](../../tools/voyage_tools/docs/release-build.md#refreshing-project-dataassets-and-meshes),
+edit `make_chamber` while the mesh is recipe-owned. Preserve the packed
+geometry check if switching to direct mesh ownership.
 
 ## Editor declarations
 

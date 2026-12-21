@@ -154,20 +154,21 @@ For a new final candidate that completes Blueprint graph changes, follow the
 [graph finalization pass](blueprint-graph-design-rule.md#optimize-when-finalizing)
 before building and validating that candidate.
 
-Run the public builder. Complete the [local handoff](#finalize-a-release-locally)
-only for a requested release preparation. Install
-through the owning documented entry point. Use the
-documented producer and installer commands; do not add
-a separate game-version or installation-status preflight. The producer and
-installer own their game identification and installed-file checks. A running
-game is a reported blocker for a phase that needs it closed, not a reason to
-inspect game contracts manually.
+From the repository root, run the command in `mods/<Mod>/AGENTS.md`.
+Start Unreal producers outside the restricted sandbox. Use the returned
+ZIP and release manifest. The producer and installer handle preconditions
+and structural checks. Skip manual preflights and repeated checks. If a
+running game blocks the operation, follow the [game session rule](game-experiment-rule.md).
 
-Run the mod's public builder before manually inspecting game contracts. When
-the installed Steam build differs from `game-build.json`, the builder warns
-and continues. It records the actual build ID and requires fresh inputs and
-package checks. If mappings for the current build are missing, resolve them
-and retry before investigating individual game contracts.
+Consult the [build guide](../tools/voyage_tools/docs/release-build.md#release-producers)
+for environment setup, diagnostics or work that depends on the pipeline.
+Inspect implementation only when the change or a reported problem requires it.
+On a Steam build mismatch the producer warns and continues. For missing
+mappings or a failed refresh, follow the [game update workflow](game-derived-data-rule.md).
+
+Pass the chosen manifest to the [installer](../tools/voyage_tools/docs/release-installation.md#python-candidates)
+to deploy a candidate. Complete the [local handoff](#finalize-a-release-locally)
+only when the user asks to prepare a release.
 
 Keep any gameplay observations separate from build provenance. The original
 manifest preserves the game build ID and final ZIP digest under the shared
@@ -178,8 +179,7 @@ regenerate its manifest solely to change compatibility metadata.
 ## Output lifetime
 
 Builds and installations used for experiments, feature development or game
-tests belong
-under ignored `Tmp/<Mod>/`, with names such as `build-<identity>` or
+tests belong under ignored `Tmp/<Mod>/`, with names such as `build-<identity>` or
 `research-<subject>`. Keep the location of the next usable build in the active
 task context or a large task's ignored backlog. A sequence of temporary
 installations does not need a durable record of each replaced build, its hashes,

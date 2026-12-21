@@ -87,17 +87,18 @@
   output are not links to existing resources. During an uncommitted
   investigation, local working files may link to each other; resolve such links
   before committing the documents that contain them.
-- Mod documentation uses four core names with distinct responsibilities:
-  `AGENTS.md` indexes task-specific entry points; `ARCHITECTURE.md` owns behavior,
-  state, implementation constraints and dependency contracts; `BUILD.md` owns
-  source layout, authoring, build, validation and installation entry points;
-  `README.md` supplies the short public description and candidate build command.
-  Create `BUILD.md` when supported authoring or build operations exist, not as
-  an empty promise in a new skeleton. Put editor-input provenance in a focused
-  architecture section; a separate provenance document is justified when its
-  size or independent use warrants it. Other focused documents are allowed for
-  the same reason, but must not compete with these owners. `CHANGELOG.md`
-  remains separate publication input under the rule below.
+- Each mod's `AGENTS.md` gives the exact candidate command when available
+  and routes other tasks to the relevant documents. `ARCHITECTURE.md` owns
+  behavior, dependencies, editor-input provenance and constraints on changes.
+  Keep brief guidance on editing assets and testing behavior with the affected contract. A substantial
+  set of independent scenarios can have its own `VALIDATION.md`, indexed by
+  when to use it. Other topics warrant a separate file only when they have
+  comparable depth or independent use.
+- Keep standard build, editing and installation procedures in the shared
+  guides. Do not create a per-mod `BUILD.md`. If the standard build cannot
+  express a mod's needs, [assess the shared API](unreal-project-rule.md#shared-mechanics-and-mod-owned-contracts)
+  first. Document any justified exception and its reason in architecture.
+  Surface only choices the caller must make in the mod index.
 - A README is a short label for its directory, not an agent knowledge source.
   Each mod has one `README.md` with a brief description and the command to
   build a candidate from the command line. If no supported build command
@@ -124,8 +125,12 @@
   A fact being new or visible in game does not by itself justify another
   description. Do not copy detailed in-game values or restate an existing
   instruction without a new decision it helps the reader make.
-- Describe finished mods by their current behavior and necessary compatibility
-  boundaries.
+- Document current behavior. Describe a change from a [published version](release-and-installation-rule.md#publish-a-prepared-release)
+  when it affects players upgrading, existing saves or a compatibility decision.
+  Keep the affected versions, consequences and required action. Local prototypes
+  and unpublished packages create no migration obligation. Keep any temporary
+  cleanup or recovery instructions in the active task or its ignored backlog.
+  Keep numbered changelog sections intact under the changelog rule.
 - The repository-wide [release and installation workflow](../docs/release-and-installation-rule.md)
   owns release numbering, publication status, retention, installation evidence,
   and installed-file layout for every mod. Mod-local rules may add necessary

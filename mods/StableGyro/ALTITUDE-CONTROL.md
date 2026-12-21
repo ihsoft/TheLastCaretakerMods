@@ -16,8 +16,6 @@ evidence boundary. Do not silently treat them as newly inspected defaults.
 StableGyro's configured `HoverPitchScale` entry baseline defaults and falls
 back to `2.5`; that is mod tuning, not the native CDO default.
 
-On a new Steam build, run the [candidate producer](BUILD.md#candidate-build)
-first. Its [source updates](BUILD.md#source-updates) cover the item and plate.
 Recheck the native flight calculations when a build or game test reveals a discrepancy.
 
 ## Native calculation order and state ownership

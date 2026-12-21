@@ -27,7 +27,7 @@ python -m tools.asset_nav fields BP_PlayingWidget --name TaskListWidget
   `UVoyageBaseBadgeWidget` takes an `InPlayerState` argument. The registration
   on `UVoyageTaskListWidget` is private, native, returns `void`, takes no
   arguments and lacks `BlueprintCallable`. Check the stock flags even when
-  [editor declarations](../../../mods/MoreMacros/BUILD.md#editor-declarations)
+  [editor declarations](../../../mods/MoreMacros/ARCHITECTURE.md#fill-tasks)
   expose more access.
 - `lineage` follows exported Blueprint parents, then the USMAP hierarchy.
   Supply a full Blueprint package, unique leaf or generated class name,

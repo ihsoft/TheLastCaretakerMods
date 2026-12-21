@@ -17,8 +17,8 @@ To tune this behavior, change `CriticalDamagePercent` and
 Settings: [Railgun.ini](Assets/Railgun.ini), installed at
 `<game directory>/Voyage/Content/Paks/Railgun.ini`.
 
-Build from the repository root (see [build details](BUILD.md)):
+Build from the repository root.
 
 ```text
-python -B mods/Railgun/build_railgun.py
+python -B -m mods.Railgun.build_railgun
 ```

@@ -37,13 +37,3 @@ precondition. Voyage Tools locates the unique serialized vector and replaces the
 Current headers and all other export bytes are preserved. X's exact physical
 axis in the native aiming implementation has not been verified; it should not
 be described simply as world-space height.
-
-## Build checks
-
-The builder extracts fresh stock assets, checks their camera vectors, changes
-only the two intended X values, and verifies the resulting package structure.
-The API warns on a pin mismatch and builds against the installed version.
-Resolve missing mappings and investigate the affected asset contract only if
-the normal path fails. A new Update needs a relevant game test before support
-is claimed. Generated assets remain ignored output; the repository keeps the
-method.

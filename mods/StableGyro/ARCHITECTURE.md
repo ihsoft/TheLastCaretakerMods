@@ -18,10 +18,11 @@ the player's camera.
 
 ## Project dependencies
 
-The maintained project and supported commands are described in [BUILD.md](BUILD.md).
+For an editing copy use [gyro_mod()](build_stable_gyro.py) with the
+[project copy API](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks).
 The gameplay Blueprints, settings parser and compass widgets are authored source.
 The [graph selection](Project/EditorSupport/Declarations.json) and the
-[stock item import](BUILD.md#source-updates) share the local Voyage module.
+[stock item import](../../tools/voyage_tools/docs/release-build.md#importing-editable-stock-dataassets) share the local Voyage module.
 `VoyageItemMirrors.h` owns the imported item hierarchy. The
 [graph generator](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs)
 reuses that hierarchy in `RuntimeContracts.h`. Both keep `/Script/Voyage`
@@ -38,10 +39,17 @@ with native parent `/Script/Voyage.VoyageVehicleGyroCopter`. Only
 `/Game/Data/Assets/Modules/DA_Item_Module_GyroCopter.DroppedActor` selects the
 mod child. Do not relocate or replace the stock parent implementation.
 
-The saved item owns the current editor state. For [item authoring](BUILD.md#item-authoring),
+The saved item owns the current editor state. For [item authoring](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset),
 export it through BPT into a temporary workspace. The [producer](build_stable_gyro.py)
 declares the stock class precondition and the replacement to apply when
-the item is missing or belongs to another Steam build.
+the item is missing or belongs to another Steam build. Keep `DroppedMesh`
+null. For placement edits, distinguish `bSupportsPlacementWithoutAim` on
+the `BP_CraftingLocationGenerator_Default` template (true) from the owned
+instance (false). Preserve the instance override.
+
+To verify current inputs without accepting source updates, use `gyro_mod().verify()`. The
+[refresh procedure](../../tools/voyage_tools/docs/release-build.md#refreshing-project-dataassets-and-meshes)
+applies to the item and the [plate recipe](mooring_plate.py).
 
 ## Graph organization
 
@@ -98,9 +106,8 @@ under `/Game/Mods/StableGyroCtrl/`. The asset named `ModActor` is a flight
 helper inside this patch. It does not require DML.
 
 The item import preserves its owned crafting generator and placement
-validator. Compare all decoded exports with stock on refresh, allowing only
-the declared `DroppedActor` replacement. The [source updates](BUILD.md#source-updates)
-also cover the editable mooring plate.
+validator. The importer's comparison with stock permits only the declared
+`DroppedActor` replacement across all decoded exports.
 
 All project packages use [unversioned headers and tagged properties](../../tools/voyage_tools/docs/release-build.md#maintained-unreal-projects)
 in one cook. In particular, the native HUD mirrors expose only part of the
@@ -188,7 +195,9 @@ sampled RGB and alpha by `MapOpacity`, with texture parameter `MapTexture`.
 Construct applies the supplied zoom, obtains the effect material after Slate
 creation and sets opacity; the minimap does not read the INI itself.
 Tick does not update the material. The material must ship with inline shader
-code as described in [BUILD.md](BUILD.md#candidate-build).
+code. Keep `bShareMaterialShaderCode=False` and
+`bSharedMaterialNativeLibraries=False` in [packaging settings](Project/Config/DefaultGame.ini).
+Check the minimap in game after [shader packaging](../../docs/voyage-cooked-asset-toolchain-knowledge.md#self-contained-materials-in-additive-mods) changes.
 
 The third action opens `DA_StableGyroMap` through
 `VoyagePlayerController.ShowOverlayWidget` in native Overlay input mode.
@@ -390,7 +399,7 @@ from `GetDouble` or `GetBool`, supplying the schema fallback and numeric bounds.
 There is no separate reset-before-read chain or duplicated parsing helper graph
 in the consumers. Missing or invalid input assigns the getter's fallback.
 
-The canonical INI owns distributed values, comments, ordering and formatting;
+The [canonical INI](Assets/StableGyro.ini) owns distributed values, comments, ordering and formatting.
 `Settings/StableGyro.settings.json` owns bindings, runtime fallbacks and ranges.
 Out-of-range values use the fallback rather than clamping. Getter members,
 arguments, fallbacks and consumers must match that schema.
@@ -634,8 +643,7 @@ Game checks also establish player-centered minimap tracking, POIs/player marker,
 coverage, composite background/icon opacity, native full-screen interaction and
 compact map-action hints. With zero opacity the minimap and Toggle hint are absent
 while Open Map remains available. These checks do not establish every remapping,
-gamepad, UI-scale or save/load combination; the affected scenarios remain in
-[gameplay validation](BUILD.md#gameplay-validation).
+gamepad, UI-scale or save/load combination.
 
 On Steam build `25982825`, game checks cover four simultaneous connections,
 the expanded hint and hold-to-release action, base placement and restored mesh
@@ -655,7 +663,7 @@ disconnect behavior; those changes require the affected game checks.
 
 The detailed native/altitude applicability is in
 [ALTITUDE-CONTROL.md](ALTITUDE-CONTROL.md#compatibility-boundary).
-Required acceptance scenarios are in [BUILD.md](BUILD.md#gameplay-validation).
+Choose the [gameplay checks](VALIDATION.md) for the affected contracts.
 
 ## Editor-input provenance
 
@@ -677,7 +685,7 @@ or tool diagnostics cast doubt on them. Retain the evidence boundaries in
 | `Project/Content/Game/Input/Character/IAV_Inspect.uasset` | Editor-only `VoyageInputAction` identity created with the native DataAsset factory. Stock Steam 25982825 action and character keyboard mapping establish Inspect/G, Pressed and inherited settings; the game supplies the action properties. | Exclude the stub from the release; recheck identity and mapping semantics when affected. |
 | `Project/Content/Game/Input/Character/IAV_InteractThree.uasset`, `Game/Input/Vehicle/DA_Input_Context_GyroCopter.uasset`, `UI/Game/Inputs/`, `UI/Game/Locator/`, `UI/Screen/` | Editor-only identities for stock map parents, input context, action and hint cards; native map and input behavior remains game-owned. | Recheck consumed parents, fields and API signatures when affected; exclude these stubs from the release inventory. |
 | `Project/Content/Mods/StableGyro/StableGyroMooringPlatePositiveY/` | Positive-Y half of the paired stock mesh with the component's material. | [Plate recipe](mooring_plate.py) and [port layout](#port-and-base-layout). |
-| `Project/Content/Data/Assets/Modules/DA_Item_Module_GyroCopter.uasset` | Editable stock item, owned generator and native placement validator. | [Source updates](BUILD.md#source-updates) preserve the declared class replacement. |
+| `Project/Content/Data/Assets/Modules/DA_Item_Module_GyroCopter.uasset` | Editable stock item, owned generator and native placement validator. | [Item refresh](#project-dependencies) preserves the declared class replacement. |
 | `Project/Content/Blueprints/Fabrication/BP_CraftingLocationGenerator_Default.uasset` | Editor-only class identity used by the item's generator. | Review the stub separately when the stock generator changes. |
 | `Project/Content/UI/Icons/Generated/T_Icon_Module_GyroCopter.uasset` | Editor-only Texture2D placeholder for the stock gyro item's icon on Steam 26971318, UE 5.8. The VoyageItem importer created it from the current item's import table. | Exclude from the release. Recheck the package and class when the item references change. |
 | Other `Project/Content/` dependencies | Stock Gyro parent, material, icon, actions, item references and string-table stubs. | Review identities and layouts when affected. Item import relies on the existing stubs. [Material stubs](../../tools/voyage_tools/docs/release-build.md#derived-staticmeshes) created by the mesh importer carry their own ownership tags. |

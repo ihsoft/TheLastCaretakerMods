@@ -42,7 +42,7 @@ page. Leave publication settings out of the initial scaffold. After the first
 manual publication, [register the mod](nexus-publication-knowledge.md#register-a-published-mod)
 to create its file and gallery bindings.
 
-The scaffold does not create `BUILD.md`, `game-build.json`, provenance
+The scaffold does not create `game-build.json`, provenance
 files, build scripts, an Unreal project, or a generic backlog. Add each only
 when the chosen implementation needs it. Keep durable local constraints in
 architecture, following the [mod document roles](repository-documentation-rule.md);
@@ -65,13 +65,11 @@ For Blueprint authoring, follow the shared
 project dependencies. The setup rule owns project authority and the boundary
 for focused source-update operations; the BPT guide owns export/edit/apply.
 
-Add `BUILD.md` when supported authoring or build operations exist, and index
-those entry points from `AGENTS.md`. Keep the architecture and README honest
-about what exists. A planned skeleton
-does not claim a working mod, a supported game Update, or a release. When a
-public producer exists, follow the [release workflow](release-and-installation-rule.md):
-build first, diagnose only an actual failure, and seek a proportional game test
-before claiming runtime behavior. Commit a skeleton or later research checkpoint
+Put the candidate command in `AGENTS.md` and `README.md` when it becomes
+available. Index mod-specific editing or validation guidance by task.
+A planned skeleton does not claim a working mod, a supported game Update or
+a release. Use the [candidate workflow](release-and-installation-rule.md#game-update-and-candidate-builds)
+for builds and verify affected behavior in game before claiming it works. Commit a skeleton or later research checkpoint
 only after the user explicitly authorizes that concrete commit and its recorded
 facts and status are accurate and useful; never commit an active backlog or raw
 game-derived output.

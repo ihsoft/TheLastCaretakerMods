@@ -2,80 +2,26 @@
 
 ## Release producers
 
-Build/cook/package contracts remain with their owning mods. Start with the
-selected mod's index and public producer instead of assembling Unreal
-commands manually. A producer that launches Unreal build, generation or cook
-must start outside the restricted sandbox from the first invocation.
-Follow the selected producer's documented
-engine requirements and the [execution rule](../../../docs/game-derived-data-rule.md).
+Run the candidate command in `mods/<Mod>/AGENTS.md` from the repository root.
+For Unreal operations, [start outside the restricted sandbox](../../../docs/game-derived-data-rule.md)
+on the first attempt. Use the [candidate workflow](../../../docs/release-and-installation-rule.md#game-update-and-candidate-builds)
+for game updates and the distinction between a test build and a release.
 
-For a requested candidate, run the owning producer first. Python builds warn
-when the installed Steam build differs from the accepted pin and proceed with
-the installed build. The producer still checks current inputs and records
-the actual build. Resolve a
-reported mapping gap through the [mapping guide](../../mappings/docs/mappings.md), then retry.
-Complete the [local handoff](../../../docs/release-and-installation-rule.md#finalize-a-release-locally)
-after a successful build only when release preparation was requested. A test
-candidate stays in `Tmp/`; building, installing or accepting it in game does
-not change `version.txt` or move `Next` into a numbered changelog section.
-Use the owning installation entry point for deployment.
-Mods with a coupled INI must install its complete archived copy
-through the [shared settings installation](release-installation.md#install-a-candidate-with-settings);
-a container-only installation is insufficient for them.
-Each producer derives a prospective next number from its mod's `version.txt`
-and writes exactly `<Mod>-V<N>.zip`. Several test builds can share that ZIP
-name in separate `Tmp/<Mod>/build-<identity>/` directories. Use the run path
-and original manifest to identify the tested package; do not change
-`version.txt` merely to label an attempt or pass a descriptive release version.
-Publication-time changes to the target number follow the release rule.
-
-The table lists the active mods tracked in this repository. See the
-[repository hygiene rule](../../../docs/repository-hygiene-rule.md) for historical exclusions.
-
-| Mod | Candidate producer | Mod index |
-| --- | --- | --- |
-| BoatHUDTotalResources | [build_boat_hud_total_resources.py](../../../mods/BoatHUDTotalResources/build_boat_hud_total_resources.py) | [Index](../../../mods/BoatHUDTotalResources/AGENTS.md) |
-| BuildableLazarusRack | [build_lazarus_rack.py](../../../mods/BuildableLazarusRack/build_lazarus_rack.py) | [Index](../../../mods/BuildableLazarusRack/AGENTS.md) |
-| ContainerLidLabel | [build_container_lid_label.py](../../../mods/ContainerLidLabel/build_container_lid_label.py) | [Index](../../../mods/ContainerLidLabel/AGENTS.md) |
-| DonkLiftKeyboardControl | [build_donk_lift_keyboard_control.py](../../../mods/DonkLiftKeyboardControl/build_donk_lift_keyboard_control.py) | [Index](../../../mods/DonkLiftKeyboardControl/AGENTS.md) |
-| ElectrifiedBoat | [build_electrified_boat.py](../../../mods/ElectrifiedBoat/build_electrified_boat.py) | [Index](../../../mods/ElectrifiedBoat/AGENTS.md) |
-| ElectrifiedBuildings | [build_electrified_buildings.py](../../../mods/ElectrifiedBuildings/build_electrified_buildings.py) | [Index](../../../mods/ElectrifiedBuildings/AGENTS.md) |
-| HelloMacro (example) | [build_hello_macro.py](../../../mods/HelloMacro/build_hello_macro.py) | [Index](../../../mods/HelloMacro/AGENTS.md) |
-| MooringCable60m | [build_mooring_cable_60m.py](../../../mods/MooringCable60m/build_mooring_cable_60m.py) | [Index](../../../mods/MooringCable60m/AGENTS.md) |
-| MoreMacros | [build_more_macros.py](../../../mods/MoreMacros/build_more_macros.py) | [Index](../../../mods/MoreMacros/AGENTS.md) |
-| Railgun | [build_railgun.py](../../../mods/Railgun/build_railgun.py) | [Index](../../../mods/Railgun/AGENTS.md) |
-| ScopeFix | [build_scope_fix.py](../../../mods/ScopeFix/build_scope_fix.py) | [Index](../../../mods/ScopeFix/AGENTS.md) |
-| SmartOutlet | [build_smart_outlet.py](../../../mods/SmartOutlet/build_smart_outlet.py) | [Index](../../../mods/SmartOutlet/AGENTS.md) |
-| StableGyro | [build_stable_gyro.py](../../../mods/StableGyro/build_stable_gyro.py) | [Index](../../../mods/StableGyro/AGENTS.md) |
-| TheNorthPack | [build_the_north_pack.py](../../../mods/TheNorthPack/build_the_north_pack.py) | [Index](../../../mods/TheNorthPack/AGENTS.md) |
-
-The selected producer owns its fingerprint and provenance gates; a development
-probe or another mod's builder is not a substitute.
-
-The selected producer checks its own preconditions. If a required stage
-needs a closed game, follow the reported instructions and retry the producer.
-
-For an already-built release, skip build/cook and use the producer's release
-manifest through the [installation guide](release-installation.md). A build
-manifest is not an installer input. Keep exact commands and stage-specific
-details with the owning producer or its mod documentation.
+- On success, use `archivePath` for the ZIP and `releaseManifestPath` for the
+  [installer](release-installation.md#python-candidates). For multiple editions,
+  choose the requested edition's result. Reuse an existing candidate by manifest.
+- On failure, start with the reported diagnostic. See [checkout setup](#prepare-a-checkout)
+  for missing dependencies or [mappings](../../mappings/docs/mappings.md) for a missing
+  game mapping. If a running game blocks work, follow the [game session rule](../../../docs/game-experiment-rule.md).
+- For producer changes, choose the API by input and intended result.
+  See [stock patches](#stock-patches), [maintained projects](#maintained-unreal-projects)
+  or [container diagnostics](#release-container-verification) as needed.
 
 ## Python builds
 
 Use the same Python interpreter for setup and builds. Choose CPython 3.12
 or 3.13 for the workflows below. Project tools use Python 3.12's
 `Path.is_junction()`. Stock-only patches can also use Python 3.11.
-
-| Producer | Source | Required local paths |
-| --- | --- | --- |
-| [ScopeFix](../../../mods/ScopeFix/README.md) | Two vector edits on installed assets | `game_root`, `engine_root` |
-| [MooringCable60m](../../../mods/MooringCable60m/BUILD.md) | Maintained project with editable stock imports | `game_root`, `engine_root` |
-| [BuildableLazarusRack](../../../mods/BuildableLazarusRack/BUILD.md) | Project patch with a [derived StaticMesh](#derived-staticmeshes) | `game_root`, `engine_root` |
-| [StableGyro](../../../mods/StableGyro/BUILD.md) | Project patch with a [stock DataAsset](#importing-editable-stock-dataassets), derived mesh and INI | `game_root`, `engine_root` |
-| [ContainerLidLabel](../../../mods/ContainerLidLabel/BUILD.md) | Maintained LogicMod project with an INI and schema | `game_root`, `engine_root` |
-| [MoreMacros](../../../mods/MoreMacros/BUILD.md) | Macro input patch and content catalogue | `game_root`, `engine_root` |
-| [HelloMacro](../../../mods/HelloMacro/BUILD.md) | Standalone catalogue example | `game_root`, `engine_root` |
-| [Railgun](../../../mods/Railgun/BUILD.md) | Content plugin with embedded material shaders and an INI | `game_root`, `engine_root` |
 
 ### Prepare a checkout
 
@@ -100,7 +46,7 @@ dependencies before joining the Unreal queue.
 For stock extraction and standalone `verify-container`, also run
 `python -m tools.voyage_tools.prepare retoc`. This builds just the Rust
 library and requires Cargo and a native linker. Repeat it once when upgrading
-from the combined CLI and library manifest. ScopeFix extracts stock assets
+from the combined CLI and library manifest. Stock-only patches extract game assets
 on every build. Project imports and cooked parents need extraction when their
 sources must be created or refreshed, including after a game update.
 Packing and checking a staged project requires no retoc installation.
@@ -120,17 +66,14 @@ For every producer, point `engine_root` at the UE 5.8 directory containing
 `Engine/Binaries`. Packaging uses UnrealPak and the EpicGames.Core and
 EpicGames.Serialization assemblies in `Engine/Binaries/DotNET/UnrealBuildTool`.
 Project builds also require the C++ toolchain for the editor host.
-ScopeFix runs without an editor project, compilation or Cook.
+Stock-only patches run without an editor project, compilation or cook.
 If settings are missing, the producer prints the file path and required keys.
 
 ### Build a candidate
 
-Run the module shown in the mod README from the repository root. Build
-arguments are reserved for choices specific to the mod. The Python producers
-above run through [Voyage Tools](../__init__.py) without PowerShell,
-the Inspector executable or either [optional UAsset fork](../../uasset/docs/uasset.md).
-Git and UnrealPak run as external tools. Stock extraction runs in process.
-Project builds also run the engine's own build tools and editor.
+The [public command](#release-producers) runs Voyage Tools with Git and
+UnrealPak. Stock extraction runs in process. Project builds also use the
+engine's build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
 UnrealPak, build scripts and [editor support modules](../../UnrealEditorSupport/docs/unreal-editor-support.md#shared-provider-cache)
@@ -141,9 +84,7 @@ and `WindowsTargetPlatformSettings` before cooking. Passing this check alone
 does not establish that a Linux editor can cook the game.
 
 The API allocates a fresh directory below `Tmp/<Mod>/` and records local
-source changes in the manifest. Installation has its own dirty-source policy.
-Use the returned `releaseManifestPath` under the run's `output/` directory
-for the [Python installer](release-installation.md#python-candidates). Building never installs.
+source changes in the manifest. Building never installs.
 
 ### Read game and candidate assets
 
@@ -476,14 +417,15 @@ Python callers use `tools.voyage_tools.declare(PROJECT, *members)` or
 
 For interactive editing, create a fresh working copy. Use the project's
 own mod type and a new destination under
-`Tmp/<Mod>/`. For example, to edit SmartOutlet, run this code from the repository root.
+`Tmp/<Mod>/`. Reuse the producer's configured factory when it exposes one.
+For a plain LogicMod, substitute the mod directory in this example.
 
 ```python
 from pathlib import Path
 from tools.voyage_tools import LogicMod
 
-mod = LogicMod(Path("mods/SmartOutlet/Project/Voyage.uproject"))
-print(mod.copy_project(Path("Tmp/SmartOutlet/authoring/Project")))
+mod = LogicMod(Path("mods/<Mod>/Project/Voyage.uproject"))
+print(mod.copy_project(Path("Tmp/<Mod>/authoring/Project")))
 ```
 
 Open the returned project through the [BlueprintText workflow](../../BlueprintText/docs/blueprint-workspace.md).

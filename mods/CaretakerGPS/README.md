@@ -6,4 +6,3 @@ charge bars. Select a location or set a waypoint to see its distance and
 bearing.
 
 Build from the repository root with `python -B -m mods.CaretakerGPS.build_caretaker_gps`.
-See [Build](BUILD.md) for authoring and installation.

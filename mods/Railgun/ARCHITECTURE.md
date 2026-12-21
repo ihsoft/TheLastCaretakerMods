@@ -35,10 +35,8 @@ stay with the projectile. Its water-crossing search keeps loop-carried local sta
 and early exits together; the larger search body is a deliberate boundary, not a
 template for unrelated logic in one graph.
 
-The maintained project assets hold authored state. See
-[BUILD.md](BUILD.md) for source layout, editor support, working copies,
-DataAsset authoring, serialization and candidate validation. Native API
-observations below are bounded to the inspected UE 5.8 contracts; the current
+See [resources](RESOURCES.md) for model replacement, images, audio and translations.
+Native API observations below are bounded to the inspected UE 5.8 contracts; the current
 accepted source-build pin is [game-build.json](game-build.json).
 
 ## Stock aiming and input integration boundaries
@@ -97,9 +95,14 @@ shared library's grammar. The operator contains no local line or number parser.
 When adding a setting, update both files, its operator member, shared-parser
 getter and consuming behavior. Keep getter defaults and bounds consistent
 with the schema. Fixed presentation values belong with their audio or HUD
-owner. [Build and test](BUILD.md#build-and-test) covers schema and live
-loader checks. The [shared settings recipe](../../docs/runtime-configuration-patterns-knowledge.md)
-covers grammar and player-value preservation.
+owner. See the [shared settings recipe](../../docs/runtime-configuration-patterns-knowledge.md)
+for parser integration.
+
+When changing the loader, test an override, a boundary value and a missing
+key in game. Re-enter the station after editing the INI and check its consumer.
+For ammunition cards, verify the cooked fields and compiled assignment receiver
+against the [ammunition contract](#authored-ammunition-contract). Check live
+reload in both the fabrication and local construction menus.
 
 ## Runtime contracts
 
@@ -148,7 +151,7 @@ covers grammar and player-value preservation.
   previous view only when the station still owns the current view target.
 - The saved project component hierarchy determines ownership and transforms;
   node names identify roles but do not imply parentage. Model replacement and
-  GLB preview follow [model authoring](BUILD.md#model-authoring-and-preview).
+  GLB preview follow [model authoring](RESOURCES.md#model).
 - [Model bindings](#model-bindings) are authored component tags, references and
   graph connections in the project. Bind those roles rather than incidental
   Blender object order or decorative node names. Model revisions may change
@@ -190,10 +193,6 @@ export their current state to a temporary BPT workspace for inspection.
 | On-foot interactions | `RailgunInventoryReference`, tagged `Railgun.Model.Inventory`, with the shared provider and query at `AmmoMagazine_6Slot`. |
 | Power and placement | `ElectricalSocket_Reference` anchors the socket layout; `Foundation_BottomPlate` carries placement collision. Preserve the authored socket attachments and collision settings. |
 | Ammunition visuals | Six `Slot_01_AmmoCassette` through `Slot_06_AmmoCassette` subtrees are bound by the shell's graphs; the pickup reuses their saved model resources as described under [ammunition](#authored-ammunition-contract). |
-
-Accept changes to these bindings through the [model authoring workflow](BUILD.md#model-authoring-and-preview).
-Ordinary builds cook saved assets; model binding and appearance acceptance is
-not a second serialization test on every produced package.
 
 ### Energy and supply
 
@@ -365,6 +364,16 @@ fully replenish the configured loss.
   multipliers; zero disables the corresponding effect. Their defaults and bounds
   are owned by the settings schema.
 
+## Editor dependencies
+
+The [support plugin](Project/EditorSupport.json) preserves `/Script/Voyage`
+identities. The [selection](Project/EditorSupport/Declarations.json) supplies
+[generated declarations](../../tools/voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs).
+Keep the default components, roots and stored fields used by authored assets.
+Stock reference packages for classes, input actions and localization are
+editor stand-ins. Compare affected class defaults and cooked overrides after
+game updates.
+
 ## Primary assets and research
 
 - The shell's `VoyageModuleComponent.ItemAsset` points to the mod-owned
@@ -387,6 +396,16 @@ fully replenish the configured loss.
   `Skill:DA_Skill_Railgun`. Keep it under `/Game/Data/Assets/Skill/` and
   the two items under `/Game/Data/Assets/`.
 - Research unlocks both recipes. Neither recipe is available before research.
+
+### Primary asset serialization
+
+Use a `UPluginMod` [working copy](../../tools/voyage_tools/docs/release-build.md#project-copies-and-editor-checks)
+for [DataAsset edits](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset).
+The two items and skill use [tagged properties without a native version block](../../docs/voyage-cooked-asset-toolchain-knowledge.md#unversioned-headers-with-tagged-properties).
+The gun's empty `Properties` map may be omitted. Keep the normal item serializer.
+After changing an identity, resave the asset, verify the three primary IDs in
+the cooked registry and check research and both recipes in game. For ammunition
+serialization changes, check the carrier and dropped item as well.
 
 ## Authored ammunition contract
 
@@ -440,7 +459,7 @@ decorative names and material/texture counts may change.
 Game consumer behavior belongs to [item fabrication and
 pickup](../../docs/voyage-item-fabrication-and-pickup-knowledge.md).
 The editor mirror and catalogue contract belong to [DataAsset
-serialization](BUILD.md#primary-dataasset-serialization).
+serialization](#primary-asset-serialization).
 
 ## Magazine inventory
 
@@ -625,8 +644,6 @@ rejection after its live precheck and energy debit; that failure case remains
 outside the established runtime coverage and does not lock later shots.
 Water/effect-specific limits are stated with their owners above.
 
-For game updates, follow the public candidate and revalidation path in
-[BUILD.md](BUILD.md#build-and-test) and the [shared release
-rules](../../docs/release-and-installation-rule.md#game-update-and-candidate-builds).
+For game updates, follow the [shared candidate workflow](../../docs/release-and-installation-rule.md#game-update-and-candidate-builds).
 An earlier native observation or a successful editor check does not establish
 new runtime compatibility.

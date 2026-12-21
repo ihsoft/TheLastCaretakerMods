@@ -61,7 +61,7 @@ create empty folders or placeholder scripts to complete the table.
 
 | Path below `mods/<Mod>/` | Owner and applicability |
 | --- | --- |
-| `AGENTS.md`, `ARCHITECTURE.md`, `BUILD.md`, `README.md` | The four [document roles](repository-documentation-rule.md); document local contracts and commands without copying shared rules. |
+| `AGENTS.md`, `ARCHITECTURE.md`, `README.md` | Follow the [document roles](repository-documentation-rule.md) for navigation, local contracts and the public description. |
 | `CHANGELOG.md`, `version.txt` | Player-facing notes and latest finalized version under the [release workflow](release-and-installation-rule.md). |
 | `Project/Voyage.uproject` | Maintained project descriptor. |
 | `Project/Content/` | Saved release assets and required editor dependencies; distinguish their package ownership explicitly. |
@@ -103,13 +103,14 @@ stock stand-ins and test-only assets.
 ## Public command conventions
 
 Use the [Python build API](../tools/voyage_tools/docs/release-build.md#python-builds).
-Record the mod's public interface in `BUILD.md`. Build arguments express choices
-the mod owns. Keep local tool and game paths in the checkout configuration.
+Make the normal build a single command from the repository root. The producer
+owns preparation, packaging and structural checks. Reserve arguments for actual
+mod-specific choices. Keep local paths in the checkout configuration.
 
 | Operation | Contract |
 | --- | --- |
 | `mod.copy_project(destination)` | Copy maintained inputs, including intended uncommitted source, to a fresh working project below `Tmp/<Mod>/` without launching Unreal. |
-| `build_<mod>.py` | Show mod-specific imports, changes and checks. Build and validate one candidate without installing it. |
+| `build_<mod>.py` | Declare mod inputs and produce validated candidates without installing them. |
 | [Editor tests](../tools/voyage_tools/docs/release-build.md#editor-tests) | Use the [test scope rule](testing-rule.md) to select checks. Report coverage and limitations separately from a release build. |
 | [Installation](../tools/voyage_tools/docs/release-installation.md#python-candidates) | Install an existing candidate through the shared installer. Keep copying, readback and rollback there. |
 
@@ -257,8 +258,8 @@ from the release payload.
 First identify its actual source inputs, public callers, release inventory and
 runtime identities. Map them to the layout and operations above. Migrate one
 coherent operation at a time: replace duplicated mechanics with a shared owner,
-update callers and `BUILD.md`, and remove the superseded path once consumers
-have moved. Keep only necessary temporary compatibility adapters, with their
+update callers and the documented entry points, and remove the superseded
+path once consumers have moved. Keep only necessary temporary compatibility adapters, with their
 remaining callers identified in the migration work; do not leave two canonical
 producers. Do not copy implementation from a named mod as the normative design.
 

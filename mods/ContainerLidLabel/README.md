@@ -5,7 +5,7 @@ with independently configurable capacities.
 
 Settings are in `Voyage/Content/Paks/LogicMods/ContainerLidLabel.ini`.
 
-Follow the [build setup](BUILD.md) and run from the repository root.
+Build from the repository root.
 
 ```text
 python -B -m mods.ContainerLidLabel.build_container_lid_label

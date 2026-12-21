@@ -28,6 +28,17 @@ Creation requires exactly one inlet **for that control**. With zero or multiple
 candidates, no socket is created; later discovery events can reconsider the
 control. Separate building supplies are not joined.
 
+## Editions
+
+The [Standard INI](Assets/ElectrifiedBuildings.ini) matches the runtime fallback
+values. The [Expanded INI](Assets/Expanded/ElectrifiedBuildings.ini) enables
+a reserve and bidirectional operation. Both use the same [schema](Settings/ElectrifiedBuildings.settings.json).
+
+Offer both downloads on the same page under the same version as
+`ElectrifiedBuildings — Standard` and `ElectrifiedBuildings — Expanded`.
+Install one edition. Each manifest targets the same files, including
+`ElectrifiedBuildings.ini`.
+
 ## Inlet reserve, socket direction and bandwidth
 
 `ModActor` reads `Paks/LogicMods/ElectrifiedBuildings.ini` relative to the game
@@ -129,3 +140,14 @@ when game changes or observed behavior contradict these contracts.
 Shared contracts: [socket ownership](../../docs/boat-resource-socket-architecture-knowledge.md),
 [port controls](../../docs/module-socket-runtime-control-knowledge.md),
 and [saved endpoints](../../docs/mooring-cable-and-socket-knowledge.md).
+
+## Validation
+
+For reserve changes, run the [editor checks](../../tools/voyage_tools/docs/release-build.md#editor-tests)
+on [this project](Project/Voyage.uproject). The [reserve tests](Project/Tests/test_inlet_reserve.py)
+cover repeated discovery, cleanup and a later capacity change by another owner.
+
+Check affected controls in game. Verify placement, rejection of ambiguous
+inlets, transfer in both permitted directions and mode changes. Charge the
+reserve and disconnect external power to check discharge. Check saved energy
+and cable restoration separately after reload and location streaming.

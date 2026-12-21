@@ -9,7 +9,9 @@ registers both DataAssets under [independent IDs](source-provenance.md#skill-and
 They share the compact rack icon and description.
 The item owns the construction and repair recipes, ten-second build,
 five-second dismantle and a placement generator with a 20 m trace.
-Edit these values in the [project](BUILD.md#sources).
+For [DataAsset edits](../../tools/BlueprintText/docs/blueprint-workspace.md#edit-an-existing-dataasset),
+use [chamber_mod().copy_project()](build_lazarus_rack.py). The item owns
+`BP_CraftingLocationGenerator_Default_C_0`, whose `MaxRange` is in centimeters.
 
 The item spawns `BP_LazarusSeedChamber`, an independent `VoyageModuleActor`.
 Its native `ModuleComponent.ItemAsset` points back to the chamber item
@@ -19,17 +21,11 @@ meet the collision feet at floor level. No switch, growth console or feed
 containers are needed. The mod leaves the facility Blueprint and its growth
 logic intact.
 
-The actor retains its original class path. The plugin supplies no migration
-for the old skill or item IDs. In a save from the experimental patch, existing
-chambers survived loading and a new chamber could be built. Dismantling an
-older chamber prompted an unknown-recipe warning. Test saved buildings and
-recipe ownership separately.
-
 The actor references the [compact mesh](source-provenance.md#compact-chamber-mesh)
 directly. Its Nanite geometry, collision and sockets ship in the mod.
 The four surface materials, ring meshes, ring materials and particle systems
 resolve in Voyage. The packed mesh needs usable ray-tracing geometry for
-the fabricator preview. The [producer](BUILD.md#build-and-install) also
+the fabricator preview. The [producer](build_lazarus_rack.py) also
 requires a complete Nanite decode.
 
 Keep the compact chamber outside the `VoyageLazarusRack` hierarchy. The
@@ -138,7 +134,5 @@ line follows `CoolingPod` alone, showing cyan `TEMPERATURE NOMINAL` during
 support and amber `TEMPERATURE CRITICAL` otherwise. The display never
 controls the seed clock.
 
-The player verified construction, dismantling, reversible docking, supply
-transitions, the visible seed and the two temperature states in Voyage.
-Repeat the [in-game checks](BUILD.md#in-game-check) after changing those
-contracts. Check native resource delivery and restored attachments in game.
+After changes to the chamber, choose the affected [in-game checks](VALIDATION.md)
+for resource delivery, docking, display and saved attachments.

@@ -1,3 +1,7 @@
 # TheNorthPack index
 
-Start with the [repository index](../../AGENTS.md). Read [architecture](ARCHITECTURE.md) for HUD visibility, heater updates and editor-input provenance. Use the [candidate producer](build_the_north_pack.py) to build the mod and the [build guide](BUILD.md) for editing and installation. The [changelog](CHANGELOG.md) supplies player-facing release notes.
+Build from the repository root with `python -B -m mods.TheNorthPack.build_the_north_pack`.
+See the [repository index](../../AGENTS.md) for shared workflows and tools.
+
+- [Architecture](ARCHITECTURE.md) covers HUD visibility, heater updates and editor dependencies.
+- [Changelog](CHANGELOG.md) records player-visible changes.

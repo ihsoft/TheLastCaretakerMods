@@ -25,11 +25,7 @@ Repository rules in `../../AGENTS.md` also apply.
 - Replacement text must copy the corresponding stock field's font, color, and
   text-transform policy during `PreConstruct`. Do not rely on UMG's default
   Roboto Bold/white style; it is visibly different from the stock HUD.
-- Use the [shared Rust reader](../../tools/voyage_tools/docs/release-build.md#inheriting-a-cooked-game-blueprint)
-  to refresh the cooked parent. The producer packages it with UnrealPak. Older readers
-  misread `FObjectImport.PackageName` in filtered cooked packages.
-- Never install or remove the mod while Voyage is running. Keep its unique
-  container name so removal is exact and does not touch another mod.
+- Keep the unique container name so removal does not affect another mod.
 - A successful build, cook, container verification, or load is not UI
   validation. Before a release checkpoint, verify both independently known
   resource totals and visual parity after loading a save and after leaving and
