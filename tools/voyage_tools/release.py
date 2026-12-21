@@ -1,6 +1,6 @@
 """Verify cooked containers and create candidates through the repository release tools."""
 
-from dataclasses import dataclass
+from dataclasses import dataclass, field
 import json
 from pathlib import Path
 
@@ -18,11 +18,15 @@ class Candidate:
     manifest: Path
     evidence: Path
     dirty_source: bool
+    localization: dict | None = field(default=None, compare=False)
 
     def summary(self) -> dict:
-        return dict(status="built", archivePath=str(self.archive), releaseManifestPath=str(self.manifest),
-                    validationSummaryPath=str(self.evidence), dirtySource=self.dirty_source,
-                    runtime="pending")
+        result = dict(status="built", archivePath=str(self.archive), releaseManifestPath=str(self.manifest),
+                      validationSummaryPath=str(self.evidence), dirtySource=self.dirty_source,
+                      runtime="pending")
+        if self.localization:
+            result["localization"] = self.localization
+        return result
 
 
 def pack_stage(run: BuildRun, game: Game, packages: list[str], *,
@@ -76,4 +80,4 @@ def package_release(
         releaseValidation="archive-manifest-and-target",
     )
     evidence.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    return Candidate(archive, manifest, evidence, dirty)
+    return Candidate(archive, manifest, evidence, dirty, validation.get("contentPlugin", {}).get("localization"))

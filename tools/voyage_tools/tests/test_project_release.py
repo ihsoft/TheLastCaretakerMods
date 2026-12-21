@@ -9,13 +9,96 @@ from zipfile import ZipFile
 
 from tools.UnrealEditorSupport.host import EditorHost
 
-from .. import BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod, container, plugin
+from .. import (BuildRun, ContentPlugin, CookedProject, DmlMod, PatchMod, UPluginMod,
+                container, localization, plugin)
 from ..archive import Layout, publish_candidate
 from ..paths import REPO
 from ..settings import stage_ini
 
 
 class ProjectReleaseTests(unittest.TestCase):
+    def test_plugin_localization_requires_every_culture_and_only_stages_compiled_files(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as directory:
+            root = Path(directory)
+            run = BuildRun(root / "Example", "V1", root)
+            cook = CookedProject(run, root / "Voyage.uproject", root / "UE", ())
+            descriptor = root / "ExampleCatalogue.uplugin"
+            descriptor.write_text("{}")
+            self.assertEqual(localization.localization_files(cook, descriptor), ([], {}))
+            self.assertFalse((run.output / "localization").exists())
+            descriptor.write_text('{"LocalizationTargets":[{"Name":"Labels"}]}')
+            with self.assertRaises(FileNotFoundError) as missing:
+                localization.localization_files(cook, descriptor)
+            self.assertIn("tools/localization.md#check-the-target", str(missing.exception.__notes__))
+            config = root / "Config/Localization"
+            config.mkdir(parents=True)
+            gather = config / "Labels_Gather.ini"
+            compile_ini = config / "Labels_Compile.ini"
+            gather.touch()
+            compile_ini.touch()
+            output = root / "Content/Localization/Labels"
+            (output / "pt-BR").mkdir(parents=True)
+            (output / "pt-BR/Labels.archive").write_bytes(b"translation")
+            source = {"Text": "Open"}
+            manifest = json.dumps({"Namespace": "", "Children": [
+                {"Source": source, "Keys": [{"Key": "Action", "Path": "/Game/Panel"}]}]})
+            native = json.dumps({"Namespace": "", "Children": [
+                {"Key": "Action", "Source": source, "Translation": source}]})
+
+            def gather_and_compile(*args, **kwargs):
+                self.assertIn("-run=GatherText", args)
+                self.assertIn(f"-config={gather};{compile_ini}", args)
+                (output / "en").mkdir(parents=True)
+                (output / "Labels.manifest").write_text(manifest)
+                (output / "en/Labels.archive").write_text(native)
+                (output / "Labels.locmeta").write_bytes(b"metadata")
+                (output / "en/Labels.locres").write_bytes(b"text")
+
+            with patch.object(localization, "run_tool", side_effect=gather_and_compile):
+                with self.assertRaisesRegex(ValueError, "pt-BR"):
+                    localization.localization_files(cook, descriptor)
+                report = run.output / "localization/Labels"
+                self.assertEqual((report / "Labels.manifest").read_text(), manifest)
+                self.assertEqual((report / "en/Labels.archive").read_text(), native)
+                with self.assertRaisesRegex(ValueError, "Generated localization"):
+                    localization.localization_files(cook, descriptor)
+                output.rename(root / "incomplete")
+                files, coverage = localization.localization_files(cook, descriptor)
+                self.assertEqual(coverage, {"Labels": {"en": "1/1"}})
+                self.assertEqual((report / "validation.log").read_text().strip(), "Labels: en 1/1")
+                self.assertEqual([path for _, path in files],
+                                 ["Localization/Labels/Labels.locmeta", "Localization/Labels/en/Labels.locres"])
+                output.rename(root / "complete")
+                output.mkdir()
+                (output / "Labels_Conflicts.txt").write_text("conflicting keys")
+                with self.assertRaisesRegex(ValueError, "Localization conflicts"):
+                    localization.localization_files(cook, descriptor)
+
+    def test_translation_errors_name_each_required_key_even_for_shared_text(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as directory:
+            root = Path(directory)
+            manifest = root / "Labels.manifest"
+            archive = root / "ru/Labels.archive"
+            archive.parent.mkdir()
+            keys = [{"Key": key, "Path": "/Game/" + key} for key in ("Item", "Skill", "Button", "Title")]
+            keys.append({"Key": "Optional", "Optional": True})
+            source = {"Text": "Open"}
+            manifest.write_text(json.dumps({"Namespace": "", "Subnamespaces": [
+                {"Namespace": "UI", "Children": [{"Source": source, "Keys": keys}]}]}))
+            rows = [{"Key": "Item", "Source": source, "Translation": {"Text": "Open"}},
+                    {"Key": "Button", "Source": source, "Translation": {"Text": "  "}},
+                    {"Key": "Title", "Source": {"Text": "Old"}, "Translation": {"Text": "Старое"}}]
+            archive.write_text(json.dumps({"Namespace": "UI", "Children": rows}), encoding="utf-16")
+            with self.assertRaises(ValueError) as caught:
+                localization._coverage(manifest, [archive], root)
+            message = str(caught.exception)
+            self.assertEqual((root / "validation.log").read_text(encoding="utf-8").strip(), message)
+            self.assertIn("tools/localization.md#fix-translations", message)
+            for expected in ("ru 1/4", "ru/Labels.archive", "namespace='UI'", "source='Open'",
+                             "/Game/Skill", "/Game/Button", "/Game/Title", "stale translation", "Old"):
+                self.assertIn(expected, message)
+            self.assertNotIn("/Game/Item", message)
+
     def test_linux_tools_package_the_windows_registry(self):
         parent = REPO / "Tmp/VoyageTools"
         parent.mkdir(parents=True, exist_ok=True)

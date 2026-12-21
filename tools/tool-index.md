@@ -36,6 +36,7 @@ rules remain in the [repository index](../AGENTS.md).
 | Resolve, generate or register game mappings | [Mappings](mappings.md) |
 | Diagnose a native tool under time and memory limits | [Native diagnostics](toolchain-validation.md#bounded-native-diagnostic) |
 | Build a mod candidate or verify its container | [Release build](release-build.md) |
+| Fix incomplete translations or add a language to a mod | [Translation errors](localization.md#fix-translations) or [target setup](localization.md#set-up-a-target) |
 | Package, inspect, install, retain, or restore a release | [Release installation](release-installation.md) |
 | Register a manually published mod, publish or verify a release, check a gallery, plan a branch change or edit page text | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | [Executable inspection](executable-inspection.md) |

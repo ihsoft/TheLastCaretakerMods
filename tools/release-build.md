@@ -282,6 +282,13 @@ The return value maps both names to candidates. The variants share one cook
 and container. Each has its own INI validation, ZIP, manifest and evidence
 under `<run>/<variant>/output/`. Install exactly one variant.
 
+### Content plugin localization
+
+Run the usual producer. It gathers and checks declared targets automatically.
+Only follow the [translation fix](localization.md#fix-translations) if the
+build reports incomplete localization. To add languages to a new or existing
+mod, [set up a target](localization.md#set-up-a-target).
+
 ### Inheriting a cooked game Blueprint
 
 Use `PatchMod.inherit` when the game must find your child at the original

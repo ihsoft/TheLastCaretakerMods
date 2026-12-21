@@ -1,4 +1,4 @@
-"""Content-plugin descriptors and their mounted asset registries."""
+"""Content-plugin descriptors, asset registries and Unreal localization targets."""
 
 from collections.abc import Callable
 from dataclasses import dataclass
@@ -10,6 +10,7 @@ import subprocess
 from tools.UnrealEditorSupport.host import current_host
 
 from .container import create_pak
+from .localization import localization_files
 from .native import write
 from .project import CookedProject
 
@@ -44,11 +45,12 @@ class ContentPlugin:
         template = run.mod / "Build" / descriptor.name
         if template.is_file():
             shutil.copyfile(template, descriptor)
-            return
-        write(descriptor, dict(FileVersion=3, Version=int(run.version[1:]),
-                               VersionName=run.version[1:], FriendlyName=self.name,
-                               Category="Content", CanContainContent=True,
-                               EnabledByDefault=True, ExplicitlyLoaded=False, Modules=[]))
+        else:
+            write(descriptor, dict(FileVersion=3, Version=int(run.version[1:]),
+                                   VersionName=run.version[1:], FriendlyName=self.name,
+                                   Category="Content", CanContainContent=True,
+                                   EnabledByDefault=True, ExplicitlyLoaded=False, Modules=[]))
+        return descriptor
 
     def stage(self, cook: CookedProject, container: Path):
         registry = self.registry(cook) if self.registry is not None else cook.registry
@@ -59,10 +61,18 @@ class ContentPlugin:
         if not names or names - selected or self.registry is None and names != selected:
             raise ValueError(f"Plugin registry package set differs from selection: {names ^ selected}")
         root = cook.run.scratch / "registry-pak"
-        mount = f"../../../Voyage/Mods/{self.name}/AssetRegistry.bin"
-        result = create_pak([(registry, mount)], root, engine=cook.engine)
+        plugin_root = f"../../../Voyage/Mods/{self.name}"
+        mount = f"{plugin_root}/AssetRegistry.bin"
+        files = [(registry, mount)]
+        descriptor = self._stage_descriptor(cook.run)
+        resources, coverage = localization_files(cook, descriptor)
+        files.extend((source, f"{plugin_root}/Content/{relative}")
+                     for source, relative in resources)
+        result = create_pak(files, root, engine=cook.engine)
         pak = Path(result["pakPath"])
         pak.replace(container.with_suffix(".pak"))
 
-        self._stage_descriptor(cook.run)
-        return dict(name=self.name, registryMount=mount, registryPackages=sorted(names))
+        validation = dict(name=self.name, registryMount=mount, registryPackages=sorted(names))
+        if coverage:
+            validation["localization"] = coverage
+        return validation
