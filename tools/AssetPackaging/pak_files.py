@@ -1,12 +1,11 @@
 """Prepare and verify a PAK of explicitly mapped extra files, without interpreting their content."""
-import filecmp
 import json
 from pathlib import Path
 import re
-import shutil
 
 
 ROOT = Path(__file__).resolve().parents[2]
+MOUNT_ROOT = '../../../'
 
 
 def require(condition, message):
@@ -45,8 +44,8 @@ def prepare(mappings, output):
         source = Path(path).resolve()
         require(source.is_file(), 'Missing source: ' + str(source))
         require(not any(c in str(source) for c in '\r\n"'), 'Source cannot be encoded in a response file')
-        require(isinstance(target, str) and target.startswith('../../../'), 'mountPath must start with ../../../')
-        parts = target[9:].split('/')
+        require(isinstance(target, str) and target.startswith(MOUNT_ROOT), 'mountPath must start with ../../../')
+        parts = target.removeprefix(MOUNT_ROOT).split('/')
         require(parts and all(p and p not in ('.', '..') and not p.endswith((' ', '.'))
                              and not re.search(r'[\\:"<>|?*\x00-\x1f]', p) for p in parts),
                 'mountPath must be a canonical relative file path')
@@ -67,33 +66,20 @@ def prepare(mappings, output):
     return request
 
 
-def check_list(request, log):
-    text = Path(log).read_text(encoding='utf-8-sig')
-    mounts = re.findall(r'Listing .* with mount point "([^"]*)"', text)
-    require(len(mounts) == 1, 'Missing or ambiguous PAK mount point')
-    mount = mounts[0].replace('\\', '/')
-    entries = re.findall(r'LogPakFile: Display: "([^"]+)" offset:', text)
-    require(entries, 'Missing PAK entries')
-    actual = [mount + entry.replace('\\', '/') for entry in entries]
-    expected = [f['mountPath'] for f in request['files']]
-    require(sorted(actual) == sorted(expected), 'PAK mount/file list differs from the request')
-    # Exact matching above ensures safe extraction paths from this produced PAK.
-    require(all(p and p not in ('.', '..') for entry in entries for p in entry.replace('\\', '/').split('/')),
-            'Unsafe PAK extraction path')
-    return mount
-
-
-def verify(request, mount):
+def verify(request, reader):
+    """Match every mounted path before reading any payload from the new archive."""
     output = working_path(Path(request['pakPath']).parent)
-    extracted = output / 'readback'
-    actual = sorted(p.relative_to(extracted).as_posix() for p in extracted.rglob('*') if p.is_file())
-    expected = sorted(f['mountPath'][len(mount):] for f in request['files'])
-    require(actual == expected, 'Extracted file set differs from the request')
-    for entry in request['files']:
-        saved = extracted / entry['mountPath'][len(mount):]
-        require(filecmp.cmp(entry['source'], saved, shallow=False), 'PAK bytes differ: ' + entry['mountPath'])
-    result = {'status': 'passed', 'pakPath': request['pakPath'], 'fileCount': len(expected),
-              'mountPoint': mount, 'reportPath': str(output / 'result.json')}
-    shutil.rmtree(working_path(extracted))
-    (output / 'result.json').write_text(json.dumps(result, indent=2), encoding='utf-8')
-    return result
+    mount = reader.mount_point
+    expected = {f['mountPath'].removeprefix(MOUNT_ROOT): Path(f['source']) for f in request['files']}
+    entries = reader.inventory()
+    actual = {entry.path for entry in entries}
+    require(len(actual) == len(entries), 'Duplicate paths in the PAK index')
+    require(not mount or (mount.endswith('/') and all(path.startswith(mount) for path in expected)),
+            f'Unexpected PAK mount point: {mount}')
+    if actual != expected.keys():
+        raise ValueError(f'PAK file list differs: missing {sorted(expected.keys() - actual)}, '
+                         f'unexpected {sorted(actual - expected.keys())}')
+    for path, source in expected.items():
+        require(reader.read_bytes(path) == source.read_bytes(), 'PAK bytes differ: ' + path)
+    return {'status': 'passed', 'pakPath': request['pakPath'], 'fileCount': len(expected),
+            'mountPoint': MOUNT_ROOT + mount, 'reportPath': str(output / 'result.json')}

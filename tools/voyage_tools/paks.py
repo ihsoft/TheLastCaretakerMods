@@ -95,7 +95,7 @@ class _Archive:
 
 
 class PakReader:
-    """Session returned by Game.open_paks. No load-order or basename resolution."""
+    """Session returned by open_pak or Game.open_paks. No load-order or basename resolution."""
 
     def __init__(self, archives):
         self._archives = archives
@@ -106,6 +106,16 @@ class PakReader:
         if not self._archives:
             raise RuntimeError("PAK reader is closed")
         return self._archives
+
+    @property
+    def mount_point(self) -> str:
+        """Prefix of the mounted index paths, empty for a root mount."""
+        archives = self._active()
+        if len(archives) != 1:
+            raise ValueError("Select one PAK to read its mount point")
+        archive = archives[0]
+        with _archive_errors(archive.container, archive.folder):
+            return archive.source.MountPoint
 
     def inventory(self) -> list[PakEntry]:
         archives = self._active()
@@ -188,10 +198,31 @@ def _open_selected(containers, versions, folder):
         yield PakReader(archives)
 
 
-@contextmanager
-def open_paks(game, container=None, *, key_folder="Latest"):
+def _pak_path(container):
+    path = Path(container).resolve(strict=True)
+    if not path.is_file() or path.suffix.lower() != ".pak":
+        raise ValueError(f"Expected one .pak file: {container}")
+    return path
+
+
+def _versions():
     from .inspection import _load_runtime
 
+    _load_runtime()
+    from CUE4Parse.UE4.Versions import EGame, VersionContainer
+
+    return VersionContainer(EGame.GAME_UE5_8)
+
+
+@contextmanager
+def open_pak(container: Path):
+    """Open one standalone archive without a game installation or stock keys."""
+    with _open_selected([_pak_path(container)], _versions(), None) as reader:
+        yield reader
+
+
+@contextmanager
+def open_paks(game, container=None, *, key_folder="Latest"):
     _check_folder(key_folder)
     stock = stock_chunks(game, ".pak")
     if container is None:
@@ -199,14 +230,9 @@ def open_paks(game, container=None, *, key_folder="Latest"):
             raise FileNotFoundError(f"No stock PAK archives in {game.root / 'Voyage/Content/Paks'}")
         selected = stock
     else:
-        path = Path(container).resolve(strict=True)
-        if not path.is_file() or path.suffix.lower() != ".pak":
-            raise ValueError(f"Expected one .pak file: {path}")
+        path = _pak_path(container)
         selected = [path]
         if path not in stock:
             key_folder = None
-    _load_runtime()
-    from CUE4Parse.UE4.Versions import EGame, VersionContainer
-
-    with _open_selected(selected, VersionContainer(EGame.GAME_UE5_8), key_folder) as reader:
+    with _open_selected(selected, _versions(), key_folder) as reader:
         yield reader

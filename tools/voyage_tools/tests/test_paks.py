@@ -9,7 +9,7 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import Mock, patch
 
-from .. import Game, PakEntry, paks
+from .. import Game, PakEntry, open_pak, paks
 
 
 class Files(dict):
@@ -54,6 +54,8 @@ class PakTests(unittest.TestCase):
         self.sources[self.main] = archive({path: b"main"})
         self.sources[optional] = archive({path: b"optional"})
         with self.game.open_paks() as reader:
+            with self.assertRaisesRegex(ValueError, "one PAK"):
+                _ = reader.mount_point
             rows = reader.find("REGISTRY")
             self.assertEqual(rows, [PakEntry(self.main, path, 4), PakEntry(optional, path, 8)])
             self.assertEqual(reader.find("absent"), [])
@@ -69,6 +71,19 @@ class PakTests(unittest.TestCase):
         with self.game.open_paks(optional) as reader:
             self.assertEqual(reader.stat(path), rows[1])
             self.assertEqual(reader.read_bytes(path), b"optional")
+
+    def test_standalone_archive_never_discovers_game_or_uses_stock_keys(self):
+        source = self.sources[self.main] = archive({"file": b"data"})
+        source.MountPoint = ""
+        with (patch.object(paks, "stock_chunks", side_effect=AssertionError),
+              patch.object(paks, "_stock_key", side_effect=AssertionError)):
+            with open_pak(self.main) as reader:
+                self.assertEqual(reader.mount_point, "")
+                self.assertEqual(reader.read_bytes("file"), b"data")
+                source.Files["file"].IsEncrypted = True
+                with self.assertRaisesRegex(ValueError, "No stock key"):
+                    reader.read_bytes("file")
+        source.Dispose.assert_called_once()
 
     def test_text_is_strict_and_binary_extraction_never_overwrites(self):
         text = "Привет!"

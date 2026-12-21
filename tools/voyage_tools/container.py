@@ -12,24 +12,23 @@ from .archive import Layout
 from .build import BuildRun, _check_tree, _unlinked
 from .game import Game
 from .native import run_tool, write
+from .paks import open_pak
 from .paths import ToolPaths
 from . import iostore
 
 
 def create_pak(files: Iterable[tuple[Path, str]], output: Path, *, engine: Path | None = None):
-    """Create a PAK from (source, mount path) pairs and verify its extracted contents."""
+    """Create a PAK from (source, mount path) pairs and verify its mounted contents."""
     exe = current_host().unreal_pak(engine or ToolPaths.load().require("engine_root"))
     request = pak_files.prepare(files, output)
     pak = Path(request["pakPath"])
     output = pak.parent
     run_tool(output / "create", exe, pak, "-Create=" + str(output / "response.txt"), "-Dest=../../../",
              timeout=120)
-    run_tool(output / "list", exe, "-List", pak)
-    mount = pak_files.check_list(request, output / "list/stdout.log")
-    readback = output / "readback"
-    readback.mkdir()
-    run_tool(output / "extract", exe, pak, "-Extract", readback)
-    return pak_files.verify(request, mount)
+    with open_pak(pak) as reader:
+        result = pak_files.verify(request, reader)
+    write(Path(result["reportPath"]), result)
+    return result
 
 
 def _mounted(package):

@@ -163,8 +163,9 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 [reader.inspect(path)](asset-inspection.md#strict-python-inspection).
 [The reader](voyage_tools/inspection.py) loads CUE4Parse in the Python
 process through pythonnet and .NET 10. It has no separate process limits.
-Voyage Tools uses UnrealPak for packing and readback. The optional retoc CLI
-handles stock extraction and standalone container diagnostics.
+UnrealPak writes and checks IoStore containers. For [additional PAK files](pak-files.md),
+UnrealPak creates the archive and the shared PAK reader verifies it in process.
+The optional retoc CLI handles stock extraction and standalone container diagnostics.
 Each CLI call has a timeout and records `result.json`, `stdout.log` and
 `stderr.log` in its working directory.
 

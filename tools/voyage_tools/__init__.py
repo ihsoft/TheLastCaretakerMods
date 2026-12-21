@@ -16,7 +16,7 @@ from .reflection import Mappings
 from .native import diagnose_tool
 from .native_stubs import NativeStubs
 from .paths import ToolPaths
-from .paks import PakEntry, PakReader
+from .paks import PakEntry, PakReader, open_pak
 from .release import Candidate
 from .stock_build import StockBuild, StockMod
 from .installation import InstallOptions, ValidatedRelease, recover_installation
@@ -33,6 +33,7 @@ __all__ = ["export_model", "export_materials", "preview_model", "Setting", "read
            "declare", "diagnose_tool", "create_pak", "verify_container", "retain_release", "recover_installation",
            "create_mod", "installation_status",
            "BuildCheck", "BuildMismatch", "BuildOptions", "BuildRun", "Candidate", "DmlMod", "Game",
-           "Mappings", "NativeStubs", "PakEntry", "PakReader", "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
+           "Mappings", "NativeStubs", "PakEntry", "PakReader", "open_pak",
+           "StockAsset", "StockBuild", "StockMod", "ToolPaths", "cli", "extract_stock",
            "InstallOptions", "ValidatedRelease", "CookSettings", "PatchMod", "UPluginMod", "ContentPlugin", "CookedProject",
            "MeshRecipeContext", "MeshSource", "prepare_tools", "CookedPackage", "read_cooked"]

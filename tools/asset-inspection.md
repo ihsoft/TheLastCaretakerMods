@@ -40,6 +40,24 @@ with Game.open().open_paks() as pak:
     resource = pak.read_bytes("Voyage/Content/Localization/Game/ru/Game.locres")
 ```
 
+For a standalone PAK, use the same reader without a game installation.
+`open_pak` never loads stock keys. For protected stock archives use
+`Game.open().open_paks()` with the installation configured.
+
+```python
+from pathlib import Path
+from tools.voyage_tools import open_pak
+
+with open_pak(Path("Tmp/example/Example.pak")) as pak:
+    print(pak.mount_point)
+    for entry in pak.inventory():
+        print(entry.path, entry.size)
+```
+
+- `mount_point` requires a single archive. It gives the directory prefix
+  already included in each index path, such as `Voyage/Mods/Example/`.
+  A root mount has an empty prefix. The [packaging report](pak-files.md)
+  includes Unreal's leading `../../../`.
 - `inventory()` and `find(text="")` return sorted lists of immutable
   `PakEntry` records with the archive path, full mounted path and uncompressed
   byte size. An empty archive or search result is valid.

@@ -3,8 +3,9 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest.mock import Mock
 
-from pak_files import ROOT, check_list, mappings, prepare, verify
+from pak_files import ROOT, mappings, prepare, verify
 
 
 class PackagingTests(unittest.TestCase):
@@ -40,27 +41,25 @@ class PackagingTests(unittest.TestCase):
         (self.root / 'b.bin').write_bytes(b'two')
         files = [{'source': 'a.bin', 'mountPath': '../../../Voyage/A/same.bin'},
                  {'source': 'b.bin', 'mountPath': '../../../Voyage/B/same.bin'}]
-        for case in ('valid', 'wrong-mount', 'wrong-bytes'):
-            output = self.root / case
-            request = prepare(mappings(self.manifest(files)), output)
-            readback = output / 'readback'
-            for name, content in [('A', b'one'), ('B', b'two')]:
-                (readback / name).mkdir(parents=True)
-                (readback / name / 'same.bin').write_bytes(content)
-            log = output / 'list.log'
-            mount = '../../../Wrong/' if case == 'wrong-mount' else '../../../Voyage/'
-            log.write_text('LogPakFile: Display: Listing files.pak with mount point "' + mount + '"\n'
-                           'LogPakFile: Display: "A/same.bin" offset: 0\n'
-                           'LogPakFile: Display: "B/same.bin" offset: 3\n', encoding='utf-8')
-            if case == 'wrong-bytes':
-                (readback / 'B/same.bin').write_bytes(b'bad')
-            if case == 'valid':
-                self.assertEqual(verify(request, check_list(request, log))['fileCount'], 2)
-                self.assertFalse(readback.exists())
-            else:
-                with self.assertRaises(ValueError):
-                    verify(request, check_list(request, log))
-                self.assertTrue(readback.exists())
+        request = prepare(mappings(self.manifest(files)), self.root / 'pak')
+        data = {'Voyage/B/same.bin': b'two', 'Voyage/A/same.bin': b'one'}
+        reader = Mock(mount_point='Wrong/')
+        reader.inventory.return_value = [Mock(path=path) for path in data]
+        reader.read_bytes.side_effect = data.__getitem__
+        with self.assertRaisesRegex(ValueError, 'mount point'):
+            verify(request, reader)
+        reader.mount_point = 'Voyage/'
+        reader.inventory.return_value.append(Mock(path='Voyage/extra.bin'))
+        with self.assertRaisesRegex(ValueError, 'extra.bin'):
+            verify(request, reader)
+        reader.read_bytes.assert_not_called()
+        reader.inventory.return_value.pop()
+        result = verify(request, reader)
+        self.assertEqual(result['mountPoint'], '../../../Voyage/')
+        self.assertEqual(result['fileCount'], 2)
+        data['Voyage/B/same.bin'] = b'bad'
+        with self.assertRaisesRegex(ValueError, 'bytes differ: Voyage/B/same.bin'):
+            verify(request, reader)
 
 
 if __name__ == '__main__':
