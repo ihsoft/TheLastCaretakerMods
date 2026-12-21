@@ -116,6 +116,14 @@
 - Index the mod's `CHANGELOG.md` from its `AGENTS.md`. The
   [changelog rule](release-and-installation-rule.md#changelog) defines its
   audience, content and release lifecycle.
+- When a mod changes, decide separately whether each document needs an update.
+  The changelog records the difference for players; README introduces the mod
+  and its build command; Nexus describes the lasting benefit and actions needed
+  to use or install it. Add a fact to README or Nexus only if it helps that
+  reader choose, use or install the mod, or understand a compatibility limit.
+  A fact being new or visible in game does not by itself justify another
+  description. Do not copy detailed in-game values or restate an existing
+  instruction without a new decision it helps the reader make.
 - Describe finished mods by their current behavior and necessary compatibility
   boundaries.
 - The repository-wide [release and installation workflow](../docs/release-and-installation-rule.md)
