@@ -700,6 +700,23 @@ class DeclarationTests(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "Unsupported editor event"):
             render()
 
+    def test_inherited_struct_preserves_base_fields_and_declaration_order(self):
+        types = [Schema("Object", None, Properties([]), 0, "/Script/CoreUObject"),
+                 Schema("Rotator", None, Properties([]), 0, "/Script/CoreUObject"),
+                 Schema("AbilityData", None, Properties([
+                    Property("Cooldown", PropertyType("Float"), 0, 1),
+                    Property("Rotation", PropertyType("Struct", "Rotator"), 1, 1)]), 2, "/Script/Voyage"),
+                 Schema("WeaponData", "AbilityData", Properties([
+                    Property("Damage", PropertyType("Float"), 0, 1)]), 1, "/Script/Voyage")]
+        mappings = Mappings({s.name: s for s in types}, {})
+        profile = dict(schema=1, members=["WeaponData.Damage"])
+        text, _ = render_selection(mappings, profile, ([], []))
+        self.assertIn("struct FWeaponData : public FAbilityData", text)
+        self.assertLess(text.index("struct FAbilityData"), text.index("struct FWeaponData"))
+        self.assertEqual(text.count("float Cooldown"), 1)
+        self.assertEqual(text.count("float Damage"), 1)
+        self.assertIn("FRotator Rotation = FRotator::ZeroRotator", text)
+
     def test_named_struct_projects_only_selected_fields_with_single_cast_delegate(self):
         props = Properties([Property("Other", PropertyType("Object"), 0, 1),
                             Property("Trigger", PropertyType("Delegate"), 1, 1)])

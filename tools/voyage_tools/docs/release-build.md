@@ -416,6 +416,11 @@ The game supplies signatures, Blueprint access and execution pins. If a
 signature fails to resolve, check the owner and current registration before
 changing the graph.
 
+For structs derived from another native Voyage struct, the generator declares
+the base first and preserves inheritance. Do not copy inherited fields into
+the derived selection. Engine value types such as `FRotator` use the engine's
+declaration rather than a generated mirror.
+
 | Need | Selection |
 | --- | --- |
 | Editable tagged data without a graph pin | `--store Owner.Field` |
@@ -558,8 +563,10 @@ Select the native DataAsset class and its required fields through
 [editor declarations](#editor-declarations-for-blueprint-graphs).
 The generator preserves the native inheritance chain and includes
 `VoyagePrimaryAsset.h` when needed. The shared base supplies `Type`,
-`PrimaryAssetNameOverride`, `Name`, `Description` and `GetPrimaryAssetId()`.
-Use the saved asset for per-instance values.
+`PrimaryAssetNameOverride`, `Name`, `Description`, `DescriptionFooter` and
+`GetPrimaryAssetId()`. Edit per-instance text, including footer templates,
+in the saved DataAsset. The shared mirror provides storage for the game's
+fields; it does not implement the game's runtime text formatting.
 
 Use `mod.copy_project(destination)` for interactive and BlueprintText work.
 The copy operation adds the shared class and generated defaults to editor

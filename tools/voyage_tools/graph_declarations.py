@@ -93,7 +93,7 @@ def _layout_checks(cpp, schema, size, alignment, offsets):
 
 
 class _GraphHeader(_BlueprintHeader):
-    engine_structs = _Header.engine_structs | {"Vector2D", "PrimaryAssetType", "HitResult", "InputActionInstance"}
+    engine_structs = _Header.engine_structs | {"Vector2D", "Rotator", "PrimaryAssetType", "HitResult", "InputActionInstance"}
     engine_classes = dict(_Header.engine_classes, Character="GameFramework/Character.h",
                           PrimitiveComponent="Components/PrimitiveComponent.h",
                           GameInstanceSubsystem="Subsystems/GameInstanceSubsystem.h",
@@ -307,6 +307,8 @@ class _GraphHeader(_BlueprintHeader):
         if schema.parent == "InputActionInstance":
             self.includes.add("InputAction.h")
             return " : public FInputActionInstance"
+        if schema.parent and self.mappings.types[schema.parent].package == "/Script/Voyage":
+            return " : public " + self.declare(schema.parent, is_class=False)
         return super().struct_base(schema)
 
     def struct_macro(self, name):
@@ -389,6 +391,8 @@ class _GraphHeader(_BlueprintHeader):
                 default = " = FLinearColor::Transparent"
             elif ctype in ("FVector", "FVector3f", "FVector2D"):
                 default = f" = {ctype}::ZeroVector"
+            elif ctype == "FRotator":
+                default = " = FRotator::ZeroRotator"
         line = f"    UPROPERTY({', '.join(tags)}) {ctype} {name}{suffix}{default};"
         if owner in self.layouts and prop.index:
             offsets = self.layouts[owner][2]

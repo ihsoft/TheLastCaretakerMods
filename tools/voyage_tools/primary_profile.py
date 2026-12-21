@@ -23,7 +23,7 @@ def normalize(capture, reflection):
         raise ValueError(f"Primary asset CDOs differ from USMAP: {sorted(expected ^ defaults.keys())}")
     fields = reflection.classes["VoyageBaseDataAsset"].properties
     for key, kind in (("Type", "Struct<PrimaryAssetType>"), ("PrimaryAssetNameOverride", "Name"),
-                      ("Name", "Text"), ("Description", "Text")):
+                      ("Name", "Text"), ("Description", "Text"), ("DescriptionFooter", "Text")):
         if str(fields[key].type) != kind:
             raise ValueError(f"Review the editor declaration for VoyageBaseDataAsset.{key}")
     scans = {}

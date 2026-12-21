@@ -17,4 +17,5 @@ public:
     UPROPERTY(EditAnywhere, Category="Voyage") FName PrimaryAssetNameOverride;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") FText Name;
     UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") FText Description;
+    UPROPERTY(EditAnywhere, BlueprintReadOnly, Category="Voyage") FText DescriptionFooter;
 };
