@@ -5,9 +5,9 @@ import json
 from pathlib import Path
 import sys
 
+from tools.python_packages import use_local_packages
 from .inspection import open_assets
-from .native import BIN, write
-from .viewer_assets import validate
+from .native import write
 
 
 @contextmanager
@@ -15,7 +15,8 @@ def _conversion(folder):
     import clr
 
     previous = sys.path[:]
-    sys.path[:0] = [str(folder), str(validate(BIN) / "python")]
+    use_local_packages("images")
+    sys.path.insert(0, str(folder))
     try:
         for name in ("SharpGLTF.Core", "SharpGLTF.Toolkit", "CUE4Parse-Conversion"):
             path = folder / (name + ".dll")

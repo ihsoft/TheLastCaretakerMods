@@ -1,18 +1,15 @@
-"""Prepare the offline glTF browser and its optional Python image dependencies."""
+"""Prepare the interpreter-independent offline glTF browser."""
 import base64
 import hashlib
 import io
 from pathlib import Path
-import sys
 import tarfile
 from urllib.request import urlopen
-
-from tools.python_packages import local_packages
 
 THREE = "0.169.0"
 # dist.integrity from the npm registry for the exact package below.
 INTEGRITY = "sha512-Ed906MA3dR4TS5riErd4QBsRGPcx+HBDX2O5yYE5GqJeFQTPU+M56Va/f/Oph9X7uZo3W3o4l2ZhBZ6f6qUv0w=="
-BUNDLE = "viewer-" + local_packages().name
+BUNDLE = "viewer"
 MODULES = {"three": "build/three.module.min.js",
            "controls": "examples/jsm/controls/OrbitControls.js",
            "environment": "examples/jsm/environments/RoomEnvironment.js",
@@ -34,18 +31,16 @@ def _unpack(data, folder):
         (folder / "version").write_text(THREE, encoding="ascii")
 
 
-def prepare(work, stage, run):
+def prepare(stage):
     folder = stage / BUNDLE
     folder.mkdir()
     with urlopen(f"https://registry.npmjs.org/three/-/three-{THREE}.tgz", timeout=60) as response:
         _unpack(response.read(), folder)
-    run(work, sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary=:all:",
-        "--target", folder / "python", "numpy==2.3.5", "Pillow==12.2.0")
 
 
 def validate(root: Path) -> Path:
     folder = root / BUNDLE
-    files = ["LICENSE", "python/PIL/Image.py", "python/numpy/__init__.py", *(n + ".js" for n in MODULES)]
+    files = ["LICENSE", *(n + ".js" for n in MODULES)]
     if (not all((folder / f).is_file() for f in files) or not (folder / "version").is_file()
             or (folder / "version").read_text(encoding="ascii") != THREE):
         raise FileNotFoundError("Missing or incompatible model viewer. Run python -m tools.voyage_tools.prepare viewer")

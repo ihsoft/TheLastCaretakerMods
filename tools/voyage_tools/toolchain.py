@@ -3,6 +3,7 @@
 from contextlib import contextmanager
 from datetime import UTC, datetime
 from importlib import metadata
+from importlib.machinery import PathFinder
 from importlib.util import find_spec
 import os
 from pathlib import Path
@@ -129,28 +130,36 @@ def _replace(pairs, backup: Path):
         shutil.rmtree(backup)
 
 
-def _python_packages(work: Path):
-    folder = local_packages()
+def _python_packages(work: Path, group="inspection"):
+    folder = local_packages(group)
     _check_path(REPO, folder)
-    use_local_packages()
-    requirements = Path(__file__).with_name("requirements-inspection.txt")
-    pins = [line.split("==") for path in (requirements, requirements.parents[1] / "requirements-processes.txt")
+    requirements = Path(__file__).with_name(f"requirements-{group}.txt")
+    files = [requirements]
+    if group == "inspection":
+        files.append(requirements.parents[1] / "requirements-processes.txt")
+    pins = [line.split("==") for path in files
             for line in path.read_text(encoding="utf-8").splitlines() if "==" in line]
-    try:
-        if all(find_spec(name) is not None and metadata.version(name) == version for name, version in pins):
-            return
-    except metadata.PackageNotFoundError:
-        pass
-    candidate = work / "python"
-    print("Installing local Python dependencies", file=sys.stderr, flush=True)
+
+    def matches(directory):
+        path = [str(directory)]
+        installed = {dist.name.lower(): dist.version for dist in metadata.distributions(path=path)}
+        return all(installed.get(name.lower()) == version and
+                   PathFinder.find_spec("PIL" if name == "Pillow" else name, path) is not None
+                   for name, version in pins)
+
+    if matches(folder):
+        use_local_packages(group)
+        return "reused"
+    candidate = work / group
+    print(f"Installing local Python dependencies for {group}", file=sys.stderr, flush=True)
     _run(work, sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary=:all:",
          "--target", candidate, "-r", requirements)
-    installed = {dist.name.lower(): dist.version for dist in metadata.distributions(path=[str(candidate)])}
-    if any(installed.get(name.lower()) != version for name, version in pins):
+    if not matches(candidate):
         raise RuntimeError("pip did not install the requested Voyage Python dependencies")
     _check_tree(folder)
-    with _replace([(candidate, folder)], work / "previous-python"):
-        use_local_packages()
+    with _replace([(candidate, folder)], work / f"previous-{group}"):
+        use_local_packages(group)
+    return "installed"
 
 
 def _retoc_version(exe, work):
@@ -346,6 +355,8 @@ def _can_reuse(name, work, *, acl):
 
 
 def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
+    if "viewer" in requested:
+        _python_packages(work, "images")
     if set(requested) != {"viewer"}:
         paths = ToolPaths.load()
         _python_packages(work)
@@ -371,7 +382,7 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
             result[name] = "reused"
             continue
         if name == "viewer":
-            viewer_assets.prepare(work, stage, _run)
+            viewer_assets.prepare(stage)
         elif name == "cue4parse":
             _build_cue(work, stage, acl=acl, local=local_cue, revision=cue_revision)
         result[name] = "built"
@@ -410,6 +421,11 @@ def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False,
     output builds a private set under Tmp without replacing shared binaries.
     """
     requested = tuple(dict.fromkeys(names or ("cue4parse",)))
+    if requested == ("python",):
+        if rebuild or acl or sources or output:
+            raise ValueError("Use prepare python alone without native build options")
+        with preparation_work() as work:
+            return {group: _python_packages(work, group) for group in ("inspection", "images")}
     if acl and "cue4parse" not in requested:
         raise ValueError("The ACL backend requires cue4parse in the requested tools")
     if set(requested) - _TARGETS.keys():

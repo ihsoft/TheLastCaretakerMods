@@ -10,6 +10,9 @@ import bisect
 import json
 from pathlib import Path
 import struct
+from python_packages import use_local_packages
+
+use_local_packages()
 import capstone
 import pefile
 

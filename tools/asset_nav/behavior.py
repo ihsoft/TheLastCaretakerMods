@@ -2,21 +2,17 @@
 
 from collections import Counter
 import json
-import sys
 
 from . import delegates, dispatch, native_fields
 from .registration import UnsupportedRegistration
-from tools.voyage_tools.paths import REPO
+from tools.python_packages import use_local_packages
 
 
 VERSION = 5
 
 
 def _inspect(db, path, mappings):
-    # Same optional decoder environment as get_voyage_game_version.
-    local = str(REPO / ".tools/energy-inspection-python")
-    if local not in sys.path:
-        sys.path.append(local)
+    use_local_packages()
     try:
         import capstone
         import pefile

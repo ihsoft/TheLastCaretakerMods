@@ -6,10 +6,10 @@ import io
 import json
 import os
 from pathlib import Path
-import sys
 import warnings
 
 from tools.glb.glb_binary import encode_glb
+from tools.python_packages import use_local_packages
 from . import viewer_assets
 from .build import _check_path
 from .native import BIN
@@ -135,9 +135,7 @@ def preview_model(glb, output, *, title=None):
     if output.exists():
         raise FileExistsError(output)
     bundle = viewer_assets.validate(BIN)
-    packages = str(bundle / "python")
-    if packages not in sys.path:
-        sys.path.append(packages)
+    use_local_packages("images")
     from tools.glb.inspect_glb import inspect_data, read_glb
     doc, data = read_glb(source)
     counts = inspect_data(source, doc, data)["counts"]

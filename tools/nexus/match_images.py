@@ -2,8 +2,8 @@
 
 from http.client import HTTPException
 from io import BytesIO
-import sys
 
+from tools.python_packages import use_local_packages
 from tools.voyage_tools.paths import REPO
 from .gallery import check_gallery, slideshow_files
 from .targets import publication_path
@@ -11,14 +11,11 @@ from .targets import publication_path
 
 def samples(source):
     # Commands that do not compare images do not need Pillow.
-    vendor = str(REPO / ".tools" / "nexus-python")
-    if vendor not in sys.path:
-        sys.path.append(vendor)
+    use_local_packages("images")
     try:
         from PIL import Image
     except ImportError as exc:
-        raise ValueError("Install Pillow for image matching: python -m pip install "
-                         "--target .tools/nexus-python Pillow") from exc
+        raise ValueError("Install Pillow for image matching with python -m tools.voyage_tools.prepare python") from exc
     try:
         with Image.open(source) as image:
             if image.width * image.height > 32_000_000 or getattr(image, "is_animated", False):

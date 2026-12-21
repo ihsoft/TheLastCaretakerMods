@@ -8,7 +8,8 @@ This is an explicit authoring operation, never a build prerequisite.
 ## Call
 
 Create a disposable project with the [Python build API](release-build.md).
-Run the importer from the repository root with NumPy installed.
+Run the importer from the repository root with NumPy from the
+[shared image dependencies](toolchain-maintenance.md#python-dependencies).
 
 ```powershell
 python -B tools/unreal_assets.py import-glb `

@@ -33,8 +33,8 @@ Select the installation through `voyage.local.toml` or `--game-root`. Use
 `mapping_capture.capture(game, output)` directly. Full capture and
 `--primary-assets-only` need access to the [packaged Game.ini layers](#primary-asset-profile).
 
-Prerequisites are the existing Win64 `pefile` and `capstone` packages (also
-supported from `.tools/energy-inspection-python/`), Python.NET, .NET 10 and
+Prerequisites are the [inspection packages](toolchain-maintenance.md#python-dependencies),
+.NET 10 and
 the [published CUE4Parse reader](toolchain-maintenance.md). Use
 `python -m tools.voyage_tools.prepare` for the managed inspection environment.
 The generator reads the shipping EXE, stock Windows chunk containers and
@@ -168,7 +168,7 @@ before updating the reader. Keep the current entry until the result is verified.
 `python -B tools/get_voyage_game_version.py` prints JSON with `gameVersion`,
 `steamBuildId` and `gameVersionBasis`. Pass `--game-root` for an alternate
 installation. The game can be closed. The reader needs the Python packages
-`pefile` and `capstone` (also supported from `.tools/energy-inspection-python/`).
+`pefile` and `capstone` from the [inspection group](toolchain-maintenance.md#python-dependencies).
 
 In Steam build `27024100`, the main-menu Blueprint's `BuildNumberText`
 contains the designer placeholder `Release 1.0`. The shipping executable

@@ -86,7 +86,8 @@ UnrealPak. Voyage itself can be installed later.
 python -m tools.voyage_tools.prepare
 ```
 
-This prepares the Python dependencies and CUE4Parse. Repeat the command
+This prepares the [inspection dependencies](toolchain-maintenance.md#python-dependencies)
+and CUE4Parse. Repeat the command
 to check or repair them. See
 [toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) for
 selective rebuilds. Producers never download tools. They check the default

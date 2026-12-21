@@ -18,6 +18,9 @@ mesh instances in an Actor Blueprint. The helpers here operate on external files
 | Convert an authored Blender hierarchy to GLB | `glb/export_blender_glb.py` | Blender 5.0+ |
 | Verify a material-library GLB | `glb/verify_material_library.py` | Python 3.10+ and Pillow |
 
+For NumPy and Pillow use the [shared Python setup](toolchain-maintenance.md#python-dependencies)
+with CPython 3.12 or 3.13. Blender uses its own Python environment.
+
 ## Interactive preview
 
 From the repository root, prepare the optional viewer once per Python

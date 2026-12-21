@@ -162,7 +162,7 @@ Read `invocation` for that pass and the top-level counts for the whole index.
 
 Plain `build` adds the native index to a matching completed catalog without
 revisiting packages. The optional decoder uses `pefile` and `capstone` from
-the Python environment or `.tools/energy-inspection-python/`. See
+the [inspection group](../toolchain-maintenance.md#python-dependencies). See
 `reflection.behavior` in the report and `nativeCoverage` in query results.
 Compare `directHelperCalls` with `delegateSites` to identify calls with
 unresolved arguments. Subtract `inlineRemovals` from the removal count for

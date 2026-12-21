@@ -5,7 +5,13 @@ import io
 import json
 import struct
 from pathlib import Path
+import sys
 
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+from tools.python_packages import use_local_packages
+
+use_local_packages("images")
 from PIL import Image
 
 

@@ -58,8 +58,8 @@ Use the exact numbered ZIP from the [local release handoff](release-and-installa
 for the first manual upload. Set the file description to `For Update <N>`
 and wait for scan clearance and a public primary download. Keep the
 original gallery files in `mods/<Mod>/Nexus/Slideshow/`. Matching images
-requires Pillow with WebP support. If missing, install it locally with
-`python -m pip install --only-binary=:all: --target .tools/nexus-python Pillow`.
+requires Pillow with WebP support from the
+[shared image dependencies](../tools/toolchain-maintenance.md#python-dependencies).
 
 ```text
 python -B -m tools.nexus --key-file <path> register --mod <mod>

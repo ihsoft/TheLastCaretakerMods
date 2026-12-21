@@ -649,7 +649,8 @@ first. Unsaved changes in an interactive editor are not included.
 
 Warn before this engine action. The command owns the shared queue, dependency
 preparation, native export and HTML generation. The offline renderer uses NumPy
-(included in the repository's bundled Python runtime). On success, return the
+from the [shared image dependencies](toolchain-maintenance.md#python-dependencies).
+On success, return the
 `previewUrl`; the result also identifies `source: saved-project`, the selected
 asset, visible mesh-instance/triangle counts and bounds in metres. The standalone
 HTML embeds its geometry and works locally without a server or network access.

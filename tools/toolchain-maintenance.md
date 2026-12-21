@@ -13,6 +13,23 @@ python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
+### Python dependencies
+
+Run `python -m tools.voyage_tools.prepare python` from the repository root
+to install both groups without a game, UE or native build tools. Use the
+same interpreter for setup and execution. The preparer checks local pins
+and installs binary wheels under `.tools/voyage-python/<group>/<ABI-platform>/`.
+Repeat after switching interpreter or updating requirements. Matching groups
+are reused offline. The command leaves global packages alone.
+
+- [inspection](voyage_tools/requirements-inspection.txt) includes pythonnet,
+  psutil, pefile and capstone. Native setup prepares this group automatically.
+- [images](voyage_tools/requirements-images.txt) supplies NumPy and Pillow
+  for GLB tools, BlueprintText model previews and Nexus gallery comparison.
+  Viewer setup prepares this group automatically.
+
+### Native tools and viewer
+
 Install UE 5.8 and set `paths.engine_root` before native setup. The retoc
 selection also requires UnrealBuildTool's Windows x64 `oo2core.dll`.
 The first command selects CUE4Parse. Use `prepare retoc` for stock extraction,
@@ -20,19 +37,16 @@ cooked parent refresh and standalone container diagnostics. Use
 `prepare cue4parse retoc` to prepare both. Only fork compatibility tests
 and direct executable diagnostics need `prepare retoc-cli`.
 Model and material export use the shared reader and
-the image libraries from the [viewer](glb-tools.md#interactive-preview).
+the shared image libraries.
 `python -m tools.voyage_tools.prepare viewer` installs the
-pinned Three.js modules and their license alongside NumPy and Pillow in
-an interpreter-specific directory. It requires network access on first
+pinned Three.js modules and their license in `.tools/bin/viewer/` for
+all interpreters. It requires network access on first
 setup. Viewer-only setup skips the native build tools and game configuration.
 `--rebuild` forces compilation of the selected binaries. The equivalent Python
 API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
 The result reports `built` or `reused` for each tool.
 
-- Native setup reuses matching pythonnet and psutil versions or installs the
-  [pinned dependencies](voyage_tools/requirements-inspection.txt) under
-  `.tools/voyage-python/` for the interpreter and platform.
 - [The preparer](voyage_tools/toolchain.py) checks the selected tools under
   `.tools/bin/`. For `retoc` it checks library entry points for header
   operations, verification and extraction. For `retoc-cli` it checks the

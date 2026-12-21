@@ -5,13 +5,12 @@ from functools import lru_cache
 import os
 import re
 import struct
-import sys
 
 from tools.asset_nav.dispatch import Image
 from tools.asset_nav.native import EXECUTABLE
 from tools.asset_nav.registration import _KINDS, _reflected
+from tools.python_packages import use_local_packages
 from .mapping_attributes import Attributes, Capabilities, COMPUTED, HASH, NO_DTOR
-from .paths import REPO
 from .reflection import Schema, Properties, Property, PropertyType, EnumDefinition
 from .usmap_writer import mapping
 
@@ -284,9 +283,7 @@ def extract(image):
 
 
 def open_executable(game):
-    local = str(REPO / ".tools/energy-inspection-python")
-    if local not in sys.path:
-        sys.path.append(local)
+    use_local_packages()
     import capstone
     import pefile
     return pefile.PE(str(game.root / EXECUTABLE), fast_load=True), capstone.Cs(

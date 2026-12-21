@@ -6,10 +6,9 @@ import re
 import struct
 import sys
 
-import numpy as np
-
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'glb'))
 from inspect_glb import inspect
+import numpy as np
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / 'UnrealResources'))
 from request import below_tmp
 

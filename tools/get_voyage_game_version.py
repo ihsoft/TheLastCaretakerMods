@@ -11,6 +11,7 @@ import sys
 TOOLS = Path(__file__).resolve().parent
 sys.path.insert(0, str(TOOLS.parent))
 from tools.voyage_tools.game import Game
+from tools.python_packages import use_local_packages
 TEMPLATE = "Early Access - {0}.{1}.{2}.{3}"
 SHIPPING_EXE = Path("Voyage/Binaries/Win64/VoyageSteam-Win64-Shipping.exe")
 
@@ -70,10 +71,7 @@ def formatter_arguments(body, last_reference):
 
 
 def read_version(executable):
-    # The same libraries are used by Inspect-VoyageNativeMemberAccess.py.
-    local_packages = str(TOOLS.parent / ".tools/energy-inspection-python")
-    if local_packages not in sys.path:
-        sys.path.append(local_packages)
+    use_local_packages()
     import capstone
     import pefile
 

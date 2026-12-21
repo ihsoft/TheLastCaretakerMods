@@ -22,10 +22,19 @@ class ToolchainTests(unittest.TestCase):
     def test_viewer_preparation_does_not_require_game_or_native_build_tools(self):
         work = self.root / "viewer"
         work.mkdir()
-        with (patch.object(toolchain, "_python_packages", side_effect=AssertionError("native dependencies")),
+        with (patch.object(toolchain, "_python_packages") as packages,
               patch.object(ToolPaths, "load", side_effect=AssertionError("workstation paths")),
               patch.object(toolchain, "_can_reuse", return_value=True)):
             self.assertEqual(toolchain._prepare(work, ("viewer",), False), {"viewer": "reused"})
+            packages.assert_called_once_with(work, "images")
+
+    def test_python_only_prepares_both_groups_without_engine_or_native_tools(self):
+        with (patch.object(ToolPaths, "load", side_effect=AssertionError("workstation paths")),
+              patch.object(toolchain, "preparation_work", return_value=nullcontext(self.root)),
+              patch.object(toolchain, "_python_packages", side_effect=["reused", "installed"]) as packages):
+            self.assertEqual(toolchain.prepare_tools("python"), {"inspection": "reused", "images": "installed"})
+            self.assertEqual([call.args for call in packages.call_args_list],
+                             [(self.root, "inspection"), (self.root, "images")])
 
     def test_default_setup_does_not_request_rust_tools(self):
         engine = toolchain.current_host().unreal_pak(self.root)

@@ -6,9 +6,9 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-import numpy as np
 import blueprint_workspace as bw
 from render_model import Model, render_model
+import numpy as np
 
 
 def triangle_glb(path, *, scale=(1, 1, 1), normals=True, parent=None):

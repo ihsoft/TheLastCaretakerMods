@@ -3,9 +3,8 @@ from pathlib import Path
 import tempfile
 import unittest
 
-import numpy as np
-
 from inspect_glb import read_accessor, read_glb
+import numpy as np
 from select_glb import select, write_glb
 
 

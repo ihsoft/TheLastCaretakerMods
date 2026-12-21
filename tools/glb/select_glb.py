@@ -4,10 +4,9 @@ import copy
 import json
 from pathlib import Path
 
-import numpy as np
-
 from glb_binary import encode_glb
 from inspect_glb import inspect, read_accessor, read_glb, require
+import numpy as np
 
 
 def write_glb(path, doc, binary):

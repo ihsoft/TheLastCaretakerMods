@@ -7,15 +7,14 @@ from unittest.mock import patch
 
 from .. import export_materials, export_model, exporters
 from ..paths import REPO, ToolPaths
-from ..native import BIN
+from tools.python_packages import local_packages
 from ..preview_materials import masked_color
-from ..viewer_assets import BUNDLE
 
 
 class ExportTests(unittest.TestCase):
-    @unittest.skipUnless((BIN / BUNDLE / "python").is_dir(), "requires prepared viewer packages")
+    @unittest.skipUnless(local_packages("images").is_dir(), "requires prepared image packages")
     def test_preview_tints_in_linear_space_preserving_alpha_and_disabled_channels(self):
-        with patch.object(sys, "path", [str(BIN / BUNDLE / "python"), *sys.path]):
+        with patch.object(sys, "path", [str(local_packages("images")), *sys.path]):
             from PIL import Image
 
             base = Image.new("RGBA", (1, 129), (255, 255, 255, 17))
@@ -59,10 +58,10 @@ class ExportTests(unittest.TestCase):
             with self.subTest(packages=packages, name=name), self.assertRaises(ValueError):
                 export_materials(packages, self.root / "Tmp" / name, "PbrApproximation")
 
-    @unittest.skipUnless((BIN / BUNDLE / "python").is_dir(), "requires prepared viewer packages")
+    @unittest.skipUnless(local_packages("images").is_dir(), "requires prepared image packages")
     def test_linear_color_conversion_leaves_opacity_unchanged(self):
         from ..preview_materials import _to_srgb
-        with patch.object(sys, "path", [str(BIN / BUNDLE / "python"), *sys.path]):
+        with patch.object(sys, "path", [str(local_packages("images")), *sys.path]):
             import numpy as np
             data = np.array([[[0, 128, 255, 73]]], dtype=np.uint8)
             _to_srgb(data)
