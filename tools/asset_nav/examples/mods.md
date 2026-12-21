@@ -6,7 +6,8 @@
 
 Use `paks` to find a file by its mounted path, identify its providers or
 check for collisions before deploying mods. For Unreal package references
-use [combined queries](#query-a-selection). For file contents use
+use [combined queries](#query-a-selection). [Search file contents](#search-pak-content)
+or read an individual file with
 [Voyage Tools](../../asset-inspection.md#read-pak-files) with the exact
 archive and path from the result.
 
@@ -32,7 +33,7 @@ archives. `override` means stock and a mod supply the same path. Neither flag
 predicts load order. `total` counts matching paths before `--limit`, including
 `selectedTotal` with mod providers. Each returned path keeps all providers.
 
-AssetNav checks stock PAK chunks and companions beside the .utoc files
+AssetNav checks stock PAK chunks and companions beside the `.utoc` files
 registered by [index-mod](#index-a-build). For standalone or additional
 PAKs, register the full list per ID for this Steam build.
 
@@ -51,8 +52,44 @@ Check `archives` for mount points and counts, including empty archives.
 `missingSidecars` lists optional companions absent at query time.
 `gaps` identifies unreadable archives and missing explicit paths. Their
 previous entries are excluded. Zero results with gaps cannot rule out a
-collision. The file index does not parse file contents or establish whether
-the game registered a plugin or loaded a resource.
+collision. Inspect registration and runtime loading separately.
+
+## Search PAK content
+
+Use `pak-search` (`pak_search` in MCP) with the same stock and mod selections
+as `paks`. It indexes the selected formats and files on demand. Search text
+is a literal, case-insensitive substring of a key, section, JSON pointer,
+localization namespace or value. Use `--file` for the mounted path instead.
+
+```powershell
+python -m tools.asset_nav pak-search --file Voyage/Config/DefaultGame.ini --key PrimaryAssetTypesToScan
+python -m tools.asset_nav pak-search --format plugin --key FriendlyName --file Paper2D.uplugin
+python -m tools.asset_nav pak-search --format json --file Demo_en.json --key name
+python -m tools.asset_nav pak-search --mod Railgun --file Railgun.locres --culture ru
+python -m tools.asset_nav pak-search --mod Railgun --file Railgun.locres --key Railgun_Description
+```
+
+For a translated label, start with a short phrase and culture. From the
+matching row keep the provider, file target, namespace and key. Remove the
+culture filter to compare translations. For example, call `pak_search` with
+`{"mod":"Railgun","file":"Railgun.locres","namespace":"","key":"Railgun_Description"}`.
+An empty namespace is valid. The same key in another namespace or target
+can identify unrelated text.
+
+- `ini` preserves section, line, repeated keys and array operations in order.
+  Section and key filters ignore case. Bare entries have a null key. Check the
+  configuration hierarchy before concluding which setting takes effect.
+- `json` covers JSON files. `plugin` covers Unreal plugin descriptors, plugin
+  manifests and project descriptors. Results retain JSON types and pointers
+  including array indices. Key filters match exact field names.
+- `locres` reads localized strings. Namespace and key filters are exact.
+  Culture comes from the containing directory. This cannot prove which
+  language fallback or resource the game used.
+
+Each row describes one occurrence. Check `coverage.documents`, `gaps` and
+`truncated`. Selected mod rows precede stock. Use `--full` for clipped
+strings and `--limit` for more rows. Other formats, including binary
+`AssetRegistry.bin`, remain searchable by [path](#pak-files) only.
 
 ## Index a build
 

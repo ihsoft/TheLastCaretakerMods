@@ -21,7 +21,8 @@ _PAGE_SIZE = 5
 _HINTS = {
     "projects": "Use `project_diff` to check which paths appear in a cooked snapshot.",
     "mods": "Use `paks` for file conflicts and `mod_users` for possible consumers across cooked builds.",
-    "paks": "Use all_mods for registered mods. Check gaps. Shared paths do not establish load order. Use `find` for Unreal packages.",
+    "paks": "Use all_mods for registered mods. Check gaps. Shared paths do not establish load order. Use `pak_search` for content and `find` for packages.",
+    "pak_search": "Use namespace and key to follow translations across cultures. Check gaps and use `paks` for file collisions. Static entries do not establish runtime precedence.",
     "find": "Use `paks` for mounted files such as INIs, localization and AssetRegistry.bin.",
     "compare": "Check `schema_diff` for layout changes even when package data matches.",
     "schema_diff": "Use `compare` for cooked read errors and mod overrides.",

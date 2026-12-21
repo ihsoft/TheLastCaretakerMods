@@ -68,7 +68,7 @@ def _operations():
             if action not in ("projects", "project-users"):
                 cmd.option("mod", repeat=True, group="source", help="select a mod snapshot (repeatable)")
                 cmd.option("all_mods", type=bool, group="source", help="use every indexed mod for this build")
-            if action not in ("mods", "mod-users", "paks"):
+            if action not in ("mods", "mod-users", "paks", "pak-search"):
                 cmd.option("project", repeat=True, group="source", help="select a saved project (repeatable)")
         if bounded:
             cmd.option("limit", type=positive, help="maximum rows to return (default 20)")
@@ -85,6 +85,15 @@ def _operations():
     paks.option("fragment", positional=True, help="case-insensitive part of the mounted file path")
     paks.option("conflicts", type=bool, group="match", help="paths shared by different mods (default all mods)")
     paks.option("overrides", type=bool, group="match", help="mod paths also supplied by stock (default all mods)")
+    content = command("pak-search", "Search INI settings, JSON, plugin descriptors and localized strings in PAK files")
+    content.option("text", positional=True, help="case-insensitive substring of a key, context or value")
+    content.option("file", help="mounted path fragment")
+    content.option("format", choices=("ini", "json", "plugin", "locres"), help="restrict the file format")
+    content.option("key", help="exact key (case-insensitive for INI)")
+    content.option("section", help="exact INI section, case-insensitive")
+    content.option("namespace", help="exact localization namespace")
+    content.option("culture", help="localization directory, for example ru or en")
+    content.option("full", type=bool, help="include long strings in full")
     consumers = command("mod-users", "Find possible mod consumers across all indexed providers", "asset", bounded=False)
     consumers.option("depth", type=positive, default=1, help="maximum reference hops (default 1)")
 

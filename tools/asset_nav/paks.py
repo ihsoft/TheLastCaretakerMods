@@ -20,17 +20,30 @@ def _index(folder):
     folder.mkdir(parents=True, exist_ok=True)
     with mutex(folder / "paks.lock"), closing(sqlite3.connect(folder / "paks.sqlite")) as db, db:
         db.executescript("""
+            PRAGMA foreign_keys=ON;
+            PRAGMA cache_size=-32768;
             CREATE TABLE IF NOT EXISTS registrations(mod TEXT COLLATE NOCASE, archive TEXT,
                                                      PRIMARY KEY(mod, archive));
             CREATE TABLE IF NOT EXISTS archives(archive TEXT PRIMARY KEY, identity TEXT, mount TEXT, entries INTEGER);
             CREATE TABLE IF NOT EXISTS files(archive TEXT, path TEXT, folded TEXT, bytes INTEGER,
                                              PRIMARY KEY(archive, path));
+            CREATE TABLE IF NOT EXISTS documents(id INTEGER PRIMARY KEY, archive TEXT, path TEXT, version INTEGER,
+                UNIQUE(archive, path), FOREIGN KEY(archive, path) REFERENCES files ON DELETE CASCADE);
+            CREATE TABLE IF NOT EXISTS content(doc INTEGER REFERENCES documents ON DELETE CASCADE,
+                                               name TEXT, scope TEXT, folded TEXT, evidence TEXT);
+            CREATE INDEX IF NOT EXISTS content_key ON content(doc, name);
+            CREATE INDEX IF NOT EXISTS content_order ON content(doc);
         """)
         yield db
 
 
 def _reader():
     return read(cue_bundle() / "publish-manifest.json")["sourceCommit"]
+
+
+def mount(game, path, stock):
+    # Never pass mod archives to the stock reader.
+    return catalog._mount(game.open_paks(path) if stock else open_pak(path))
 
 
 def _inventory(db, game, path, stock, cue, progress, *, force=False):
@@ -43,17 +56,16 @@ def _inventory(db, game, path, stock, cue, progress, *, force=False):
         return cached
     if progress:
         progress(f"AssetNav: indexing PAK {archive}")
-    # Never pass mod archives to the stock reader.
-    with catalog._mount(game.open_paks(path) if stock else open_pak(path)) as reader:
+    with mount(game, path, stock) as reader:
         entries = reader.inventory()
-        mount = reader.mount_point
+        prefix = reader.mount_point
     if _stamp(path) != stamp:
         raise ValueError(f"PAK changed during indexing. Retry {archive}")
     db.execute("DELETE FROM files WHERE archive=?", (archive,))
     db.executemany("INSERT INTO files VALUES (?,?,?,?)",
                    ((archive, row.path, _fold(row.path), row.size) for row in entries))
-    db.execute("INSERT OR REPLACE INTO archives VALUES (?,?,?,?)", (archive, identity, mount, len(entries)))
-    return mount, len(entries)
+    db.execute("INSERT OR REPLACE INTO archives VALUES (?,?,?,?)", (archive, identity, prefix, len(entries)))
+    return prefix, len(entries)
 
 
 def _fold(path):
@@ -113,16 +125,15 @@ def _registrations(db, folder, names):
             yield name, path, required
 
 
-def query(game, args, progress):
+@contextmanager
+def sources(game, args, progress, *, combined):
+    """Pin current inventories and their content cache for one query."""
     folder = catalog.location(game.steam_build_id, args.run)
     cue = _reader()
     stock = stock_chunks(game, ".pak")
     if not stock:
         raise ValueError("No stock PAK archives found")
-    combined = bool(args.mod or args.all_mods or args.conflicts or args.overrides)
-    needle = _fold(args.fragment or "")
     archives, gaps, absent = [], [], []
-    groups = defaultdict(list)
     with _index(folder) as db:
         inputs = [(None, path, True) for path in stock]
         if combined:
@@ -138,15 +149,24 @@ def query(game, args, progress):
                 gaps.append(dict(owner, error=str(error)))
                 continue
             archives.append(dict(owner, mount=mount, files=count))
+        coverage = dict(archives=len(archives), files=sum(a["files"] for a in archives),
+                        unreadable=len(gaps), missingSidecars=len(absent))
+        yield db, dict(action=args.action, steamBuildId=game.steam_build_id, cueCommit=cue, archives=archives,
+                       missingSidecars=absent, gaps=gaps, coverage=coverage)
+
+
+def query(game, args, progress):
+    combined = bool(args.mod or args.all_mods or args.conflicts or args.overrides)
+    needle = _fold(args.fragment or "")
+    groups = defaultdict(list)
+    with sources(game, args, progress, combined=combined) as (db, report):
+        for archive in report["archives"]:
+            owner = dict(mod=archive["mod"], container=archive["container"])
             for file, key, size in db.execute(
                     "SELECT path,folded,bytes FROM files WHERE archive=? AND instr(folded,?)>0",
-                    (str(path), needle)):
+                    (archive["container"], needle)):
                 groups[key].append(dict(owner, path=file, bytes=size))
-    result = _matches(groups, args, combined)
-    coverage = dict(archives=len(archives), files=sum(a["files"] for a in archives),
-                    unreadable=len(gaps), missingSidecars=len(absent))
-    return dict(action="paks", steamBuildId=game.steam_build_id, cueCommit=cue, archives=archives,
-                missingSidecars=absent, gaps=gaps, coverage=coverage, **result)
+    return dict(report, **_matches(groups, args, combined))
 
 
 def _matches(groups, args, combined):

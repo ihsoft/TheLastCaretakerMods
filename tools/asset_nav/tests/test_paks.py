@@ -36,6 +36,7 @@ class PakTests(unittest.TestCase):
         self.enterContext(patch.object(paks, "open_pak", side_effect=self.read))
         self.enterContext(patch.object(catalog, "stderr"))
         self.opened = []
+        self.contents = {}
 
     def read(self, path):
         self.opened.append(path)
@@ -43,7 +44,61 @@ class PakTests(unittest.TestCase):
         if text == "bad":
             raise ValueError("unreadable PAK")
         entries = [PakEntry(path, name, 1) for name in text.splitlines()]
-        return nullcontext(SimpleNamespace(inventory=lambda: entries, mount_point="Voyage/"))
+        return nullcontext(SimpleNamespace(inventory=lambda: entries, mount_point="Voyage/",
+                                           read_text=lambda file: self.contents[path, file],
+                                           read_bytes=lambda file: self.contents[path, file]))
+
+    def test_ini_retains_order_and_operators_across_providers_and_inventory_refresh(self):
+        path = "Voyage/Config/Game.ini"
+        self.sidecar.write_text(path)
+        self.contents[self.stock, path] = "[Options]\n+Names=Base"
+        self.contents[self.sidecar, path] = "[Options]\n; note\n+Names=A=B\n-Names=A\n!Names=ClearArray"
+        request = dict(op="pak-search", mod="Example", section="OPTIONS", key="names", file=path, limit=3)
+        page = execute(request)
+        self.assertEqual((page["total"], page["selectedTotal"], page["truncated"]), (4, 3, True))
+        self.assertEqual([(r["operator"], r["value"], r["line"]) for r in page["results"]],
+                         [("+", "A=B", 3), ("-", "A", 4), ("!", "ClearArray", 5)])
+        self.opened.clear()
+        self.assertEqual(execute(request), page)
+        self.assertFalse(self.opened)
+        # A path-only lookup can refresh first. The old content must still disappear.
+        self.sidecar.write_text(path + "\nVoyage/Changed.txt")
+        self.contents[self.sidecar, path] = "[Options]\nNames=Changed"
+        execute(dict(op="paks", mod="Example"))
+        self.assertEqual([r["value"] for r in execute(request)["results"]], ["Changed", "Base"])
+        self.assertNotIn(self.stock, self.opened)
+
+    def test_descriptor_commas_json_pointers_and_parse_gaps_are_file_scoped(self):
+        good, bad = "Voyage/Mod.uplugin", "Voyage/Broken.json"
+        self.sidecar.write_text(good + "\n" + bad)
+        self.contents[self.sidecar, good] = r'{"A/B~": [{"Name":"literal,]","Enabled":false,},],}'
+        self.contents[self.sidecar, bad] = '{"Name":"lost","Name":"other"}'
+        page = execute(dict(op="pak-search", file="Voyage/", text="literal", mod="Example", format="plugin"))
+        row, = page["results"]
+        self.assertEqual((row["pointer"], row["value"]), ("/A~1B~0/0/Name", "literal,]"))
+        self.assertFalse(page["gaps"])
+        page = execute(dict(op="pak-search", mod="Example", format="json"))
+        self.assertEqual(page["gaps"][0]["path"], bad)
+        self.assertEqual(page["coverage"]["unreadableDocuments"], 1)
+        self.assertFalse(page["results"])
+
+    def test_localized_text_uses_unicode_and_exact_namespace_and_key(self):
+        en, ru = "Game/en/Mod.locres", "Game/ru/Mod.locres"
+        self.sidecar.write_text(en + "\n" + ru)
+        self.contents[self.sidecar, en] = "Battery"
+        self.contents[self.sidecar, ru] = "\u0411\u0430\u0442\u0430\u0440\u0435\u044f"
+
+        def decode(path, data):
+            return [dict(namespace=ns, key="Label", value=data) for ns in ("", "Other")]
+
+        with patch("tools.asset_nav.pak_content._localization", side_effect=decode):
+            page = execute(dict(op="pak-search", text="\u0411\u0410\u0422", culture="ru", mod="Example", namespace=""))
+            self.assertEqual(page["total"], 1)
+            row, = page["results"]
+            self.assertEqual(row["culture"], "ru")
+            translations = execute(dict(op="pak-search", mod="Example", namespace=row["namespace"], key=row["key"]))
+            self.assertEqual([r["culture"] for r in translations["results"]], ["en", "ru"])
+            self.assertEqual(execute(dict(op="pak-search", mod="Example", namespace="", key="label"))["total"], 0)
 
     def register(self, name, *paths):
         paks.index_pak(cli.arguments(["index-pak", name, *map(str, paths)]))

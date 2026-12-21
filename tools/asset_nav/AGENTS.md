@@ -52,6 +52,8 @@ and game-update reviews. Select one by ID only for an explicit investigation.
 | --- | --- | --- |
 | Which mod builds are indexed, stale or in conflict? | `mods` lists containers, stock overrides, duplicate providers and direct cross-mod references | [Review](examples/mods.md#review-providers) |
 | Which archive ships a registry, INI, font or localization file? | `paks FRAGMENT` searches stock mounted paths. Add `--mod ID` or `--all-mods` for cooked PAKs | [File owners](examples/mods.md#pak-files) |
+| Where is a setting, JSON field or plugin declared? | `pak-search TEXT` or `pak-search --key KEY`. Narrow with `--file FRAGMENT`, `--section SECTION` or `--format plugin` | [File contents](examples/mods.md#search-pak-content) |
+| Which key produced a translated label? | `pak-search TEXT --culture ru`, then search by `--namespace NS --key KEY` across languages. Keep the same mod and target file | [Translations](examples/mods.md#search-pak-content) |
 | Do mods ship the same file or replace a stock file? | `paks --conflicts` and `paks --overrides` check registered mods. Check `gaps` and `missingSidecars` | [Path collisions](examples/mods.md#pak-files) |
 | How do I include a PAK-only mod? | `index-pak ID FILE.pak` registers standalone or extra archives. Same-stem PAKs follow `index-mod` automatically | [Registration](examples/mods.md#pak-files) |
 | Which mods might use a package? | `mod-users PACKAGE --depth 2` searches across indexed providers, including conflicting ones | [Consumers](examples/mods.md#review-providers) |

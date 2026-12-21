@@ -60,6 +60,12 @@ and recheck the inputs. A failed refresh never authorizes a stale answer.
   `index-pak` registration forces a read of the listed mod archives.
   Use `--run` for an isolated index and registrations. PAK paths are
   always live, including in named runs. No package scan or USMAP is required.
+- [Content searches](examples/mods.md#search-pak-content) reuse the same
+  database. File, format and culture filters narrow the first indexing pass.
+  A changed archive invalidates its cached documents even if a path query
+  detects the change first. Unreadable documents are reported in `gaps`
+  and retried on the next matching search. Other package queries remain
+  independent of this work.
 - A finished `partial` pass is usable with known gaps. Only explicit
   `build --retry` schedules retries for those packages.
 

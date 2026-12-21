@@ -34,6 +34,7 @@ before deciding which readers or queries need attention.
 | Source checks, schema upgrades, batches and publication | [catalog.py](catalog.py) |
 | Cooked mod snapshots, provider conflicts and possible consumers | [mods.py](mods.py) |
 | Mounted file inventories, explicit PAK registration and path collisions | [paks.py](paks.py) using the [Voyage Tools PAK reader](../asset-inspection.md#read-pak-files) |
+| INI entries, structured JSON fields and localized PAK strings | [pak_content.py](pak_content.py) and [content queries](examples/mods.md#search-pak-content) |
 | Saved project inventories, freshness and cooked path comparisons | [projects.py](projects.py) |
 | Loose UE 5.8 exports, object metadata and package header references | [editor.py](editor.py) |
 | Temporary combined queries, ID remapping and package ownership | [overlay.py](overlay.py) |
