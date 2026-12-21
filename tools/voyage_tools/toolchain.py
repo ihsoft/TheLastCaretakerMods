@@ -1,4 +1,4 @@
-"""Prepare external Voyage build tools independently of a game or editor."""
+"""Prepare external Voyage build tools without starting the game or editor."""
 
 from contextlib import contextmanager
 from datetime import UTC, datetime
@@ -15,6 +15,8 @@ from xml.etree import ElementTree as ET
 
 from tools.python_packages import local_packages, use_local_packages
 from tools.unreal_coordination import try_lock
+from tools.UnrealEditorSupport.host import current_host
+from tools.voyage_save import ENGINE_OODLE
 
 from . import viewer_assets
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
@@ -177,8 +179,8 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, *, local=None):
     # A sibling crate shares the CLI's pinned dependencies and build cache.
     # Cargo prunes CLI-only packages from its private copy of the lockfile.
     bridge = work / "retoc_header"
-    bridge.mkdir()
-    for name in ("Cargo.toml", "lib.rs"):
+    for name in ("Cargo.toml", "lib.rs", "container.rs", "oodle_loader/Cargo.toml", "oodle_loader/lib.rs"):
+        (bridge / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(Path(__file__).with_name("retoc_header") / name, bridge / name)
     shutil.copyfile(source / "Cargo.lock", bridge / "Cargo.lock")
     _run(bridge, cargo, "build", "--release", "--offline", "--target-dir", target, env=env)
@@ -279,7 +281,8 @@ def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE
             raise ValueError(f"Wrong retoc version: {exe}")
         library = published_header_library(folder)
         # Loading it here would lock the file during rollback on Windows.
-        _run(work, sys.executable, "-I", "-c", "import ctypes, sys; ctypes.CDLL(sys.argv[1]).voyage_header_v1",
+        _run(work, sys.executable, "-I", "-c",
+             "import ctypes, sys; dll = ctypes.CDLL(sys.argv[1]); dll.voyage_header_v1; dll.voyage_verify_v1",
              library, timeout=15)
     elif name == "viewer":
         viewer_assets.validate(folder)
@@ -400,6 +403,13 @@ def prepare_tools(*names: str, rebuild: bool = False, acl: bool = False,
         raise ValueError("The ACL backend requires cue4parse in the requested tools")
     if set(requested) - _TARGETS.keys():
         raise ValueError(f"Unknown Voyage tools: {requested}")
+    if set(requested) != {"viewer"}:
+        engine = ToolPaths.load().require("engine_root")
+        unreal_pak = current_host().unreal_pak(engine)
+        if not unreal_pak.is_file():
+            raise FileNotFoundError(f"Check engine_root for UE 5.8: {unreal_pak}")
+        if "retoc" in requested and not (engine / ENGINE_OODLE).is_file():
+            raise FileNotFoundError(f"Missing engine Oodle decoder: {engine / ENGINE_OODLE}")
     if sources is not None:
         sources = Path(sources).resolve(strict=True)
     if output is not None:

@@ -12,6 +12,12 @@ path = "lib.rs"
 retoc = { path = "../retoc/retoc" }
 anyhow = "1"
 serde_json = "1"
+blake3 = "1"
+oodle_loader = { path = "oodle_loader" }
+
+# Only this read-only library selects the engine decoder. The CLI builds separately.
+[patch."https://github.com/trumank/repak.git"]
+oodle_loader = { path = "oodle_loader" }
 
 [profile.release]
 debug = true

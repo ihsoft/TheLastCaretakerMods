@@ -28,10 +28,19 @@ class ToolchainTests(unittest.TestCase):
             self.assertEqual(toolchain._prepare(work, ("viewer",), False), {"viewer": "reused"})
 
     def test_default_setup_does_not_request_rust_tools(self):
-        with (patch.object(toolchain, "preparation_work", return_value=nullcontext(self.root)),
+        engine = toolchain.current_host().unreal_pak(self.root)
+        engine.parent.mkdir(parents=True)
+        engine.touch()
+        with (patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {"engine_root": self.root})),
+              patch.object(toolchain, "preparation_work", return_value=nullcontext(self.root)),
               patch.object(toolchain, "_prepare") as prepare):
             toolchain.prepare_tools()
             self.assertEqual(prepare.call_args.args[1], ("cue4parse",))
+
+    def test_incomplete_engine_fails_before_preparing_tools(self):
+        with (patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {"engine_root": self.root})),
+              self.assertRaisesRegex(FileNotFoundError, "UnrealPak")):
+            toolchain.prepare_tools()
 
     def test_unprepared_build_reports_one_command_before_paths_or_unreal(self):
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "find_spec", return_value=None),

@@ -41,10 +41,11 @@ class ReleaseTests(unittest.TestCase):
             path.write_bytes(b"toc")
             path.with_suffix(".ucas").write_bytes(b"data")
             entries = ["Voyage/Content/A.uasset", "Voyage/Content/B.umap"]
-            with (patch("tools.voyage_tools.retoc.verify"),
-                  patch("tools.voyage_tools.retoc.list_packages", return_value=entries),
-                  patch("tools.voyage_tools.cli.inspection_output", return_value=path.parent)):
-                self.assertIsNone(verify_container(path)["packageSetMatches"])
+            with (patch("tools.voyage_tools.retoc.verified_packages", return_value=entries),
+                  patch("tools.voyage_tools.cli.inspection_output", return_value=path.parent / "report")):
+                report = verify_container(path)
+                self.assertIsNone(report["packageSetMatches"])
+                self.assertTrue(Path(report["reportPath"]).is_file())
                 self.assertTrue(verify_container(path, ["/Game/A", "../../../" + entries[1]])["packageSetMatches"])
                 with self.assertRaisesRegex(ValueError, "mismatch"):
                     verify_container(path, ["/Game/A"])

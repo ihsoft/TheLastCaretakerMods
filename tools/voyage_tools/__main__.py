@@ -56,6 +56,7 @@ def main():
     verify = actions.add_parser("verify-container", help="Check a mod IoStore with retoc")
     verify.add_argument("container", type=Path)
     verify.add_argument("--expect", type=Path, help="Exact package set, one package per line")
+    verify.add_argument("--compare", type=Path, help="Compare every decoded chunk by ID with another .utoc")
     retain = actions.add_parser("retain", help="Keep the finalized ZIP and original release manifest")
     retain.add_argument("manifest", type=Path)
     retain.add_argument("--allow-dirty-source", action="store_true")
@@ -104,7 +105,7 @@ def main():
         if args.expect:
             expected = [line.strip() for line in args.expect.read_text(encoding="utf-8-sig").splitlines()
                         if line.strip()]
-        result = verify_container(args.container, expected)
+        result = verify_container(args.container, expected, compare=args.compare)
         del result["packages"]
     elif args.action == "retain":
         result = retain_release(args.manifest, allow_dirty_source=args.allow_dirty_source)

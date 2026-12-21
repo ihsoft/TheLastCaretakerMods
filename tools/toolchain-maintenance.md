@@ -12,6 +12,8 @@ python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
 ```
 
+Install UE 5.8 and set `paths.engine_root` before native setup. The retoc
+selection also requires UnrealBuildTool's Windows x64 `oo2core.dll`.
 The first command selects CUE4Parse. Use `prepare retoc` for stock extraction,
 cooked parent refresh and standalone container diagnostics. Use
 `prepare cue4parse retoc` to prepare both. Model and material export use the shared reader and
@@ -29,7 +31,7 @@ The result reports `built` or `reused` for each tool.
   [pinned dependencies](voyage_tools/requirements-inspection.txt) under
   `.tools/voyage-python/` for the interpreter and platform.
 - [The preparer](voyage_tools/toolchain.py) checks the selected tools under
-  `.tools/bin/`. For retoc it checks the CLI version and library entry point.
+  `.tools/bin/`. For retoc it checks the CLI version and both library entry points.
   For CUE4Parse it reads .NET assembly metadata. Reusing CUE4Parse needs the
   .NET 10 runtime. Valid tools can be reused offline.
 - A rebuild fetches pinned fork revisions into private working directories.
@@ -40,6 +42,10 @@ The result reports `built` or `reused` for each tool.
   from the same retoc checkout. The preparer stages the library crate beside
   that checkout and builds it offline using the CLI's Cargo lockfile and cache.
   The pair supports [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
+  For standalone verification the library uses the repository's
+  [read-only loader](voyage_tools/retoc_header/oodle_loader/lib.rs) with the
+  absolute UnrealBuildTool Oodle path. This dependency selection applies
+  only to the library. The external CLI retains its own loader.
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.

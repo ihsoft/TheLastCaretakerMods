@@ -1,4 +1,5 @@
-//! Header-only operations on split packages produced by retoc to-legacy.
+//! Split-package header operations and standalone IoStore verification.
+mod container;
 use anyhow::{Result, ensure};
 use retoc::crc::generate_name_hash;
 use retoc::legacy_asset::{FLegacyPackageHeader, FPackageNameMap};

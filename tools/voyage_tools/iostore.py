@@ -73,12 +73,15 @@ def encode(engine, game, stage, container, work, packages, additions, metadata, 
 
     # The writer consumes .uexp alongside each header. Only the mod container ships.
     response = work / "response.txt"
-    response.write_text("".join(f'"{(stage / p).as_posix()}" "../../../{p}"\n'
+    response.write_text("".join(f'"{(stage / p).as_posix()}" "../../../{p}" -compress\n'
                                 for p in sorted(files)), encoding="utf-8")
     commands = work / "commands.txt"
     commands.write_text(f'-Output="{container.as_posix()}" -ContainerName="{container.stem}" '
                         f'-ResponseFile="{response.as_posix()}"\n', encoding="utf-8")
+    # Match the UE 5.8 BaseGame.ini distribution profile, including block savings thresholds.
     _run(exe, work / "encode", "-blocksize=0", "-TargetPlatform=Windows",
+         "-compressionformats=Oodle", "-compressmethod=Kraken", "-compresslevel=7",
+         "-compressionMinBytesSaved=1024", "-compressionMinPercentSaved=5",
          f"-CreateGlobalContainer={work / 'global.utoc'}", f"-CookedDirectory={stage}",
          f"-PackageStoreManifest={manifest}", f"-ScriptObjects={scripts}", f"-Commands={commands}")
     result = validate(exe, container, work, expected)

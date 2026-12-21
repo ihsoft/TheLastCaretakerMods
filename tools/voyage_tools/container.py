@@ -50,17 +50,23 @@ def _check_container(container: Path):
             raise ValueError(f"Missing or empty container file: {path}")
 
 
-def verify_container(container: Path, expected: Iterable[str] | None = None, *, game: Game | None = None):
-    """Standalone diagnostic without a Cook manifest, staging tree or engine."""
+def verify_container(container: Path, expected: Iterable[str] | None = None, *,
+                     game: Game | None = None, compare: Path | None = None):
+    """Standalone diagnostic without a Cook manifest, staging tree or game."""
     from . import retoc
     from .cli import inspection_output
 
     work = inspection_output("container")
     container = container.absolute()
     _check_container(container)
-    retoc.verify(work / "verify", container)
-    entries = retoc.list_packages(work / "list", container)
+    if compare is not None:
+        compare = compare.absolute()
+        _check_container(compare)
+    entries = retoc.verified_packages(container, compare)
+    work.mkdir(parents=True, exist_ok=True)
     report = _inventory_report(container, entries, expected, work)
+    if compare is not None:
+        report["identicalChunkPayloadsTo"] = str(compare)
     if game is not None and inventory(game, container) != set(entries):
         raise ValueError(f"CUE4Parse and retoc disagree about {container}. See {work}")
     report["reportPath"] = str(work / "container-validation.json")

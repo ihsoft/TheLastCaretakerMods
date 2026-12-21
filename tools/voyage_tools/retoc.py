@@ -1,9 +1,36 @@
-"""UE 5.8 container operations backed by the published retoc CLI."""
+"""UE 5.8 container operations backed by the published retoc tools."""
 
+import ctypes
+import json
 from pathlib import Path
 import re
 
+from tools.voyage_save import ENGINE_OODLE
+
 from .native import published_binary, run_tool
+from .package_header import published_header_library
+from .paths import ToolPaths
+
+
+def verified_packages(container: Path, compare: Path | None = None) -> list[str]:
+    """Read every chunk and return package paths from the same mounted container."""
+    engine = ToolPaths.load().require("engine_root")
+    decoder = (engine / ENGINE_OODLE).resolve(strict=True)
+    library = ctypes.CDLL(str(published_header_library()))
+    try:
+        verify = library.voyage_verify_v1
+    except AttributeError as error:
+        raise ValueError("Update the reader with python -m tools.voyage_tools.prepare retoc") from error
+    receive = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_size_t)
+    verify.argtypes = [ctypes.c_char_p, ctypes.c_size_t, receive]
+    verify.restype = ctypes.c_bool
+    request = json.dumps([str(container), str(decoder), str(compare) if compare else None]).encode()
+    result = []
+    ok = verify(request, len(request), receive(lambda p, n: result.append(ctypes.string_at(p, n))))
+    data, = result
+    if not ok:
+        raise ValueError(f"Cannot verify {container}: {data.decode('utf-8')}")
+    return json.loads(data)
 
 
 def _run(log: Path, *args, binary=None) -> str:

@@ -78,7 +78,9 @@ or 3.13 for the workflows below. Project tools use Python 3.12's
 From the repository root, run the following command once per environment.
 First setup needs pip, Git, the .NET 10 SDK and network access to fetch
 sources and dependencies. Put the command-line
-tools on `PATH`. Setup can run before installing Voyage or Unreal.
+tools on `PATH`. Install UE 5.8 first and configure `paths.engine_root`
+in the root `voyage.local.toml` as shown below. Native setup checks for
+UnrealPak. Voyage itself can be installed later.
 
 ```text
 python -m tools.voyage_tools.prepare
@@ -165,7 +167,8 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 process through pythonnet and .NET 10. It has no separate process limits.
 UnrealPak writes and checks IoStore containers. For [additional PAK files](pak-files.md),
 UnrealPak creates the archive and the shared PAK reader verifies it in process.
-The optional retoc CLI handles stock extraction and standalone container diagnostics.
+The optional retoc CLI handles stock extraction. Standalone container
+diagnostics run in process through the Rust library built alongside it.
 Each CLI call has a timeout and records `result.json`, `stdout.log` and
 `stderr.log` in its working directory.
 
@@ -813,6 +816,12 @@ uses Epic's Compact Binary API to append rows, starting with an empty list
 for stock-only builds. These builds use ScriptObjects from the installed game.
 Only the mod container ships. The generated global container stays in scratch.
 
+Each staged IoStore entry requests Oodle Kraken level 7, matching the UE 5.8
+distribution profile. UnrealPak keeps blocks raw when compression saves
+less than 1024 bytes or 5 percent. The companion PAK, localization files
+and ZIP follow their existing packaging rules. To compare two encodings,
+read the decompressed bytes by chunk ID, including bulk and container headers.
+
 Every producer compares UnrealPak's `-ListContainer` paths and chunk IDs
 with the selected manifest entries and staged files, including BulkData.
 UnrealPak then reads all chunks with `IoStore -ProfileReadSpeed -ReadType=Read -Validate`.
@@ -826,11 +835,16 @@ For a standalone diagnostic of a mod container run
 ```sh
 python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc
 python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc --expect Tmp/Example/expected.txt
+python -B -m tools.voyage_tools verify-container Tmp/Example/build/output/Example_P.utoc --compare Tmp/Example/baseline/Example_P.utoc
 ```
 
-The standalone command uses the optional retoc CLI without requiring the
-engine or a game. It verifies chunk integrity and lists packages. It has
+The standalone command requires `prepare retoc` and the engine Oodle
+decoder from UnrealBuildTool (Windows x64). It reads and verifies all
+chunks and lists packages in one mount without opening the game. It has
 no staged files or Cook manifest against which to check bulk membership.
+Use `--compare` with a reference built from the same inputs. It requires
+the same chunk IDs and decoded bytes for every chunk. Compression, block
+layout, the companion PAK and loose files are outside this comparison.
 Supply an independent list of mounted paths, one per line, for exact comparison.
 Use `Voyage/Content/A.uasset` or `Voyage/Content/Map.umap`. A leading
 `../../../` is optional. `/Game/A` denotes a .uasset. Duplicates fail.
