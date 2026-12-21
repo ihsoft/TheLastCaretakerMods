@@ -119,7 +119,10 @@ native contracts, not a guarantee for arbitrary equipment types or later updates
   have `DesiredSlot` matching its holster slot type and a nonempty primary-asset
   identity.
 - `AddOverlayState` takes a key, a `VoyageHolsterSlotOverride` containing a weak
-  item reference and priority, and a force flag. It is not an arbitrary actor
+  item reference and priority, and a force flag. On game build 26971318 the
+  holster looks up that item in the player's inventories before creating the
+  overlay actor. Both `AddOverlayState` and `IsInOverlay` can return true while
+  `GetOverlaySlotActor` still returns null. It is not an arbitrary actor
   insertion API. The inspected creation path supports `VoyageItemHandEquipment`
   and `VoyageItemConsumable`; a bare `VoyageItemBaseEquipment` is insufficient.
   `RemoveOverlayState` is BlueprintCallable, returns bool, and returns false for
