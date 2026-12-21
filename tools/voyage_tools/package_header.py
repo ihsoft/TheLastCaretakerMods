@@ -10,12 +10,13 @@ from .native import BIN, read
 
 LIBRARY = {"win32": "voyage_header.dll", "darwin": "libvoyage_header.dylib"}.get(
     sys.platform, "libvoyage_header.so")
+MANIFEST = "voyage_header.manifest.json"
 _Receive = ctypes.CFUNCTYPE(None, ctypes.c_void_p, ctypes.c_size_t)
 
 
 def published_header_library(folder: Path = BIN) -> Path:
     path = folder / LIBRARY
-    manifest = folder / "retoc.manifest.json"
+    manifest = folder / MANIFEST
     hint = "Run python -m tools.voyage_tools.prepare retoc"
     if not path.is_file() or not manifest.is_file():
         raise FileNotFoundError(f"Missing retoc header library at {path}. {hint}")

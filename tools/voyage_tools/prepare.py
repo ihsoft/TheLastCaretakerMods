@@ -12,7 +12,7 @@ def main():
         "The viewer only needs Python with pip. Native builds can also require Git, Cargo and the .NET 10 SDK. "
         "Uses PATH and optional cargo_home and rustup_home in voyage.local.toml."))
     parser.add_argument("tools", nargs="*", metavar="TOOL", type=str.lower,
-                        help="cue4parse (default), retoc, or viewer")
+                        help="cue4parse (default), retoc (Rust library), retoc-cli (fork checks), or viewer")
     parser.add_argument("--rebuild", action="store_true", help="Rebuild even if already installed")
     parser.add_argument("--acl", action="store_true", help="Include the Windows ACL animation decoder in CUE4Parse")
     parser.add_argument("--sources", type=Path, help="Build from clean local forks under this directory")

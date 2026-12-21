@@ -8,6 +8,7 @@ or repair a checkout for Python producers. Run from the repository root.
 ```text
 python -m tools.voyage_tools.prepare
 python -m tools.voyage_tools.prepare retoc
+python -m tools.voyage_tools.prepare retoc-cli
 python -m tools.voyage_tools.prepare cue4parse --rebuild
 python -m tools.voyage_tools.prepare cue4parse --acl
 ```
@@ -16,7 +17,9 @@ Install UE 5.8 and set `paths.engine_root` before native setup. The retoc
 selection also requires UnrealBuildTool's Windows x64 `oo2core.dll`.
 The first command selects CUE4Parse. Use `prepare retoc` for stock extraction,
 cooked parent refresh and standalone container diagnostics. Use
-`prepare cue4parse retoc` to prepare both. Model and material export use the shared reader and
+`prepare cue4parse retoc` to prepare both. Only fork compatibility tests
+and direct executable diagnostics need `prepare retoc-cli`.
+Model and material export use the shared reader and
 the image libraries from the [viewer](glb-tools.md#interactive-preview).
 `python -m tools.voyage_tools.prepare viewer` installs the
 pinned Three.js modules and their license alongside NumPy and Pillow in
@@ -27,27 +30,34 @@ API is `from tools.voyage_tools import prepare_tools` followed by
 `prepare_tools()` or, for example, `prepare_tools("cue4parse", rebuild=True)`.
 The result reports `built` or `reused` for each tool.
 
-- Setup reuses matching pythonnet and psutil versions or installs the
+- Native setup reuses matching pythonnet and psutil versions or installs the
   [pinned dependencies](voyage_tools/requirements-inspection.txt) under
   `.tools/voyage-python/` for the interpreter and platform.
 - [The preparer](voyage_tools/toolchain.py) checks the selected tools under
-  `.tools/bin/`. For retoc it checks the CLI version and library entry points
-  for header operations, verification and extraction.
+  `.tools/bin/`. For `retoc` it checks library entry points for header
+  operations, verification and extraction. For `retoc-cli` it checks the
+  executable's version.
   For CUE4Parse it reads .NET assembly metadata. Reusing CUE4Parse needs the
   .NET 10 runtime. Valid tools can be reused offline.
 - A rebuild fetches pinned fork revisions into private working directories.
   It leaves development checkouts alone. Optional `cargo_home` and
   `rustup_home` entries in the root `voyage.local.toml` under `[paths]`
   override the corresponding Rust environment settings.
-- `prepare retoc` builds the CLI and the [header library](voyage_tools/retoc_header/lib.rs)
-  from the same retoc checkout. The preparer stages the library crate beside
-  that checkout and builds it offline using the CLI's Cargo lockfile and cache.
-  The pair supports [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
+- `prepare retoc` publishes the [Rust library](voyage_tools/retoc_header/lib.rs)
+  and `voyage_header.manifest.json`. Run it once after upgrading from the
+  combined manifest. The preparer stages the library beside the pinned fork,
+  copies its Cargo lockfile, fetches dependencies for the host from the library
+  crate, then builds with `--frozen`. The library supports
+  [cooked parent refresh](release-build.md#inheriting-a-cooked-game-blueprint).
   For extraction and standalone verification the library uses the repository's
   [read-only loader](voyage_tools/retoc_header/oodle_loader/lib.rs) with the
   absolute UnrealBuildTool Oodle path. This dependency selection applies
   only to the library. The external CLI retains its own loader for
   [compatibility checks](toolchain-validation.md#retoc-import-compatibility).
+- `prepare retoc-cli` builds the fork's executable with `--locked` and
+  publishes it with `retoc.manifest.json`. Request `prepare retoc retoc-cli`
+  to share one checkout when rebuilding both. Each selection can be reused,
+  repaired or replaced independently. Unselected files stay in place.
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
   check the reported directory under `Tmp/VoyageTools/prepare-*/`.
@@ -59,7 +69,7 @@ private run.
 
 ```text
 python -m tools.voyage_tools.prepare cue4parse viewer
-python -m tools.voyage_tools.prepare retoc --sources .tools --output Tmp/VoyageTools/retoc-test
+python -m tools.voyage_tools.prepare retoc-cli --sources .tools --output Tmp/VoyageTools/retoc-test
 python -m tools.voyage_tools.prepare cue4parse --sources .tools --output Tmp/VoyageTools/reader-test
 ```
 
@@ -75,7 +85,7 @@ python -m tools.voyage_tools.prepare cue4parse --sources .tools --output Tmp/Voy
   package setup remains shared. Private runs validate the staged files
   and skip the stock controls that read the installed bundle.
   Both `--sources` and `--output` force a build. The Python equivalent is
-  `prepare_tools("retoc", sources=Path(".tools"), output=Path("Tmp/VoyageTools/retoc-test"))`.
+  `prepare_tools("retoc-cli", sources=Path(".tools"), output=Path("Tmp/VoyageTools/retoc-test"))`.
 - Pass `--preview-bundle Tmp/VoyageTools/reader-test/CUE4Parse` to a
   [model](model-export.md) or [material](material-export.md) export to test
   a private reader in a fresh Python process.
@@ -135,7 +145,8 @@ and diagnostic path before inspecting a checkout under ignored `.tools/`.
 
 | Binary or bundle | Publisher |
 | --- | --- |
-| retoc CLI and header library | `python -m tools.voyage_tools.prepare retoc` |
+| Rust reader and header codec | `python -m tools.voyage_tools.prepare retoc` |
+| retoc executable for fork checks | `python -m tools.voyage_tools.prepare retoc-cli` |
 | `jmap_dumper.exe` and `voyage_primary_assets.exe` | `build_jmap.py` |
 | `UAssetAPI/` | `python -m tools.uasset prepare api` |
 | `CUE4Parse/` | `python -m tools.voyage_tools.prepare cue4parse` |

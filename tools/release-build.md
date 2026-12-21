@@ -93,8 +93,9 @@ selective rebuilds. Producers never download tools. They check the default
 dependencies before joining the Unreal queue.
 
 For stock extraction and standalone `verify-container`, also run
-`python -m tools.voyage_tools.prepare retoc`. Building these optional tools
-requires Rust with Cargo and a native linker. ScopeFix extracts stock assets
+`python -m tools.voyage_tools.prepare retoc`. This builds just the Rust
+library and requires Cargo and a native linker. Repeat it once when upgrading
+from the combined CLI and library manifest. ScopeFix extracts stock assets
 on every build. Project imports and cooked parents need extraction when their
 sources must be created or refreshed, including after a game update.
 Packing and checking a staged project requires no retoc installation.

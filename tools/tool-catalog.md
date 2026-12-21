@@ -97,6 +97,7 @@ failure handling.
 | Package explicitly mapped extra files and verify their PAK mount paths and bytes | `python -B -m tools.voyage_tools pak` | [Additional-file PAK](pak-files.md) |
 | Prepare Python dependencies and CUE4Parse | `python -m tools.voyage_tools.prepare` | [Python build setup](release-build.md#prepare-a-checkout) |
 | Prepare stock extraction and standalone container checks | `python -m tools.voyage_tools.prepare retoc` | [Toolchain maintenance](toolchain-maintenance.md#voyage-tools-setup) |
+| Build the retoc executable for fork tests | `python -m tools.voyage_tools.prepare retoc-cli` | [CLI compatibility](toolchain-validation.md#retoc-import-compatibility) |
 | Prepare model and material export or test a local toolchain fork | `python -m tools.voyage_tools.prepare cue4parse viewer`, `--sources`, `--output` | [Exporter and private builds](toolchain-maintenance.md#exporters-and-private-builds) |
 | Read stock or candidate exports from Python | `Game.open().open_assets()` | [Game and candidate assets](release-build.md#read-game-and-candidate-assets) |
 | Read one cooked header and its export stream in Python | `read_cooked(header)` | [Cooked package readback](asset-inspection.md#read-a-loose-cooked-package) |

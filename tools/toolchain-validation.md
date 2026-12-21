@@ -11,6 +11,10 @@ python -B -m unittest discover -s tools/voyage_tools/tests -t .
 
 ## retoc import compatibility
 
+Run `python -m tools.voyage_tools.prepare retoc-cli` to install the reference
+executable. For a private candidate, select `retoc-cli` in the
+[private build](toolchain-maintenance.md#exporters-and-private-builds) too.
+
 For a retoc reader/writer change, exercise both legacy import layouts on
 one stock Blueprint from the installed build. Run against the published
 tool or supply a [private publication](toolchain-maintenance.md#exporters-and-private-builds).

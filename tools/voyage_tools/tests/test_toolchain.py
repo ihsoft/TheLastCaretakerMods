@@ -125,27 +125,33 @@ class ToolchainTests(unittest.TestCase):
 
     def test_reuse_without_compilers_and_repair_only_invalid_selection(self):
         version = "retoc_cli 0.1.5"
-        def build(work, stage, paths, *, local):
-            exe = stage / executable_name("retoc")
-            exe.write_bytes(b"retoc")
-            (stage / toolchain.HEADER_LIBRARY).write_bytes(b"codec")
-            write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
-                  headerLibrary=dict(file=toolchain.HEADER_LIBRARY, length=5, abi=1),
-                  versionOutput=version, executableFile=exe.name, executableLength=5))
+        def build(work, stage, paths, targets, *, local):
+            if "retoc-cli" in targets:
+                exe = stage / executable_name("retoc")
+                exe.write_bytes(b"retoc")
+                write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary",
+                      sourceRef=toolchain.RETOC_REF, versionOutput=version, executableFile=exe.name,
+                      executableLength=5))
+            if "retoc" in targets:
+                (stage / toolchain.HEADER_LIBRARY).write_bytes(b"codec")
+                write(stage / toolchain.HEADER_MANIFEST, dict(sourceRef=toolchain.RETOC_REF,
+                      headerLibrary=dict(file=toolchain.HEADER_LIBRARY, length=5, abi=1)))
 
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
               patch.object(toolchain, "_run", return_value=version) as run,
               patch.object(toolchain, "_build_retoc", side_effect=build) as compiler,
               patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {}))):
-            for i, expected in enumerate(("built", "reused", "built", "built")):
+            both = ("retoc", "retoc-cli")
+            for i, expected in enumerate((("built", "built"), ("reused", "reused"),
+                                          ("reused", "built"), ("built", "reused"))):
                 work = self.root / f"work{i}"
                 work.mkdir()
                 if i == 2:
                     (self.bin / executable_name("retoc")).write_bytes(b"bad")
                 if i == 3:
                     (self.bin / toolchain.HEADER_LIBRARY).unlink()
-                self.assertEqual(toolchain._prepare(work, ("retoc",), False), {"retoc": expected})
-            self.assertEqual(compiler.call_count, 3)
+                self.assertEqual(toolchain._prepare(work, both, False), dict(zip(both, expected)))
+            self.assertEqual([c.args[3] for c in compiler.call_args_list], [set(both), {"retoc-cli"}, {"retoc"}])
             self.assertTrue(all(c.args[-1] in ("--version", self.bin / toolchain.HEADER_LIBRARY)
                                 for c in run.call_args_list))
 
@@ -159,12 +165,14 @@ class ToolchainTests(unittest.TestCase):
         (source / "Cargo.lock").write_text("pinned")
 
         def run(work, *args, env):
-            self.assertIn("--locked" if work == source else "--offline", args)
+            self.assertNotEqual(work, source, "Library preparation must not build the CLI workspace")
             self.assertEqual((work / "Cargo.lock").read_text(), "pinned")
             self.assertEqual(env["RUSTUP_HOME"], str(paths.require("rustup_home")))
             self.assertEqual(env["PATH"].split(toolchain.os.pathsep)[0], str(cargo / "bin"))
-            filename = executable_name("retoc") if work == source else toolchain.HEADER_LIBRARY
-            exe = Path(args[-1]) / "release" / filename
+            if args[1] == "fetch":
+                return
+            self.assertIn("--frozen", args)
+            exe = Path(args[-1]) / "release" / toolchain.HEADER_LIBRARY
             exe.parent.mkdir(parents=True, exist_ok=True)
             exe.write_bytes(b"test")
 
@@ -174,8 +182,8 @@ class ToolchainTests(unittest.TestCase):
               patch.object(toolchain.shutil, "which", return_value="cargo"),
               patch.object(toolchain, "_checkout"), patch.object(toolchain, "_run", side_effect=run),
               patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
-            toolchain._build_retoc(self.root, stage, paths)
-        self.assertTrue((stage / executable_name("retoc")).exists())
+            toolchain._build_retoc(self.root, stage, paths, {"retoc"})
+        self.assertEqual({p.name for p in stage.iterdir()}, {toolchain.HEADER_LIBRARY, toolchain.HEADER_MANIFEST})
         self.assertEqual(toolchain.published_header_library(stage), stage / toolchain.HEADER_LIBRARY)
 
     def test_reader_without_conversion_is_not_reused_for_export(self):

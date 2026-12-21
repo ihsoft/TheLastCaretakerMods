@@ -130,7 +130,7 @@ def published_binary(name: str, *, folder=BIN) -> Path:
     exe = folder / executable_name(name)
     manifest = folder / f"{name}.manifest.json"
     if not exe.is_file() or not manifest.is_file():
-        hint = ". Run python -m tools.voyage_tools.prepare retoc" if name == "retoc" else ""
+        hint = ". Run python -m tools.voyage_tools.prepare retoc-cli" if name == "retoc" else ""
         raise FileNotFoundError(f"Expected a published host executable and manifest: {exe}, {manifest}{hint}")
     meta = read(manifest)
     if (meta.get("kind") != f"Voyage canonical {name} binary"

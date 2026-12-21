@@ -23,7 +23,7 @@ from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
 from .build import _check_path, _check_tree
 from .inspection import load_coreclr
 from .native import BIN, executable_name, published_binary, read, write
-from .package_header import LIBRARY as HEADER_LIBRARY, published_header_library
+from .package_header import LIBRARY as HEADER_LIBRARY, MANIFEST as HEADER_MANIFEST, published_header_library
 from .paths import REPO, ToolPaths
 
 
@@ -36,7 +36,9 @@ CUE_REF = "3cebac1524a06d2df1dd0655ad06663845025ec8"
 CUE_BASE = "90b49aa7e6e350efc5cc031fff69d8d06fbf9592"
 
 
-_TARGETS = {"retoc": (executable_name("retoc"), HEADER_LIBRARY, "retoc.manifest.json"),
+_RUST_MANIFESTS = {"retoc": HEADER_MANIFEST, "retoc-cli": "retoc.manifest.json"}
+_TARGETS = {"retoc": (HEADER_LIBRARY, HEADER_MANIFEST),
+            "retoc-cli": (executable_name("retoc"), "retoc.manifest.json"),
             "cue4parse": ("CUE4Parse",), "viewer": (viewer_assets.BUNDLE,)}
 
 
@@ -158,7 +160,7 @@ def _retoc_version(exe, work):
     return version
 
 
-def _build_retoc(work: Path, stage: Path, paths: ToolPaths, *, local=None):
+def _build_retoc(work: Path, stage: Path, paths: ToolPaths, targets, *, local=None):
     source = work / "retoc"
     env = os.environ.copy()
     for variable in ("CARGO_HOME", "RUSTUP_HOME"):
@@ -174,25 +176,29 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, *, local=None):
     print(f"Building retoc from {local or revision}", file=sys.stderr, flush=True)
     _checkout(source, RETOC_ORIGIN, RETOC_UPSTREAM, revision, local=local)
     target = work / "target"
-    _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
-         "--target-dir", target, env=env)
-    # A sibling crate shares the CLI's pinned dependencies and build cache.
-    # Cargo prunes CLI-only packages from its private copy of the lockfile.
+    provenance = dict(localSource=bool(local), sourceRef=revision, publishedAtUtc=datetime.now(UTC).isoformat())
+    if "retoc-cli" in targets:
+        _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
+             "--target-dir", target, env=env)
+        exe = stage / executable_name("retoc")
+        shutil.copy2(target / "release" / exe.name, exe)
+        write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary", **provenance,
+              versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size))
+    if "retoc" not in targets:
+        return
+    # Resolve only the reader's dependencies from a private copy of the fork lock.
     bridge = work / "retoc_header"
     for name in ("Cargo.toml", "lib.rs", "container.rs", "extract.rs",
                  "oodle_loader/Cargo.toml", "oodle_loader/lib.rs"):
         (bridge / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(Path(__file__).with_name("retoc_header") / name, bridge / name)
     shutil.copyfile(source / "Cargo.lock", bridge / "Cargo.lock")
-    _run(bridge, cargo, "build", "--release", "--offline", "--target-dir", target, env=env)
+    _run(bridge, cargo, "fetch", "--target", "host-tuple", env=env)
+    _run(bridge, cargo, "build", "--release", "--frozen", "--target-dir", target, env=env)
     library = stage / HEADER_LIBRARY
     shutil.copy2(target / "release" / HEADER_LIBRARY, library)
-    exe = stage / executable_name("retoc")
-    shutil.copy2(target / "release" / exe.name, exe)
-    write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary", localSource=bool(local),
-          headerLibrary=dict(file=library.name, length=library.stat().st_size, abi=1),
-          versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size,
-          publishedAtUtc=datetime.now(UTC).isoformat()))
+    write(stage / HEADER_MANIFEST, dict(kind="Voyage retoc library", **provenance,
+          headerLibrary=dict(file=library.name, length=library.stat().st_size, abi=1)))
 
 
 def _assembly_version(folder: Path):
@@ -276,10 +282,11 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
 
 
 def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE_BASE)):
-    if name == "retoc":
+    if name == "retoc-cli":
         exe = published_binary("retoc", folder=folder)
         if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
             raise ValueError(f"Wrong retoc version: {exe}")
+    elif name == "retoc":
         library = published_header_library(folder)
         # Loading it here would lock the file during rollback on Windows.
         _run(work, sys.executable, "-I", "-c",
@@ -329,8 +336,9 @@ def _can_reuse(name, work, *, acl):
         _validate(name, BIN, work)
         if name == "viewer":
             return True
-        if name == "retoc":
-            return not read(BIN / "retoc.manifest.json").get("localSource")
+        if name in _RUST_MANIFESTS:
+            manifest = read(BIN / _RUST_MANIFESTS[name])
+            return not manifest.get("localSource") and manifest.get("sourceRef") == RETOC_REF
         reader = read(BIN / "CUE4Parse/publish-manifest.json")
         return not acl or reader["nativeBackend"]
     except (OSError, RuntimeError, ValueError, KeyError, TypeError, AttributeError):
@@ -357,18 +365,19 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
             for filename in files:
                 target = BIN / filename
                 _check_tree(target)
-                if target.exists() and target.is_dir() != (name != "retoc"):
+                if target.exists() and target.is_dir() != (name not in _RUST_MANIFESTS):
                     raise ValueError(f"Unexpected installation target: {target}")
         if not (rebuild or sources or output) and _can_reuse(name, work, acl=acl):
             result[name] = "reused"
             continue
-        if name == "retoc":
-            _build_retoc(work, stage, paths, local=sources / "retoc" if sources else None)
-        elif name == "viewer":
+        if name == "viewer":
             viewer_assets.prepare(work, stage, _run)
         elif name == "cue4parse":
             _build_cue(work, stage, acl=acl, local=local_cue, revision=cue_revision)
         result[name] = "built"
+    rust = {name for name in _RUST_MANIFESTS if result.get(name) == "built"}
+    if rust:
+        _build_retoc(work, stage, paths, rust, local=sources / "retoc" if sources else None)
     if output:
         for name in requested:
             _validate(name, stage, work, cue_revision=cue_revision)

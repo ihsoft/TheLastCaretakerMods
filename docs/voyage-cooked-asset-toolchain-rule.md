@@ -57,7 +57,8 @@ manifest schema 4. A content plugin selects schema 5. Use the
 Voyage Tools reads cooked exports in process, packs IoStore with UnrealPak
 and uses the optional Rust library built with retoc for package extraction
 and standalone container verification. It loads Oodle from the configured
-engine. Keep the CLI for explicit fork compatibility checks.
+engine. Prepare the library with `prepare retoc`. Use the separate
+`prepare retoc-cli` for explicit fork compatibility checks.
 Use the [Python installer](../tools/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.
