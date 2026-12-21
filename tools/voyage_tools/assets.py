@@ -150,17 +150,24 @@ def extract_packages(game: Game, folder: Path, packages: list[str]) -> dict[str,
     if not packages or len(set(map(str.casefold, packages))) != len(packages):
         raise ValueError("Expected distinct stock packages")
     with game.open_assets() as reader:
-        return {package: extract_package(reader, folder, package, i) for i, package in enumerate(packages)}
+        return _extract(reader, folder, packages)
 
 
-def extract_package(reader, folder: Path, package: str, index: int = 0) -> StockAsset:
-    virtual = stock_path(package)
-    objects = reader.load(package).objects
-    selected = reader.containers
-    output = folder / str(index)
-    retoc.extract_package(folder / f"extract-{index}", selected, package, output)
-    header = output / virtual
-    export = header.with_suffix(".uexp")
-    write(output / "extraction-manifest.json", dict(source="Game", steamBuildId=reader.steam_build_id,
-          selectedContainers=list(map(str, selected)), virtualPath=virtual))
-    return StockAsset(package, header, export, objects, reader.mapping)
+def extract_package(reader, folder: Path, package: str) -> StockAsset:
+    return _extract(reader, folder, [package])[package]
+
+
+def _extract(reader, folder, packages):
+    selected = reader.extraction_containers()
+    paths = {package: stock_path(package) for package in packages}
+    objects = {package: reader.load(package).objects for package in packages}
+    outputs = {path: folder / str(i) for i, path in enumerate(paths.values())}
+    retoc.extract_paths(selected, outputs)
+    result = {}
+    for package, virtual in paths.items():
+        output = outputs[virtual]
+        header = output / virtual
+        write(output / "extraction-manifest.json", dict(source="Game", steamBuildId=reader.steam_build_id,
+              selectedContainers=list(map(str, selected)), virtualPath=virtual))
+        result[package] = StockAsset(package, header, header.with_suffix(".uexp"), objects[package], reader.mapping)
+    return result

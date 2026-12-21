@@ -39,17 +39,13 @@ class QueryTests(unittest.TestCase):
         self.assertFalse(output.exists())
 
         stock = [self.root / "global.utoc", self.root / "pakchunk0-Windows.utoc"]
-        def convert(log, *args, binary):
-            sources = [args[i+1] for i, arg in enumerate(args) if arg == "--include-container"]
+        def convert(sources, paths):
             self.assertEqual(sources, [stock[0], self.mod, stock[1]])
-            self.assertEqual(args[args.index("--filter") + 1], self.path)
-            header = args[-1] / self.path
-            header.parent.mkdir(parents=True)
-            header.write_bytes(b"map")
-            header.with_suffix(".uexp").write_bytes(b"exports")
+            self.assertEqual(paths, [self.path])
+            return {self.path: b"map", self.path[:-5] + ".uexp": b"exports", "scriptobjects.bin": b"scripts"}
 
         with (patch("tools.voyage_tools.inspection.stock_containers", return_value=stock),
-              patch.object(retoc, "_run", convert)):
+              patch.object(retoc, "_convert", convert)):
             self.assertEqual(self.reader.find("eXaMpLe"), [self.path])
             header = self.reader.extract("/Game/Test/Example", output)
             self.assertEqual(header.read_bytes(), b"map")
@@ -58,18 +54,25 @@ class QueryTests(unittest.TestCase):
             with self.assertRaises(FileExistsError):
                 self.reader.extract(self.path, output)
 
-    def test_ambiguous_mount_and_substring_overmatch_are_errors(self):
+    def test_incomplete_stock_mounts_cannot_silently_drop_optional_bulk(self):
+        self.reader.mod_container = None
+        self.reader.containers = [self.root / "global.utoc", self.root / "pakchunk0-Windows.utoc"]
+        stock = self.reader.containers + [self.root / "pakchunk0optional-Windows.utoc"]
+        with (patch("tools.voyage_tools.inspection.stock_containers", return_value=stock),
+              self.assertRaisesRegex(ValueError, "Incomplete")):
+            self.reader.extract(self.path, self.root / "request")
+
+    def test_ambiguous_mount_and_unexpected_output_are_errors(self):
         asset = self.path.replace(".umap", ".uasset")
         self.files[asset] = SimpleNamespace(Path=asset, IsUePackage=True)
         with self.assertRaisesRegex(ValueError, "exactly one"):
             self.reader.resolve("/Game/Test/Example")
         self.assertEqual(self.reader.resolve(self.path), self.path)
         output = self.root / "candidate"
-        (output / self.path).parent.mkdir(parents=True)
-        for path in (self.path, asset, asset.replace(".uasset", ".uexp")):
-            (output / path).write_bytes(b"data")
-        with patch.object(retoc, "_run"), self.assertRaisesRegex(ValueError, "Expected only"):
-            retoc.extract_path(self.root / "log", [self.mod], self.path, output)
+        files = {p: b"data" for p in (self.path, asset, asset.replace(".uasset", ".uexp"), "scriptobjects.bin")}
+        with patch.object(retoc, "_convert", return_value=files), self.assertRaisesRegex(ValueError, "unexpected"):
+            retoc.extract_paths([self.mod], {self.path: output})
+        self.assertFalse(output.exists())
 
     def test_logic_and_links_retain_original_indices_and_unavailable_bytecode(self):
         package = PackageInspection("/Game/Owner", 6, {

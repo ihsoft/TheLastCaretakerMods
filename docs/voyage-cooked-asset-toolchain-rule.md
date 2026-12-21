@@ -55,8 +55,9 @@ container verification and candidate creation. Patch and DML candidates use
 manifest schema 4. A content plugin selects schema 5. Use the
 [Python setup](../tools/release-build.md#prepare-a-checkout) for dependencies.
 Voyage Tools reads cooked exports in process, packs IoStore with UnrealPak
-and uses the optional retoc CLI for extraction. Standalone container
-verification uses the accompanying Rust library with the engine Oodle decoder.
+and uses the optional Rust library built with retoc for package extraction
+and standalone container verification. It loads Oodle from the configured
+engine. Keep the CLI for explicit fork compatibility checks.
 Use the [Python installer](../tools/release-installation.md#python-candidates)
 for these patch and LogicMods candidates. Keep tool selection and local paths
 inside the API.

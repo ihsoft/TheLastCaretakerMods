@@ -123,7 +123,7 @@ Run the module shown in the mod README from the repository root. Build
 arguments are reserved for choices specific to the mod. The Python producers
 above run through [Voyage Tools](voyage_tools/__init__.py) without PowerShell,
 the Inspector executable or either [optional UAsset fork](uasset.md).
-Git and UnrealPak run as external tools. Stock extraction invokes the retoc CLI.
+Git and UnrealPak run as external tools. Stock extraction runs in process.
 Project builds also run the engine's own build tools and editor.
 
 The game files and cook target are **Windows**. Python selects the editor,
@@ -167,10 +167,11 @@ use `/Game` paths. For explicit per-export diagnostics, maps and plugins, use
 process through pythonnet and .NET 10. It has no separate process limits.
 UnrealPak writes and checks IoStore containers. For [additional PAK files](pak-files.md),
 UnrealPak creates the archive and the shared PAK reader verifies it in process.
-The optional retoc CLI handles stock extraction. Standalone container
-diagnostics run in process through the Rust library built alongside it.
-Each CLI call has a timeout and records `result.json`, `stdout.log` and
-`stderr.log` in its working directory.
+Stock extraction and standalone container diagnostics use the Rust library
+from `prepare retoc`. Stock batches share one mount and conversion context
+while retaining separate output directories and manifests per package.
+See [exact extraction](asset-inspection.md#extract-an-exact-cooked-package)
+for selection and diagnostics. The CLI remains available for fork checks.
 
 ### Stock patches
 

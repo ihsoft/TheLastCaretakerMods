@@ -34,7 +34,7 @@ def check(game, candidate=BIN):
         for version in ("UE5_7", "UE5_8"):
             root = work / version
             stage = root / "legacy"
-            header = retoc.extract_path(root / "extract", containers, path, stage,
+            header = retoc.extract_cli(root / "extract", containers, path, stage,
                                         binary=binary, version=version)
             sizes[version] = header.stat().st_size
             stream = header.with_suffix(".uexp").read_bytes()

@@ -179,7 +179,8 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, *, local=None):
     # A sibling crate shares the CLI's pinned dependencies and build cache.
     # Cargo prunes CLI-only packages from its private copy of the lockfile.
     bridge = work / "retoc_header"
-    for name in ("Cargo.toml", "lib.rs", "container.rs", "oodle_loader/Cargo.toml", "oodle_loader/lib.rs"):
+    for name in ("Cargo.toml", "lib.rs", "container.rs", "extract.rs",
+                 "oodle_loader/Cargo.toml", "oodle_loader/lib.rs"):
         (bridge / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(Path(__file__).with_name("retoc_header") / name, bridge / name)
     shutil.copyfile(source / "Cargo.lock", bridge / "Cargo.lock")
@@ -282,7 +283,8 @@ def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE
         library = published_header_library(folder)
         # Loading it here would lock the file during rollback on Windows.
         _run(work, sys.executable, "-I", "-c",
-             "import ctypes, sys; dll = ctypes.CDLL(sys.argv[1]); dll.voyage_header_v1; dll.voyage_verify_v1",
+             "import ctypes, sys; dll = ctypes.CDLL(sys.argv[1]); "
+             "dll.voyage_header_v1; dll.voyage_verify_v1; dll.voyage_extract_v1",
              library, timeout=15)
     elif name == "viewer":
         viewer_assets.validate(folder)

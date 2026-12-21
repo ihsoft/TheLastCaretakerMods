@@ -42,21 +42,20 @@ class StockTests(unittest.TestCase):
         for name in ("global", "pakchunk0-Windows", "Other_P"):
             (paks / f"{name}.utoc").touch()
 
-        def extract(folder, *args, binary=None):
-            self.assertNotIn(paks / "Other_P.utoc", args)
-            self.assertIn(paks / "global.utoc", args)
-            self.assertIn(paks / "pakchunk0-Windows.utoc", args)
-            header = args[-1] / args[args.index("--filter") + 1]
-            name = header.stem
-            header.parent.mkdir(parents=True)
-            header.write_bytes(b"header")
-            header.with_suffix(".uexp").write_bytes(name.encode())
+        def extract(containers, paths):
+            self.assertEqual(containers, [paks / "global.utoc", paks / "pakchunk0-Windows.utoc"])
+            self.assertEqual(paths, [assets.virtual_path(p) for p in packages])
+            files = {"scriptobjects.bin": b"scripts"}
+            for path in paths:
+                files[path] = b"header"
+                files[path[:-7] + ".uexp"] = Path(path).stem.encode()
+            return files
 
-        with patch.object(assets.retoc, "_run", extract), patch.object(Game, "open_assets") as opened:
+        with patch.object(assets.retoc, "_convert", extract), patch.object(Game, "open_assets") as opened:
             reader = opened.return_value.__enter__.return_value
             reader.mapping = self.root / "Example.usmap"
             reader.steam_build_id = "42"
-            reader.containers = assets.stock_containers(self.game)
+            reader.extraction_containers.return_value = assets.stock_containers(self.game)
             reader.load.side_effect = lambda package: SimpleNamespace(objects=[dict(Package=package)])
             result = extract_stock(self.game, self.run, packages)
             self.assertEqual([result[p].read_export() for p in packages], [b"A", b"B"])

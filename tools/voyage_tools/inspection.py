@@ -194,24 +194,29 @@ class AssetReader:
             raise ValueError(f"Expected exactly one {package} in {self.containers}. Use find for the mounted path.")
         return self._file(matches[0]).Path
 
+    def extraction_containers(self) -> list[Path]:
+        """Include optional bulk even when no imports refer to its container."""
+        stock = stock_containers(self._game)
+        if self.mod_container is not None:
+            return [stock[0], self.mod_container, *stock[1:]]
+        if sorted(self.containers) != sorted(stock):
+            raise ValueError("Incomplete or changed stock mounts. Reopen the reader.")
+        return self.containers
+
     def extract(self, package: str, output: Path) -> Path:
         """Extract an owned legacy package without requiring readable exports or a USMAP."""
         from . import retoc
         from .native import write
 
         path = self.resolve(package)
-        selected = self.containers
+        selected = self.extraction_containers()
         mod = self.mod_container is not None
-        if mod:
-            # The mod supplies the package. Stock supplies ScriptObjects and imports.
-            global_file, *dependencies = stock_containers(self._game)
-            selected = [global_file, *selected, *dependencies]
         output.mkdir(parents=True, exist_ok=False)
-        header = retoc.extract_path(output / "retoc", selected, path, output / "package")
+        retoc.extract_paths(selected, {path: output / "package"})
         write(output / "extraction-manifest.json", dict(
             source="Mod" if mod else "Game", steamBuildId=self.steam_build_id,
             selectedContainers=list(map(str, selected)), virtualPath=path))
-        return header
+        return output / "package" / path
 
     def pseudocode(self, package: str) -> dict[str, str]:
         """Render Blueprint classes with the same reader and mapping used for inspection."""

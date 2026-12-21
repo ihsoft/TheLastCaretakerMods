@@ -261,10 +261,19 @@ python -m tools.voyage_tools extract /Game/Blueprints/Cables/BP_ModuleCable_Moor
 ```
 
 Use this when another tool needs the loose header and export stream.
-The result includes the header and extraction manifest paths. Retoc receives
-the selected containers and the complete mounted path. The tool verifies the
-single extracted package and its companion stream. Use the manifest to check
-the Steam build, source and dependency mounts. Files are temporary.
+Run `python -m tools.voyage_tools.prepare retoc` to install or update
+the in-process Rust reader. It uses Oodle from the configured engine.
+The result includes the header and extraction manifest paths. Use the
+manifest to check the Steam build, source and ordered dependency mounts.
+Files are temporary.
+
+The selected inventory must own the exact mounted path. For a mod, the
+reader places the mod after global ScriptObjects and before stock dependencies.
+Keep optional containers mounted even if imports resolve without them.
+The reader checks the header, export stream, ScriptObjects and any ordinary,
+optional or memory-mapped bulk. Conversion messages at Info or above fail
+the batch before files are written because unresolved imports can otherwise
+produce a different header. Investigate the reported package and mounts.
 
 From Python use `reader.extract(package, fresh_directory)` to get the header
 path. A `Game.open().open_assets(catalog_only=True)` session supports

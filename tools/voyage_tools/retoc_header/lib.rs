@@ -1,5 +1,6 @@
-//! Split-package header operations and standalone IoStore verification.
+//! UE 5.8 extraction, split-package headers and standalone IoStore verification.
 mod container;
+mod extract;
 use anyhow::{Result, ensure};
 use retoc::crc::generate_name_hash;
 use retoc::legacy_asset::{FLegacyPackageHeader, FPackageNameMap};

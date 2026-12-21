@@ -54,7 +54,7 @@ class CookedParent:
     def extract(self, game, work: Path, target: Path):
         codec = HeaderCodec(published_header_library())
         with game.open_assets() as reader:
-            retoc.extract_package(work / "extract", reader.containers, self.package, work / "stock")
+            retoc.extract_paths(reader.extraction_containers(), {virtual_path(self.package): work / "stock"})
         source = work / "stock" / virtual_path(self.package)
         if not source.is_file() or not source.with_suffix(".uexp").is_file():
             raise ValueError(f"Missing cooked Blueprint pair for {self.package}")
