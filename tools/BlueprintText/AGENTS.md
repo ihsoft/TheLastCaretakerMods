@@ -13,6 +13,8 @@ consumer.
   lower-level interfaces when a source or tool contract needs clarification.
 - [Source reading](docs/blueprint-text.md#read-graphs-without-unreal): inspect a
   graph compactly or reveal selected node, pin and declaration details.
+- [Missing translations in assets or widgets](../voyage_tools/docs/localization.md#check-the-gathered-text):
+  trace dynamic labels when the build reports full translation coverage.
 - Preview [one graph](docs/blueprint-text.md#view-one-graph),
   [a HUD widget](docs/blueprint-text.md#hud-widget-preview) or
   [a set of assets](docs/blueprint-text.md#browse-a-set-of-blueprints).

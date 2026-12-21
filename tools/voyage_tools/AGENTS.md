@@ -16,7 +16,7 @@ use the command in the relevant guide or its subcommand help.
 | Give a project DataAsset a Voyage primary ID during cook | [Voyage primary assets](docs/release-build.md#voyage-primary-assets) |
 | Diagnose a native tool under time and memory limits | [Native diagnostics](docs/toolchain-validation.md#bounded-native-diagnostic) |
 | Build a mod candidate or verify its container | [Release build](docs/release-build.md) |
-| Fix incomplete translations or add a language to a mod | [Translation errors](docs/localization.md#fix-translations) or [target setup](docs/localization.md#set-up-a-target) |
+| Fix incomplete translations, find missing labels or set up localization without the editor UI | [Translation errors](docs/localization.md#fix-translations), [gathered text](docs/localization.md#check-the-gathered-text) or [target setup](docs/localization.md#set-up-a-target) |
 | Package, inspect, install, retain, or restore a release | [Release installation](docs/release-installation.md) |
 | Repair a missing or invalid published binary, or change a toolchain | [Toolchain maintenance](docs/toolchain-maintenance.md) |
 | Maintain the jmap fork | [Build jmap with Cargo](docs/toolchain-maintenance.md#jmap-fork) |

@@ -14,10 +14,15 @@ under `Tmp/` is a working copy with entries for new keys.
   Set `Source.Text` to the current source and review `Translation.Text` against
   it. Preserve the key and any format arguments.
 
+The archive is JSON. Preserve Unicode and its nested `Subnamespaces` and
+`Children`. Unreal may write UTF-16 with a byte-order mark. An editor that
+detects the encoding or Python's `json.loads(path.read_bytes())` can read it.
+
 Run the same producer again. A successful summary such as
 `"localization": {"Labels": {"en": "9/9", "ru": "9/9"}}` counts required
 keys. The build also saves the translation check in
 `output/localization/Labels/validation.log`. Unreal's CSV counts words.
+If a label is missing despite full coverage, [check the gathered text](#check-the-gathered-text).
 
 ## Check the target
 
@@ -32,30 +37,208 @@ keys. The build also saves the translation check in
 
 ## Set up a target
 
-Use this section when adding localization to a new or existing
-[content plugin](release-build.md#maintained-unreal-projects). Projects
-without declared targets skip gathering. The mod producer needs no custom
-localization code.
+For a first translation, follow the steps below, then
+[check the gathered text](#check-the-gathered-text). No GUI, extra producer
+code or separate localization command is needed. Subsequent builds use the
+usual producer. A plugin with no declared targets skips gathering.
 
-1. Declare `"LocalizationTargets": [{"Name":"Labels","LoadingPolicy":"Game"}]`
-   in `Build/<Plugin>.uplugin`, using your target name throughout.
-2. In a working copy, configure a game target in Localization Dashboard.
-   Select the native culture and translations. Gather localizable text from
-   the authored package paths, excluding editor-only data. Save the target
-   settings in `Config/DefaultEditor.ini` and its game loading path in
-   `Config/DefaultGame.ini` under `[Internationalization]` with
-   `+LocalizationPaths=%GAMEDIR%Content/Localization/Labels`.
-3. Keep the corresponding Unreal scripts in `Config/Localization/`.
-   `Labels_Gather.ini` gathers from assets, generates the manifest, updates
-   archives and reports conflicts. `Labels_Compile.ini` generates resources.
-   Both use `Content/Localization/Labels` for source and destination.
-   Update both scripts when changing target settings.
-4. Author native text in the assets. Run the usual producer and use
-   [the gathered translations](#fix-translations) to populate
-   `Project/Content/Localization/Labels/<culture>/Labels.archive` for each
-   non-native culture. Rebuild.
+The example uses mod `Example`, plugin `ExampleCatalogue`, target
+`ExampleText`, native English (`en`) and Russian (`ru`). Replace those
+three names consistently. Use a mod-specific target name. Paths below
+start at `mods/Example/`. The project is `Project/Voyage.uproject`.
 
-Voyage Tools runs Unreal's `GatherText` in a disposable project and checks
-the translations before creating the release ZIP. Only `Labels.locmeta` and
-`<culture>/Labels.locres` enter the plugin's `Content/Localization/Labels/`
-in the PAK.
+### 1. Supply the plugin descriptor
+
+For the default `UPluginMod` catalogue, create
+`Build/<Mod>Catalogue.uplugin` under the mod root, outside `Project/`.
+The producer uses this file in place of the automatically generated
+descriptor. A plugin with an explicit name uses
+`Build/<Plugin>.uplugin`. For a project without a content plugin, first
+choose the [appropriate catalogue layout](release-build.md#maintained-unreal-projects)
+with the mod owner. Adding a translation archive alone cannot enable it.
+
+If a descriptor exists, preserve its fields and other targets. Otherwise,
+use the descriptor from the mod's own previous ZIP at
+`Voyage/Mods/<Plugin>/<Plugin>.uplugin` and add the target to its array.
+For a first build, use this complete content-only template for
+`Build/ExampleCatalogue.uplugin`.
+
+```json
+{
+  "FileVersion": 3,
+  "Version": 1,
+  "VersionName": "1.0",
+  "FriendlyName": "Example Catalogue",
+  "Category": "Content",
+  "CanContainContent": true,
+  "EnabledByDefault": true,
+  "ExplicitlyLoaded": false,
+  "Modules": [],
+  "LocalizationTargets": [
+    { "Name": "ExampleText", "LoadingPolicy": "Game" }
+  ]
+}
+```
+
+Keep the content plugin enabled. For game localization supply the
+`LocalizationTargets` array with `Name` matching the scripts and resources
+and `LoadingPolicy` set to `Game`. Keep the plugin filename unchanged.
+The target name does not replace the plugin name.
+
+### 2. Choose the packages and register the target
+
+Use project-relative file patterns. Map `/Game/` to `Content/`. Include
+authored packages even when their virtual paths lie outside the mod folder.
+This example includes the mod's Blueprints and widgets and separate item
+and skill directories. Replace the example filters in **both** files below
+with paths that cover the real assets. Keep them narrow. For stand-ins
+inside an included tree, add explicit exclusions such as the `Stubs`
+directory below. The cook's `BlueprintText.Role=stub` marker does not
+serve as a gather path filter. Check the manifest for unwanted sources.
+
+Merge this section into `Project/Config/DefaultEditor.ini`. Generate a
+fresh target GUID once with `python -B -c "import uuid; print(uuid.uuid4().hex.upper())"`.
+Replace the sample GUID. Use the array reset only in a project replacing
+the inherited default target with its first target. Preserve any other
+configured targets. Keep the target declaration on one line.
+
+```ini
+[/Script/Localization.LocalizationSettings]
+!GameTargetsSettings=ClearArray
++GameTargetsSettings=(Name="ExampleText",Guid=AE635A2CE98A42C8BFAA1A8947F43C25,RequiredModuleNames=("Voyage"),GatherFromTextFiles=(IsEnabled=False),GatherFromPackages=(IsEnabled=True,IncludePathWildcards=((Pattern="Content/Mods/Example/*"),(Pattern="Content/Data/Assets/Items/Example/*"),(Pattern="Content/Data/Assets/Skill/Example/*")),ExcludePathWildcards=((Pattern="Content/L10N/*"),(Pattern="Content/Mods/Example/Stubs/*")),FileExtensions=((Pattern="uasset"),(Pattern="umap")),ShouldGatherFromEditorOnlyData=False),NativeCultureIndex=0,SupportedCulturesStatistics=((CultureName="en"),(CultureName="ru")))
+```
+
+Merge the loading path into `Project/Config/DefaultGame.ini`.
+
+```ini
+[Internationalization]
++LocalizationPaths=%GAMEDIR%Content/Localization/ExampleText
+```
+
+### 3. Save the Unreal commandlet scripts
+
+The editor settings describe the Dashboard target. The producer runs the
+following saved scripts in a disposable copy. Keep their names, cultures
+and paths consistent with the target. The example assumes the project's
+editor support provides the `Voyage` module.
+
+`Project/Config/Localization/ExampleText_Gather.ini`
+
+```ini
+[CommonSettings]
+ModulesToPreload=Voyage
+SourcePath=Content/Localization/ExampleText
+DestinationPath=Content/Localization/ExampleText
+ManifestName=ExampleText.manifest
+ArchiveName=ExampleText.archive
+NativeCulture=en
+CulturesToGenerate=en
+CulturesToGenerate=ru
+
+[GatherTextStep0]
+CommandletClass=GatherTextFromAssets
+IncludePathFilters=Content/Mods/Example/*
+IncludePathFilters=Content/Data/Assets/Items/Example/*
+IncludePathFilters=Content/Data/Assets/Skill/Example/*
+ExcludePathFilters=Content/L10N/*
+ExcludePathFilters=Content/Mods/Example/Stubs/*
+PackageFileNameFilters=*.uasset
+PackageFileNameFilters=*.umap
+ShouldGatherFromEditorOnlyData=false
+
+[GatherTextStep1]
+CommandletClass=GenerateGatherManifest
+
+[GatherTextStep2]
+CommandletClass=GenerateGatherArchive
+
+[GatherTextStep3]
+CommandletClass=GenerateTextLocalizationReport
+bWordCountReport=true
+WordCountReportName=ExampleText.csv
+bConflictReport=true
+ConflictReportName=ExampleText_Conflicts.txt
+```
+
+`Project/Config/Localization/ExampleText_Compile.ini`
+
+```ini
+[CommonSettings]
+SourcePath=Content/Localization/ExampleText
+DestinationPath=Content/Localization/ExampleText
+ManifestName=ExampleText.manifest
+ArchiveName=ExampleText.archive
+ResourceName=ExampleText.locres
+NativeCulture=en
+CulturesToGenerate=en
+CulturesToGenerate=ru
+
+[GatherTextStep0]
+CommandletClass=GenerateTextLocalizationResource
+bValidateFormatPatterns=true
+```
+
+### 4. Build and bring back translations
+
+Run the mod's [normal candidate producer](release-build.md#build-a-candidate)
+from the repository root. Use the run directory printed on failure or the
+one containing the returned release manifest. Look in
+`output/localization/ExampleText/`. With untranslated required entries,
+expect `Incomplete localization` before the ZIP is produced.
+If the producer succeeds without the expected target in its summary,
+check the catalogue name and the descriptor in the ZIP. If it reports
+`0/0` for a target with player-facing text, check the package filters
+and the saved text identities.
+
+[Check the manifest](#check-the-gathered-text) and use the generated
+`ru/ExampleText.archive` to create
+`Project/Content/Localization/ExampleText/ru/ExampleText.archive`.
+[Fill the translations](#fix-translations) and run the same producer again.
+When adding a language, extend the Dashboard culture list and both scripts,
+then repeat for the new culture. Preserve existing translations.
+
+Keep the descriptor, project settings, both scripts, authored assets and
+reviewed non-native archives. Leave the manifest, native archive, reports
+and compiled files in the build run. The plugin PAK receives
+`Content/Localization/ExampleText/ExampleText.locmeta` and one
+`<culture>/ExampleText.locres` under the same target directory.
+
+## Check the gathered text
+
+Use this check on first localization, when adding a new display path or
+when the observed text differs from the expected translation. A full
+count covers only required keys Unreal actually gathered. It cannot
+detect a missing package, a raw string or a runtime overwrite.
+
+1. List the text players should see, including alternate states. With
+   [BPT](../../BlueprintText/docs/blueprint-workspace.md#start-a-workspace),
+   inspect the saved DataAsset fields, UMG defaults, bindings and every
+   graph that writes the displayed text. Trace each write back to its
+   source, including branch and select inputs, parameters and format
+   patterns. A design-time widget label may never reach the live screen.
+2. For each mod-owned label use localizable `FText` with a stable namespace,
+   key and native source. For example, a text literal can use
+   `NSLOCTEXT("Example.Status", "LinkError", "LINK ERROR")`. Keep the
+   identity through to the widget. A raw string converted to text at runtime
+   supplies no gatherable text identity. Keep existing stock string-table
+   references and keys. Reserve culture-invariant text for intentional
+   symbols. A dynamic number can remain a value in a localizable format.
+3. Open `output/localization/ExampleText/ExampleText.manifest` from this run.
+   Look through `Children` and nested `Subnamespaces`. For each source check
+   `Source.Text` and every entry in `Keys` (`Key` and `Path`). Join namespace
+   segments with dots. An empty root namespace is valid. Blueprint paths
+   may name a function and script bytecode. Match each expected identity,
+   then inspect unexpected owners. If one is missing, check its asset
+   filter and saved text expression before editing translations.
+4. Compare each required identity with the matching culture archive.
+   A successful rebuild confirms the checked translations. In game,
+   exercise every display state in the native and translated languages.
+   Verify stock lookups separately. A preview or complete manifest alone
+   cannot establish which writer wins at runtime.
+
+| Display source | Expected evidence |
+| --- | --- |
+| Item and skill deliberately share a description | Verify both saved references use the same namespace, key and source. One translation suffices. A single manifest location cannot prove both consumers. |
+| Two labels share wording but have different keys | Find both keys, even if grouped under one source. |
+| Stock name from a string table | Preserve the lookup. Check its result in game. No duplicate mod-owned literal is needed. |
+| A screen switches between link failure, normal and critical temperature | Trace all three assignments. Expect three distinct localizable messages or their actual shared format and localized arguments. Check all three live states. |
