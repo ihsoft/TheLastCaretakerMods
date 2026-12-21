@@ -34,7 +34,7 @@ from [README.md](README.md). Both belong to the same mod version; neither replac
 the other. They install to identical paths; players install one variant, never both.
 The installed INI always has the name `ElectrifiedBuildings.ini`.
 
-With DML installed, pass the selected manifest to the
+The game needs a compatible LogicMods loader. Pass the selected manifest to the
 [shared installer](../../tools/release-installation.md#python-candidates).
 It replaces the entire INI in `Voyage/Content/Paks/LogicMods` along with
 the container. Save local customizations before installing.

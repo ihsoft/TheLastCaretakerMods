@@ -1,7 +1,7 @@
 {
   "FileVersion": 3,
   "EngineAssociation": "5.8",
-  "Description": "ElectrifiedBuildings DML sockets for building controls",
+  "Description": "ElectrifiedBuildings sockets for building controls",
   "Plugins": [
     {
       "Name": "ElectrifiedBuildingsSupport",

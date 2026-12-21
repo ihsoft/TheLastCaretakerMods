@@ -1,7 +1,8 @@
 # ElectrifiedBuildings
 
 Adds electrical sockets to building controls with one identifiable power inlet.
-Requires DML. See [BUILD.md](BUILD.md) for authoring, validation and installation.
+Requires a LogicMods loader such as DML. See [BUILD.md](BUILD.md) for
+authoring, validation and installation.
 
 Choose one download:
 

@@ -66,7 +66,7 @@ system. The game owns stored resource amounts and their consumption.
 
 ## Lifecycle
 
-DML loads `/Game/Mods/ElectrifiedBuildings/ModActor`. Its synchronous initial
+The loader creates `/Game/Mods/ElectrifiedBuildings/ModActor`. Its synchronous initial
 scan handles controls already present. `VoyageModuleSubsystem.OnModuleRegistered`
 and `OnModuleUnregistered` then trigger discovery and orphan cleanup.
 `OnModuleGroupsChanged` subscriptions cover group initialization on relevant
@@ -106,7 +106,7 @@ implementation or source layout. The mod has no separate cable-save format.
 The [maintained project](Project/Voyage.uproject) supplies the manager,
 building socket and mod-owned INI parser. The [producer](build_electrified_buildings.py)
 cooks them once for both editions. Only the distributed INI differs.
-The mod is additive and requires DML; editor support is excluded from the payload.
+The additive LogicMod excludes editor support from the payload.
 
 The [local selection](Project/EditorSupport/Declarations.json) supplies
 [generated declarations](../../tools/release-build.md#editor-declarations-for-blueprint-graphs)
