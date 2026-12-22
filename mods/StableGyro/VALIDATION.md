@@ -7,6 +7,7 @@ For established compatibility, see
 
 | Changed contract | Required scenarios |
 | --- | --- |
+| Localized labels | In English and Russian, enter the Gyro with the minimap enabled. Check both map hints, the pitch reset hint and the player label on the map. Recreate the HUD after switching languages. Check for clipped text and overlapping hints. |
 | Pitch and actions | W/S in both directions, release hold, both limits, reset once while held, exit/re-entry and disabled pitch on lifecycle paths; remapped controls, preserved stock actions and conditional cargo hint. Cook must retain all three action-value bindings plus cargo event bindings. |
 | Altitude braking/hold | Partial/full throttle, threshold crossing, positive and negative Vz acquisition, Ctrl release and delayed reacquisition; positive and zero ascent/descent deceleration, later exact hold and re-entry with climb inertia. |
 | Ctrl cap and contact | Preserve existing upward inertia/natural decay while rejecting renewed upward acceleration; allow unrestricted descent, including below the Collective threshold. Exercise release, controller change, EndPlay, invalid references, contact cooldown, swept blocking hits and initial penetration. |

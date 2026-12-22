@@ -3,6 +3,7 @@
 ## Next
 
 - Repositioned the four cable ports so neighboring cables hang about 69 cm apart when the Gyro is level.
+- Added Russian translations for the map, minimap and pitch reset hints and the “You” label on the map.
 
 ## V10
 

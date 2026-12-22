@@ -1,0 +1,47 @@
+{
+  "FormatVersion": 2,
+  "Namespace": "",
+  "Subnamespaces": [
+    {
+      "Namespace": "StableGyro",
+      "Children": [
+        {
+          "Source": {
+            "Text": "Open Map"
+          },
+          "Translation": {
+            "Text": "Открыть карту"
+          },
+          "Key": "OpenMapAction"
+        },
+        {
+          "Source": {
+            "Text": "Reset pitch"
+          },
+          "Translation": {
+            "Text": "Сбросить наклон"
+          },
+          "Key": "ResetPitchAction"
+        },
+        {
+          "Source": {
+            "Text": "Toggle minimap"
+          },
+          "Translation": {
+            "Text": "Переключить мини-карту"
+          },
+          "Key": "ToggleMinimapAction"
+        },
+        {
+          "Source": {
+            "Text": "You"
+          },
+          "Translation": {
+            "Text": "Вы"
+          },
+          "Key": "PlayerLabel"
+        }
+      ]
+    }
+  ]
+}

@@ -105,6 +105,14 @@ keyboard mapping context keep their override identities. The child remains
 under `/Game/Mods/StableGyroCtrl/`. The asset named `ModActor` is a flight
 helper inside this patch. It does not require DML.
 
+The [Localize library](../../tools/voyage_tools/docs/localization.md#localize-for-blueprint-calls)
+translates the two map hints in `WBP_StableGyroMapHints`, the player label in
+`WBP_StableGyroLocator` and the pitch reset hint in `BP_GyroCopter_StablePilot`.
+Keep the keyed English text in those graphs and Russian translations in
+[`Localize.archive`](Project/Content/Localization/Localize/ru/Localize.archive).
+The [gather filters](Project/Config/Localization/Localize_Gather.ini) exclude
+the separate input action metadata, which has no Blueprint call at display time.
+
 The item import preserves its owned crafting generator and placement
 validator. The importer's comparison with stock permits only the declared
 `DroppedActor` replacement across all decoded exports.
@@ -687,6 +695,7 @@ or tool diagnostics cast doubt on them. Retain the evidence boundaries in
 
 | Maintained inputs | Origin and role | Update or revalidation owner |
 | --- | --- | --- |
+| `Project/Content/Mods/StableGyro/Localization/` | Mod-specific copy of the shared Localize library and its empty String Table. | [Localization inputs](#release-serialization). The build fills the table in the working copy. |
 | `Project/Content/Mods/StableGyro/Settings/BP_IniFileParser.uasset` | Native copy of the authored shared INI library in the mod's namespace; shipped source. | Shared library CopyAsset/BPT workflow; consumer lifetime remains [local](#settings-parser). |
 | `Project/Content/Mods/StableGyro/ModActor.uasset`, `PitchInputActor.uasset`, and `Project/Content/Mods/StableGyroCtrl/BP_GyroCopter_StablePilot.uasset` | Authored gameplay graphs using the inspected native contracts. | BPT authoring; recheck consumed APIs on evidence of a contract change, never regenerate during build. |
 | `Project/Content/Mods/StableGyro/UI/` | Authored compass/map widgets, owned overlay data and UI composite material. | [Compass](#camera-compass), [map contracts](#minimap-and-interactive-map) and [serialization](#release-serialization). |
