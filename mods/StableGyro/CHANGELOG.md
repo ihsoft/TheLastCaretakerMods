@@ -2,7 +2,7 @@
 
 ## Next
 
-- Internal improvements and optimizations.
+- Repositioned the four cable ports so neighboring cables hang about 69 cm apart when the Gyro is level.
 
 ## V10
 

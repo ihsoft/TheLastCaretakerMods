@@ -547,7 +547,7 @@ representation is used in an individual frame.
 
 The four decorative components share one `StableGyroMooringPlate` template for
 the mesh, material and collision settings. `CreateMooringPlates` calls
-`CreateMooringPlate` four times with the required location and scale. Two use
+`CreateMooringPlate` four times with the required location, rotation and scale. Two use
 `(1,1,1)` and the opposite pair use `(1,-1,1)` to mirror across local Y while
 retaining their instance translations. The function creates the component with
 its template mesh, attaches it to `VehicleMesh`
@@ -570,12 +570,22 @@ for decoded Nanite triangles and usable ray-tracing buffers. See the
 [representation boundaries](../../docs/static-mesh-cooking-knowledge.md)
 when investigating rendering.
 
-Sockets and bases move together along the frame tubes: the original pair moves
-5 cm forward and the added pair sits 40 cm behind the original positions. The
-positive-Y tube direction is approximately
+In four-port mode, adjacent vertical cables are about 69.4 cm apart on a
+level Gyro. Measure center distances in local XY from one rear socket via
+both inner sockets to the other rear socket. The side gaps include the
+fore-aft offset. Actual cargo clearance depends on load shape, attachment
+points and motion.
+
+From the stock locations, move the rear pair 52 cm toward the wheels and
+the inner pair about 18.55 cm toward the hull along the frame tubes. Rotate
+each socket and its base together 29 degrees down around its tube axis.
+The mounting collar surrounds the tube. Keep the rear component templates
+and their construction transforms in sync.
+The positive-Y tube direction is approximately
 `(0.66015035, -0.72922620, 0.18008518)`, with Y mirrored on the other side.
 This direction comes from frame geometry; a port normal alone cannot determine
-it. Rotations and scales remain unchanged. Exact transforms and stable SocketIDs
+it. Keep the stock sockets' individual alignment offsets when rotating
+their mounts. Exact transforms and stable SocketIDs
 are stored in the maintained child Blueprint's component templates and
 construction graph in
 `Project/Content/Mods/StableGyroCtrl/BP_GyroCopter_StablePilot.uasset`.
