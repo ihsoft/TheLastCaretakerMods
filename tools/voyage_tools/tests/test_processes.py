@@ -9,17 +9,18 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
+from tools.runtime.commands import native_command, run_tool
 from tools.runtime.processes import process_api
 from tools.coordination.unreal import running_editors
 from tools.UnrealEditorSupport.host import EditorHost
 from ..installation import _require_closed
-from ..native import diagnose_tool, read, run_tool
+from ..native import diagnose_tool
 from ..paths import REPO
 from ..process_limits import _delegated_parent
 
 
 class ProcessTests(unittest.TestCase):
-    def test_run_tool_rejects_unreal_before_launch_on_both_hosts(self):
+    def test_production_and_diagnostic_launches_reject_unreal_on_both_hosts(self):
         engine = Path("Unreal Engine")
         commands = [
             [Path(r"C:\UE\UnrealEditor-Cmd.EXE")],
@@ -34,25 +35,25 @@ class ProcessTests(unittest.TestCase):
             commands.extend([[host.editor(engine)], [host.editor(engine, commandlet=False)],
                              [host.unreal_pak(engine)], host.build_editor(engine, "ExampleEditor", "Example.uproject"),
                              host.build_plugin(engine, "Example.uplugin", "out")])
-        with patch("tools.voyage_tools.native.execute") as execute:
+        with (patch("tools.runtime._process.execute") as execute,
+              patch("tools.voyage_tools.native.execute") as diagnostic):
             for command in commands:
                 with self.subTest(command=command), self.assertRaisesRegex(ValueError, "UnrealEditorSupport.launch"):
                     run_tool(Path("unused"), *command)
+                with self.subTest(command=command), self.assertRaisesRegex(ValueError, "UnrealEditorSupport.launch"):
+                    diagnose_tool(*command)
             execute.assert_not_called()
+            diagnostic.assert_not_called()
 
-    def test_run_tool_allows_unrelated_commands_and_unreal_paths_as_data(self):
-        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
-            output = Path(tmp)
-            (output / "stdout.log").write_text("ok")
-            with patch("tools.voyage_tools.native.execute", return_value={"status": "passed"}):
-                for command in ([Path("cmd.exe"), "/d", "/c", "other/Build.bat"],
-                                [Path("cmd.exe"), "/c", r"echo C:\UE\Engine\Build\BatchFiles\Build.bat"],
-                                [Path("/bin/bash"), "other/build.sh"],
-                                [Path("bash"), "-c", "echo /opt/ue/RunUAT.sh"],
-                                [Path("dotnet"), "Example.dll", "UnrealBuildTool.dll"],
-                                [Path("retoc"), "UnrealPak.exe"]):
-                    with self.subTest(command=command):
-                        self.assertEqual(run_tool(output, *command), "ok")
+    def test_unreal_paths_can_still_be_data(self):
+        for exe, *args in (["cmd.exe", "/d", "/c", "other/Build.bat"],
+                           ["cmd.exe", "/c", r"echo C:\UE\Engine\Build\BatchFiles\Build.bat"],
+                           ["/bin/bash", "other/build.sh"],
+                           ["bash", "-c", "echo /opt/ue/RunUAT.sh"],
+                           ["dotnet", "Example.dll", "UnrealBuildTool.dll"],
+                           ["retoc", "UnrealPak.exe"]):
+            with self.subTest(exe=exe, args=args):
+                self.assertEqual(native_command(exe, args)[1:], args)
 
     def test_game_and_editor_guards_refresh_and_reject_incomplete_snapshots(self):
         current = SimpleNamespace(pid=os.getpid(), info={"name": "python"})
@@ -153,31 +154,11 @@ except MemoryError:
 
     def test_missing_memory_controller_never_launches_the_tool(self):
         with patch("tools.voyage_tools.native.limited_tree", side_effect=RuntimeError("unavailable")), \
-                patch("tools.runtime.commands.process_api") as api:
+                patch("tools.runtime._process.process_api") as api:
             with self.assertRaisesRegex(RuntimeError, "unavailable"):
                 self.diagnostic("raise AssertionError()")
             api.return_value.Popen.assert_not_called()
 
-    def test_only_producers_can_opt_out_of_timeout(self):
-        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
-            log = Path(tmp) / "export"
-            stdout = run_tool(log, Path(sys.executable), "-c", "print('done')", timeout=None)
-            self.assertEqual(stdout.strip(), "done")
-            self.assertIsNone(read(log / "result.json")["timeoutSeconds"])
-            with self.assertRaisesRegex(ValueError, "timeout"):
-                diagnose_tool(Path(sys.executable), "-c", "pass", timeout=None)
-            for invalid in (0, -1, float("inf"), float("nan")):
-                with self.assertRaisesRegex(ValueError, "timeout"):
-                    run_tool(log, Path(sys.executable), "-c", "pass", timeout=invalid)
-
-    def test_exit_code_124_is_distinct_from_timeout(self):
-        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:
-            failed, hung = Path(tmp) / "failed", Path(tmp) / "hung"
-            with self.assertRaisesRegex(RuntimeError, "native diagnostic"):
-                run_tool(failed, Path(sys.executable), "-c",
-                         "import sys; print('native diagnostic', file=sys.stderr); sys.exit(124)")
-            report = read(failed / "result.json")
-            self.assertEqual((report["status"], report["exitCode"]), ("exit-failed", 124))
-            with self.assertRaisesRegex(RuntimeError, "timeout"):
-                run_tool(hung, Path(sys.executable), "-c", "import time; time.sleep(10)", timeout=0.1)
-            self.assertEqual(read(hung / "result.json")["status"], "timeout")
+    def test_diagnostic_requires_timeout(self):
+        with self.assertRaisesRegex(ValueError, "timeout"):
+            diagnose_tool(Path(sys.executable), "-c", "pass", timeout=None)

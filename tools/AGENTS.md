@@ -20,6 +20,7 @@ or an isolated worker. Keep argument parsing and console output in the CLI.
 | Research stock game, projects, conflicting mods and updates | [AssetNav](asset_nav/AGENTS.md) |
 | Explore relationships across shared tool source files | [Graphify for shared tools](graph/docs/graphify.md) |
 | Launch Unreal, run editor Python, build or pack | [Unreal launch API](UnrealEditorSupport/docs/unreal-editor-support.md#launch-unreal-from-python) |
+| Run an external program from a Python tool | [External programs](docs/maintenance.md#external-programs) |
 | Reserve the queue across steps or open an interactive editor | [Unreal coordination](coordination/docs/unreal-coordination.md) |
 | Build or attach ready native support to an Unreal project | [Unreal editor support](UnrealEditorSupport/docs/unreal-editor-support.md) |
 | Inspect/export project images or audio, or explicitly import their replacements | [Project resources](project_assets/docs/unreal-resources.md) |

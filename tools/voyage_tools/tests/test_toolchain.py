@@ -3,6 +3,7 @@
 from contextlib import nullcontext
 from pathlib import Path
 import tempfile
+from types import SimpleNamespace
 import unittest
 from unittest.mock import patch
 
@@ -147,7 +148,7 @@ class ToolchainTests(unittest.TestCase):
                       headerLibrary=dict(file=toolchain.HEADER_LIBRARY, length=5, abi=1)))
 
         with (patch.object(toolchain, "BIN", self.bin), patch.object(toolchain, "_python_packages"),
-              patch.object(toolchain, "_run", return_value=version) as run,
+              patch.object(toolchain, "run_tool", return_value=SimpleNamespace(stdout=version)) as run,
               patch.object(toolchain, "_build_retoc", side_effect=build) as compiler,
               patch.object(ToolPaths, "load", return_value=ToolPaths(self.root, {}))):
             both = ("retoc", "retoc-cli")
@@ -173,11 +174,11 @@ class ToolchainTests(unittest.TestCase):
         source.mkdir()
         (source / "Cargo.lock").write_text("pinned")
 
-        def run(work, *args, env):
-            self.assertNotEqual(work, source, "Library preparation must not build the CLI workspace")
-            self.assertEqual((work / "Cargo.lock").read_text(), "pinned")
-            self.assertEqual(env["RUSTUP_HOME"], str(paths.require("rustup_home")))
-            self.assertEqual(env["PATH"].split(toolchain.os.pathsep)[0], str(cargo / "bin"))
+        def run(log, *args, cwd, environment, timeout):
+            self.assertNotEqual(cwd, source, "Library preparation must not build the CLI workspace")
+            self.assertEqual((cwd / "Cargo.lock").read_text(), "pinned")
+            self.assertEqual(environment["RUSTUP_HOME"], str(paths.require("rustup_home")))
+            self.assertEqual(environment["PATH"].split(toolchain.os.pathsep)[0], str(cargo / "bin"))
             if args[1] == "fetch":
                 return
             self.assertIn("--frozen", args)
@@ -189,7 +190,7 @@ class ToolchainTests(unittest.TestCase):
         env = dict(toolchain.os.environ, CARGO_HOME=str(cargo))
         with (patch.object(toolchain.os, "environ", env),
               patch.object(toolchain.shutil, "which", return_value="cargo"),
-              patch.object(toolchain, "checkout_fork"), patch.object(toolchain, "_run", side_effect=run),
+              patch.object(toolchain, "checkout_fork"), patch.object(toolchain, "run_tool", side_effect=run),
               patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
             toolchain._build_retoc(self.root, stage, paths, {"retoc"})
         self.assertEqual({p.name for p in stage.iterdir()}, {toolchain.HEADER_LIBRARY, toolchain.HEADER_MANIFEST})

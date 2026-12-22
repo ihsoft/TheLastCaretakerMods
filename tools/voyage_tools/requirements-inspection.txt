@@ -1,5 +1,4 @@
 # Build and asset inspection dependency. Requires the .NET 10 runtime.
--r ../requirements-processes.txt
 pythonnet==3.2.1
 pefile==2024.8.26
 capstone==5.0.9

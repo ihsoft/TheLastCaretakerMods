@@ -4,8 +4,10 @@ import json
 from pathlib import Path
 import struct
 
+from tools.runtime.commands import run_tool
+
 from .exporters import Export, exact_package
-from .native import run_tool, write
+from .native import write
 from .paths import REPO, ToolPaths
 
 
@@ -26,7 +28,7 @@ def _render(job, blender, script, marker, *args):
     folder = job.evidence / "render"
     log = run_tool(folder, blender, "--background", "--factory-startup", "--python-exit-code", "1",
                    "--python", REPO / "tools" / script, "--", *args, timeout=None)
-    for line in reversed(log.splitlines()):
+    for line in reversed(log.stdout.splitlines()):
         if line.startswith(marker):
             return json.loads(line.removeprefix(marker))
     raise ValueError(f"Missing Blender completion report in {folder}")

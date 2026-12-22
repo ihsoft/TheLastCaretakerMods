@@ -6,11 +6,12 @@ import os
 from pathlib import Path
 
 from tools.repository import Repository, checkout_fork
+from tools.runtime.commands import publish_dotnet
 from tools.voyage_tools.build import _check_path, _check_tree
 from tools.voyage_tools.inspection import load_coreclr
 from tools.voyage_tools.native import BIN, read, write
 from tools.voyage_tools.paths import REPO
-from tools.voyage_tools.toolchain import _python_packages, _replace, _run, preparation_work
+from tools.voyage_tools.toolchain import _python_packages, _replace, preparation_work
 from . import uasset_api_bundle
 
 
@@ -106,8 +107,7 @@ def _build(work, stage, fork, source):
     dest = stage / API.name if fork == API else work / "gui-publish"
     project = source / fork.name / (fork.name + ".csproj")
     flags = [] if fork == API else ["-r", "win-x64", "-p:PublishSingleFile=true"]
-    _run(work, "dotnet", "publish", project, "-c", "Release", "--no-self-contained",
-         "-p:GeneratePackageOnBuild=false", *flags, "-o", dest)
+    publish_dotnet(work / f"publish-{fork.name}", project, dest, *flags, cwd=work)
     meta = dict(**fork.metadata(), publishedAtUtc=datetime.now(UTC).isoformat())
     if fork == API:
         write(dest / "publish-manifest.json", dict(

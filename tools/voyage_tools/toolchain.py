@@ -9,16 +9,16 @@ import os
 from pathlib import Path
 import shutil
 import stat
-import subprocess
 import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
-from tools.repository import Repository, checkout_fork
-from tools.runtime.packages import local_packages, use_local_packages
 from tools.coordination.locks import try_lock
-from tools.UnrealEditorSupport.host import current_host
+from tools.repository import Repository, checkout_fork
+from tools.runtime.commands import install_wheels, publish_dotnet, run_tool
 from tools.runtime.oodle import ENGINE_OODLE
+from tools.runtime.packages import local_packages, use_local_packages
+from tools.UnrealEditorSupport.host import current_host
 
 from . import viewer_assets
 from .assets import BCL_MEMORY, CUE_ORIGIN, CUE_UPSTREAM, cue_bundle
@@ -57,21 +57,6 @@ def require_build_tools() -> None:
             f"Missing or invalid build dependencies: {', '.join(missing)}.\n"
             "From the repository root, run the following command, then retry the build.\n"
             "python -m tools.voyage_tools.prepare")
-
-
-def _run(work: Path, *args, env=None, timeout=None) -> str:
-    try:
-        result = subprocess.run(args, cwd=work, env=env, timeout=timeout, stdout=subprocess.PIPE,
-                                stderr=subprocess.STDOUT, text=True, encoding="utf-8", errors="replace")
-    except FileNotFoundError as error:
-        raise RuntimeError(f"Required program not found: {args[0]}") from error
-    except subprocess.TimeoutExpired as error:
-        raise RuntimeError(f"{args[0]} {args[1]} did not finish in {timeout}s") from error
-    if result.returncode:
-        log = work / "failure.log"
-        log.write_text(result.stdout, encoding="utf-8")
-        raise RuntimeError(f"{args[0]} {args[1]} failed ({result.returncode}). See {log}\n{result.stdout.strip()[-900:]}")
-    return result.stdout.strip()
 
 
 @contextmanager
@@ -121,8 +106,7 @@ def _python_packages(work: Path, group="inspection"):
         return "reused"
     candidate = work / group
     print(f"Installing local Python dependencies for {group}", file=sys.stderr, flush=True)
-    _run(work, sys.executable, "-m", "pip", "install", "--disable-pip-version-check", "--only-binary=:all:",
-         "--target", candidate, "-r", requirements)
+    install_wheels(work / f"pip-{group}", candidate, files)
     if not matches(candidate):
         raise RuntimeError("pip did not install the requested Voyage Python dependencies")
     _check_tree(folder)
@@ -131,8 +115,8 @@ def _python_packages(work: Path, group="inspection"):
     return "installed"
 
 
-def _retoc_version(exe, work):
-    version = _run(work, exe, "--version", timeout=30)
+def _retoc_version(exe, log):
+    version = run_tool(log, exe, "--version", cwd=log, timeout=30).stdout.strip()
     if not version.startswith("retoc_cli "):
         raise RuntimeError(f"Unexpected retoc version output: {version}")
     return version
@@ -140,13 +124,14 @@ def _retoc_version(exe, work):
 
 def _build_retoc(work: Path, stage: Path, paths: ToolPaths, targets, *, local=None):
     source = work / "retoc"
-    env = os.environ.copy()
+    env = {}
     for variable in ("CARGO_HOME", "RUSTUP_HOME"):
         override = paths.optional(variable.lower())
         if override:
             env[variable] = str(override)
-    if env.get("CARGO_HOME"):
-        env["PATH"] = str(Path(env["CARGO_HOME"]) / "bin") + os.pathsep + env.get("PATH", "")
+    cargo_home = env.get("CARGO_HOME", os.environ.get("CARGO_HOME"))
+    if cargo_home:
+        env["PATH"] = str(Path(cargo_home) / "bin") + os.pathsep + os.environ.get("PATH", "")
     cargo = shutil.which("cargo", path=env.get("PATH"))
     if not cargo:
         raise RuntimeError("Install Rust with Cargo on PATH or set [paths].cargo_home in voyage.local.toml")
@@ -158,12 +143,13 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, targets, *, local=No
     target = work / "target"
     provenance = dict(localSource=bool(local), sourceRef=revision, publishedAtUtc=datetime.now(UTC).isoformat())
     if "retoc-cli" in targets:
-        _run(source, cargo, "build", "--release", "--locked", "--package", "retoc_cli",
-             "--target-dir", target, env=env)
+        run_tool(work / "build-retoc-cli", cargo, "build", "--release", "--locked", "--package", "retoc_cli",
+                 "--target-dir", target, cwd=source, environment=env, timeout=None)
         exe = stage / executable_name("retoc")
         shutil.copy2(target / "release" / exe.name, exe)
         write(stage / "retoc.manifest.json", dict(kind="Voyage canonical retoc binary", **provenance,
-              versionOutput=_retoc_version(exe, work), executableFile=exe.name, executableLength=exe.stat().st_size))
+              versionOutput=_retoc_version(exe, work / "retoc-version"),
+              executableFile=exe.name, executableLength=exe.stat().st_size))
     if "retoc" not in targets:
         return
     # Resolve only the reader's dependencies from a private copy of the fork lock.
@@ -173,8 +159,10 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, targets, *, local=No
         (bridge / name).parent.mkdir(parents=True, exist_ok=True)
         shutil.copyfile(Path(__file__).with_name("retoc_header") / name, bridge / name)
     shutil.copyfile(source / "Cargo.lock", bridge / "Cargo.lock")
-    _run(bridge, cargo, "fetch", "--target", "host-tuple", env=env)
-    _run(bridge, cargo, "build", "--release", "--frozen", "--target-dir", target, env=env)
+    run_tool(work / "fetch-retoc", cargo, "fetch", "--target", "host-tuple",
+             cwd=bridge, environment=env, timeout=None)
+    run_tool(work / "build-retoc", cargo, "build", "--release", "--frozen", "--target-dir", target,
+             cwd=bridge, environment=env, timeout=None)
     library = stage / HEADER_LIBRARY
     shutil.copy2(target / "release" / HEADER_LIBRARY, library)
     write(stage / HEADER_MANIFEST, dict(kind="Voyage retoc library", **provenance,
@@ -204,7 +192,7 @@ def _acl_environment():
         cmake = next(vs.glob("*/*/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"), None)
     if not cmake:
         raise RuntimeError("Install CMake and Visual Studio C++ tools to build the ACL backend")
-    return dict(os.environ, PATH=str(Path(cmake).parent) + os.pathsep + os.environ["PATH"])
+    return {"PATH": str(Path(cmake).parent) + os.pathsep + os.environ["PATH"]}
 
 
 def _build_cue(work: Path, stage: Path, *, acl, local, revision):
@@ -231,17 +219,16 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
     host.parent.mkdir()
     ET.ElementTree(project).write(host, encoding="utf-8")
     output = work / "publish"
-    _run(host.parent, "dotnet", "publish", host, "-c", "Release", "--no-self-contained",
-         f"-p:CUE4PARSE_SKIP_NATIVE={'false' if acl else 'true'}",
-         "-p:GeneratePackageOnBuild=false", "-o", output, env=env)
+    publish_dotnet(work / "publish-cue", host, output,
+                   f"-p:CUE4PARSE_SKIP_NATIVE={'false' if acl else 'true'}", environment=env)
     if acl:
         # The upstream build can succeed even if CMake failed. Probe the staged
         # library out of process to avoid locking it during publication.
-        _run(work, sys.executable, "-B", "-c",
-             "import ctypes, sys; lib = ctypes.CDLL(sys.argv[1]); "
-             "lib.IsFeatureAvailable.restype = ctypes.c_bool; "
-             "sys.exit(0 if lib.IsFeatureAvailable(b'ACL') else 'CUE4Parse was built without ACL')",
-             output / "CUE4Parse-Natives.dll", timeout=30)
+        run_tool(work / "check-acl", sys.executable, "-I", "-c",
+                 "import ctypes, sys; lib = ctypes.CDLL(sys.argv[1]); "
+                 "lib.IsFeatureAvailable.restype = ctypes.c_bool; "
+                 "sys.exit(0 if lib.IsFeatureAvailable(b'ACL') else 'CUE4Parse was built without ACL')",
+                 output / "CUE4Parse-Natives.dll", cwd=work, timeout=30)
     folder = stage / "CUE4Parse"
     folder.mkdir()
     # pythonnet loads the flat bundle without a .deps.json runtime resolver.
@@ -262,15 +249,15 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
 def _validate(name: str, folder: Path, work: Path, *, cue_revision=(CUE_REF, CUE_BASE)):
     if name == "retoc-cli":
         exe = published_binary("retoc", folder=folder)
-        if _retoc_version(exe, work) != read(folder / "retoc.manifest.json")["versionOutput"]:
+        if _retoc_version(exe, work / "check-retoc-cli") != read(folder / "retoc.manifest.json")["versionOutput"]:
             raise ValueError(f"Wrong retoc version: {exe}")
     elif name == "retoc":
         library = published_header_library(folder)
         # Loading it here would lock the file during rollback on Windows.
-        _run(work, sys.executable, "-I", "-c",
-             "import ctypes, sys; dll = ctypes.CDLL(sys.argv[1]); "
-             "dll.voyage_header_v1; dll.voyage_verify_v1; dll.voyage_extract_v1",
-             library, timeout=15)
+        run_tool(work / "check-retoc", sys.executable, "-I", "-c",
+                 "import ctypes, sys; dll = ctypes.CDLL(sys.argv[1]); "
+                 "dll.voyage_header_v1; dll.voyage_verify_v1; dll.voyage_extract_v1",
+                 library, cwd=work / "check-retoc", timeout=15)
     elif name == "viewer":
         viewer_assets.validate(folder)
     else:
@@ -304,14 +291,14 @@ def _check_inspection(work, paths):
         return
     # An in-process assembly load would lock the new DLL during rollback on Windows.
     # Exclude work/CUE4Parse from Python's namespace packages. It shadows the CLR namespace.
-    output = _run(work, sys.executable, "-P", "-B", "-m", "tools.voyage_tools.check_inspection",
-                  env=dict(os.environ, PYTHONPATH=str(REPO)), timeout=60)
-    print(output, file=sys.stderr)
+    output = run_tool(work / "check-inspection", sys.executable, "-P", "-B", "-m",
+                      "tools.voyage_tools.check_inspection", cwd=work, environment={"PYTHONPATH": str(REPO)})
+    print(output.stdout.strip(), file=sys.stderr)
 
 
 def _can_reuse(name, work, *, acl):
     try:
-        _validate(name, BIN, work)
+        _validate(name, BIN, work / "reuse")
         if name == "viewer":
             return True
         if name in _RUST_MANIFESTS:

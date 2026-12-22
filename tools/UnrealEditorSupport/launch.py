@@ -9,7 +9,7 @@ from pathlib import Path
 import re
 
 from tools.coordination.unreal import engine_slot
-from tools.runtime.commands import execute
+from tools.runtime._process import execute
 
 from .host import current_host
 

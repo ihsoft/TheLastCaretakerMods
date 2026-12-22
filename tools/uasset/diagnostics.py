@@ -6,8 +6,9 @@ import os
 from pathlib import Path
 import tempfile
 
+from tools.runtime.commands import run_tool
 from tools.voyage_tools.assets import validate_mapping
-from tools.voyage_tools.native import BIN, read, run_tool, write
+from tools.voyage_tools.native import BIN, read, write
 from tools.voyage_tools.paths import REPO
 
 

@@ -22,8 +22,9 @@ and installs binary wheels under `.tools/voyage-python/<group>/<ABI-platform>/`.
 Repeat after switching interpreter or updating requirements. Matching groups
 are reused offline. The command leaves global packages alone.
 
-- [inspection](../requirements-inspection.txt) includes pythonnet,
-  psutil, pefile and capstone. Native setup prepares this group automatically.
+- Native setup installs the [inspection packages](../requirements-inspection.txt)
+  (pythonnet, pefile and capstone) together with [psutil](../../runtime/requirements.txt).
+  The initial wheel installation needs only Python with pip.
 - [images](../requirements-images.txt) supplies NumPy and Pillow
   for GLB tools, BlueprintText model previews and Nexus gallery comparison.
   Viewer setup prepares this group automatically.
@@ -74,7 +75,10 @@ The result reports `built` or `reused` for each tool.
   repaired or replaced independently. Unselected files stay in place.
 - If validation after publication fails, setup restores the previous binaries
   for the selection. Python packages are installed separately. On failure,
-  check the reported directory under `Tmp/VoyageTools/prepare-*/`.
+  check the reported directory under `Tmp/VoyageTools/prepare-*/`. Each
+  external build or probe has its own `result.json`, `stdout.log` and
+  `stderr.log`. An initial reuse check and the subsequent validation of a
+  rebuilt tool keep separate logs.
 
 ### Exporters and private builds
 

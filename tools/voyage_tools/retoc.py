@@ -5,9 +5,10 @@ import json
 from pathlib import Path
 import re
 
+from tools.runtime.commands import run_tool
 from tools.runtime.oodle import ENGINE_OODLE
 
-from .native import published_binary, run_tool
+from .native import published_binary
 from .package_header import published_header_library
 from .paths import ToolPaths
 
@@ -39,7 +40,7 @@ def verified_packages(container: Path, compare: Path | None = None) -> list[str]
 
 
 def _run(log: Path, *args, binary=None) -> str:
-    return run_tool(log, binary or published_binary("retoc"), *args)
+    return run_tool(log, binary or published_binary("retoc"), *args).stdout
 
 
 def _convert(containers, paths):

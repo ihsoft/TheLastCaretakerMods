@@ -125,6 +125,7 @@ the operation documented in its guide instead of starting another CLI.
 | Prepare a Nexus draft, verify or publish a retained release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | `python -m tools.native_access names` | [Executable inspection](../native_access/docs/executable-inspection.md) |
 | Diagnose one native instruction window | `python -B -m tools.native_access members` | [Executable inspection](../native_access/docs/executable-inspection.md) |
+| Run an external tool, publish a .NET project or bootstrap Python wheels | `tools.runtime.commands` | [External programs](maintenance.md#external-programs) |
 | Bound a failing native process | `python -B -m tools.voyage_tools diagnose` | [Toolchain validation](../voyage_tools/docs/toolchain-validation.md) |
 | Publish or repair canonical binaries | `python -B -m tools.voyage_tools.prepare` | [Toolchain maintenance](../voyage_tools/docs/toolchain-maintenance.md) |
 | Prepare or repair UAssetAPI and UAssetGUI | `python -m tools.uasset prepare both` | [Fork maintenance](../uasset/docs/uasset.md#prepare-the-forks) |

@@ -44,7 +44,9 @@ use the [portable JSON round trip](../../uasset/docs/uasset.md#json-round-trip) 
 If a native tool hangs, crashes or grows unexpectedly, reproduce the problem
 on disposable inputs with a timeout and a hard memory limit for its process
 tree. The command and the ordinary producer share their process and log
-handling. Only the diagnostic requests a hard memory limit.
+handling. Only the diagnostic requests a hard memory limit. Both reject
+Unreal programs. Use the [Unreal launch API](../../UnrealEditorSupport/docs/unreal-editor-support.md#launch-unreal-from-python)
+to keep engine work in the shared queue.
 
 ```sh
 python -B -m tools.voyage_tools diagnose --timeout 10 --memory-mib 256 .tools/bin/retoc.exe --version
