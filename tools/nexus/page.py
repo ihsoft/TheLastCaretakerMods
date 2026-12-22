@@ -14,10 +14,10 @@ from .targets import publication_path
 EDITABLE = {"summary": "summary.txt", "description": "description.bbcode"}
 
 
-def read_page(api, mod_id, page):
+def read_page(api, mod_id, page, *, draft=False):
     details = api.get(f"mods/{mod_id}")["data"]
     if (details["id"] != mod_id or str(details["game_scoped_id"]) != str(page)
-            or details["status"] != "published"):
+            or details["status"] != ("not_published" if draft else "published")):
         raise ValueError("Unexpected Nexus page or publication status")
     description = (details["description"] or "").replace("\n<br />", "\n")
     return dict(id=mod_id, page=page, name=details["name"], version=details["version"],
@@ -67,9 +67,9 @@ def changes_from(folder, current):
     return changes
 
 
-def save_page(api, current, changes, *, expected=None):
+def save_page(api, current, changes, *, expected=None, draft=False):
     mod_id, page = current["id"], current["page"]
-    latest = read_page(api, mod_id, page)
+    latest = read_page(api, mod_id, page, draft=draft)
     expected = changes if expected is None else expected
     if any(latest[k] != current[k] for k in expected):
         raise ValueError("Page changed during review. Check the diff again")
@@ -82,12 +82,13 @@ def save_page(api, current, changes, *, expected=None):
     for delay in (0, 1, 3):
         if delay:
             time.sleep(delay)
-        after = read_page(api, mod_id, page)
+        after = read_page(api, mod_id, page, draft=draft)
         if all(after[k] == text for k, text in expected.items()):
             return
         if any(after[k] not in (latest[k], text) for k, text in expected.items()):
             break
-    raise ValueError(f"Page write not confirmed. Check live text before retrying: "
+    differing = ", ".join(k for k, text in expected.items() if after[k] != text)
+    raise ValueError(f"Page write not confirmed ({differing}). Check live text before retrying: "
                      f"{failure or 'readback differs'}")
 
 

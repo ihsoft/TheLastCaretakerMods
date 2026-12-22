@@ -99,12 +99,15 @@ class Nexus(PublicNexus):
                 raise ValueError(f"Unexpected page response: {response.status}")
 
     def post(self, path, payload):
-        request = Request("https://api.nexusmods.com/v3/" + path,
+        return self._post_json("v3/" + path, payload)["data"]
+
+    def _post_json(self, path, payload):
+        request = Request("https://api.nexusmods.com/" + path,
                           data=json.dumps(payload).encode(), method="POST",
                           headers={"apikey": self.key, "Content-Type": "application/json"})
         try:
             with self.http.open(request, timeout=60) as response:
-                return json.load(response)["data"]
+                return json.load(response)
         except HTTPError as exc:
             raise write_error(f"POST {path}", exc) from exc
 
@@ -166,15 +169,18 @@ class Nexus(PublicNexus):
         mod = self.get(path)["data"]
         if mod["id"] != mod_id or mod["status"] != "published":
             raise ValueError("Page identity or visibility changed")
+        return int(mod["version"]), self.file_history(mod_id), self.pages(path + "/changelogs")
+
+    def file_history(self, mod_id):
         chains = {}
-        for file in self.get(path + "/files")["data"]["mod_files"]:
+        for file in self.get(f"mods/{mod_id}/files")["data"]["mod_files"]:
             fid = file["id"]
             versions = self.get(f"mod-files/{fid}/versions")["data"]["versions"]
             if len(versions) != file["versions_count"] or any(
                     v["file"]["id"] != fid for v in versions):
                 raise ValueError(f"Inconsistent history for file {fid}")
             chains[fid] = versions
-        return int(mod["version"]), chains, self.pages(path + "/changelogs")
+        return chains
 
     def archive(self, version):
         url = version["manifest_url"]

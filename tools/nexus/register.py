@@ -108,7 +108,7 @@ def publication_text(target):
     return text
 
 
-def register(api, mod, *, page=None, update=None, apply=False, root=REPO):
+def unregistered(mod, root):
     if (not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_.-]*", mod) or mod.casefold() in HISTORICAL
             or not (root / "mods" / mod).is_dir()):
         raise ValueError("Expected an existing, supported mod directory")
@@ -119,6 +119,11 @@ def register(api, mod, *, page=None, update=None, apply=False, root=REPO):
     config = load_config(root)
     if path.exists() or mod in config["mods"]:
         raise ValueError(f"{mod} is already registered. Use status")
+    return path, config
+
+
+def register(api, mod, *, page=None, update=None, apply=False, root=REPO):
+    path, config = unregistered(mod, root)
     release = retained(mod, root)
     number, mod_id, snapshot = find_page(api, config, release, page)
     updates = config["supported_updates"]

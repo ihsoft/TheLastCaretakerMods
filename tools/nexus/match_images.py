@@ -66,7 +66,7 @@ def verify_gallery(api, mod, target, page, root=REPO):
     return result
 
 
-def match_gallery(api, mod, page, root):
+def match_gallery(api, mod, page, root, *, draft=False):
     folder = publication_path(root, mod).parent / "Slideshow"
     files = slideshow_files(folder)
     rows = page["gallery_images"]
@@ -89,7 +89,7 @@ def match_gallery(api, mod, page, root):
     if extras := sorted(local.keys() - images.keys()):
         gallery["local_only"] = extras
     target = dict(page=int(page["game_scoped_id"]), gallery=gallery)
-    result = check_gallery(mod, target, page, root)
+    result = check_gallery(mod, target, page, root, draft=draft)
     if result["differences"]:
         raise ValueError(f"Check Gallery cover and Slideshow: {result['differences']}")
     return gallery

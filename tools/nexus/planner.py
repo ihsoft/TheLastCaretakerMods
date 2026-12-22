@@ -25,9 +25,21 @@ def active_files(chains, files, reviewing=None):
     return active
 
 
+def new_file(release, target, primary, update, fid=None):
+    return dict(action="new-version" if fid else "new-file",
+                show_requirements_pop_up=bool(target.get("requirements")),
+                file_id=fid, update=update, version=str(release.number), file_category="main",
+                name=f"{release.mod} V{release.number} (Update {update})",
+                primary_mod_manager_download=update == primary, update_mod_version=True)
+
+
 def plan(release, target, snapshot, archive, primary, update=None):
     page, chains, changes = snapshot
     files = target["files"]
+    if target.get("draft") and not files:
+        if (page is not None or chains or changes or release.number != 1 or update != primary):
+            raise ValueError("First upload requires an empty draft and V1 for the primary Update")
+        return dict(new_file(release, target, primary, update), changelog=release.notes)
     active = active_files(chains, files, reviewing=str(release.number))
     primary_id = files.get(str(primary))
     primaries = [fid for fid, v in active.items() if v["is_primary"]]
@@ -89,11 +101,7 @@ def plan(release, target, snapshot, archive, primary, update=None):
             raise ValueError("Unpublished release, specify plan with --update")
         if extra and not fid and files:
             raise ValueError(f"Review unbound active file before creating a new chain: {extra}")
-        result.update(action="new-version" if fid else "new-file",
-                      show_requirements_pop_up=bool(target.get("requirements")),
-                      file_id=fid, update=update, version=str(n), file_category="main",
-                      name=f"{release.mod} V{n} (Update {update})",
-                      primary_mod_manager_download=update == primary, update_mod_version=True)
+        result.update(new_file(release, target, primary, update, fid))
         if fid:
             result.update(previous_version_id=active[fid]["id"], archive_existing_file=True)
     if result["action"] not in ("verified", "await-scan"):

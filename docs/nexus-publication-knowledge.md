@@ -1,8 +1,9 @@
 # Nexus releases and mod pages
 
 Use the [Python CLI](../tools/nexus/__main__.py) from the repository root
-for published pages owned by the account. Only `publish` and `page --apply`
-change Nexus. Use each only for the release or page edit the user requested.
+for pages owned by the account. Only `draft --apply`, `publish` and
+`page --apply` change Nexus. Use each only for the release or page edit
+the user requested.
 
 The public `gallery` check needs no API key. For other commands, pass a
 plain text file containing the personal API key before the subcommand.
@@ -52,10 +53,45 @@ Updates (primary first) and shared dependency version ranges in
 [targets.toml](../tools/nexus/targets.toml). A page must belong to one
 configured mod. Changing the global Updates leaves existing bindings intact.
 
+## Prepare an unpublished page
+
+Create the page on Nexus and save it as a draft with the intended name,
+category, permissions and gallery. Keep the first file slot empty. Prepare
+the [local texts and images](#mod-owned-page-files) and the
+[retained V1](release-and-installation-rule.md#finalize-a-release-locally).
+For an unregistered mod, use the number from its Nexus URL and the primary
+Update. Include `--dependency <name>` for each required dependency from
+`targets.toml` on both commands. Omitting it means no dependencies.
+
+```text
+python -B -m tools.nexus --key-file <path> draft --mod <mod> --page <number> --version 1 --update <N>
+python -B -m tools.nexus --key-file <path> draft --mod <mod> --page <number> --version 1 --update <N> --apply
+```
+
+Review the page number, title, matched images, text diff, dependencies,
+file name and changelog before applying. The preview saves a temporary
+association in `Tmp/Nexus/<mod>.draft-review.json`. The draft must belong to
+the account in The Last Caretaker and have no files or release notes.
+The site's initial version label can be `1.0`. The uploaded file uses `1`.
+
+`--apply` checks the review, updates the descriptions, then uses the normal
+upload and changelog workflow. Draft summaries are read through the
+[GraphQL mod query](https://graphql.nexusmods.com/) because v1 hides them
+and v3 batch results may be stale. If readback fails, repeat the preview and check the
+diff before resuming. Keep `Tmp/Nexus/<mod>.draft.json` and the selected
+release intact. Only a recorded attempt can resume after file creation.
+The scan wait defaults to 300 seconds. If `await-scan` remains, repeat
+the same command with `--apply` to recheck the existing file.
+
+`draft-ready` confirms the private release. Review the page on the site,
+including its title, and publish it there when authorized. Then
+[register the public release](#register-a-published-mod). The draft command
+never sets visibility or writes `publication.toml`.
+
 ## Register a published mod
 
 Use the exact numbered ZIP from the [local release handoff](release-and-installation-rule.md#finalize-a-release-locally)
-for the first manual upload. Set the file description to `For Update <N>`
+for the first upload. Set the file description to `For Update <N>`
 and wait for scan clearance and a public primary download. Keep the
 original gallery files in `mods/<Mod>/Nexus/Slideshow/`. Matching images
 requires Pillow with WebP support from the
@@ -255,8 +291,10 @@ requested manual operation, recheck the current controls.
    `version.txt` value of `0` does not answer that question. Compare the proposed
    release with the existing downloadable files through the release workflow,
    including parallel files for still-supported game Updates.
-2. Create or update the page and upload the selected ZIP in the intended file
-   category. Enter the target release number as a plain integer in the file-version
+2. Create or update the page. For a new empty draft, you can
+   [prepare V1 through the CLI](#prepare-an-unpublished-page) before publishing.
+   For a manual upload, add the selected ZIP in the intended file category.
+   Enter the target release number as a plain integer in the file-version
    field, such as `1`, not `1.0`. Use the prepared player-facing changelog.
 3. Confirm the saved file's category, version and identity. Distinguish a
    prepared page, a saved file in a draft, and a public file listing. An enabled

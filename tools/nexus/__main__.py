@@ -1,4 +1,4 @@
-"""Manage Nexus releases and pages. Only publish and page --apply write to Nexus."""
+"""Manage Nexus releases and pages. Writes require publish, draft --apply or page --apply."""
 
 import argparse
 import json
@@ -7,6 +7,7 @@ from pathlib import Path
 
 from .api import Nexus, PublicNexus
 from .dependencies import requirements
+from .draft import DraftNexus, prepare_draft
 from .match_images import verify_gallery
 from .page import LocalPage, edit_page
 from .planner import transition
@@ -21,7 +22,14 @@ def run(args, config):
     if args.command == "gallery":
         api = PublicNexus()
     else:
-        api = Nexus(args.key_file.read_text(encoding="utf-8-sig").strip())
+        key = args.key_file.read_text(encoding="utf-8-sig").strip()
+        if args.command == "draft":
+            result = prepare_draft(DraftNexus(key), args.mod, page=args.page, update=args.update,
+                                   version=args.version, dependencies=args.dependency, apply=args.apply,
+                                   wait=args.wait)
+            print(json.dumps(dict(mod=args.mod, **result)), flush=True)
+            return int(result["action"] not in ("preview", "draft-ready"))
+        api = Nexus(key)
         if args.command == "register":
             try:
                 result = register(api, args.mod, page=args.page, update=args.update, apply=args.apply)
@@ -88,6 +96,17 @@ def main():
                 or len(set(updates)) != len(updates)):
             parser.error("Expected unique active Update numbers, primary first")
         commands = parser.add_subparsers(dest="command", required=True)
+        draft = commands.add_parser("draft", help="Prepare the first file on an unpublished page")
+        draft.add_argument("--mod", required=True)
+        draft.add_argument("--page", type=int, required=True)
+        draft.add_argument("--version", type=int, required=True, choices=[1])
+        draft.add_argument("--update", type=int, required=True, choices=[updates[0]])
+        draft.add_argument("--wait", type=int, default=300, metavar="SECONDS",
+                           help="Wait for scan clearance after upload (default: %(default)s)")
+        draft.add_argument("--dependency", action="append", default=[],
+                           choices=list(config.get("dependencies", {})))
+        draft.add_argument("--apply", action="store_true",
+                           help="Write reviewed text, V1 and changelog without publishing the page")
         registration = commands.add_parser("register", help="Adopt a manually published mod locally")
         registration.add_argument("--mod", required=True, help="Existing unregistered mod directory name")
         registration.add_argument("--page", type=int, help="Limit ZIP matching to one Nexus page number")

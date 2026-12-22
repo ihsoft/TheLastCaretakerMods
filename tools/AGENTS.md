@@ -31,7 +31,7 @@ or an isolated worker. Keep argument parsing and console output in the CLI.
 | Export, cook, or inspect a model or material | [Model and material tools](docs/model-and-material-tools.md) |
 | Refresh class defaults for a reviewed game build | [Native constructor defaults](mappings/docs/mappings.md#native-constructor-defaults) or [primary asset profile](mappings/docs/mappings.md#primary-asset-profile) |
 | Resolve, generate or register game mappings | [Mappings](mappings/docs/mappings.md) |
-| Register a manually published mod, publish or verify a release, check a gallery, plan a branch change or edit page text | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
+| Prepare a Nexus draft, register a published mod, publish or verify a release, check a gallery, plan a branch change or edit page text | [Nexus CLI](../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | [Executable inspection](native_access/docs/executable-inspection.md) |
 | Maintain UAssetAPI or UAssetGUI, or investigate a gap in Voyage Tools | [Optional fork maintenance](uasset/docs/uasset.md) |
 | Report game-asset and release tool use | [Tool use and reporting](docs/tool-use-and-reporting.md) |

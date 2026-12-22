@@ -122,7 +122,7 @@ the operation documented in its guide instead of starting another CLI.
 | Validate or install a Python candidate | `python -m tools.voyage_tools.install` | [Python candidates](../voyage_tools/docs/release-installation.md#python-candidates) |
 | Retain the selected ZIP and original manifest | `python -B -m tools.voyage_tools retain` | [Local handoff](../voyage_tools/docs/release-installation.md#release-installation) |
 | Preview or apply recovery after an interrupted install | `python -B -m tools.voyage_tools recover` | [Recovery](../voyage_tools/docs/release-installation.md#interrupted-installations) |
-| Verify or publish a retained Nexus release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../../docs/nexus-publication-knowledge.md) |
+| Prepare a Nexus draft, verify or publish a retained release, plan a branch switch, or edit page text | `python -B -m tools.nexus --key-file <path> <command>` | [Nexus CLI](../../docs/nexus-publication-knowledge.md) |
 | Inspect the shipping executable | `python -m tools.native_access names` | [Executable inspection](../native_access/docs/executable-inspection.md) |
 | Diagnose one native instruction window | `python -B -m tools.native_access members` | [Executable inspection](../native_access/docs/executable-inspection.md) |
 | Bound a failing native process | `python -B -m tools.voyage_tools diagnose` | [Toolchain validation](../voyage_tools/docs/toolchain-validation.md) |

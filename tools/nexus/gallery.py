@@ -39,8 +39,9 @@ def slideshow_files(folder):
     return sorted(p for p in folder.iterdir() if p.is_file() and p.suffix.lower() in EXTENSIONS)
 
 
-def check_gallery(mod, target, page, root=REPO):
-    if str(page["game_scoped_id"]) != str(target["page"]) or page["status"] != "published":
+def check_gallery(mod, target, page, root=REPO, *, draft=False):
+    status = "not_published" if draft else "published"
+    if str(page["game_scoped_id"]) != str(target["page"]) or page["status"] != status:
         raise ValueError("Unexpected Nexus gallery page or publication status")
     images, extras = bindings(target)
     folder = publication_path(root, mod).parent / "Slideshow"
