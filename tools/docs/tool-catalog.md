@@ -7,7 +7,7 @@ the operation documented in its guide instead of starting another CLI.
 
 | Intent | Public entry point | Guide |
 | --- | --- | --- |
-| Query shared tool dependencies with incremental refresh | `python -B -m tools.graph` | [Graphify](../graph/docs/graphify.md) |
+| Query shared tool dependencies with incremental refresh | `tools.graph.open_graph()`, `python -B -m tools.graph` | [Graphify](../graph/docs/graphify.md) |
 | Wait for a shared Unreal execution slot and run a producer | `python -B -m tools.coordination.unreal` | [Unreal coordination](../coordination/docs/unreal-coordination.md) |
 | Build or attach native editor support for content and C++ projects, or recover its installation | `UnrealEditorSupport/prepare.py` | [Unreal editor support](../UnrealEditorSupport/docs/unreal-editor-support.md) |
 | Generate, check or prune local editor declarations | `python -m tools.voyage_tools declare`, `declare()` | [Editor declarations for Blueprint graphs](../voyage_tools/docs/release-build.md#editor-declarations-for-blueprint-graphs) |
