@@ -75,12 +75,14 @@ def templates(test):
     operations = ['/Script/Engine.' + op for op in (
         'Actor::AddComponentByClass', 'SceneComponent::K2_AttachToComponent', 'BoxComponent::SetBoxExtent',
         'SceneComponent::GetChildrenComponents', 'KismetMathLibrary::MakeTransform',
-        'KismetSystemLibrary::SetClassPropertyByName')]
+        'KismetSystemLibrary::SetClassPropertyByName', 'KismetStringTableLibrary::GetTableId',
+        'KismetStringTableLibrary::GetTableEntrySourceString')]
     source = test.sources()[0]
     asset = bw.target(test.project, package)
     before = source.read_bytes(), asset.read_bytes()
     result = test.op('CallTemplates', operation=operations)
     assert before == (source.read_bytes(), asset.read_bytes())
+    assert {o['identity'] for o in result['operations']} == set(operations)
     actor = next(o for o in result['operations'] if o['identity'] == operations[0])
     assert 'RelativeTransform' in actor['requiredConnections']
     write(source, edited(read(source), read(result['catalog'])))
@@ -96,7 +98,7 @@ def templates(test):
     for name, pattern in [('Delay', 'Latent'), ('SetObjectPropertyByName', 'outside the tested allowlist')]:
         with rejected(pattern, test.output / (name + '-rejection.log')):
             test.op('CallTemplates', operation=['/Script/Engine.KismetSystemLibrary::' + name])
-    return dict(templates=6, strictApply=True, freshProcessCheck=True, classPropertyWrite=True,
+    return dict(templates=len(result['operations']), strictApply=True, freshProcessCheck=True, classPropertyWrite=True,
                 classPropertyNoOpsAndNull=True, classPropertyInstanceIsolation=True, unrelatedInternalRejected=True,
                 explicitFalsePreserved=True, purePinsPreserved=True, constReferenceConnected=True,
                 missingReferenceRejected=True, latentRejected=True, sourceIsolation=True)

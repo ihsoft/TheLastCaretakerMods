@@ -61,7 +61,10 @@ bool Build(const FString& Input,const FString& Output)
             Function && Function->HasAllFunctionFlags(FUNC_Static|FUNC_BlueprintPure);
         if(!Function || Function->GetOuterUClass()!=Class || (!Function->HasAnyFunctionFlags(FUNC_Native) && !LibraryCall) ||
            !Function->HasAnyFunctionFlags(FUNC_BlueprintCallable|FUNC_BlueprintPure) ||
-           Function->HasAnyFunctionFlags(FUNC_Event|FUNC_Delegate|FUNC_Private|FUNC_Protected))
+           Function->HasAnyFunctionFlags(FUNC_Event|FUNC_Delegate) ||
+           // Match K2: C++ visibility is not Blueprint visibility for native
+           // UFUNCTIONs (e.g. the BlueprintPure KismetStringTableLibrary).
+           (!FBlueprintEditorUtils::IsNativeSignature(Function) && Function->HasAnyFunctionFlags(FUNC_Private|FUNC_Protected)))
         {UE_LOG(LogTemp,Error,TEXT("CallTemplates requires an ordinary native function or supported pure static Blueprint library function on its declaring class: %s"),*Operation);return false;}
         for(const TCHAR* Metadata:{LatentMetadata,ArrayMetadata,MapMetadata,SetMetadata,StructMetadata,
                                   EnumExecMetadata,BoolExecMetadata,DynamicTypeMetadata})

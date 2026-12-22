@@ -258,7 +258,7 @@ class ProjectMod:
     def _verify_entry(self, run, game, container, packages):
         return {}
 
-    def _inspect_and_cook(self, project, engine, game, work, adopt, update, parents, *, refresh_templates=False):
+    def _inspect_and_cook(self, project, engine, game, work, adopt, update, parents, *, run, refresh_templates=False):
         from tools.UnrealEditorSupport.project_support import run_in_fresh_project
         from .blueprint_import import source_packages
 
@@ -284,9 +284,23 @@ class ProjectMod:
               dataHistory={p: r["history"] for p, r in update.data.items()} if update else {},
               materialStubs=update.stubs if update else {}))
         output = work / "support"
+        before_load = None
+        folder = f"/Game/Mods/{self.name}/Localization"
+        table = f"{folder}/ST_Localize"
+        library = f"{folder}/BFL_Localize"
+        if table in packages or library in packages:
+            from .localization import gather_table
+            if table not in packages or library not in packages:
+                raise ValueError(f"Expected ST_Localize and BFL_Localize in {folder}. "
+                                 "See tools/voyage_tools/docs/localization.md#localize-for-blueprint-calls")
+
+            def before_load():
+                # The packager must be the first writer to run.output.
+                gather_table(project, engine, run.root / "localization/Localize" / work.name, table)
+
         run_in_fresh_project(project, engine, output, [REPO / "tools/UnrealCookSupport/UnrealCookSupport.uplugin"],
                              Path(__file__).with_name("_import_blueprints.py"),
-                             [*_cook_flags(), *self.cook_settings.arguments()])
+                             [*_cook_flags(), *self.cook_settings.arguments()], before_load=before_load)
         if (project.parent / "completed.txt").read_text(encoding="utf-8") != "cook":
             raise RuntimeError(f"Incomplete project inspection: {output}")
         return read(project.parent / "catalog.json"), output / "load-unreal.log"
@@ -309,7 +323,7 @@ class ProjectMod:
             refresh_templates = bool(headers.items and headers.items.templates and not update)
             rows, log = (None, None) if native else self._inspect_and_cook(
                 project, engine, game, work, adopt, update, stock.parents if stock else {},
-                refresh_templates=refresh_templates)
+                run=run, refresh_templates=refresh_templates)
             missing = pending(rows, game.steam_build_id, self._imports) if self._imports and not native else set()
             if native or missing:
                 if not refresh_blueprints or refreshed or update:
@@ -385,6 +399,9 @@ class ProjectMod:
                 verify_data_assets(game, container, update.expected)
             if self.plugin:
                 validation["contentPlugin"] = self.plugin.stage(cook, container)
+            table_plan = project.parent / "localize.json"
+            if table_plan.is_file():
+                validation["localize"] = read(table_plan)["coverage"]
             stage_ini(run, self.layout, self.ini, self.ini_schema, validation)
             if stock:
                 validation.update(stock.verify(container))

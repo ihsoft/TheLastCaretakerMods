@@ -127,8 +127,8 @@ def prepare_project(project, engine, output, *, disabled_plugins=()):
             for source, overlays in entries]
 
 
-def run_in_fresh_project(project, engine, output, providers, script, arguments):
-    """Load all native modules and run the consumer in one disposable editor process."""
+def run_in_fresh_project(project, engine, output, providers, script, arguments, *, before_load=None):
+    """Attach providers, optionally prepare inputs, then load and run the consumer."""
     project, engine, output = map(support.unlinked, (project, engine, output))
     plugins = project.parent / 'Plugins'
     support.require(project.is_relative_to(support.ROOT / 'Tmp') and not plugins.exists()
@@ -147,6 +147,8 @@ def run_in_fresh_project(project, engine, output, providers, script, arguments):
             snapshot, package, reuse = _resolve_provider(project, engine, folder, source, overlays, support.build_package)
             support.attach(project, package, engine, folder, collect)
             installed[name] = snapshot, package, reuse
+        if before_load:
+            before_load()
         support.probe(project, engine, modules, output, plugin=','.join(installed),
                       after_load=script, arguments=arguments)
         for name, (snapshot, package, reuse) in installed.items():

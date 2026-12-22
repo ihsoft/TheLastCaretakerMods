@@ -263,9 +263,11 @@ pure static functions of a supported [Blueprint Function Library](blueprint-text
 with concrete pins. The request must name the function's declaring class. For
 a saved project library, use `/Game/Path/Package.Object_C::Function`; the object
 name can differ from the package after AddSource. Other Blueprint functions,
-events, private/protected functions, latent calls, wildcard/container
+events, private/protected Blueprint methods, latent calls, wildcard/container
 specialization, dynamic output typing and enum/bool execution expansion are
-outside this factory. Internal functions are rejected except the tested
+outside this factory. As in K2, a native function exposed to Blueprints can
+have restricted C++ visibility. This includes the String Table library.
+Internal functions are rejected except the tested
 `Actor.AddComponentByClass` and `KismetSystemLibrary.SetClassPropertyByName`
 native calls; this does not synthesize editor special nodes or expose-on-spawn
 assignments. Unsupported requests fail without

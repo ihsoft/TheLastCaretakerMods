@@ -1,4 +1,4 @@
-# Unreal localization for content plugins
+# Unreal localization
 
 ## Fix translations
 
@@ -20,9 +20,26 @@ detects the encoding or Python's `json.loads(path.read_bytes())` can read it.
 
 Run the same producer again. A successful summary such as
 `"localization": {"Labels": {"en": "9/9", "ru": "9/9"}}` counts required
-keys. The build also saves the translation check in
-`output/localization/Labels/validation.log`. Unreal's CSV counts words.
+keys. The build saves the translation check in
+`output/localization/Labels/validation.log` for a content plugin or
+`localization/Localize/<phase>/validation.log` for
+[Blueprint Localize](#localize-for-blueprint-calls). Unreal's CSV counts words.
 If a label is missing despite full coverage, [check the gathered text](#check-the-gathered-text).
+
+## Choose text keys
+
+Choose a stable namespace and key for each meaning in context. Reuse them
+only when every use should share a translation and future wording changes.
+Identical English text alone is insufficient. For example, a button and a
+door status can both say `Open` in English and need different translations.
+
+| Use | Blueprint text literal | Russian |
+| --- | --- | --- |
+| Button action | `NSLOCTEXT("UI", "OpenAction", "Open")` | Открыть |
+| Door status | `NSLOCTEXT("UI", "OpenState", "Open")` | Открыто |
+
+Keep both keys even if Gather groups them under one source. If distinct
+meanings share a key, a complete translation count cannot reveal the mistake.
 
 ## Check the target
 
@@ -34,6 +51,57 @@ If a label is missing despite full coverage, [check the gathered text](#check-th
 - Keep generated manifests, native archives, reports, `.locmeta` and
   `.locres` in disposable copies. Bring back only reviewed translations and
   intentional project settings or asset changes.
+
+## Localize for Blueprint calls
+
+Use `Localize(SourceText) → Text` when a project-backed patch or LogicMod
+builds a label in a graph. The call reads a String Table owned by the mod.
+No startup actor, content plugin, extra Asset Registry or language switch in
+the caller is required. For a plugin with a [declared target](#set-up-a-target)
+use its normal localized `FText` directly.
+
+The game must execute the call. Static properties read directly by the game,
+such as the display name in an input asset, cannot invoke a Blueprint.
+Changing languages takes effect on the next call. An existing label needs
+its normal refresh or widget recreation.
+
+1. From the repository root, run `python -B -m tools.BlueprintText.localize Example`,
+   replacing `Example` with the mod directory name. This launches Unreal on
+   a disposable copy of the shared library. Copy both returned assets into
+   `mods/Example/Project/Content/Mods/Example/Localization/` before preparing
+   the mod's authoring copy. Keep their paths and names. The Blueprint holds
+   a direct reference to the relocated table. Keep `ST_Localize` empty in
+   source. An existing pair can be reused without running the command.
+2. In the calling graph, insert the pure function through
+   [CallTemplates](../../BlueprintText/docs/blueprint-workspace.md#create-reflected-native-call-nodes)
+   with operation `/Game/Mods/Example/Localization/BFL_Localize.BFL_Localize_C::Localize`.
+   Set `in:SourceText`'s `DefaultTextValue` to e.g.
+   `NSLOCTEXT("Example", "OpenMap", "Open Map")` or wire the original keyed
+   text. Feed the result into the display or the format pattern input.
+   `Get ID from Text` reads the [namespace and key](#choose-text-keys) from
+   the input `FText`. Converting it to a string first loses that identity.
+   Use a namespace without `|` and ordinary keys without key metadata.
+3. Create `Project/Config/Localization/Localize_Gather.ini` from the
+   [Gather script below](#3-save-the-unreal-commandlet-scripts). Replace
+   `ExampleText` throughout with `Localize`. Include only the authored
+   packages that supply these literals, exclude stubs and
+   `Content/Mods/Example/Localization/*`. Set the native culture and list
+   each culture once, including the native one. Omit `ModulesToPreload=Voyage`
+   for a project without that module. The Gather script alone drives this
+   route. Skip the plugin descriptor, loading path and Compile script.
+4. Run the usual mod producer. It detects the pair at the paths above.
+   The first run lists [missing translations](#fix-translations) and gives
+   the generated archive path for each language. Keep reviewed non-native
+   archives in `Project/Content/Localization/Localize/<culture>/Localize.archive`.
+   Repeat the same build. No extra producer calls are needed.
+
+The build writes reports under `<run>/localization/Localize/<phase>/`.
+It checks the gathered keys and fills only the disposable table before cook.
+Each entry uses `culture|namespace|key`. The library chooses a supported
+language via Unreal's culture hierarchy, falls back to the native culture,
+and returns the input text when the entry is absent. Only the two native
+assets are needed at runtime. Check the manifest against expected labels
+as described [below](#check-the-gathered-text).
 
 ## Set up a target
 
@@ -216,14 +284,15 @@ detect a missing package, a raw string or a runtime overwrite.
    graph that writes the displayed text. Trace each write back to its
    source, including branch and select inputs, parameters and format
    patterns. A design-time widget label may never reach the live screen.
-2. For each mod-owned label use localizable `FText` with a stable namespace,
-   key and native source. For example, a text literal can use
+2. For each mod-owned label use localizable `FText` with a stable
+   [namespace and key](#choose-text-keys) and native source. For example, a text literal can use
    `NSLOCTEXT("Example.Status", "LinkError", "LINK ERROR")`. Keep the
    identity through to the widget. A raw string converted to text at runtime
    supplies no gatherable text identity. Keep existing stock string-table
    references and keys. Reserve culture-invariant text for intentional
    symbols. A dynamic number can remain a value in a localizable format.
-3. Open `output/localization/ExampleText/ExampleText.manifest` from this run.
+3. Open `output/localization/ExampleText/ExampleText.manifest` for a plugin or
+   `localization/Localize/<phase>/Localize.manifest` for Localize from this run.
    Look through `Children` and nested `Subnamespaces`. For each source check
    `Source.Text` and every entry in `Keys` (`Key` and `Path`). Join namespace
    segments with dots. An empty root namespace is valid. Blueprint paths

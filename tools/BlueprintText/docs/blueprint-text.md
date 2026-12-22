@@ -1504,6 +1504,7 @@ Member-use search and optional context checks: `python -B -m unittest tools.Blue
 Call-template request/factory checks: `python -B -m unittest tools.BlueprintText.tests.test_call_templates`.
 Native reflection acceptance: `python -B -m tools.BlueprintText.tests.acceptance CallTemplates --output <new directory below Tmp/BlueprintText>`
 with `--engine` for the selected engine. The isolated queued runner checks
+reflection of the two String Table lookups used by Localize,
 five component/math calls through strict Apply and fresh-process inspection,
 explicit false overrides, pure pins, a connected const-reference input, rejected
 missing-reference/latent cases, asset preservation after rejection and no-op Apply.

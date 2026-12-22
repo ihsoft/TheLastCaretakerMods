@@ -145,6 +145,10 @@ def cook():
             raise ValueError(f"Unexpected material metadata after reopening {package}")
         check_mesh(package, source)
     packages = project_packages(root / "Content", rows, allow_empty=plan.get("allowEmpty", False))
+    table_plan = root / "localize.json"
+    if table_plan.is_file():
+        from tools.voyage_tools.localization import fill_table
+        fill_table(json.loads(table_plan.read_bytes()), packages)
     for package, parent in plan.get("preserveInstances", {}).items():
         if package not in packages or not rows[package]["blueprint"]:
             raise ValueError(f"Expected an authored Blueprint child at {package}")

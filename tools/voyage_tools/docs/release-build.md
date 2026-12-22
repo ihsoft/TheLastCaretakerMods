@@ -244,7 +244,9 @@ under `<run>/<variant>/output/`. Install exactly one variant.
 Run the usual producer. It gathers and checks declared targets automatically.
 Only follow the [translation fix](localization.md#fix-translations) if the
 build reports incomplete localization. To add languages to a new or existing
-mod, [set up a target](localization.md#set-up-a-target).
+mod, [set up a target](localization.md#set-up-a-target). For patch and logic
+mods that supply text through Blueprint calls without a plugin, see
+[Localize](localization.md#localize-for-blueprint-calls).
 
 ### Inheriting a cooked game Blueprint
 

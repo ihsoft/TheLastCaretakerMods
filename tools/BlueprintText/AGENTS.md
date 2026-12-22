@@ -15,6 +15,8 @@ consumer.
   graph compactly or reveal selected node, pin and declaration details.
 - [Missing translations in assets or widgets](../voyage_tools/docs/localization.md#check-the-gathered-text):
   trace dynamic labels when the build reports full translation coverage.
+- [Localize](../voyage_tools/docs/localization.md#localize-for-blueprint-calls):
+  prepare a per-mod library for translated Blueprint text without a content plugin.
 - Preview [one graph](docs/blueprint-text.md#view-one-graph),
   [a HUD widget](docs/blueprint-text.md#hud-widget-preview) or
   [a set of assets](docs/blueprint-text.md#browse-a-set-of-blueprints).

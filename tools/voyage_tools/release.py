@@ -79,4 +79,7 @@ def package_release(
         releaseValidation="archive-manifest-and-target",
     )
     evidence.write_text(json.dumps(report, indent=2) + "\n", encoding="utf-8")
-    return Candidate(archive, manifest, evidence, dirty, validation.get("contentPlugin", {}).get("localization"))
+    localization = dict(validation.get("contentPlugin", {}).get("localization", {}))
+    if "localize" in validation:
+        localization["Localize"] = validation["localize"]
+    return Candidate(archive, manifest, evidence, dirty, localization or None)

@@ -99,6 +99,35 @@ class ProjectReleaseTests(unittest.TestCase):
                 self.assertIn(expected, message)
             self.assertNotIn("/Game/Item", message)
 
+    def test_localize_keeps_distinct_meanings_of_one_source_and_skips_obsolete_keys(self):
+        with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as directory:
+            root = Path(directory)
+            script = root / "Localize_Gather.ini"
+            script.write_text("NativeCulture=en\nCulturesToGenerate=en\nCulturesToGenerate=pt-BR\n")
+            manifest = root / "Localize.manifest"
+            source = {"Text": "Open"}
+            keys = [{"Key": "OpenAction"}, {"Key": "OpenState"}]
+            manifest.write_text(json.dumps({"Namespace": "HUD", "Subnamespaces": [
+                {"Namespace": "Panel", "Children": [{"Source": source, "Keys": keys}]}]}))
+            archives = []
+            for culture, action, state in (("en", "Open", "Open"), ("pt-BR", 'Abrir "porta",\nagora', "Aberta")):
+                path = root / culture / "Localize.archive"
+                path.parent.mkdir()
+                path.write_text(json.dumps({"Namespace": "HUD.Panel", "Children": [
+                    {"Key": key, "Source": source, "Translation": {"Text": text}}
+                    for key, text in (("OpenAction", action), ("OpenState", state), ("Obsolete", "Old"))]}),
+                    encoding="utf-16")
+                archives.append(path)
+            rows, coverage = localization._table_rows(manifest, archives, root, script)
+            self.assertEqual(coverage, {"en": "2/2", "pt-BR": "2/2"})
+            self.assertEqual(rows, {"native": "en", "cultures": "en,pt-BR",
+                                    "en|HUD.Panel|OpenAction": "Open", "en|HUD.Panel|OpenState": "Open",
+                                    "pt-BR|HUD.Panel|OpenAction": 'Abrir "porta",\nagora',
+                                    "pt-BR|HUD.Panel|OpenState": "Aberta"})
+            self.assertIn('"Abrir ""porta"",\\nagora"', localization._table_csv(rows))
+            with self.assertRaisesRegex(ValueError, "pt-BR"):
+                localization._table_rows(manifest, archives[:1], root, script)
+
     def test_linux_tools_package_the_windows_registry(self):
         parent = REPO / "Tmp/VoyageTools"
         parent.mkdir(parents=True, exist_ok=True)
