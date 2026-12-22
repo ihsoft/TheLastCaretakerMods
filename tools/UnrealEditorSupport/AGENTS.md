@@ -5,7 +5,9 @@ Use the public [editor support guide](docs/unreal-editor-support.md) and
 no game schemas or BPT contracts. Plugin source and native stubs belong to the
 mod or tool that supplies them.
 
-For tool development, `prepare.py` owns the queued API and CLI. `editor_support.py` owns native packaging, compatibility,
+For tool development, [launch.py](docs/unreal-editor-support.md#launch-unreal-from-python)
+owns Unreal process launches. `prepare.py` owns the preparation API and CLI.
+`editor_support.py` owns native packaging, compatibility,
 transactional installation and recovery. `tests/test_editor_support.py` checks
 failure and ownership boundaries without Unreal; `tests/acceptance.py`
 checks the public path with a standalone native fixture and a project without

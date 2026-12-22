@@ -227,10 +227,14 @@ the owning mod or tool guide; do not duplicate them in this rule.
 
 Agents share one Unreal execution resource across projects. Reserve the
 [Unreal queue](../tools/coordination/docs/unreal-coordination.md) before an engine build, commandlet,
-cook, or editor session. Python builds and BPT engine entry points reserve it
-automatically. Wrap other producers with `engine_slot` or the Python queue
-CLI in `python -B -m tools.coordination.unreal`. Keep the reservation
-through the whole operation, including subprocess gaps, validation and rollback.
+cook, or editor session. In Python tools and their tests, use the
+[shared Unreal launch API](../tools/UnrealEditorSupport/docs/unreal-editor-support.md#launch-unreal-from-python)
+for the editor, commandlets, embedded Python, UBT, UAT and UnrealPak.
+Do not assemble alternative launch commands through `run_tool`, subprocesses
+or the queue CLI. Extend the shared API when a launch mode is missing.
+Each launch acquires the queue automatically. Do not wrap an isolated launch
+in another `engine_slot`. Hold an outer slot when an operation must stay
+exclusive across steps, including subprocess gaps, validation and rollback.
 Do not launch background engine children that outlive the reserved operation.
 
 Contention is normal: let the script wait in its queue rather than treating a

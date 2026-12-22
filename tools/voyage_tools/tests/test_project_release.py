@@ -10,7 +10,7 @@ from zipfile import ZipFile
 from tools.UnrealEditorSupport.host import EditorHost
 
 from .. import (BuildRun, ContentPlugin, CookedProject, LogicMod, PatchMod, UPluginMod,
-                container, localization, plugin)
+                localization, plugin)
 from ..archive import Layout, publish_candidate
 from ..paths import REPO
 from ..settings import stage_ini
@@ -46,7 +46,7 @@ class ProjectReleaseTests(unittest.TestCase):
                 {"Key": "Action", "Source": source, "Translation": source}]})
 
             def gather_and_compile(*args, **kwargs):
-                self.assertIn("-run=GatherText", args)
+                self.assertIn("GatherText", args)
                 self.assertIn(f"-config={gather};{compile_ini}", args)
                 (output / "en").mkdir(parents=True)
                 (output / "Labels.manifest").write_text(manifest)
@@ -54,7 +54,7 @@ class ProjectReleaseTests(unittest.TestCase):
                 (output / "Labels.locmeta").write_bytes(b"metadata")
                 (output / "en/Labels.locres").write_bytes(b"text")
 
-            with patch.object(localization, "run_tool", side_effect=gather_and_compile):
+            with patch.object(localization.launch, "run_commandlet", side_effect=gather_and_compile):
                 with self.assertRaisesRegex(ValueError, "pt-BR"):
                     localization.localization_files(cook, descriptor)
                 report = run.output / "localization/Labels"
@@ -143,16 +143,14 @@ class ProjectReleaseTests(unittest.TestCase):
             dump.mkdir(parents=True)
             (dump / "packages.txt").write_text("/Game/A : 1 item(s)")
             binaries = cook.engine / "Engine/Binaries/Linux"
-            with (patch.object(plugin, "current_host", return_value=EditorHost.LINUX),
-                  patch.object(plugin.subprocess, "run") as editor,
-                  patch.object(container, "current_host", return_value=EditorHost.LINUX),
-                  patch.object(container, "run_tool", side_effect=InterruptedError) as pak):
+            with (patch.object(plugin.launch, "current_host", return_value=EditorHost.LINUX),
+                  patch.object(plugin.launch, "_run", side_effect=[None, InterruptedError]) as runner):
                 with self.assertRaises(InterruptedError):
                     ContentPlugin("ExampleCatalogue").stage(cook, run.output / "Example.utoc")
-            command = editor.call_args.args[0]
+            command, pak = [call.args[0] for call in runner.call_args_list]
             self.assertEqual(command[0], binaries / "UnrealEditor")
             self.assertIn(f"-Path={registry}", command)
-            self.assertEqual(pak.call_args.args[1], binaries / "UnrealPak")
+            self.assertEqual(pak[0], binaries / "UnrealPak")
 
     def test_patch_with_catalogue_keeps_patch_priority_in_paks(self):
         with tempfile.TemporaryDirectory(dir=REPO / "Tmp") as tmp:

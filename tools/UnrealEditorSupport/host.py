@@ -2,8 +2,50 @@
 
 from enum import Enum
 import json
-from pathlib import Path
+from pathlib import Path, PureWindowsPath
+import shlex
 import sys
+
+
+def is_unreal_command(executable, arguments):
+    """Recognize direct launches and common UE entry points on either host.
+
+    This guards against accidental use of a generic runner, not arbitrary shell code.
+    """
+    def program(value):
+        # Recognize both path separators even when checking another host's command.
+        return PureWindowsPath(str(value).strip().strip("\"'").casefold())
+
+    target = program(executable)
+    name = target.name.removesuffix(".exe")
+    args = iter(arguments)
+    if name == "dotnet":
+        target = program(next((a for a in args if a != "exec"), ""))
+    elif name in {"cmd", "bash", "sh"}:
+        if name == "cmd":
+            if not any(str(arg).casefold() in {"/c", "/k"} for arg in args):
+                return False
+            command = next(args, "")
+        else:
+            command = next((arg for arg in args if not str(arg).startswith("-")), "")
+        # The host passes a script path as a single argument. Also recognize a
+        # quoted command string without mistaking later data arguments for tools.
+        target = program(command)
+        if isinstance(command, str) and not (target.root and target.suffix in {".bat", ".sh", ".exe"}):
+            try:
+                words = iter(shlex.split(command, posix=False))
+            except ValueError:
+                return False
+            first = next(words, "")
+            if first.casefold() in {"call", "exec"}:
+                first = next(words, None) or next(args, "")
+            target = program(first)
+    if target.name in {"build.bat", "build.sh"}:
+        return target.match("engine/build/batchfiles/*") or target.match("engine/build/batchfiles/linux/*")
+    return target.name.removesuffix(".exe") in {
+        "unrealeditor", "unrealeditor-cmd", "unrealpak", "unrealbuildtool", "automationtool",
+        "unrealbuildtool.dll", "automationtool.dll", "runuat.bat", "runuat.sh", "runubt.sh",
+    }
 
 
 class EditorHost(Enum):
@@ -46,9 +88,9 @@ class EditorHost(Enum):
                              f"-Plugin={plugin}", f"-Package={output}", "-NoTargetPlatforms",
                              "-NoP4", "-UTF8Output")
 
-    def build_editor(self, engine: Path, target: str, project: Path):
+    def build_editor(self, engine: Path, target: str, project: Path, *arguments):
         return self._command(engine, "Build.bat", "RunUBT.sh", target, self.value, "Development",
-                             f"-Project={project}", "-WaitMutex", "-NoHotReloadFromIDE")
+                             f"-Project={project}", "-WaitMutex", "-NoHotReloadFromIDE", *arguments)
 
     def require_cook_target(self, engine: Path, target: str):
         """A modular editor can load its own plugins yet lack a requested cook platform."""

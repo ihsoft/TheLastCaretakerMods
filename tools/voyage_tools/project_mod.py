@@ -7,9 +7,9 @@ import json
 from pathlib import Path
 import re
 import shutil
-import subprocess
 
 from tools.coordination.unreal import engine_slot
+from tools.UnrealEditorSupport import launch
 from tools.UnrealEditorSupport.host import current_host
 
 from .archive import Layout
@@ -112,16 +112,10 @@ def cook_assets(run, project, engine, packages, settings=CookSettings()):
     manifest = work / "packages.txt"
     manifest.write_text("\n".join(packages) + "\n", encoding="utf-8")
     log = work / "cook.log"
-    args = [current_host().editor(engine), project,
-            "-run=CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(),
-            "-unattended", "-nop4", "-nosplash", "-nullrhi", "-ddc=NoZenLocalFallback",
-            *settings.arguments(),
-            f"-abslog={log}"]
-    # Unreal writes its own log. A separate redirected file can stay locked by
-    # an editor child process after cook, preventing import workspace cleanup.
-    result = subprocess.run(args, stdout=subprocess.DEVNULL, stderr=subprocess.STDOUT)
-    if result.returncode:
-        raise RuntimeError(f"Cook exited with code {result.returncode}: {log}")
+    # Redirected console handles can outlive cook in a child and lock the import workspace.
+    launch.run_commandlet(project, "CookVoyagePackages", f"-PackageManifest={manifest}", *_cook_flags(),
+                          *settings.arguments(), engine=engine, output=work, name="cook", log=log,
+                          local_ddc=True, capture=False)
     _stage_cooked(run, project, packages, log)
 
 

@@ -4,15 +4,13 @@ import csv
 from pathlib import Path
 import re
 
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
 from . import package_store
-from .native import run_tool
 
 
-def _run(exe, log, *args):
-    output = run_tool(log, exe, *args, "-unattended", "-nop4", "-NoCrashDialog",
-                      "-LANGUAGE=en", f"-abslog={log / 'unreal.log'}", timeout=180)
+def _run(engine, log, *args):
+    output = launch.run_unreal_pak(*args, output=log, engine=engine)
     # UE 5.8 returns success for omitted packages and even for chunk hash mismatches.
     stderr = (log / "stderr.log").read_text(encoding="utf-8", errors="replace")
     for line in (output + "\n" + stderr).splitlines():
@@ -33,10 +31,10 @@ def _check_reads(output, count, size):
         raise ValueError(f"Unconfirmed UnrealPak validation of {count} chunks ({size} bytes)")
 
 
-def validate(exe: Path, container: Path, work: Path, expected: dict[str, str]):
+def validate(engine: Path, container: Path, work: Path, expected: dict[str, str]):
     """Compare every header and bulk chunk with the selected stage, including its ID."""
     listing = work / "chunks.csv"
-    _run(exe, work / "inventory", f"-ListContainer={container}", f"-Csv={listing}")
+    _run(engine, work / "inventory", f"-ListContainer={container}", f"-Csv={listing}")
     chunks = {}
     count = size = headers = 0
     with listing.open(encoding="utf-8-sig", newline="") as stream:
@@ -56,14 +54,13 @@ def validate(exe: Path, container: Path, work: Path, expected: dict[str, str]):
     if headers != 1 or chunks != expected:
         changed = [p for p in expected.keys() | chunks.keys() if chunks.get(p) != expected.get(p)]
         raise ValueError(f"Unexpected IoStore inventory ({headers} headers): {sorted(changed)}. See {listing}")
-    output = _run(exe, work / "validate", "IoStore", "-ProfileReadSpeed", "-ReadType=Read",
+    output = _run(engine, work / "validate", "IoStore", "-ProfileReadSpeed", "-ReadType=Read",
                   "-Validate", "-MaxJobCount=2", f"-Container={container}")
     _check_reads(output, count, size)
     return dict(chunks=count, bytesRead=size)
 
 
 def encode(engine, game, stage, container, work, packages, additions, metadata, files):
-    exe = current_host().unreal_pak(engine)
     work.mkdir(parents=True)
     manifest, expected = package_store.manifest(engine, work, metadata, packages, additions, files)
     scripts = (package_store.stock_script_objects(game, work) if additions
@@ -79,16 +76,16 @@ def encode(engine, game, stage, container, work, packages, additions, metadata, 
     commands.write_text(f'-Output="{container.as_posix()}" -ContainerName="{container.stem}" '
                         f'-ResponseFile="{response.as_posix()}"\n', encoding="utf-8")
     # Match the UE 5.8 BaseGame.ini distribution profile, including block savings thresholds.
-    _run(exe, work / "encode", "-blocksize=0", "-TargetPlatform=Windows",
+    _run(engine, work / "encode", "-blocksize=0", "-TargetPlatform=Windows",
          "-compressionformats=Oodle", "-compressmethod=Kraken", "-compresslevel=7",
          "-compressionMinBytesSaved=1024", "-compressionMinPercentSaved=5",
          f"-CreateGlobalContainer={work / 'global.utoc'}", f"-CookedDirectory={stage}",
          f"-PackageStoreManifest={manifest}", f"-ScriptObjects={scripts}", f"-Commands={commands}")
-    result = validate(exe, container, work, expected)
+    result = validate(engine, container, work, expected)
     empty = work / "empty.txt"
     empty.write_bytes(b"")
     pak = container.with_suffix(".pak")
-    _run(exe, work / "pak", pak, f"-Create={empty}")
+    _run(engine, work / "pak", pak, f"-Create={empty}")
     if not pak.stat().st_size:
         raise ValueError(f"Empty companion file: {pak}")
     return result

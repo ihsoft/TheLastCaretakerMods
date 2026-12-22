@@ -32,6 +32,42 @@ property exposure, including nested fields. The owner selects an authoring path
 for those asset types; native preparation does not add arbitrary DataAsset
 editing to BPT.
 
+## Launch Unreal from Python
+
+Use an existing producer for a complete operation such as preparing a project,
+cooking a mod or exporting a Blueprint. When implementing a producer, import
+`tools.UnrealEditorSupport.launch`. It selects the host executable, queues
+the process and records diagnostics. Pass `engine=` only to reuse a selected
+installation or override the configured one.
+
+```python
+from tools.UnrealEditorSupport import launch
+
+launch.run_editor_python(project, source / "relocate.py", output=run / "relocate", timeout=180)
+launch.run_commandlet(project, "DumpAssetRegistry", f"-Path={registry}", f"-OutDir={dump}",
+                      "-PackageName", "-Tag", output=run / "registry")
+```
+
+- `run_editor_python` runs the Python commandlet by default. Use
+  `full_editor=True` for editor lifecycle dependencies, `plugins=` to enable
+  additional plugins and `environment=` to pass worker inputs.
+- `run_commandlet` takes the commandlet name and its operation-specific arguments.
+  Both editor entry points accept `local_ddc=True` for the
+  `NoZenLocalFallback` cache configuration.
+- `build_editor(project, target, output=...)` runs UBT.
+  `build_plugin(plugin, destination, output=...)` runs UAT on a private input copy
+  supplied by the caller. Use `run_unreal_pak(*arguments, output=...)` for
+  UnrealPak output that requires further validation.
+
+Use a fresh absolute output directory for each run, or supply a unique `name=`
+for a step in a shared directory. Builds use the step name `build` by default.
+The process report records the command, duration, status and diagnostic paths.
+Check the expected products even after a successful exit. A process timeout
+starts after [queue acquisition](../../coordination/docs/unreal-coordination.md).
+Call the launch API directly for a single process. Use an outer `engine_slot`
+only when steps must stay together, including shared state checks, publication
+or rollback that would be unsafe to interleave with another operation.
+
 ## Prepare declared project dependencies
 
 Place `EditorSupport.json` beside the `.uproject`. Each entry names an

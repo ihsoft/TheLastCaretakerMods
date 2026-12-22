@@ -6,7 +6,8 @@ from tools.BlueprintText import blueprint_workspace as bw
 from tools.BlueprintText.blueprint_workspace import HERE, Workspace, read, write
 
 from tools.UnrealEditorSupport.prepare import prepare
-from tools.UnrealEditorSupport.editor_support import run_commandlet
+from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
 
 @contextmanager
@@ -47,13 +48,14 @@ class Case:
         work.project = self.project
         return work
 
-    def command(self, name, *args, **env):
+    def command(self, name, commandlet, *args):
         bw.closed()
-        run_commandlet(self.engine, self.project, self.output, name,
-                       [*args, '-ddc=NoZenLocalFallback'], **env)
+        launch.run_commandlet(self.project, commandlet, *args, local_ddc=True,
+                              engine=self.engine, output=self.output, name=name + '-console',
+                              log=self.output / (name + '.log'))
 
     def check(self, mode, name, *extra):
-        self.command(name, '-run=BlueprintAssetText', '-Mode=' + mode, *extra)
+        self.command(name, 'BlueprintAssetText', '-Mode=' + mode, *extra)
 
     def sources(self, folder='workspace'):
         root = self.output / folder
@@ -77,9 +79,9 @@ class Case:
             raise AssertionError('Rejected Apply left an open recovery transaction')
 
     def cook(self):
-        host = bw.current_host()
+        host = current_host()
         target = 'Linux' if host.value == 'Linux' else 'Windows'
         host.require_cook_target(self.engine, target)
-        self.command('cook', '-run=cook', '-targetplatform=' + target, '-SkipZenStore', '-CookAll',
+        self.command('cook', 'cook', '-targetplatform=' + target, '-SkipZenStore', '-CookAll',
                      '-NoDefaultMaps', '-OutputDir=' + str(self.output / 'cooked'))
         return self.output / 'cooked' / self.project.stem / 'Content'

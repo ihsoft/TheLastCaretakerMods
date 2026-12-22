@@ -5,9 +5,8 @@ from dataclasses import dataclass
 from pathlib import Path
 import re
 import shutil
-import subprocess
 
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
 from .container import create_pak
 from .localization import localization_files
@@ -18,11 +17,8 @@ from .project import CookedProject
 def registry_packages(cook: CookedProject, registry: Path) -> set[str]:
     """Read the selected binary before mounting it as a plugin registry."""
     dump = cook.run.scratch / "registry-dump"
-    with (cook.run.output / "registry-dump.log").open("xb") as log:
-        subprocess.run([current_host().editor(cook.engine), cook.project,
-                        "-run=DumpAssetRegistry", f"-Path={registry}", f"-OutDir={dump}",
-                        "-PackageName", "-Tag", "-unattended", "-nop4", "-nullrhi"],
-                       stdout=log, stderr=subprocess.STDOUT, check=True)
+    launch.run_commandlet(cook.project, "DumpAssetRegistry", f"-Path={registry}", f"-OutDir={dump}",
+                          "-PackageName", "-Tag", engine=cook.engine, output=cook.run.output, name="registry-dump")
     names = set()
     for file in dump.glob("*.txt"):
         raw = file.read_bytes()

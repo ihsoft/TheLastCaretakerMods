@@ -7,9 +7,9 @@ from pathlib import Path
 import re
 import shutil
 
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
-from .native import read, run_tool, write
+from .native import read, write
 from .project import CookedProject
 
 
@@ -89,9 +89,8 @@ def _gather(uproject: Path, engine: Path, name: str, report: Path, *, compile_re
     metadata = output / f"{name}.locmeta"
     if manifest.exists() or metadata.exists() or any(output.glob(f"*/{name}.locres")):
         raise ValueError(f"Generated localization files in source project: {output}")
-    run_tool(report, current_host().editor(engine),
-             uproject, "-run=GatherText", "-config=" + ";".join(map(str, scripts)),
-             "-unattended", "-nop4", "-nullrhi", timeout=180)
+    launch.run_commandlet(uproject, "GatherText", "-config=" + ";".join(map(str, scripts)),
+                          engine=engine, output=report, timeout=180)
     if not manifest.is_file() or not manifest.stat().st_size:
         raise ValueError(f"Missing or empty gathered manifest: {manifest}")
     # Keep translation inputs and reports after the disposable project is removed.

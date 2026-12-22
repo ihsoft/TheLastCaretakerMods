@@ -8,10 +8,11 @@ import shutil
 from uuid import UUID, uuid4
 
 from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
 from .assets import extract_package, virtual_path
 from .build import _check_path, _check_tree
-from .native import read, run_tool, write
+from .native import read, write
 from .paths import REPO
 
 
@@ -163,10 +164,8 @@ def editor_step(project, engine, work, plan, step):
     done = folder / "completed.txt"
     done.unlink(missing_ok=True)
     script = Path(__file__).with_name("_import_blueprints.py")
-    run_tool(work / step, current_host().editor(engine), project,
-             "-run=pythonscript", f"-script={script}", f"-abslog={work / (step + '.log')}",
-             "-unattended", "-nullrhi", "-nop4", "-nosplash", "-nocrashreports", "-ddc=NoZenLocalFallback",
-             timeout=180)
+    launch.run_editor_python(project, script, engine=engine, output=work / step, log=work / (step + ".log"),
+                             utilities=False, arguments=("-nocrashreports",), local_ddc=True, timeout=180)
     if done.read_text(encoding="utf-8") != step:
         raise RuntimeError(f"Incomplete stock Blueprint import: {work / step}")
 

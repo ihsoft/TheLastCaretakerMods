@@ -149,7 +149,7 @@ def run_in_fresh_project(project, engine, output, providers, script, arguments, 
             installed[name] = snapshot, package, reuse
         if before_load:
             before_load()
-        support.probe(project, engine, modules, output, plugin=','.join(installed),
+        support.probe(project, engine, modules, output, plugins=tuple(installed),
                       after_load=script, arguments=arguments)
         for name, (snapshot, package, reuse) in installed.items():
             support.require(support.tree(package) == support.tree(plugins / name),

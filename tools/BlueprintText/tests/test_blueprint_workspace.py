@@ -77,51 +77,6 @@ class WorkspaceTests(unittest.TestCase):
         bw.write(self.source, source)
         return source
 
-    def test_command_reports_first_dependency_compiler_error_and_stop(self):
-        first = '[AssetLog] /Game/Peer.Peer: [Compiler] In use pin Target no longer exists on node Refresh Ui.'
-        later = '[AssetLog] /Game/Selected.Selected: [Compiler] Manager type does not match the property.'
-        stop = 'Rebuilt Blueprint failed compilation: /Game/Selected.Selected'
-        lines = ['LogBlueprint: Error: ' + first, 'LogBlueprint: Error: ' + later,
-                 'LogTemp: Error: ' + stop]
-        # Unreal repeats these errors in its final summary.
-        log_text = '\n'.join(['LogBlueprint: Warning: irrelevant'] + lines + lines)
-        for separate_log in (True, False):
-            with self.subTest(separate_log=separate_log):
-                name = 'import-separate' if separate_log else 'import-stdout'
-                def run(args, stdout, **kwargs):
-                    stdout.write(log_text)
-                    if separate_log:
-                        (self.ws.run / (name + '-unreal.log')).write_text(log_text, encoding='utf-8')
-                    return subprocess.CompletedProcess(args, 3)
-                with patch.object(bw.subprocess, 'run', side_effect=run):
-                    with self.assertRaises(RuntimeError) as caught:
-                        self.ws.command(['unused-engine'], name)
-                message = str(caught.exception)
-                self.assertIn('first compiler error: ' + first, message)
-                self.assertIn('stop: ' + stop, message)
-                self.assertNotIn(later, message)
-                self.assertEqual(message.count(first), 1)
-                self.assertIn(f'{name} failed (3)', message)
-                self.assertIn('diagnostic: ' + str(self.ws.run / (name + '.log')), message)
-
-    def test_engine_error_detail_keeps_stop_after_long_first_error(self):
-        first = 'LogBlueprint: Error: [AssetLog] /Game/Peer.Peer: [Compiler] ' + 'x' * 1000
-        detail = bw.engine_error_detail(first + '\nLogTemp: Error: Import stopped')
-        self.assertIn('/Game/Peer.Peer', detail)
-        self.assertIn('... | stop: Import stopped', detail)
-        self.assertLess(len(detail), 400)
-
-    def test_engine_error_detail_handles_single_and_noncompiler_failures(self):
-        first = '[AssetLog] /Game/Peer.Peer: [Compiler] Missing function'
-        self.assertEqual(bw.engine_error_detail('LogBlueprint: Error: ' + first),
-                         ': first compiler error: ' + first)
-        self.assertEqual(bw.engine_error_detail('LogTemp: Error: Missing resource\n'
-                                              'LogTemp: Error: Import failed\n'
-                                              'LogTemp: Error: Missing resource\n'
-                                              'LogTemp: Error: Import failed'),
-                         ': Missing resource | Import failed')
-        self.assertEqual(bw.engine_error_detail('LogBlueprint: Warning: warning only'), '')
-
     def library(self):
         document = copy.deepcopy(self.document)
         document.pop('root')
@@ -133,7 +88,7 @@ class WorkspaceTests(unittest.TestCase):
     def test_add_source_initializes_empty_workspace_without_engine_or_asset_writes(self):
         workspace = bw.Workspace(self.root / 'NewSession', self.root / 'Engine')
         asset = '/Game/Mods/Example/BP_Test'
-        with patch.object(workspace, 'command') as engine:
+        with patch.object(bw.launch, '_run') as engine:
             result = workspace.add_source(self.library(), asset, self.project)
         engine.assert_not_called()
         self.assertFalse(result['applied'])
@@ -167,7 +122,7 @@ class WorkspaceTests(unittest.TestCase):
         events = []
         with patch.object(bw, 'prepare_project', side_effect=lambda *args, **kwargs: events.append('project') or []) as dependencies, \
              patch.object(bw, 'prepare_provider', side_effect=lambda *args: events.append('bpt') or {'built': True}) as provider, \
-             patch.object(self.ws, 'command') as build:
+             patch.object(bw.launch, 'build_editor') as build:
             result = self.ws.prepare(self.project)
         self.assertEqual(events, ['project', 'bpt'])
         self.assertTrue(result['binaryProvider']['built'])
@@ -218,7 +173,7 @@ class WorkspaceTests(unittest.TestCase):
         native = self.project.parent / 'Source/ExistingNative/ExistingNative.Build.cs'
         native.parent.mkdir(parents=True)
         native.write_bytes(b'preserve unrelated native mirror')
-        with patch.object(self.ws, 'command'):
+        with patch.object(bw.launch, 'build_editor'):
             result = self.ws.prepare(self.project)
         self.assertTrue(result['reusedModule'])
         self.assertTrue(result['refreshedModule'])
@@ -230,7 +185,7 @@ class WorkspaceTests(unittest.TestCase):
         template = bw.HERE / 'ProjectTemplate/Source/BlueprintText'
         self.assertEqual({p.relative_to(template): p.read_bytes() for p in template.rglob('*') if p.is_file()},
                          {p.relative_to(module): p.read_bytes() for p in module.rglob('*') if p.is_file()})
-        with patch.object(self.ws, 'command'):
+        with patch.object(bw.launch, 'build_editor'):
             repeated = self.ws.prepare(self.project)
         self.assertTrue(repeated['reusedModule'])
         self.assertFalse(repeated['refreshedModule'])
@@ -242,7 +197,7 @@ class WorkspaceTests(unittest.TestCase):
         module.mkdir(parents=True)
         (module / (identity + '.Build.cs')).write_bytes(b'previous legacy module')
         (module / 'Old.cpp').write_bytes(b'custom old source')
-        with patch.object(self.ws, 'command'):
+        with patch.object(bw.launch, 'build_editor'):
             result = self.ws.prepare(self.project)
         self.assertEqual(identity, result['moduleIdentity'])
         self.assertTrue(result['refreshedModule'])
@@ -259,7 +214,7 @@ class WorkspaceTests(unittest.TestCase):
             module = self.project.parent / 'Source' / identity
             module.mkdir(parents=True)
             (module / (identity + '.Build.cs')).write_bytes(b'preserve')
-        with patch.object(self.ws, 'command') as build:
+        with patch.object(bw.launch, 'build_editor') as build:
             with self.assertRaisesRegex(ValueError, 'Multiple Blueprint text module providers'):
                 self.ws.prepare(self.project)
             build.assert_not_called()

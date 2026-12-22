@@ -1,15 +1,13 @@
 """Launch native tools directly and retain per-operation diagnostics."""
 
-from contextlib import nullcontext
 import json
 import math
 import os
 from pathlib import Path
-import subprocess
-import time
 from uuid import uuid4
 
-from tools.runtime.processes import process_api
+from tools.runtime.commands import execute
+from tools.UnrealEditorSupport.host import is_unreal_command
 
 from .build import _check_path
 from .paths import REPO
@@ -26,79 +24,16 @@ def write(path: Path, data) -> None:
     path.write_text(json.dumps(data, indent=2, allow_nan=False) + "\n", encoding="utf-8")
 
 
-def _stop_tree(process, psutil):
-    # Descendants can exit while we enumerate them. Always reap the direct child.
-    try:
-        try:
-            children = process.children(recursive=True)
-        except psutil.NoSuchProcess:
-            return
-        for child in reversed(children):
-            try:
-                child.kill()
-            except psutil.NoSuchProcess:
-                pass
-    finally:
-        if process.poll() is None:
-            try:
-                process.kill()
-            except psutil.NoSuchProcess:
-                pass
-        process.wait()
-
-
-def _launch(psutil, command, **kwargs):
-    return psutil.Popen(command, **kwargs)
-
-
-def _execute(folder, exe, args, *, timeout, cwd, memory_bytes=None):
-    if timeout is not None and (not math.isfinite(timeout) or timeout <= 0):
-        raise ValueError("Expected a positive finite timeout")
-    psutil = process_api()
-    folder.mkdir(parents=True, exist_ok=False)
-    stdout, stderr = folder / "stdout.log", folder / "stderr.log"
-    command = [str(exe), *map(str, args)]
-    report = dict(command=command, timeoutSeconds=timeout, status="launch-failed",
-                  workingDirectory=str(cwd), stdoutPath=str(stdout), stderrPath=str(stderr),
-                  reportPath=str(folder / "result.json"))
-    started = time.monotonic()
-    try:
-        with stdout.open("xb") as out, stderr.open("xb") as err:
-            if not exe.is_file():
-                raise FileNotFoundError(exe)
-            guard = nullcontext(_launch)
-            if memory_bytes is not None:
-                report["memoryLimitBytes"] = memory_bytes
-                guard = limited_tree(memory_bytes, report)
-            with guard as launch:
-                stdin = subprocess.DEVNULL if memory_bytes is not None else None
-                process = launch(psutil, command, cwd=cwd, stdin=stdin, stdout=out, stderr=err)
-                try:
-                    code = process.wait(timeout=timeout)
-                except psutil.TimeoutExpired:
-                    report["status"] = "timeout"
-                    _stop_tree(process, psutil)
-                except BaseException:
-                    report["status"] = "interrupted"
-                    _stop_tree(process, psutil)
-                    raise
-                else:
-                    report.update(exitCode=code, status="passed" if code == 0 else "exit-failed")
-    except (OSError, RuntimeError, ValueError) as error:
-        if report["status"] == "passed":
-            report["status"] = "cleanup-failed"
-        report["error"] = str(error)
-        error.add_note(f"Report: {folder / 'result.json'}")
-        raise
-    finally:
-        report["elapsedMilliseconds"] = round((time.monotonic() - started) * 1000)
-        write(folder / "result.json", report)
-    return report
-
-
 def run_tool(folder: Path, exe: Path, *args, timeout=60) -> str:
-    """Return stdout or raise with a short diagnostic. Pass timeout=None for long exports."""
-    report = _execute(folder, exe, args, timeout=timeout, cwd=REPO)
+    """Run non-Unreal binaries only. Use tools.UnrealEditorSupport.launch for all UE tools.
+
+    Pass timeout=None for long exports.
+    """
+    if is_unreal_command(exe, args):
+        raise ValueError("Unreal tools must be launched through tools.UnrealEditorSupport.launch. "
+                         "Use run_editor_python(), run_commandlet(), build_editor(), build_plugin() "
+                         "or run_unreal_pak().")
+    report = execute(folder, [Path(exe).absolute(), *args], timeout=timeout, cwd=REPO)
     if report["status"] != "passed":
         with (folder / "stderr.log").open("rb") as log:
             log.seek(max(0, log.seek(0, os.SEEK_END) - 2400))
@@ -118,7 +53,12 @@ def diagnose_tool(exe: Path, *args, timeout=60, memory_mib=1024, cwd=REPO) -> di
         raise ValueError("Provide a literal executable .exe path")
     folder = REPO / "Tmp/tool-runs" / uuid4().hex
     _check_path(REPO, folder)
-    report = _execute(folder, exe, args, timeout=timeout, cwd=Path(cwd).absolute(), memory_bytes=memory_mib << 20)
+
+    def guard(report):
+        report["memoryLimitBytes"] = memory_mib << 20
+        return limited_tree(report["memoryLimitBytes"], report)
+
+    report = execute(folder, [exe, *args], timeout=timeout, cwd=Path(cwd).absolute(), guard_factory=guard)
     return {k: v for k, v in report.items() if k != "command"}
 
 

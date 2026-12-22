@@ -7,16 +7,14 @@ import re
 import shutil
 import tempfile
 
-from tools.coordination.unreal import engine_slot
-from tools.UnrealEditorSupport.host import current_host
-from tools.voyage_tools.native import run_tool, write
-from tools.voyage_tools.paths import REPO, ToolPaths
+from tools.UnrealEditorSupport.launch import run_editor_python
+from tools.voyage_tools.native import write
+from tools.voyage_tools.paths import REPO
 
 
 def prepare(mod: str) -> Path:
     if not re.fullmatch(r"[A-Za-z0-9_]+", mod):
         raise ValueError("Expected the mod directory name, not a path")
-    engine = ToolPaths.load().require("engine_root")
     source = Path(__file__).parent / "Library/Localize"
     work = REPO / "Tmp/BlueprintText"
     work.mkdir(parents=True, exist_ok=True)
@@ -25,10 +23,8 @@ def prepare(mod: str) -> Path:
     shutil.copytree(source / "Project", project, ignore=shutil.ignore_patterns("Intermediate"))
     folder = f"Mods/{mod}/Localization"
     write(project / "relocate.json", ["/Game/BlueprintTextLibrary/Localize", "/Game/" + folder])
-    with engine_slot(f"Prepare Localize for {mod}"):
-        run_tool(run / "relocate", current_host().editor(engine), project / "Localize.uproject",
-                 "-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities", "-run=pythonscript",
-                 f"-script={source / 'relocate.py'}", "-unattended", "-nullrhi", "-nop4", timeout=180)
+    run_editor_python(project / "Localize.uproject", source / "relocate.py",
+                      output=run / "relocate", timeout=180)
     assets = project / "Content" / folder
     for name in ("BFL_Localize.uasset", "ST_Localize.uasset"):
         if not (assets / name).is_file():

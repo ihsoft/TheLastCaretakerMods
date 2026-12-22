@@ -1,16 +1,12 @@
 """Native-only editor plugin preparation; no game or BPT knowledge."""
 import json
-import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import uuid
 
-if __package__:
-    from .host import EditorHost, current_host
-else:
-    from host import EditorHost, current_host
+from . import launch
+from .host import EditorHost, current_host
 
 ROOT = Path(__file__).resolve().parents[2]
 KIND = 'Unreal editor support binaries'
@@ -127,25 +123,7 @@ def package_info(package, build_id, *, host=None):
     return info, desc, files
 
 
-def run(command, log):
-    with log.open('w', encoding='utf-8') as output:
-        result = subprocess.run([str(x) for x in command], stdout=output, stderr=subprocess.STDOUT)
-    require(result.returncode == 0, f'Command failed ({result.returncode}); see {log}')
-
-
-def run_commandlet(engine, project, output, name, args, **environment):
-    """Run a headless commandlet inside the caller's engine slot and keep its logs."""
-    log = output / (name + '.log')
-    command = [current_host().editor(engine), project, *args, '-unattended', '-nop4',
-               '-nosplash', '-nullrhi', f'-abslog={log}']
-    with (output / (name + '-console.log')).open('wb') as console:
-        result = subprocess.run(command, env={**os.environ, **environment},
-                                stdout=console, stderr=subprocess.STDOUT)
-    if result.returncode:
-        raise RuntimeError(f'{name} failed ({result.returncode}), see {log}')
-
-
-def build_package(source, engine, output, runner=run):
+def build_package(source, engine, output):
     source = unlinked(source)
     desc, names = descriptor(source)
     require((source.parent / 'Source').is_dir(), '--source requires owned module sources')
@@ -165,7 +143,7 @@ def build_package(source, engine, output, runner=run):
     build_source = private / source.name
     built = scratch / 'package'
     host = current_host()
-    runner(host.build_plugin(engine, build_source, built), output / 'build.log')
+    launch.build_plugin(build_source, built, engine=engine, output=output)
     package = output / 'package'
     package.mkdir()
     shutil.copy2(built / source.name, package / source.name)
@@ -219,13 +197,8 @@ def recover(project):
     return True
 
 
-def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_plugins=(),
+def probe(project, engine, names, output, *, plugins=(), disabled_plugins=(),
           after_load=None, arguments=()):
-    require(all(IDENTIFIER.fullmatch(name) for name in disabled_plugins),
-            'Invalid plugin name in load-probe exclusions')
-    require(not {name.casefold() for name in disabled_plugins}.intersection(
-        name.casefold() for name in ('PythonScriptPlugin', plugin) if name),
-        'Cannot exclude a plugin required by the load probe')
     report = output / 'loaded.json'
     script = output / 'load-plugin.py'
     followup = f'import runpy\nrunpy.run_path({str(after_load)!r}, run_name="__main__")\n' if after_load else ''
@@ -248,14 +221,9 @@ def probe(project, engine, names, output, runner=run, *, plugin=None, disabled_p
     # Validate the plugin we just attached even when a previous UBT invocation
     # disabled it in a target receipt. attach has already checked the project's
     # explicit choice. The next ordinary project build replaces that stale receipt.
-    enabled = 'PythonScriptPlugin' + (',' + plugin if plugin else '')
-    # A caller preparing another missing provider may exclude it from this
-    # intermediate process only; that caller must finish with an unexcluded load.
-    excluded = ['-DisablePlugins=' + ','.join(disabled_plugins)] if disabled_plugins else []
-    runner([host.editor(engine), project,
-            '-EnablePlugins=' + enabled, *excluded, '-run=pythonscript', '-script=' + str(script),
-            '-unattended', '-nop4', '-nosplash', '-nullrhi', '-ddc=NoZenLocalFallback',
-            *arguments, '-abslog=' + str(output / 'load-unreal.log')], output / 'load.log')
+    launch.run_editor_python(project, script, engine=engine, output=output, name='load', utilities=False,
+                             plugins=plugins, disabled_plugins=disabled_plugins,
+                             local_ddc=True, arguments=arguments)
     require(read(report) == {'status': 'passed', 'modules': names}, 'Editor did not confirm all support modules')
 
 
@@ -266,7 +234,7 @@ def attach(project, package, engine, output, loader=probe, *, disabled_plugins=(
     def load():
         options = dict(disabled_plugins=disabled_plugins) if disabled_plugins else {}
         if loader is probe:
-            loader(project, engine, names, output, plugin=name, **options)
+            loader(project, engine, names, output, plugins=(name,), **options)
         else:
             loader(project, engine, names, output, **options)
     original = project.read_bytes()

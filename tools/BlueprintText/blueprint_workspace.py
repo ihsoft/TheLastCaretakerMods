@@ -6,7 +6,6 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 import sys
 import uuid
 import time
@@ -16,7 +15,7 @@ if not __package__:
 
 from tools.BlueprintText.render_widget import bundle_fonts
 from tools.BlueprintText import asset_text_codec as codec
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 from tools.UnrealEditorSupport.project_support import prepare_project, prepare_provider
 
 from tools.coordination.unreal import engine_slot, running_editors
@@ -174,33 +173,6 @@ def groups(sources):
     return result
 
 
-def engine_error_detail(text):
-    """Keep the first compiler failure visible alongside the command's stop reason."""
-    errors = []
-    for line in text.splitlines():
-        match = re.search(r'Log(Temp|Blueprint): Error:\s*(.*)', line)
-        if match:
-            error = (match[1], match[2].strip())
-            if error not in errors:
-                errors.append(error)
-    if not errors:
-        return ''
-    compiler = next((message for channel, message in errors
-                     if channel == 'Blueprint' and '[Compiler]' in message), None)
-    if compiler:
-        stop = next((message for channel, message in reversed(errors)
-                     if channel == 'Temp'), errors[-1][1])
-        details = [('first compiler error', compiler)]
-        if stop != compiler:
-            details.append(('stop', stop))
-    else:
-        details = [('', message) for _, message in errors[-2:]]
-    # Bound each message separately so a long compiler error cannot hide the stop.
-    return ': ' + ' | '.join((label + ': ' if label else '') +
-                            (message if len(message) <= 300 else message[:297] + '...')
-                            for label, message in details)
-
-
 class Workspace:
     def __init__(self, root, engine, *, key_folder=None):
         self.key_folder = key_folder
@@ -215,23 +187,11 @@ class Workspace:
         self.project = None
         self.recovery_candidates = None
 
-    def command(self, args, name):
-        self.run.mkdir(parents=True, exist_ok=True)
-        log = self.run / (name + '.log')
-        with log.open('w', encoding='utf-8') as stream:
-            result = subprocess.run([str(a) for a in args], stdout=stream, stderr=subprocess.STDOUT)
-        if result.returncode:
-            unreal_log = self.run / (name + '-unreal.log')
-            detail = engine_error_detail((unreal_log if unreal_log.is_file() else log)
-                                        .read_text(encoding='utf-8', errors='replace'))
-            raise RuntimeError(f'{name} failed ({result.returncode}){detail}; diagnostic: {log}')
-
     def engine_run(self, mode, name, **fields):
         closed()
-        self.command([current_host().editor(self.engine), self.project,
-                      '-run=BlueprintAssetText', '-Mode=' + mode, '-unattended', '-nop4', '-nosplash', '-nullrhi',
-                      '-abslog=' + str(self.run / (name + '-unreal.log')),
-                      *['-' + key + '=' + str(value) for key, value in fields.items()]], name)
+        launch.run_commandlet(self.project, 'BlueprintAssetText', '-Mode=' + mode,
+                              *(f'-{key}={value}' for key, value in fields.items()),
+                              engine=self.engine, output=self.run, name=name)
 
     def model_preview(self, assets):
         if not assets or len(assets) != 1:
@@ -252,11 +212,8 @@ class Workspace:
         script.write_bytes((HERE / 'model_export.py').read_bytes())
         closed()
         try:
-            self.command([current_host().editor(self.engine), self.project,
-                          '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities,GLTFExporter',
-                          '-run=pythonscript', '-script=' + str(script), '-unattended', '-nop4',
-                          '-nosplash', '-nullrhi', '-ddc=NoZenLocalFallback',
-                          '-abslog=' + str(self.run / 'model-export-unreal.log')], 'model-export')
+            launch.run_editor_python(self.project, script, output=self.run, name='model-export',
+                                     engine=self.engine, plugins=('GLTFExporter',), local_ddc=True)
         except RuntimeError as exc:
             failure = output / 'export-error.json'
             if failure.is_file():
@@ -905,7 +862,7 @@ class Workspace:
         selected = preferred if preferred in editor_targets else editor_targets[0] if len(editor_targets) == 1 else 'UnrealEditor' if not editor_targets else None
         if not selected:
             raise ValueError('Ambiguous Editor target; use the project convention <Project>Editor')
-        self.command(current_host().build_editor(self.engine, selected, self.project), 'prepare-build')
+        launch.build_editor(self.project, selected, engine=self.engine, output=self.run, name='prepare-build')
         return dict(status='prepared', project=str(self.project), reusedModule=bool(providers),
                     refreshedModule=module_backup is not None, moduleBackup=str(module_backup) if module_backup else None, moduleIdentity=module.name)
 

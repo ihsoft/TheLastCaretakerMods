@@ -1,5 +1,6 @@
 """Schema-1 Blueprint commandlet and offline catalog search."""
 import argparse
+from contextlib import nullcontext
 import json
 from pathlib import Path
 import re
@@ -11,9 +12,9 @@ if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
 from tools.BlueprintText.asset_text import owned
-from tools.BlueprintText.blueprint_workspace import HERE, Workspace, closed, read, write
+from tools.BlueprintText.blueprint_workspace import HERE, read, write
 from tools.UnrealEditorSupport.prepare import selected_engine
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 from tools.coordination.unreal import engine_slot
 
 CATALOG = HERE / '.cache/catalog.json'
@@ -46,17 +47,14 @@ def run(action, *, engine=None, project=None, source=None, output=None, asset=No
     if action == 'SearchCatalog':
         return search(query, limit=limit, format=format)
     engine = selected_engine(engine)
-    host = current_host()
-    with engine_slot('BlueprintText ' + action):
-        closed()
+    # Only catalog refresh must serialize the overwrite check and publication around the commandlet.
+    with engine_slot('BlueprintText RefreshCatalog') if action == 'RefreshCatalog' else nullcontext():
         if action == 'Prepare':
             root = owned(output)
             root.mkdir(parents=True)
             folder = root / 'Project'
             shutil.copytree(HERE / 'ProjectTemplate', folder)
-            work = Workspace(root, engine)
-            work.run = root
-            work.command(host.build_editor(engine, 'BlueprintTextEditor', folder / 'BlueprintText.uproject'), 'build')
+            launch.build_editor(folder / 'BlueprintText.uproject', 'BlueprintTextEditor', engine=engine, output=root)
             return dict(status='prepared', projectRoot=str(folder), buildLog=str(root / 'build.log'),
                         contentRoot=str(folder / 'Content'))
         folder = owned(project)
@@ -65,8 +63,6 @@ def run(action, *, engine=None, project=None, source=None, output=None, asset=No
         if not project:
             raise FileNotFoundError('Missing prepared BlueprintText project in ' + str(folder))
         evidence = folder.parent / f'evidence-{action.lower()}-{uuid.uuid4().hex[:8]}'
-        work = Workspace(evidence, engine)
-        work.run = evidence
         name = action.lower()
         result = {}
         if action == 'RefreshCatalog':
@@ -95,9 +91,8 @@ def run(action, *, engine=None, project=None, source=None, output=None, asset=No
                     fields['Variable'] = result['variable'] = variable
                 if action == 'SimulateNonzeroDefault':
                     result['value'] = 12
-        work.command([host.editor(engine), project, '-run=BlueprintText', '-unattended', '-nop4',
-                      '-nosplash', '-nullrhi', f'-abslog={evidence / (name + "-unreal.log")}',
-                      *(f'-{k}={v}' for k, v in fields.items())], name)
+        launch.run_commandlet(project, 'BlueprintText', *(f'-{k}={v}' for k, v in fields.items()),
+                              output=evidence, engine=engine, name=name)
         if action == 'RefreshCatalog':
             catalog = read(fields['Output'])
             write(CATALOG, catalog)

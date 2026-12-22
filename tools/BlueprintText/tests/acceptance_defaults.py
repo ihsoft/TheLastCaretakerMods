@@ -1,5 +1,6 @@
 """Real editor checks for defaults, inheritance and native component replacements."""
-from .case import HERE, read, write
+from tools.UnrealEditorSupport import launch
+from .case import bw, HERE, read, write
 
 FIXTURE = HERE / 'tests/fixtures/NativeDefaults'
 
@@ -34,10 +35,12 @@ def component_defaults(test):
 def native_fixture(test, stage, *, overrides=False):
     prefix = 'BPT_OVERRIDE' if overrides else 'BPT_NATIVE'
     script = FIXTURE / ('component_overrides_fixture.py' if overrides else 'engine_fixture.py')
-    extra = ['-DisablePlugins=BlueprintTextWorkspace'] if overrides else []
-    test.command(stage, '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities', *extra,
-                 '-run=pythonscript', f'-script={script}',
-                 **{prefix + '_STAGE': stage, prefix + '_OUTPUT': str(test.output)})
+    bw.closed()
+    launch.run_editor_python(test.project, script, engine=test.engine, output=test.output,
+                             name=stage + '-console', log=test.output / (stage + '.log'),
+                             disabled_plugins=('BlueprintTextWorkspace',) if overrides else (),
+                             local_ddc=True,
+                             environment={prefix + '_STAGE': stage, prefix + '_OUTPUT': str(test.output)})
 
 
 def native_defaults(test):

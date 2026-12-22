@@ -9,8 +9,10 @@ queue use, install it with `python -m pip install -r tools/runtime/requirements.
 
 ## Entry points
 
-For a Python producer, keep the entire synchronous operation inside one
-reservation, including subprocess gaps, validation and rollback.
+The [Unreal launch API](../../UnrealEditorSupport/docs/unreal-editor-support.md#launch-unreal-from-python)
+queues individual launches. For a multi-step Python producer, keep the entire
+synchronous operation inside one reservation, including subprocess gaps,
+validation and rollback.
 
 ```python
 from tools.coordination.unreal import engine_slot
@@ -20,15 +22,16 @@ with engine_slot("Build Example"):
     cook_and_validate()
 ```
 
-For an external command, give the executable and its arguments after `--`.
+For a manual external session, give the executable and its arguments after `--`.
 
 ```text
 python -B -m tools.coordination.unreal --operation "Open Example" -- "/path/to/UnrealEditor" "/path/to/Example.uproject"
 ```
 
 Warn the user before launching Unreal. The queue waits indefinitely by default.
-Set `--timeout 60` before `--`, or `timeout=60` in Python, to limit the wait in
-seconds. The timeout applies only before acquisition. The CLI forwards the
+Set `--timeout 60` before `--`, or `engine_slot(..., timeout=60)` in Python,
+to limit the wait in seconds. The queue timeout applies only before acquisition.
+The launch API's `timeout` limits the running process. The CLI forwards the
 command's exit code. Changes in queue position, owner or blocking editor
 processes appear on stderr.
 

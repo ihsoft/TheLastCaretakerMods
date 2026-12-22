@@ -20,9 +20,10 @@ class NativeValidationTests(unittest.TestCase):
                     "LogIoStore: Display: Dispatching 3 chunk reads (2 max at one time)\n"
                     "LogIoStore: Display: Jobs Remaining: 0\n"
                     "LogIoStore: Display: 1,120 bytes in 0.0 seconds\n")
-        self.enterContext(patch.object(iostore, "run_tool", side_effect=self.success))
+        self.enterContext(patch.object(iostore.launch, "run_unreal_pak", side_effect=self.success))
 
-    def success(self, log, exe, *args, **kwargs):
+    def success(self, *args, output, **kwargs):
+        log = output
         log.mkdir(exist_ok=True)
         (log / "stderr.log").touch()
         if args[0].startswith("-ListContainer="):
@@ -32,7 +33,7 @@ class NativeValidationTests(unittest.TestCase):
         return self.log
 
     def validate(self):
-        return iostore.validate(Path("UnrealPak"), self.work / "A.utoc", self.work, self.expected)
+        return iostore.validate(Path("UE"), self.work / "A.utoc", self.work, self.expected)
 
     def test_zero_exit_is_insufficient(self):
         self.assertEqual(self.validate(), dict(chunks=3, bytesRead=1120))

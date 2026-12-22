@@ -4,27 +4,25 @@ from collections.abc import Iterable
 from pathlib import Path
 
 from tools.AssetPackaging import pak_files
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 from tools.coordination.unreal import engine_slot
 
 from .assets import inventory, virtual_path
 from .archive import Layout
 from .build import BuildRun, _check_tree, _unlinked
 from .game import Game
-from .native import run_tool, write
+from .native import write
 from .paks import open_pak
-from .paths import ToolPaths
 from . import iostore
 
 
 def create_pak(files: Iterable[tuple[Path, str]], output: Path, *, engine: Path | None = None):
     """Create a PAK from (source, mount path) pairs and verify its mounted contents."""
-    exe = current_host().unreal_pak(engine or ToolPaths.load().require("engine_root"))
     request = pak_files.prepare(files, output)
     pak = Path(request["pakPath"])
     output = pak.parent
-    run_tool(output / "create", exe, pak, "-Create=" + str(output / "response.txt"), "-Dest=../../../",
-             timeout=120)
+    launch.run_unreal_pak(pak, "-Create=" + str(output / "response.txt"), "-Dest=../../../",
+                          output=output / "create", engine=engine, timeout=120)
     with open_pak(pak) as reader:
         result = pak_files.verify(request, reader)
     write(Path(result["reportPath"]), result)

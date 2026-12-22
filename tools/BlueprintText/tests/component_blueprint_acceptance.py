@@ -3,7 +3,8 @@ import argparse
 import shutil
 from pathlib import Path
 
-from tools.BlueprintText.blueprint_workspace import current_host, HERE, OWNER, Workspace, inside, project_operation, read, target, write
+from tools.UnrealEditorSupport import launch
+from tools.BlueprintText.blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
 
 
 def run(output, engine):
@@ -23,10 +24,8 @@ def run(output, engine):
         folder.mkdir()
         shutil.copyfile(HERE / 'tests/fixtures/ComponentBlueprints/engine_fixture.py', folder / 'fixture.py')
         write(folder / 'request.json', dict(stage=stage))
-        workspace.command([current_host().editor(workspace.engine), project,
-            '-EnablePlugins=PythonScriptPlugin,EditorScriptingUtilities', '-run=pythonscript',
-            '-script=' + str(folder / 'fixture.py'), '-unattended', '-nop4', '-nosplash', '-nullrhi',
-            '-abslog=' + str(folder / 'unreal.log')], stage)
+        launch.run_editor_python(project, folder / 'fixture.py', engine=workspace.engine,
+                                 output=workspace.run, name=stage, log=folder / 'unreal.log')
         assert read(folder / 'result.json') == dict(status='passed', stage=stage)
 
     with project_operation(project):

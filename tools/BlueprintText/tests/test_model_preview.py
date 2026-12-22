@@ -92,12 +92,12 @@ class ModelTests(unittest.TestCase):
         pending = ws.root / 'blueprints/pending.json'
         bw.write(pending, dict(unsaved='proposal must not be applied'))
         before = pending.read_bytes()
-        def export(args, name):
+        def export(project, script, **kwargs):
             out = ws.run / 'model-preview'
             self.assertEqual(bw.read(out / 'request.json')['asset'], '/Game/Model')
             triangle_glb(out / 'model.glb')
             bw.write(out / 'export.json', dict(status='exported', asset='/Game/Model', meshInstances=1))
-        with patch.object(ws, 'prepare'), patch.object(ws, 'command', side_effect=export), patch.object(bw, 'closed'):
+        with patch.object(ws, 'prepare'), patch.object(bw.launch, 'run_editor_python', side_effect=export), patch.object(bw, 'closed'):
             result = ws.model_preview(['/Game/Model'])
         self.assertEqual(result['source'], 'saved-project')
         self.assertTrue(result['previewUrl'].endswith('index.html'))
@@ -115,20 +115,20 @@ class ModelTests(unittest.TestCase):
 
     def test_empty_export_is_not_a_successful_preview(self):
         ws, _ = self.workspace()
-        def export(args, name):
+        def export(project, script, **kwargs):
             out = ws.run / 'model-preview'
             bw.write(out / 'export.json', dict(status='exported', asset='/Game/Model', meshInstances=1))
             (out / 'model.glb').write_bytes(b'')
-        with patch.object(ws, 'prepare'), patch.object(ws, 'command', side_effect=export), patch.object(bw, 'closed'):
+        with patch.object(ws, 'prepare'), patch.object(bw.launch, 'run_editor_python', side_effect=export), patch.object(bw, 'closed'):
             with self.assertRaisesRegex(ValueError, 'GLB header'):
                 ws.model_preview(['/Game/Model'])
 
     def test_export_failure_exposes_reason_without_publishing_success(self):
         ws, package = self.workspace()
-        def export(args, name):
+        def export(project, script, **kwargs):
             bw.write(ws.run / 'model-preview/export-error.json', dict(error='Unsupported visible model component: Cloth'))
             raise RuntimeError('model-export failed')
-        with patch.object(ws, 'prepare'), patch.object(ws, 'command', side_effect=export), patch.object(bw, 'closed'):
+        with patch.object(ws, 'prepare'), patch.object(bw.launch, 'run_editor_python', side_effect=export), patch.object(bw, 'closed'):
             with self.assertRaisesRegex(ValueError, 'Unsupported visible model component: Cloth'):
                 ws.model_preview(['/Game/Model'])
         self.assertFalse((ws.run / 'model-preview/index.html').exists())

@@ -8,7 +8,7 @@ import sys
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
 
-from tools.UnrealEditorSupport import editor_support as support
+from tools.UnrealEditorSupport import editor_support as support, launch
 from tools.UnrealEditorSupport.prepare import fresh_output, prepare, selected_engine
 from tools.coordination.unreal import engine_slot
 
@@ -32,16 +32,16 @@ def run(*, engine=None, output=None, package=None):
         # Perform both asset operations in the two editor processes already required
         # to verify the initial installation and subsequent package reuse.
         first = prepare(project, engine=engine, output=output / 'build-and-attach', **inputs,
-                        loader=partial(support.probe, plugin='SupportFixture', after_load=HERE / 'create_asset.py'))
+                        loader=partial(support.probe, plugins=('SupportFixture',), after_load=HERE / 'create_asset.py'))
         support.require(before == support.tree(FIXTURE), 'Building changed the fixture sources')
         repeat = prepare(project, engine=engine, output=output / 'repeat', package=first['package'],
-                         loader=partial(support.probe, plugin='SupportFixture', after_load=HERE / 'reopen_asset.py'))
+                         loader=partial(support.probe, plugins=('SupportFixture',), after_load=HERE / 'reopen_asset.py'))
         support.require(repeat['status'] == 'unchanged' and not repeat['built'], 'Package was not reused')
         verified = support.read(project.parent / 'Saved/verified-asset.json')
-        support.run([host.editor(engine), project, '-run=cook', '-targetplatform=' + target,
-                     '-unversioned', '-SkipZenStore', '-Package=/Game/Test/DA_Probe', '-CookSinglePackageNoRefs',
-                     '-OutputDir=' + str(output / 'cooked'), '-unattended', '-nop4', '-nosplash', '-nullrhi',
-                     '-ddc=NoZenLocalFallback', '-abslog=' + str(output / 'cook.log')], output / 'cook-console.log')
+        launch.run_commandlet(project, 'cook', '-targetplatform=' + target, '-unversioned', '-SkipZenStore',
+                              '-Package=/Game/Test/DA_Probe', '-CookSinglePackageNoRefs',
+                              '-OutputDir=' + str(output / 'cooked'), local_ddc=True,
+                              engine=engine, output=output, name='cook-console', log=output / 'cook.log')
         cooked = output / 'cooked/SupportTest/Content/Test/DA_Probe.uasset'
         support.require(cooked.is_file() and cooked.stat().st_size, 'Missing cooked fixture asset')
         sources = [p for p in project.parent.rglob('*') if p.suffix.lower() in ('.cpp', '.h')]

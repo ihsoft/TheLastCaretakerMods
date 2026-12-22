@@ -97,26 +97,30 @@ class SupportTests(unittest.TestCase):
             self.attach(fail)
         self.assertEqual(support.tree(self.project.parent), before)
 
-    def test_load_probe_explicitly_checks_attached_plugin(self):
-        def runner(command, log):
-            self.assertIn('-EnablePlugins=PythonScriptPlugin,ExampleSupport', command)
+    def test_load_probe_enables_all_attached_plugins_in_one_editor(self):
+        def runner(command, **kwargs):
+            self.assertIn('-EnablePlugins=PythonScriptPlugin,ExampleSupport,OtherSupport', command)
             self.assertFalse(any(str(arg).startswith('-DisablePlugins=') for arg in command))
-            support.write(self.output / 'loaded.json', {'status': 'passed', 'modules': ['ExampleNative']})
-        support.probe(self.project, self.engine, ['ExampleNative'], self.output, runner, plugin='ExampleSupport')
+            support.write(self.output / 'loaded.json', {'status': 'passed', 'modules': ['ExampleNative', 'Other']})
+        with patch.object(support.launch, '_run', side_effect=runner) as run:
+            support.probe(self.project, self.engine, ['ExampleNative', 'Other'], self.output,
+                          plugins=('ExampleSupport', 'OtherSupport'))
+        run.assert_called_once()
 
     def test_probe_exclusion_is_process_local_and_keeps_target_enabled(self):
         before = self.project.read_bytes()
-        def runner(command, log):
+        def runner(command, **kwargs):
             self.assertIn('-EnablePlugins=PythonScriptPlugin,ExampleSupport', command)
             self.assertIn('-DisablePlugins=PendingProvider', command)
             support.write(self.output / 'loaded.json', {'status': 'passed', 'modules': ['ExampleNative']})
-        support.probe(self.project, self.engine, ['ExampleNative'], self.output, runner,
-                      plugin='ExampleSupport', disabled_plugins=('PendingProvider',))
+        with patch.object(support.launch, '_run', side_effect=runner):
+            support.probe(self.project, self.engine, ['ExampleNative'], self.output,
+                          plugins=('ExampleSupport',), disabled_plugins=('PendingProvider',))
         self.assertEqual(self.project.read_bytes(), before)
         for excluded in ('ExampleSupport', 'pythonscriptplugin', 'One,Two'):
             with self.subTest(excluded=excluded), self.assertRaises(ValueError):
                 support.probe(self.project, self.engine, ['ExampleNative'], self.output,
-                              plugin='ExampleSupport', disabled_plugins=(excluded,))
+                              plugins=('ExampleSupport',), disabled_plugins=(excluded,))
 
     def test_wrong_editor_build_before_mutation(self):
         support.write(self.engine / 'Engine/Binaries/Win64/UnrealEditor.modules', {'BuildId': 'other'})
@@ -231,13 +235,14 @@ class SupportTests(unittest.TestCase):
         (source / 'Source').mkdir()
         (source / 'Source/native.cpp').write_text('// synthetic input')
         original = support.tree(source)
-        def fake_uat(command, log):
+        def fake_uat(command, **kwargs):
             supplied = Path(next(arg[8:] for arg in command if isinstance(arg, str) and arg.startswith('-Plugin=')))
             packaged = Path(next(arg[9:] for arg in command if isinstance(arg, str) and arg.startswith('-Package=')))
             self.assertLess(len(str(packaged)), 100)
             support.write(supplied.parent / 'Config/FilterPlugin.ini', {'uat': 'creates this'})
             shutil.copytree(self.package, packaged)
-        package = support.build_package(source / 'ExampleSupport.uplugin', self.engine, self.output, fake_uat)
+        with patch.object(support.launch, '_run', side_effect=fake_uat):
+            package = support.build_package(source / 'ExampleSupport.uplugin', self.engine, self.output)
         self.assertEqual(support.tree(source), original)
         self.assertTrue((package / support.MANIFEST).is_file())
         self.assertFalse((self.output / 'input-plugin').exists())

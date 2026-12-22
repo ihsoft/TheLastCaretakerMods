@@ -6,11 +6,10 @@ import os
 from pathlib import Path
 import re
 import shutil
-import subprocess
 from uuid import uuid4
 
 from tools.coordination.unreal import engine_slot
-from tools.UnrealEditorSupport.host import current_host
+from tools.UnrealEditorSupport import launch
 
 from .build import BuildRun, _check_path, _check_tree
 from .game import Game
@@ -234,12 +233,13 @@ def run_editor_tests(name: str, *, engine_root: Path | None = None, output_root:
             prepared = prepare_blueprints(project, engine, workspace)
             (root / "prepare.json").write_text(json.dumps(prepared, indent=2), encoding="utf-8")
             report = root / "editor-validation.json"
-            args = [current_host().editor(engine, commandlet=False), project,
-                    f"-ExecutePythonScript={script}", "-unattended", "-nop4", "-nosplash",
-                    "-nullrhi", "-RenderOffscreen", "-ddc=NoZenLocalFallback", f"-abslog={root / 'editor.log'}"]
-            with (root / "test-console.log").open("xb") as log:
-                result = subprocess.run(args, stdout=log, stderr=subprocess.STDOUT)
-            _check_editor_report(report, result.returncode)
+            try:
+                launch.run_editor_python(project, script, full_editor=True, engine=engine, output=root,
+                                         name="test-console", log=root / "editor.log", local_ddc=True)
+            except launch.UnrealError as error:
+                _check_editor_report(report, error.returncode)
+                raise
+            _check_editor_report(report, 0)
             _check_path(REPO, project.parent)
             _check_tree(project.parent)
             shutil.rmtree(project.parent)

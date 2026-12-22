@@ -8,10 +8,10 @@ import tempfile
 import unittest
 from unittest.mock import patch
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
-from UnrealEditorSupport import editor_support as support
-from UnrealEditorSupport import project_support as projects
-from UnrealEditorSupport import provider_cache
+sys.path.insert(0, str(Path(__file__).resolve().parents[3]))
+from tools.UnrealEditorSupport import editor_support as support
+from tools.UnrealEditorSupport import project_support as projects
+from tools.UnrealEditorSupport import provider_cache
 
 
 class ProjectSupportTests(unittest.TestCase):
@@ -65,7 +65,7 @@ class ProjectSupportTests(unittest.TestCase):
         engine_modules = self.engine / 'Engine/Binaries/Linux/UnrealEditor.modules'
         support.write(engine_modules, {'BuildId': 'one'})
 
-        def linux_uat(command, log):
+        def linux_uat(command, **kwargs):
             self.assertEqual(command[:2], ['bash', self.engine / 'Engine/Build/BatchFiles/RunUAT.sh'])
             output = Path(next(s[9:] for s in command[2:] if s.startswith('-Package=')))
             support.write(output / 'Binaries/Linux/UnrealEditor.modules',
@@ -73,14 +73,13 @@ class ProjectSupportTests(unittest.TestCase):
             (output / 'Binaries/Linux/libUnrealEditor-Native.so').write_bytes(b'linux')
             shutil.copyfile(self.source, output / self.source.name)
 
-        def build(source, engine, output):
-            return support.build_package(source, engine, output, runner=linux_uat)
-
-        with patch.object(support, 'current_host', return_value=support.EditorHost.LINUX):
+        with (patch.object(support, 'current_host', return_value=support.EditorHost.LINUX),
+              patch.object(support.launch, 'current_host', return_value=support.EditorHost.LINUX),
+              patch.object(support.launch, '_run', side_effect=linux_uat)):
             with self.assertRaisesRegex(ValueError, 'another editor platform'):
                 support.package_info(installed, 'one')
             result = projects.prepare_provider(self.project, self.engine, self.root / 'linux', self.source,
-                                               builder=build, loader=lambda *args: None)
+                                               builder=support.build_package, loader=lambda *args: None)
             self.assertTrue(result['built'])
             self.assertIn('UnrealTargetPlatform.Linux', (installed / 'Source/Native/Native.Build.cs').read_text())
             self.assertTrue((installed / 'Binaries/Linux/libUnrealEditor-Native.so').is_file())
@@ -330,6 +329,7 @@ class ProjectSupportTests(unittest.TestCase):
                 projects.run_in_fresh_project(self.project, self.engine, self.root / 'combined',
                                               [self.source], self.root / 'consumer.py', [])
         self.assertEqual(load.call_args.args[2], ['Native'])
+        self.assertEqual(load.call_args.kwargs['plugins'], ('Support',))
         self.assertEqual(self.project.read_bytes(), original)
         self.assertFalse((self.project.parent / 'Plugins/Support').exists())
         self.assertFalse(self.cache_root.exists())

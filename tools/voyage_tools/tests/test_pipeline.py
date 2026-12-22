@@ -69,21 +69,23 @@ class PipelineTests(unittest.TestCase):
             '        with self.subTest(fill=0.875):\n'
             '            self.assertEqual(True, False)\n')
 
-        def run(args, **kwargs):
-            root = Path(args[1]).parent.parent
+        def run(uproject, script, **kwargs):
+            self.assertTrue(kwargs["full_editor"])
+            root = uproject.parent.parent
             if root.name == 'missing':
                 (root / 'editor.log').write_text('LogPython: Error: ImportError: missing fixture')
-                return SimpleNamespace(returncode=0)
+                return
             if root.name == 'failed':
                 report = run_suite(root / 'Project/Tests')
             else:
                 checks = [] if root.name == 'empty' else ['test_example.Example.test_port']
                 report = {'status': 'passed', 'checks': checks}
             (root / 'editor-validation.json').write_text(json.dumps(report))
-            return SimpleNamespace(returncode=int(root.name == 'nonzero'))
+            if root.name == 'nonzero':
+                raise project.launch.UnrealError('failed', 1)
 
         with patch.object(project, 'prepare_blueprints', return_value={}) as prepare, \
-                patch.object(project.subprocess, 'run', side_effect=run) as editor:
+                patch.object(project.launch, 'run_editor_python', side_effect=run) as editor:
             for case in ('missing', 'failed', 'empty', 'nonzero', 'prepare', 'passed'):
                 with self.subTest(case=case):
                     root = self.root / case

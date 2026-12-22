@@ -3,7 +3,7 @@ from pathlib import Path
 import re
 import uuid
 
-from tools.UnrealEditorSupport import editor_support as support
+from tools.UnrealEditorSupport import editor_support as support, launch
 from tools.UnrealEditorSupport.prepare import prepare, selected_engine
 from tools.UnrealResources.request import below_tmp, prepare as prepare_resources
 from tools.coordination.unreal import engine_slot
@@ -16,11 +16,11 @@ def _execute(engine, request, *, worker, prefix, phases, allowed=(), folder=None
     project = Path(request['project'])
     content = project.parent / 'Content'
     before = support.tree(content)
-    enabled = ','.join(('PythonScriptPlugin', 'EditorScriptingUtilities', *plugins))
     for phase in phases:
-        support.run_commandlet(engine, project, output, phase,
-                     ['-run=pythonscript', f'-script={TOOLS / worker / "editor.py"}', '-EnablePlugins=' + enabled],
-                     **{prefix + '_REQUEST': str(output / 'request.json'), prefix + '_PHASE': phase})
+        launch.run_editor_python(project, TOOLS / worker / 'editor.py', engine=engine, output=output,
+                                 name=phase + '-console', log=output / (phase + '.log'), plugins=plugins,
+                                 environment={prefix + '_REQUEST': str(output / 'request.json'),
+                                              prefix + '_PHASE': phase})
         report = output / (phase + '.json')
         if support.read(report)['status'] != 'passed':
             raise RuntimeError(f'Unreal rejected {phase}, see {report}')
@@ -85,7 +85,8 @@ def read_data_asset(project, package, expected_class, output, engine=None):
         output.mkdir(parents=True)
         _setup(project, engine, output, 'AssetPackaging/DataAssetReader/DataAssetReader.uplugin', 'reader-support')
         report = output / 'native.json'
-        support.run_commandlet(engine, project, output, 'reader', ['-run=ReadVoyageDataAsset', '-Package=' + package,
-                                                       '-ExpectedClass=' + expected_class, f'-Output={report}'])
+        launch.run_commandlet(project, 'ReadVoyageDataAsset', '-Package=' + package,
+                              '-ExpectedClass=' + expected_class, f'-Output={report}', engine=engine,
+                              output=output, name='reader-console', log=output / 'reader.log')
         support.read(report)
         return dict(status='passed', readbackPath=str(report))

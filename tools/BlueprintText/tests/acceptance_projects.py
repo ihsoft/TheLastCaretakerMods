@@ -3,6 +3,7 @@ import shutil
 import time
 import uuid
 
+from tools.UnrealEditorSupport import launch
 from .case import HERE, bw, prepare, read, write
 
 FIXTURE = HERE.parent / 'UnrealEditorSupport/tests/Fixture'
@@ -15,8 +16,8 @@ def cpp(test):
     shutil.copytree(HERE / 'tests/fixtures/SupportConsumer/Source', source)
 
     def build(name, *flags):
-        args = bw.current_host().build_editor(test.engine, 'SupportConsumerEditor', test.project)
-        test.workspace('build').command([*args, *flags], name)
+        launch.build_editor(test.project, 'SupportConsumerEditor', *flags, engine=test.engine,
+                            output=test.workspace('build').run, name=name)
 
     build('build-before')
     first = prepare(test.project, engine=test.engine, output=test.output / 'native-support',
@@ -137,7 +138,7 @@ def ini(test, project=None, *, sectioned=False):
     def run(label, cases, *extra):
         path = test.output / label / 'result.json'
         path.parent.mkdir(exist_ok=True)
-        test.command(label or 'test', '-run=IniParserTest', f'-Input={cases}', f'-Output={path}', *extra)
+        test.command(label or 'test', 'IniParserTest', f'-Input={cases}', f'-Output={path}', *extra)
         return read(path)
 
     if not sectioned:

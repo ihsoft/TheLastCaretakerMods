@@ -19,7 +19,8 @@ or an isolated worker. Keep argument parsing and console output in the CLI.
 | Work on Blueprints, UI, properties, diffs or previews | [BlueprintText](BlueprintText/AGENTS.md) |
 | Research stock game, projects, conflicting mods and updates | [AssetNav](asset_nav/AGENTS.md) |
 | Explore relationships across shared tool source files | [Graphify for shared tools](graph/docs/graphify.md) |
-| Queue shared Unreal builds, commandlets or editor sessions | [Unreal coordination](coordination/docs/unreal-coordination.md) |
+| Launch Unreal, run editor Python, build or pack | [Unreal launch API](UnrealEditorSupport/docs/unreal-editor-support.md#launch-unreal-from-python) |
+| Reserve the queue across steps or open an interactive editor | [Unreal coordination](coordination/docs/unreal-coordination.md) |
 | Build or attach ready native support to an Unreal project | [Unreal editor support](UnrealEditorSupport/docs/unreal-editor-support.md) |
 | Inspect/export project images or audio, or explicitly import their replacements | [Project resources](project_assets/docs/unreal-resources.md) |
 | Import a complete rigid GLB model with hierarchy and movable parts into a project | [GLB model import](project_assets/docs/unreal-glb-import.md) |
