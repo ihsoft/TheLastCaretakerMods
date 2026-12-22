@@ -19,14 +19,15 @@ class MaintenanceTests(unittest.TestCase):
         self.root = Path(self.enterContext(TemporaryDirectory(dir=parent)))
 
     def test_gui_source_checks_the_gitlink_before_exporting(self):
-        responses = [GUI.origin, GUI.upstream, GUI.revision, "", "160000 commit other UAssetAPI"]
-        with patch.object(prepare, "_run", side_effect=responses), self.assertRaisesRegex(ValueError, API.revision):
-            prepare._snapshot(self.root, GUI, self.root / "out", self.root)
-
-    def test_dirty_checkout_cannot_enter_a_publication(self):
-        responses = [API.origin, API.upstream, API.revision, "M UAssetAPI/UAsset.cs"]
-        with patch.object(prepare, "_run", side_effect=responses), self.assertRaisesRegex(ValueError, "clean"):
-            prepare._snapshot(self.root, API, self.root / "out", self.root)
+        with patch.object(prepare, "Repository") as repo:
+            select = repo.return_value.clean_revision
+            revision = select.return_value
+            revision.submodule_commit.return_value = "other"
+            with self.assertRaisesRegex(ValueError, API.revision):
+                prepare._snapshot(self.root, GUI, self.root / "out", self.root)
+            select.assert_called_once_with(origin=GUI.origin, upstream=GUI.upstream, expected=GUI.revision)
+            revision.submodule_commit.assert_called_once_with(API.name)
+            revision.export.assert_not_called()
 
     def test_api_reuse_requires_provenance_and_complete_file_list(self):
         folder = self.root / API.name

@@ -1,7 +1,6 @@
 """Explore dependencies among repository tools using Graphify."""
 
 import argparse
-import subprocess
 import sys
 
 from . import LOOKUPS, QUERIES, query, report
@@ -24,5 +23,5 @@ def main():
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, RuntimeError, subprocess.CalledProcessError) as exc:
+    except (OSError, ValueError, RuntimeError) as exc:
         sys.exit(f"Tools graph unavailable: {exc}")

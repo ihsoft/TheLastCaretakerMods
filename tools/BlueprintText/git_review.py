@@ -1,19 +1,14 @@
 """Export native assets from two Git revisions and render the ordinary BPT review."""
 import argparse
-import io
 import json
-import stat
-import subprocess
 import sys
-import zipfile
 from pathlib import Path
 
 if not __package__:
     sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
 
-from tools.BlueprintText.blueprint_workspace import HERE, OWNER, Workspace, inside, project_operation, read, target, write
-
-REPO = HERE.parents[1]
+from tools.BlueprintText.blueprint_workspace import OWNER, Workspace, inside, project_operation, read, target, write
+from tools.repository import Repository, Revision
 from tools.UnrealEditorSupport.prepare import selected_engine
 
 
@@ -34,54 +29,31 @@ def blueprint_records(assets, exports):
     return records
 
 
-def git(*args):
-    return subprocess.check_output(['git', '-C', str(REPO), *args])
-
-
-def revision(value):
-    return git('rev-parse', '--verify', '--end-of-options', value + '^{commit}').decode().strip()
-
-
-def extract(commit, relative, destination):
-    relative = Path(relative).as_posix()
-    if relative.startswith('/') or '..' in Path(relative).parts:
-        raise ValueError('Git source must stay inside the repository')
-    blob = git('archive', '--format=zip', commit, '--', relative)
-    with zipfile.ZipFile(io.BytesIO(blob)) as archive:
-        for member in archive.infolist():
-            if stat.S_ISLNK(member.external_attr >> 16):
-                raise ValueError('Linked Git project inputs are unsupported: ' + member.filename)
-            if member.is_dir():
-                continue
-            path = inside(destination, member.filename)
-            content = archive.read(member)
-            if path.exists() and path.read_bytes() != content:
-                raise ValueError('Git snapshot path collision: ' + str(path))
-            path.parent.mkdir(parents=True, exist_ok=True)
-            path.write_bytes(content)
-
-
-def snapshot(commit, project_relative, root):
+def snapshot(revision: Revision, project_relative, root):
     """Materialize project and its declared native source/overlay dependencies."""
     project_relative = Path(project_relative)
     if project_relative.suffix != '.uproject':
         raise ValueError('ProjectFile must identify a tracked .uproject')
-    extract(commit, project_relative.parent, root)
+    revision.export(project_relative.parent, root)
     project = inside(root, project_relative)
     declaration = project.parent / 'EditorSupport.json'
     if declaration.exists():
         data = read(declaration)
         if data.get('schema') != 1:
             raise ValueError('Unsupported project dependency schema')
+        dependencies = []
+        repo = revision.repository.root
         for entry in data['plugins']:
-            original = (REPO / project_relative.parent / entry['source']).resolve()
-            relative = original.relative_to(REPO)
-            extract(commit, relative.parent, root)
+            original = (repo / project_relative.parent / entry['source']).resolve()
+            relative = original.relative_to(repo)
+            dependencies.append(relative.parent)
             entry['source'] = str(inside(root, relative))
             for overlay in entry.get('overlays', []):
-                overlay_relative = (original.parent / overlay['source']).resolve().relative_to(REPO)
-                extract(commit, overlay_relative, root)
+                overlay_relative = (original.parent / overlay['source']).resolve().relative_to(repo)
+                dependencies.append(overlay_relative)
                 overlay['source'] = str(inside(root, overlay_relative))
+        if dependencies:
+            revision.export(dependencies, root)
         write(declaration, data)
     return project
 
@@ -91,14 +63,16 @@ def review(root, project_relative, before, after, assets, kind, engine=None):
     root = inside(OWNER, Path(root).resolve())
     if root.exists():
         raise ValueError('Git review requires a new output directory')
+    repo = Repository()
     project_relative = Path(project_relative)
     if project_relative.is_absolute():
-        project_relative = project_relative.resolve().relative_to(REPO)
-    commits = dict(before=revision(before), after=revision(after))
+        project_relative = project_relative.resolve().relative_to(repo.root)
+    revisions = dict(before=repo.revision(before), after=repo.revision(after))
+    commits = {side: revision.commit for side, revision in revisions.items()}
     root.mkdir(parents=True)
     exports = {}
-    for side, commit in commits.items():
-        project = snapshot(commit, project_relative, root / 'snapshots' / side)
+    for side, revision in revisions.items():
+        project = snapshot(revision, project_relative, root / 'snapshots' / side)
         selected = [a for a in assets if target(project, a).exists()]
         exports[side] = {}
         if not selected:

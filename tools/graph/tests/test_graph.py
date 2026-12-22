@@ -19,8 +19,9 @@ class GraphRefreshTests(unittest.TestCase):
         self.output = self.root / "output"
         self.graph = self.output / "graphify-out/graph.json"
         self.graph.parent.mkdir(parents=True)
-        self.paths = self.enterContext(patch.object(query_graph.subprocess, "check_output",
-                                                   return_value=b"tools/current.py\0tools/readme.md\0"))
+        repo = self.enterContext(patch.object(query_graph, "Repository")).return_value
+        self.paths = repo.list_files
+        self.paths.return_value = ["tools/current.py", "tools/readme.md"]
         self.run = self.enterContext(patch.object(query_graph.subprocess, "run"))
         self.run.return_value.returncode = 0
         self.run.side_effect = lambda *a, **kw: self.extract()
@@ -34,6 +35,7 @@ class GraphRefreshTests(unittest.TestCase):
 
     def test_skip_warm_and_docs_but_refresh_edits_additions_deletions_and_missing_graph(self):
         self.assertEqual(self.refresh(), self.graph)
+        self.paths.assert_called_with("tools", include_untracked=True, exclude="tools/keys")
         (self.root / "tools/readme.md").write_text("documentation")
         self.refresh()
         self.assertEqual(self.run.call_count, 1)
@@ -42,7 +44,7 @@ class GraphRefreshTests(unittest.TestCase):
         self.assertEqual(self.run.call_count, 2)
         added = self.source.with_name("new.py")
         added.touch()
-        self.paths.return_value += b"tools/new.py\0"
+        self.paths.return_value.append("tools/new.py")
         self.refresh()
         self.assertEqual(self.run.call_count, 3)
         self.source.unlink()

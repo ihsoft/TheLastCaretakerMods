@@ -8,9 +8,10 @@ from io import BytesIO
 from pathlib import Path
 import re
 import stat
-import subprocess
 import tempfile
 from zipfile import BadZipFile, ZipFile, ZIP_DEFLATED
+
+from tools.repository import Repository
 
 from .build import _check_path, _unlinked
 from .native import read, write
@@ -274,11 +275,7 @@ def _record(name, content, *, archive=False):
 
 def publish_candidate(run, layout, sources, build, allow_dirty):
     paths = [p.relative_to(REPO).as_posix() for p in sources]
-    status = subprocess.run(["git", "status", "--porcelain", "--untracked-files=all", "--", *paths],
-                            cwd=REPO, capture_output=True)
-    if status.returncode:
-        raise RuntimeError(status.stderr.decode(errors="replace"))
-    dirty = bool(status.stdout)
+    dirty = Repository(REPO).is_dirty(paths)
     if dirty and not allow_dirty:
         raise ValueError("Uncommitted release inputs require --allow-dirty-source")
     archive = run.output / f"{layout.name}-{run.version}.zip"

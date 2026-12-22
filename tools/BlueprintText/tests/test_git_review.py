@@ -1,22 +1,13 @@
-"""Revision snapshots must preserve source bytes and reject escaping archive paths."""
-import io
+"""Review the selected revisions with their own editor support dependencies."""
 import tempfile
 import unittest
-import zipfile
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock
 
-from tools.BlueprintText.blueprint_workspace import OWNER, write
+from tools.BlueprintText.blueprint_workspace import OWNER, read, write
 from tools.BlueprintText.asset_text_codec import compact
 from .test_asset_text_codec import fixture
 from tools.BlueprintText import git_review
-
-
-def archive(name, value):
-    stream = io.BytesIO()
-    with zipfile.ZipFile(stream, 'w') as output:
-        output.writestr(name, value)
-    return stream.getvalue()
 
 
 class GitReviewTests(unittest.TestCase):
@@ -35,20 +26,20 @@ class GitReviewTests(unittest.TestCase):
             changed = git_review.blueprint_records(['same'], exports)[0]
             self.assertEqual(changed, dict(before=str(old), source=str(new), status='changed'))
 
-    def test_extract_is_exact_and_rejects_escape_or_inconsistent_overlay(self):
+    def test_snapshot_rebinds_plugins_and_overlays_to_the_selected_revision(self):
         with tempfile.TemporaryDirectory(dir=OWNER) as directory:
             root = Path(directory)
-            with patch.object(git_review, 'git', return_value=archive('Project/Content/Parser.uasset', b'asset')) as git:
-                git_review.extract('revision', 'Project', root)
-                git.assert_called_once_with('archive', '--format=zip', 'revision', '--', 'Project')
-            self.assertEqual((root / 'Project/Content/Parser.uasset').read_bytes(), b'asset')
-            with patch.object(git_review, 'git', return_value=archive('../escape.uasset', b'bad')):
-                with self.assertRaisesRegex(ValueError, 'escapes'):
-                    git_review.extract('revision', 'Project', root)
-            with patch.object(git_review, 'git', return_value=archive('Project/Content/Parser.uasset', b'different')):
-                with self.assertRaisesRegex(ValueError, 'collision'):
-                    git_review.extract('revision', 'Project', root)
-            self.assertEqual((root / 'Project/Content/Parser.uasset').read_bytes(), b'asset')
+            revision = Mock()
+            revision.repository.root = root / 'repo'
+            dest = root / 'snapshot'
+            plugin = dict(source='../Support/Test.uplugin', overlays=[dict(source='../Overlay.h')])
+            declaration = dest / 'Project/EditorSupport.json'
+            write(declaration, dict(schema=1, plugins=[plugin]))
+            git_review.snapshot(revision, 'Project/Test.uproject', dest)
+            revision.export.assert_called_with([Path('Support'), Path('Overlay.h')], dest)
+            bound = read(declaration)['plugins'][0]
+            self.assertEqual(Path(bound['source']), dest / 'Support/Test.uplugin')
+            self.assertEqual(Path(bound['overlays'][0]['source']), dest / 'Overlay.h')
 
 
 if __name__ == '__main__':

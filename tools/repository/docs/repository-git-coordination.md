@@ -37,6 +37,45 @@ and leaves worktree edits intact. Recovery leaves an existing index in place
 on failure. After a crash or a failed post-commit check, inspect HEAD and the
 index before deciding whether another commit is needed.
 
+## Python Git API
+
+Import `tools.repository` for Git operations in Python tools. Use the
+[commit wrapper](#normal-commit) for commits. Git must be on PATH.
+
+```python
+from tools.repository import Repository
+
+repo = Repository()
+dirty = repo.is_dirty(["mods/Example", "tools/voyage_tools"])
+files = repo.list_files("tools", include_untracked=True, exclude="tools/keys")
+before = repo.revision("HEAD~1")
+before.export("mods/Example/Project", destination)
+```
+
+`Repository()` uses this checkout. Pass another checkout's root explicitly.
+Reads can run during a transaction. Working tree results can change between
+calls. Use one `Revision` for all exports of the same snapshot. Its `commit`
+is the resolved commit ID.
+
+- Select literal repository-relative files or directories. `is_dirty` includes
+  staged, unstaged and non-ignored new files by default. `list_files` returns
+  repository-relative names from the index, including missing working files.
+  Request untracked files explicitly. Always exclude `tools/keys` when
+  enumerating the tools tree.
+- `revision.export(paths, destination)` retains the selected directory structure.
+  Use a disposable destination under the owning tool's `Tmp/` directory.
+  Repeated exports can overlap when the bytes agree. On a collision or unsafe
+  entry, discard the incomplete snapshot and correct the selection.
+- For a local dependency, use `repo.clean_revision(origin=..., upstream=...,
+  expected=...)` to check remotes, tracked changes and an optional pinned
+  commit. Build from that revision to keep untracked files out. Use
+  `revision.merge_base(ref)` or `revision.submodule_commit(path)` for provenance.
+- `checkout_fork(destination, origin=..., upstream=..., revision=...)` returns
+  a detached `Repository` in a **new** directory. Use a pinned commit or tag.
+  Supply `local=` to fetch from a local fork and `submodules=` for specific
+  gitlinks, listing each parent before its nested paths. A new checkout has
+  its own lease. On failure, keep the diagnostic and retry in a fresh directory.
+
 ## Other Git mutations
 
 Read-only commands need no lock. For an authorized exceptional operation

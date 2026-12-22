@@ -189,7 +189,7 @@ class ToolchainTests(unittest.TestCase):
         env = dict(toolchain.os.environ, CARGO_HOME=str(cargo))
         with (patch.object(toolchain.os, "environ", env),
               patch.object(toolchain.shutil, "which", return_value="cargo"),
-              patch.object(toolchain, "_checkout"), patch.object(toolchain, "_run", side_effect=run),
+              patch.object(toolchain, "checkout_fork"), patch.object(toolchain, "_run", side_effect=run),
               patch.object(toolchain, "_retoc_version", return_value="retoc_cli test")):
             toolchain._build_retoc(self.root, stage, paths, {"retoc"})
         self.assertEqual({p.name for p in stage.iterdir()}, {toolchain.HEADER_LIBRARY, toolchain.HEADER_MANIFEST})
@@ -203,9 +203,3 @@ class ToolchainTests(unittest.TestCase):
         with (patch.object(toolchain, "cue_bundle", return_value=folder),
               self.assertRaisesRegex(ValueError, "CUE4Parse-Conversion")):
             toolchain._validate("cue4parse", self.bin, self.root)
-
-    def test_dirty_checkout_is_rejected_before_build(self):
-        with (patch.object(toolchain, "_run", side_effect=[
-                toolchain.RETOC_ORIGIN, toolchain.RETOC_UPSTREAM, "head", "M Cargo.toml"]),
-              self.assertRaisesRegex(ValueError, "Tracked changes")):
-            toolchain._local_revision(self.root, self.root, toolchain.RETOC_ORIGIN, toolchain.RETOC_UPSTREAM)

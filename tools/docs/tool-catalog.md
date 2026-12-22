@@ -133,5 +133,6 @@ the operation documented in its guide instead of starting another CLI.
 | Test GUI JSON conversion | `python -m tools.uasset roundtrip <asset> <usmap>` | [JSON round trip](../uasset/docs/uasset.md#json-round-trip) |
 | Stress-inspect GUI asset parsing | `UAssetGUI.exe --portable stress-open` | [Stress inspection](../uasset/docs/uasset.md#stress-inspection) |
 | Run toolchain regressions | `python -B -m unittest discover -s tools/voyage_tools/tests -t .` | [Toolchain validation](../voyage_tools/docs/toolchain-validation.md) |
+| Inspect checkout files, export a revision or prepare a fork | `tools.repository.Repository`, `checkout_fork()` | [Git API](../repository/docs/repository-git-coordination.md#python-git-api) |
 | Coordinate Git mutations | `python -B -m tools.repository` | [Git coordination](../repository/docs/repository-git-coordination.md) |
 | Start or finish an explicit agent-work measurement | `python -B -m tools.repository.measure` | [Agent work measurement](../repository/docs/agent-work-measurement.md) |

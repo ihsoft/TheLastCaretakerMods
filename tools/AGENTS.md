@@ -37,5 +37,6 @@ or an isolated worker. Keep argument parsing and console output in the CLI.
 | Maintain UAssetAPI or UAssetGUI, or investigate a gap in Voyage Tools | [Optional fork maintenance](uasset/docs/uasset.md) |
 | Report game-asset and release tool use | [Tool use and reporting](docs/tool-use-and-reporting.md) |
 | Measure explicitly requested agent work | [Agent work measurement](repository/docs/agent-work-measurement.md) |
+| Check Git inputs, export a revision or prepare a dependency checkout | [Git API](repository/docs/repository-git-coordination.md#python-git-api) |
 | Commit exact paths or serialize another Git mutation | [Git coordination](repository/docs/repository-git-coordination.md) |
 | Extend a tool, add a test or diagnose a missing operation | [Maintenance](docs/maintenance.md) |

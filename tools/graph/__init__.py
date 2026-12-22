@@ -7,6 +7,7 @@ import subprocess
 import sys
 
 from tools.coordination.locks import mutex
+from tools.repository import Repository
 
 
 ROOT = Path(__file__).resolve().parents[2]
@@ -17,13 +18,9 @@ QUERIES = ("query", "path", "explain", "def", "callers", "callees", "chain", "im
 
 def sources(root):
     """Include uncommitted sources, excluding ignored caches and generated trees."""
-    paths = subprocess.check_output(
-        ["git", "ls-files", "-co", "--exclude-standard", "-z", "--", "tools", ":(exclude)tools/keys/**"], cwd=root)
+    paths = Repository(root).list_files("tools", include_untracked=True, exclude="tools/keys")
     result = {}
-    for raw in paths.split(b"\0"):
-        if not raw:
-            continue
-        name = os.fsdecode(raw)
+    for name in paths:
         path = root / name
         if path.suffix.lower() in {".md", ".txt", ".png", ".jpg", ".svg", ".uasset", ".uexp"}:
             continue

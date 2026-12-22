@@ -14,6 +14,7 @@ import sys
 import tempfile
 from xml.etree import ElementTree as ET
 
+from tools.repository import Repository, checkout_fork
 from tools.runtime.packages import local_packages, use_local_packages
 from tools.coordination.locks import try_lock
 from tools.UnrealEditorSupport.host import current_host
@@ -71,38 +72,6 @@ def _run(work: Path, *args, env=None, timeout=None) -> str:
         log.write_text(result.stdout, encoding="utf-8")
         raise RuntimeError(f"{args[0]} {args[1]} failed ({result.returncode}). See {log}\n{result.stdout.strip()[-900:]}")
     return result.stdout.strip()
-
-
-def _local_revision(work, repo, origin, upstream):
-    """Resolve HEAD once. Build only tracked content from that exact commit."""
-    def git(*args):
-        return _run(work, "git", "-c", f"safe.directory={repo.as_posix()}", "--no-optional-locks",
-                    "-C", repo, *args)
-
-    if (git("remote", "get-url", "origin") != origin or
-            git("remote", "get-url", "upstream") != upstream):
-        raise ValueError(f"Expected {origin} and {upstream} as origin and upstream in {repo}")
-    revision = git("rev-parse", "HEAD")
-    if git("status", "--porcelain", "-uno"):
-        raise ValueError(f"Tracked changes in {repo}. Commit or set them aside before publication.")
-    base = git("merge-base", revision, "upstream/master") if origin == CUE_ORIGIN else None
-    return revision, base
-
-
-def _checkout(folder: Path, origin: str, upstream: str, revision: str, *, local=None):
-    """Use a private checkout so updates never disturb local fork work or consume untracked files."""
-    folder.mkdir()
-    _run(folder, "git", "init", "--quiet")
-    _run(folder, "git", "remote", "add", "origin", origin)
-    _run(folder, "git", "remote", "add", "upstream", upstream)
-    for name, url in (("origin", origin), ("upstream", upstream)):
-        if _run(folder, "git", "remote", "get-url", name) != url:
-            raise RuntimeError(f"Unexpected {name} URL for {folder.name}")
-    options = ("-c", f"safe.directory={local.as_posix()}") if local else ()
-    _run(folder, "git", *options, "fetch", "--quiet", "--no-tags", "--depth=1", local or "origin", revision)
-    _run(folder, "git", "checkout", "--quiet", "--detach", "FETCH_HEAD")
-    if _run(folder, "git", "status", "--porcelain"):
-        raise RuntimeError(f"Unexpected changes in fresh {folder.name} checkout")
 
 
 @contextmanager
@@ -181,9 +150,11 @@ def _build_retoc(work: Path, stage: Path, paths: ToolPaths, targets, *, local=No
     cargo = shutil.which("cargo", path=env.get("PATH"))
     if not cargo:
         raise RuntimeError("Install Rust with Cargo on PATH or set [paths].cargo_home in voyage.local.toml")
-    revision = _local_revision(work, local, RETOC_ORIGIN, RETOC_UPSTREAM)[0] if local else RETOC_REF
+    revision = RETOC_REF
+    if local:
+        revision = Repository(local, trusted=True).clean_revision(origin=RETOC_ORIGIN, upstream=RETOC_UPSTREAM).commit
     print(f"Building retoc from {local or revision}", file=sys.stderr, flush=True)
-    _checkout(source, RETOC_ORIGIN, RETOC_UPSTREAM, revision, local=local)
+    checkout_fork(source, origin=RETOC_ORIGIN, upstream=RETOC_UPSTREAM, revision=revision, local=local)
     target = work / "target"
     provenance = dict(localSource=bool(local), sourceRef=revision, publishedAtUtc=datetime.now(UTC).isoformat())
     if "retoc-cli" in targets:
@@ -224,7 +195,7 @@ def _assembly_version(folder: Path):
     return str(assembly.Version)
 
 
-def _acl_environment(source: Path):
+def _acl_environment():
     if os.name != "nt":
         raise RuntimeError("The optional ACL backend currently requires Windows x64")
     cmake = shutil.which("cmake")
@@ -233,11 +204,6 @@ def _acl_environment(source: Path):
         cmake = next(vs.glob("*/*/Common7/IDE/CommonExtensions/Microsoft/CMake/CMake/bin/cmake.exe"), None)
     if not cmake:
         raise RuntimeError("Install CMake and Visual Studio C++ tools to build the ACL backend")
-    # The native project detects optional codecs by their populated submodules.
-    # Select only the two gitlinks needed for ACL, at the revisions recorded by their parents.
-    acl = "CUE4Parse-Natives/ACL/external/acl"
-    for parent, child in ((source, acl), (source / acl, "external/rtm")):
-        _run(parent, "git", "submodule", "update", "--init", "--depth=1", "--", child)
     return dict(os.environ, PATH=str(Path(cmake).parent) + os.pathsep + os.environ["PATH"])
 
 
@@ -246,8 +212,11 @@ def _build_cue(work: Path, stage: Path, *, acl, local, revision):
         raise RuntimeError("Install the .NET 10 SDK and make dotnet available on PATH")
     print("Building CUE4Parse for .NET 10" + (" with ACL" if acl else ""), file=sys.stderr, flush=True)
     source = work / "CUE4Parse"
-    _checkout(source, CUE_ORIGIN, CUE_UPSTREAM, revision[0], local=local)
-    env = _acl_environment(source) if acl else None
+    env = _acl_environment() if acl else None
+    # CUE4Parse enables optional codecs according to which submodules are populated.
+    codec = "CUE4Parse-Natives/ACL/external/acl"
+    checkout_fork(source, origin=CUE_ORIGIN, upstream=CUE_UPSTREAM, revision=revision[0], local=local,
+                  submodules=(codec, codec + "/external/rtm") if acl else ())
     project = ET.Element("Project", Sdk="Microsoft.NET.Sdk")
     ET.SubElement(ET.SubElement(project, "PropertyGroup"), "TargetFramework").text = "net10.0"
     references = ET.SubElement(project, "ItemGroup")
@@ -368,7 +337,8 @@ def _prepare(work, requested, rebuild, *, acl=False, sources=None, output=None):
     local_cue = sources / "CUE4Parse" if sources else None
     cue_revision = (CUE_REF, CUE_BASE)
     if local_cue and "cue4parse" in requested:
-        cue_revision = _local_revision(work, local_cue, CUE_ORIGIN, CUE_UPSTREAM)
+        cue = Repository(local_cue, trusted=True).clean_revision(origin=CUE_ORIGIN, upstream=CUE_UPSTREAM)
+        cue_revision = (cue.commit, cue.merge_base("upstream/master"))
     for name, files in _TARGETS.items():
         if name not in requested:
             continue

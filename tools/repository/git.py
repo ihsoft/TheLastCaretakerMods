@@ -7,13 +7,12 @@ import math
 import os
 from pathlib import Path
 import socket
-import subprocess
 import time
 
 from tools.coordination.locks import try_lock
 
+from ._command import ROOT, check_environment, check_root, git
 
-ROOT = Path(__file__).resolve().parents[2]
 RESOURCE = "git-transaction"
 
 
@@ -29,12 +28,21 @@ def _owner(record):
 @contextmanager
 def git_transaction(operation, *, owner=None, wait_seconds=300, repo=ROOT):
     """Hold one OS lease through the entire mutation. The JSON is diagnostic only."""
+    repo = Path(repo).resolve(strict=True)
+    with _lease(repo, operation, repo / ".tools/repository-locks", owner=owner, wait_seconds=wait_seconds):
+        check_root(repo)
+        transaction = _GitTransaction(repo)
+        try:
+            yield transaction
+        finally:
+            transaction.active = False
+
+
+@contextmanager
+def _lease(repo, operation, directory, *, owner=None, wait_seconds=300):
     if not operation.strip() or not math.isfinite(wait_seconds) or not 0 <= wait_seconds <= 3600:
         raise ValueError("Supply an operation and a wait between 0 and 3600 seconds")
-    if any(os.environ.get(key) for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR")):
-        raise ValueError("Unset Git repository/index overrides before starting a transaction")
-    repo = Path(repo).resolve(strict=True)
-    directory = repo / ".tools/repository-locks"
+    check_environment()
     directory.mkdir(parents=True, exist_ok=True)
     record = directory / (RESOURCE + ".json")
     lock = directory / (RESOURCE + ".lock")
@@ -53,14 +61,9 @@ def git_transaction(operation, *, owner=None, wait_seconds=300, repo=ROOT):
         tmp = record.with_suffix(".writing")
         tmp.write_text(json.dumps(data), encoding="utf-8")
         tmp.replace(record)
-        transaction = _GitTransaction(repo)
         try:
-            top = Path(os.fsdecode(transaction.git("rev-parse", "--show-toplevel").rstrip(b"\r\n")))
-            if top.resolve() != repo:
-                raise ValueError(f"Unexpected Git checkout: {top}")
-            yield transaction
+            yield
         finally:
-            transaction.active = False
             record.unlink(missing_ok=True)
 
 
@@ -72,12 +75,7 @@ class _GitTransaction:
     def git(self, *args):
         if not self.active:
             raise RuntimeError("Git transaction has ended")
-        result = subprocess.run(["git", "--literal-pathspecs", *args], cwd=self.repo,
-                                stdout=subprocess.PIPE, stderr=subprocess.PIPE)
-        if result.returncode:
-            detail = (result.stderr or result.stdout).decode("utf-8", errors="replace").strip()
-            raise RuntimeError(f"git {args[0]} failed ({result.returncode}): {detail}")
-        return result.stdout
+        return git(self.repo, *args)
 
     def _files(self, *args):
         output = self.git(*args, "--no-renames", "--name-only", "-z", "--")

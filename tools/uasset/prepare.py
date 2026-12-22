@@ -4,13 +4,13 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 import os
 from pathlib import Path
-from zipfile import ZipFile
 
+from tools.repository import Repository, checkout_fork
 from tools.voyage_tools.build import _check_path, _check_tree
 from tools.voyage_tools.inspection import load_coreclr
 from tools.voyage_tools.native import BIN, read, write
 from tools.voyage_tools.paths import REPO
-from tools.voyage_tools.toolchain import _checkout, _python_packages, _replace, _run, preparation_work
+from tools.voyage_tools.toolchain import _python_packages, _replace, _run, preparation_work
 from . import uasset_api_bundle
 
 
@@ -39,26 +39,16 @@ GUI_KIND = "Voyage canonical UAssetGUI binary"
 
 
 def _snapshot(work, fork, target, sources):
-    repo = (sources or work).resolve() / fork.name
-    if not sources:
-        _checkout(repo, fork.origin, fork.upstream, fork.revision)
-
-    def git(*args):
-        return _run(work, "git", "-C", repo, *args)
-
-    if (git("remote", "get-url", "origin") != fork.origin or
-            git("remote", "get-url", "upstream") != fork.upstream or
-            git("rev-parse", "HEAD") != fork.revision or git("status", "--porcelain", "-uno")):
-        raise ValueError(f"Expected a clean {fork.name} fork at {fork.revision} with reviewed remotes: {repo}")
+    if sources:
+        repo = Repository(sources / fork.name)
+    else:
+        repo = checkout_fork(work / fork.name, origin=fork.origin, upstream=fork.upstream, revision=fork.revision)
+    revision = repo.clean_revision(origin=fork.origin, upstream=fork.upstream, expected=fork.revision)
     if fork == GUI:
-        link = git("ls-tree", fork.revision, "UAssetAPI").split()
-        if link != ["160000", "commit", API.revision, "UAssetAPI"]:
+        link = revision.submodule_commit(API.name)
+        if link != API.revision:
             raise ValueError(f"UAssetGUI must reference UAssetAPI {API.revision}, found {link}")
-
-    archive = work / (fork.name + ".zip")
-    git("archive", "--format=zip", "-o", archive, fork.revision, "--", fork.name, "README.md", "NOTICE.md", "LICENSE")
-    with ZipFile(archive) as bundle:
-        bundle.extractall(target)
+    revision.export([fork.name, "README.md", "NOTICE.md", "LICENSE"], target)
 
 
 def _output(path, *, canonical=False):
